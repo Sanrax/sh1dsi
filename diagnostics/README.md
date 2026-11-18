@@ -30,3 +30,10 @@ the game's active drawing buffer, and cross-check the game's uncapped interval.
 Use the longest continuous gameplay segment (state 11, sys 0) on the street
 and event 9 step 8 (state 11, sys 10) at the piano. Trim 30 rows from each end.
 The game addresses come from the pinned USA symbols and C structures.
+
+Use `walk` in place of `school` to replay the same Continue checkpoint
+without operating the piano. The pad holds Left, Right, Down and Up for
+60, 60, 180 and 360 gameplay VBlanks, with neutral intervals between them.
+Each stderr line beginning with `walk` records the gameplay VBlank, button
+bits, Q12 X/Z, heading (4096 units per turn), Q12 speed, keyframe, animation
+status and Q12 camera target X/Y/Z. The final Up interval meets the piano.

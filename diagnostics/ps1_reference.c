@@ -145,11 +145,12 @@ static unsigned pianoInput(const uint8_t *ram, unsigned frame)
 
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk cue system_dir scratch_save_dir\n");
         return 2;
     }
     bool school = !strcmp(argv[1], "school");
+    bool walk = !strcmp(argv[1], "walk");
     systemDir = argv[3];
     saveDir = argv[4];
     retro_set_environment(environment);
@@ -178,11 +179,11 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if (school && state == 7 && !seeded && word(ram, MenuState) == 1) {
+        if ((school || walk) && state == 7 && !seeded && word(ram, MenuState) == 1) {
             seedSchool(ram);
             seeded = true;
         }
-        if (!school && gameplay >= 300 && gameplay < 480)
+        if (!school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -207,6 +208,19 @@ int main(int argc, char **argv)
             }
             if (afterLanding > 120 && !captureName) finished = true;
         }
+        if (walk && state == 11 && word(ram, SysWork+8) == 0) {
+            if (gameplay >= 240 && gameplay < 300) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+            if (gameplay >= 330 && gameplay < 390) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+            if (gameplay >= 420 && gameplay < 600) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+            if (gameplay >= 630 && gameplay < 990) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+            unsigned player = SysWork+0x4c;
+            fprintf(stderr, "walk %u %u %d %d %d %d %d %u %d %d %d\n",
+                    gameplay, buttons, word(ram, player+0x18), word(ram, player+0x20),
+                    (int16_t)word(ram, player+0x26), word(ram, player+0x38),
+                    (int16_t)word(ram, player+0xc), ram[player+4], word(ram, 0xb9cd0+0x7c),
+                    word(ram, 0xb9cd0+0x80), word(ram, 0xb9cd0+0x84));
+            if (gameplay >= 1020) finished = true;
+        }
         retro_run();
         state = word(ram, GameWork + 0x594);
         int sys = word(ram, SysWork + 8);
@@ -214,7 +228,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!school && gameplay >= 800) finished = true;
+        if (!school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();
