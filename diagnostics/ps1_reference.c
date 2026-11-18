@@ -1,0 +1,193 @@
+// Read the USA 1.1 game's render-buffer index once per emulated VBlank.
+// Link to the software Beetle PSX libretro core. See diagnostics/README.md.
+#include <libretro.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum {
+    SysWork = 0xb9fc0, GameWork = 0xbc728, ActiveBuffer = 0xb9fb8,
+    UncappedVBlanks = 0xb5c38, MenuState = 0xa9a74, MenuEntry = 0xa9a78,
+    EventParam = 0xa9a14, PianoCursorX = 0xdd588, PianoMatched = 0xdd590
+};
+
+static const char *systemDir, *saveDir;
+static uint16_t buttons;
+static enum retro_pixel_format pixelFormat;
+static const char *captureName;
+
+static void logMessage(enum retro_log_level level, const char *format, ...)
+{
+    (void)level;
+    va_list args;
+    va_start(args, format);
+    vfprintf(stderr, format, args);
+    va_end(args);
+}
+
+static bool environment(unsigned cmd, void *data)
+{
+    switch (cmd) {
+    case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+        *(const char **)data = systemDir;
+        return true;
+    case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+        *(const char **)data = saveDir;
+        return true;
+    case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+        ((struct retro_log_callback *)data)->log = logMessage;
+        return true;
+    case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+        *(bool *)data = true;
+        return true;
+    case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+        pixelFormat = *(enum retro_pixel_format *)data;
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void video(const void *data, unsigned width, unsigned height, size_t pitch)
+{
+    if (!captureName || !data) return;
+    FILE *f = fopen(captureName, "wb");
+    if (!f) { perror(captureName); exit(1); }
+    fprintf(f, "P6\n%u %u\n255\n", width, height);
+    for (unsigned y = 0; y < height; y++) {
+        const uint8_t *row = (const uint8_t *)data + pitch*y;
+        for (unsigned x = 0; x < width; x++) {
+            uint8_t rgb[3];
+            if (pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888) {
+                uint32_t c;
+                memcpy(&c, row + x*4, 4);
+                rgb[0] = c >> 16;
+                rgb[1] = c >> 8;
+                rgb[2] = c;
+            } else {
+                uint16_t c;
+                memcpy(&c, row + x*2, 2);
+                bool six = pixelFormat == RETRO_PIXEL_FORMAT_RGB565;
+                rgb[0] = ((c >> (six ? 11 : 10)) & 31) * 255 / 31;
+                rgb[1] = ((c >> 5) & (six ? 63 : 31)) * 255 / (six ? 63 : 31);
+                rgb[2] = (c & 31) * 255 / 31;
+            }
+            if (fwrite(rgb, 3, 1, f) != 1) { perror(captureName); exit(1); }
+        }
+    }
+    if (fclose(f)) { perror(captureName); exit(1); }
+    captureName = NULL;
+}
+
+static void audio(int16_t l, int16_t r) { (void)l; (void)r; }
+static size_t batch(const int16_t *data, size_t n) { (void)data; return n; }
+static void poll(void) {}
+static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+    (void)index;
+    return !port && device == RETRO_DEVICE_JOYPAD && id < 16 && (buttons & (1u << id));
+}
+
+static int32_t word(const uint8_t *ram, unsigned offset)
+{
+    int32_t value;
+    memcpy(&value, ram + offset, 4);
+    return value;
+}
+
+static void seedSchool(uint8_t *ram)
+{
+    // Private Continue slot only. The game runs its own loader and event code.
+    uint8_t *slot = ram + GameWork + 0x90;
+    slot[0xa4] = 4;
+    slot[0xa5] = 39;
+    slot[0x168 + 71/8] |= 1u << (71%8);
+    int32_t health = 100 * 4096, x = -100 * 4096, z = 81510;
+    int16_t rot = 1024;
+    memcpy(slot + 0x240, &health, 4);
+    memcpy(slot + 0x244, &x, 4);
+    memcpy(slot + 0x248, &rot, 2);
+    memcpy(slot + 0x24c, &z, 4);
+    ram[MenuEntry] = 1;
+}
+
+static unsigned pianoInput(const uint8_t *ram, unsigned frame)
+{
+    int32_t count = word(ram, PianoMatched);
+    if (word(ram, SysWork + 0x10) || count < 0 || count >= 5) return 0;
+    const int targets[] = {-52, 48, 64, 23, -64};
+    int delta = targets[count] - (word(ram, PianoCursorX) >> 12);
+    if (delta > 2) return 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    if (delta < -2) return 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+    return frame%8 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school cue system_dir scratch_save_dir\n");
+        return 2;
+    }
+    bool school = !strcmp(argv[1], "school");
+    systemDir = argv[3];
+    saveDir = argv[4];
+    retro_set_environment(environment);
+    retro_set_video_refresh(video);
+    retro_set_audio_sample(audio);
+    retro_set_audio_sample_batch(batch);
+    retro_set_input_poll(poll);
+    retro_set_input_state(input);
+    retro_init();
+    struct retro_game_info info = {.path = argv[2]};
+    if (!retro_load_game(&info)) return 1;
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    struct retro_system_av_info av;
+    retro_get_system_av_info(&av);
+    fprintf(stderr, "Core frame clock %.9f Hz\n", av.timing.fps);
+    uint8_t *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
+
+    bool seeded = false, finished = false;
+    unsigned gameplay = 0, age = 0;
+    int lastStep = -1;
+    puts("frame,state,sys,map,room,event,step,buffer,interval");
+    for (unsigned frame = 0; frame < 16000 && !finished; frame++) {
+        int state = word(ram, GameWork + 0x594);
+        buttons = 0;
+        if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
+            buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
+        if (school && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            seedSchool(ram);
+            seeded = true;
+        }
+        if (!school && gameplay >= 300 && gameplay < 480)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        if (school && state == 11 && gameplay > 240 && frame%60 < 4)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (school && state == 11 && word(ram, SysWork + 8) == 10 && word(ram, EventParam) == 9) {
+            int step = word(ram, SysWork + 12);
+            age = step == lastStep ? age+1 : 0;
+            lastStep = step;
+            if (step == 8) {
+                buttons = age >= 1080 ? pianoInput(ram, frame) : 0;
+                if (age == 120) captureName = "reference-keys.ppm";
+            }
+            if (step >= 10) buttons = 0;
+            if (step == 11 && age == 50) captureName = "reference-hanging.ppm";
+            if (step == 15 && age == 90) captureName = "reference-fallen.ppm";
+            if (step == 15 && age > 100 && !captureName) finished = true;
+        }
+        retro_run();
+        state = word(ram, GameWork + 0x594);
+        int sys = word(ram, SysWork + 8);
+        if (state == 11 && sys == 0) gameplay++;
+        const uint8_t *save = ram + GameWork + 0x30c;
+        printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
+               word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
+        if (!school && gameplay >= 800) finished = true;
+    }
+    retro_unload_game();
+    retro_deinit();
+    return finished ? 0 : 1;
+}

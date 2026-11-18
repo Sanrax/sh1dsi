@@ -1,0 +1,29 @@
+# USA 1.1 PS1 reference
+
+`ps1_reference.c` is a headless frontend for the software Beetle PSX libretro
+core. It uses ordinary core defaults, a digital pad, and the owner's verified
+CUE and US BIOS. Use a little-endian host. Build with the installed libretro
+header and core library. Run in an empty private directory outside Git.
+The program writes CSV to stdout and the school route writes three PPMs.
+
+```sh
+cc -O2 -Wall -Wextra -I"$LIBRETRO_INCLUDE" ps1_reference.c "$BEETLE_CORE" -o "$SCRATCH/reference"
+cd "$SCRATCH"
+mkdir -p saves
+./reference street "$CUE" "$BIOS_DIR" "$PWD/saves" > street.csv
+./reference school "$CUE" "$BIOS_DIR" "$PWD/saves" > school.csv
+```
+
+The street route starts a new game and holds Up for 180 VBlanks after 300
+gameplay VBlanks. The school route seeds only the live Continue slot and menu
+selection. It sets MAP1_S01, room 39, health 100, the piano prerequisite flag,
+a position at the keyboard and an east-facing heading. The game's own map
+loader and event code then run. The frontend confirms the prompt and operates
+the cursor with the pad. Screen captures use the video callback during the
+keyboard, hanging-medallion and fallen-medallion states.
+
+Each CSV row follows one call to retro_run. Count VBlanks between changes of
+the game's active drawing buffer, and cross-check the game's uncapped interval.
+Use the longest continuous gameplay segment (state 11, sys 0) on the street
+and event 9 step 8 (state 11, sys 10) at the piano. Trim 30 rows from each end.
+The game addresses come from the pinned USA symbols and C structures.
