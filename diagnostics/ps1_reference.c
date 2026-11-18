@@ -96,6 +96,26 @@ static int32_t word(const uint8_t *ram, unsigned offset)
     return value;
 }
 
+static void samplePlayer(const uint8_t *ram, const char *view)
+{
+    // USA g_SysWork.playerWork / playerBoneCoords and vcWork.
+    const unsigned camera = 0xb9cd0, player = SysWork + 0x4c;
+    fprintf(stderr, "%s projection %d eye %d %d %d look %d %d %d pose %d %d\n",
+            view, (int16_t)word(ram, camera + 0x30),
+            word(ram, camera+0x50), word(ram, camera+0x54), word(ram, camera+0x58),
+            word(ram, camera+0x7c), word(ram, camera+0x80), word(ram, camera+0x84),
+            word(ram, player+8), word(ram, player+0x128+8));
+    for (unsigned bone = 0; bone < 18; bone++) {
+        unsigned matrix = SysWork + 0x890 + 80*bone + 4;
+        fprintf(stderr, "%s bone %u", view, bone);
+        for (unsigned i = 0; i < 9; i++)
+            fprintf(stderr, " %d", (int16_t)word(ram, matrix + 2*i));
+        for (unsigned i = 0; i < 3; i++)
+            fprintf(stderr, " %d", word(ram, matrix + 20 + 4*i));
+        fputc('\n', stderr);
+    }
+}
+
 static void seedSchool(uint8_t *ram)
 {
     // Private Continue slot only. The game runs its own loader and event code.
@@ -148,7 +168,8 @@ int main(int argc, char **argv)
     uint8_t *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
 
-    bool seeded = false, finished = false;
+    bool seeded = false, finished = false, landed = false;
+    unsigned afterLanding = 0;
     unsigned gameplay = 0, age = 0;
     int lastStep = -1;
     puts("frame,state,sys,map,room,event,step,buffer,interval");
@@ -163,7 +184,7 @@ int main(int argc, char **argv)
         }
         if (!school && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
-        if (school && state == 11 && gameplay > 240 && frame%60 < 4)
+        if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         if (school && state == 11 && word(ram, SysWork + 8) == 10 && word(ram, EventParam) == 9) {
             int step = word(ram, SysWork + 12);
@@ -176,7 +197,15 @@ int main(int argc, char **argv)
             if (step >= 10) buttons = 0;
             if (step == 11 && age == 50) captureName = "reference-hanging.ppm";
             if (step == 15 && age == 90) captureName = "reference-fallen.ppm";
-            if (step == 15 && age > 100 && !captureName) finished = true;
+            if (step == 15) landed = true;
+        }
+        if (school && state == 11 && word(ram, SysWork + 8) == 0) {
+            if (landed) afterLanding++;
+            if ((!landed && gameplay == 220) || afterLanding == 120) {
+                captureName = landed ? "reference-room-after.ppm" : "reference-room-before.ppm";
+                samplePlayer(ram, landed ? "room-after" : "room-before");
+            }
+            if (afterLanding > 120 && !captureName) finished = true;
         }
         retro_run();
         state = word(ram, GameWork + 0x594);

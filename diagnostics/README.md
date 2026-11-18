@@ -4,7 +4,7 @@
 core. It uses ordinary core defaults, a digital pad, and the owner's verified
 CUE and US BIOS. Use a little-endian host. Build with the installed libretro
 header and core library. Run in an empty private directory outside Git.
-The program writes CSV to stdout and the school route writes three PPMs.
+The program writes CSV to stdout and the school route writes five PPMs.
 
 ```sh
 cc -O2 -Wall -Wextra -I"$LIBRETRO_INCLUDE" ps1_reference.c "$BEETLE_CORE" -o "$SCRATCH/reference"
@@ -20,7 +20,10 @@ selection. It sets MAP1_S01, room 39, health 100, the piano prerequisite flag,
 a position at the keyboard and an east-facing heading. The game's own map
 loader and event code then run. The frontend confirms the prompt and operates
 the cursor with the pad. Screen captures use the video callback during the
-keyboard, hanging-medallion and fallen-medallion states.
+keyboard, hanging-medallion and fallen-medallion states, plus the room before
+and after the interaction. For each room view stderr includes the PS1 camera,
+upper and lower animation times and 18 local bone matrices. Keep the PPMs and
+pose data private.
 
 Each CSV row follows one call to retro_run. Count VBlanks between changes of
 the game's active drawing buffer, and cross-check the game's uncapped interval.
