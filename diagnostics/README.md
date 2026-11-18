@@ -43,4 +43,6 @@ and opens event 11 twice. It selects No first and verifies that control
 returns with flag 70 clear and no inventory entry for item 98. It then
 selects Yes and requires the flag and one medallion in the inventory.
 The trace records the VBlank and Harry's keyframe at each event step.
-The private reference-pickup.ppm captures the prompt during the second visit.
+The first visit also captures the held kneeling pose before item drawing
+and during expansion. The private reference-pickup.ppm captures the full
+prompt on the second visit. The runner logs the held pose's bone transforms.

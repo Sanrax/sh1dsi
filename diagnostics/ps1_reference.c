@@ -235,9 +235,14 @@ int main(int argc, char **argv)
             lastStep = step;
             if (!age) fprintf(stderr, "Pickup step %d VBlank %u keyframe %d\n", step, frame,
                               (int16_t)word(ram, SysWork+0x4c+0xc));
+            if (!declined && step == 5 && age == 0) captureName = "reference-pickup-bare.ppm";
+            if (!declined && step == 5 && age == 32) captureName = "reference-pickup-grow.ppm";
             if (step == 7) declined = true;
             if (step == 5 && !declined && age >= 108 && age < 112) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
-            if (step == 5 && age == 120) captureName = "reference-pickup.ppm";
+            if (step == 5 && age == 120) {
+                samplePlayer(ram, "pickup");
+                captureName = "reference-pickup.ppm";
+            }
             if (step == 5 && age >= 140 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         }
         if (walk && state == 11 && word(ram, SysWork+8) == 0) {
