@@ -143,13 +143,31 @@ static unsigned pianoInput(const uint8_t *ram, unsigned frame)
     return frame%8 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
 }
 
+// Measured pad holds from the second pickup to the door and back. Only
+// gameplay VBlanks count, so disc loading consumes no controller inputs.
+static unsigned doorInput(unsigned tick)
+{
+    enum { L = RETRO_DEVICE_ID_JOYPAD_LEFT, R = RETRO_DEVICE_ID_JOYPAD_RIGHT,
+           U = RETRO_DEVICE_ID_JOYPAD_UP, A = RETRO_DEVICE_ID_JOYPAD_B, Neutral = 16 };
+    static const struct { unsigned end, key; } holds[] = {
+        {57,L}, {91,U}, {93,L}, {167,U}, {169,L}, {183,U}, {184,L},
+        {217,R}, {239,U}, {241,R}, {257,U}, {259,R}, {272,Neutral}, {273,A},
+        {393,Neutral}, {460,L}, {469,Neutral}, {470,A}
+    };
+    for (unsigned i = 0; i < sizeof holds/sizeof holds[0]; i++)
+        if (tick < holds[i].end)
+            return holds[i].key == Neutral ? 0 : 1u << holds[i].key;
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door cue system_dir scratch_save_dir\n");
         return 2;
     }
-    bool pickup = !strcmp(argv[1], "pickup");
+    bool door = !strcmp(argv[1], "door");
+    bool pickup = door || !strcmp(argv[1], "pickup");
     bool school = pickup || !strcmp(argv[1], "school");
     bool walk = !strcmp(argv[1], "walk");
     systemDir = argv[3];
@@ -172,7 +190,8 @@ int main(int argc, char **argv)
 
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
-    unsigned afterLanding = 0;
+    unsigned afterLanding = 0, doorTicks = 0;
+    bool sawCorridor = false;
     unsigned gameplay = 0, age = 0;
     int lastStep = -1;
     puts("frame,state,sys,map,room,event,step,buffer,interval");
@@ -224,8 +243,24 @@ int main(int argc, char **argv)
                 bool collected = (save[0x168+70/8] & (1u << (70%8))) != 0;
                 if (declined && !verifiedDecline) verifiedDecline = !collected && !amount;
                 if (verifiedDecline && collected && amount == 1) {
-                    fputs("Verified decline and single medallion pickup\n", stderr);
-                    finished = true;
+                    if (!doorTicks) fputs("Verified decline and single medallion pickup\n", stderr);
+                    if (door) {
+                        buttons = doorInput(doorTicks);
+                        if (doorTicks == 392 && save[0xa5] == 32) {
+                            sawCorridor = true;
+                            captureName = "reference-school-corridor.ppm";
+                            samplePlayer(ram, "corridor");
+                        }
+                        if (doorTicks == 589 && sawCorridor && save[0xa5] == 39) {
+                            captureName = "reference-school-reentry.ppm";
+                            samplePlayer(ram, "reentry");
+                            fputs("Verified corridor return with one medallion\n", stderr);
+                            finished = true;
+                        }
+                        doorTicks++;
+                    } else {
+                        finished = true;
+                    }
                 }
             }
         }

@@ -46,3 +46,9 @@ The trace records the VBlank and Harry's keyframe at each event step.
 The first visit also captures the held kneeling pose before item drawing
 and during expansion. The private reference-pickup.ppm captures the full
 prompt on the second visit. The runner logs the held pose's bone transforms.
+
+The `door` route continues from the accepted pickup. Harry walks to the
+door at MAP_POINTS[41], enters corridor room 32, turns around and returns
+to music room 39. The two additional private images and camera samples
+are taken 120 gameplay VBlanks after each room load. Success requires the
+collected flag and one medallion in both rooms. The CSV includes loading.
