@@ -82,6 +82,22 @@ int main(void)
         uint32_t now = systemCounterGetTicks();
         uint32_t elapsed = now - previousTime;
         previousTime = now;
+        static uint32_t count, sum, minimum = UINT32_MAX, maximum;
+        if (previousImage >= 0 && count < 600) {
+            sum += elapsed;
+            if (elapsed < minimum) minimum = elapsed;
+            if (elapsed > maximum) maximum = elapsed;
+            if (++count == 600) {
+                char line[96];
+                snprintf(line, sizeof line, "Piano loop, 600 intervals: %lu %lu %lu us (min mean max)",
+                         (unsigned long)systemCounterTicksToUsec(minimum),
+                         (unsigned long)systemCounterTicksToUsec(sum) / count,
+                         (unsigned long)systemCounterTicksToUsec(maximum));
+                nocashMessage(line);
+                FILE *report = fopen("fat:/piano-frame.txt", "w");
+                if (report) { fputs(line, report); fclose(report); }
+            }
+        }
         debt += elapsed > 4 * step ? 4 * step : elapsed;
         while (debt >= step) {
             pianoUpdate(&piano, &assets.keys,
