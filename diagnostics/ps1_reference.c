@@ -145,11 +145,12 @@ static unsigned pianoInput(const uint8_t *ram, unsigned frame)
 
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup cue system_dir scratch_save_dir\n");
         return 2;
     }
-    bool school = !strcmp(argv[1], "school");
+    bool pickup = !strcmp(argv[1], "pickup");
+    bool school = pickup || !strcmp(argv[1], "school");
     bool walk = !strcmp(argv[1], "walk");
     systemDir = argv[3];
     saveDir = argv[4];
@@ -170,6 +171,7 @@ int main(int argc, char **argv)
     if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
 
     bool seeded = false, finished = false, landed = false;
+    bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0;
     unsigned gameplay = 0, age = 0;
     int lastStep = -1;
@@ -206,7 +208,37 @@ int main(int argc, char **argv)
                 captureName = landed ? "reference-room-after.ppm" : "reference-room-before.ppm";
                 samplePlayer(ram, landed ? "room-after" : "room-before");
             }
-            if (afterLanding > 120 && !captureName) finished = true;
+            if (!pickup && afterLanding > 120 && !captureName) finished = true;
+            if (pickup && afterLanding > 120) {
+                if (afterLanding <= 128 || (afterLanding > 256 && afterLanding <= 290))
+                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+                if ((afterLanding > 136 && afterLanding <= 248) || (afterLanding > 300 && afterLanding <= 352))
+                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+                if (afterLanding > 364 && afterLanding <= 372) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+                if (afterLanding > 384 && frame%40 < 3)
+                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+                const uint8_t *save = ram + GameWork + 0x30c;
+                unsigned amount = 0;
+                for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+                    if (save[4*i] == 98) amount += save[4*i+1];
+                bool collected = (save[0x168+70/8] & (1u << (70%8))) != 0;
+                if (declined && !verifiedDecline) verifiedDecline = !collected && !amount;
+                if (verifiedDecline && collected && amount == 1) {
+                    fputs("Verified decline and single medallion pickup\n", stderr);
+                    finished = true;
+                }
+            }
+        }
+        if (pickup && landed && word(ram, SysWork + 8) == 10 && word(ram, EventParam) == 11) {
+            int step = word(ram, SysWork + 12);
+            age = step == lastStep ? age+1 : 0;
+            lastStep = step;
+            if (!age) fprintf(stderr, "Pickup step %d VBlank %u keyframe %d\n", step, frame,
+                              (int16_t)word(ram, SysWork+0x4c+0xc));
+            if (step == 7) declined = true;
+            if (step == 5 && !declined && age >= 108 && age < 112) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+            if (step == 5 && age == 120) captureName = "reference-pickup.ppm";
+            if (step == 5 && age >= 140 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         }
         if (walk && state == 11 && word(ram, SysWork+8) == 0) {
             if (gameplay >= 240 && gameplay < 300) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;

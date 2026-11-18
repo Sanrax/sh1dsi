@@ -37,3 +37,10 @@ without operating the piano. The pad holds Left, Right, Down and Up for
 Each stderr line beginning with `walk` records the gameplay VBlank, button
 bits, Q12 X/Z, heading (4096 units per turn), Q12 speed, keyframe, animation
 status and Q12 camera target X/Y/Z. The final Up interval meets the piano.
+
+The `pickup` route completes the piano, walks to the fallen silver medallion
+and opens event 11 twice. It selects No first and verifies that control
+returns with flag 70 clear and no inventory entry for item 98. It then
+selects Yes and requires the flag and one medallion in the inventory.
+The trace records the VBlank and Harry's keyframe at each event step.
+The private reference-pickup.ppm captures the prompt during the second visit.
