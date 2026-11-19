@@ -80,3 +80,17 @@ menu. Use an empty scratch save directory. The replay checks the first
 slot on the emulated memory card for a valid checksum, infirmary location
 4, room 9, the unlocked door and one collected silver medallion. It reports
 the stored position and heading. The runner reads the card in emulator memory.
+
+## Native checkpoint recovery
+
+From the production checkout, run the host fixture using the diagnostics
+worktree path. It creates synthetic records in a fresh temporary directory.
+
+```sh
+prod=$PWD
+diag=/path/to/diagnostics-worktree
+scratch=$(mktemp -d)
+cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" "$prod/source/checkpoint.c" \
+    "$diag/diagnostics/checkpoint.c" -o "$scratch/checkpoint"
+(cd "$scratch" && ./checkpoint)
+```
