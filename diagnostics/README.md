@@ -103,6 +103,13 @@ the latch and the inventory. Use the continuous room 23 gameplay segment
 for frame pacing. The three private captures record entry, walking and
 return. Stderr includes camera, fog and lighting values for those poses.
 
+The `clock`, `sun` and `moon` routes seed the player within action range
+of points 13, 14 and 15 in courtyard room 23. Neither medallion has been
+placed. They use the pad to open and dismiss each inspection. Stderr reports
+the VBlank for every event step. The front door route captures its in-world
+lock message and the stopped clock close-up. The others capture their empty
+receptacles. The runs verify that inventory and the first-floor latch survive.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics

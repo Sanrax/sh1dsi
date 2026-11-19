@@ -241,6 +241,63 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+static void seedTower(uint8_t *ram, unsigned inspection)
+{
+    seedCourtyard(ram);
+    uint8_t *slot = ram + GameWork + 0x90;
+    slot[0xa5] = 23;
+    slot[0x168+71/8] &= ~(1u << (71%8));
+    static const struct { int32_t x, z; int16_t yaw; } poses[] = {
+        {-54744, -278671, 1536}, {-49971, -275763, 2048}, {-57651, -283034, 1024}
+    };
+    memcpy(slot+0x244, &poses[inspection-1].x, 4);
+    memcpy(slot+0x248, &poses[inspection-1].yaw, 2);
+    memcpy(slot+0x24c, &poses[inspection-1].z, 4);
+}
+
+static bool towerInput(const uint8_t *ram, unsigned frame, unsigned inspection)
+{
+    static unsigned idle, age;
+    static int phase = -1;
+    static bool seen;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram + GameWork + 0x30c;
+    if (save[0xa4] != 3 || save[0xa5] != 23 || save[0] != 98 || save[1] != 1 ||
+        (save[0x168+71/8] & (1u << (71%8))) || (save[0x168+72/8] & 3) ||
+        !(save[0x168+1079/8] & (1u << (1079%8)))) exit(1);
+    int sys = word(ram, SysWork+8);
+    if (!sys) {
+        if (seen) {
+            fprintf(stderr, "Tower returned to gameplay at VBlank %u\n",frame);
+            return captureName == NULL;
+        }
+        if (++idle >= 120 && frame%30 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    static const int events[] = {10, 4, 7};
+    if (sys != 10 || word(ram,EventParam) != events[inspection-1]) return false;
+    if (!seen) samplePlayer(ram, "tower pose");
+    seen = true;
+    int step = word(ram,SysWork+12), part = word(ram,SysWork+16);
+    int next = 256*step+part;
+    if (next != phase) {
+        phase = next;
+        age = 0;
+        fprintf(stderr, "Tower step %d part %d at VBlank %u\n",step,part,frame);
+    }
+    age++;
+    bool lock = inspection == 1 && step == 2;
+    bool message = step == (inspection == 1 ? 4 : 0) && (inspection == 1 || part == 4);
+    if (age == 100 && (lock || message)) {
+        static const char *const names[] = {
+            "reference-tower-clock.ppm", "reference-tower-sun.ppm", "reference-tower-moon.ppm"
+        };
+        captureName = lock ? "reference-tower-lock.ppm" : names[inspection-1];
+    }
+    if (age > 115 && (lock || message) && frame%30 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    return false;
+}
+
 static unsigned pianoInput(const uint8_t *ram, unsigned frame)
 {
     int32_t count = word(ram, PianoMatched);
@@ -431,14 +488,18 @@ static bool savedInfirmary(void)
 int main(int argc, char **argv)
 {
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
+    unsigned tower = 0;
+    static const char *const inspections[] = {"clock", "sun", "moon"};
+    for (unsigned i = 0; argc == 5 && i < 3; i++)
+        if (!strcmp(argv[1], inspections[i])) tower = i+1;
     bool obstacle = argc == 5 && strlen(argv[1]) == 9 && !strncmp(argv[1], "obstacle", 8) &&
                     argv[1][8] >= '0' && argv[1][8] <= '3';
     if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") &&
                       strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
-                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard cue system_dir scratch_save_dir\n");
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower)) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -483,8 +544,9 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk || medical || obstacle || courtyard) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (courtyard) seedCourtyard(ram);
+        if ((school || walk || medical || obstacle || courtyard || tower) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (tower) seedTower(ram,tower);
+            else if (courtyard) seedCourtyard(ram);
             else if (obstacle) seedObstacle(ram, obstacleNumber);
             else if (medical) seedMedicalItem(ram, kit);
             else seedSchool(ram);
@@ -500,8 +562,9 @@ int main(int argc, char **argv)
             if (gameplay == 420) finished=true;
         }
         if (courtyard) finished = courtyardInput(ram, frame);
+        if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
-        if (!courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
+        if (!tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -711,7 +774,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
+        if (!tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();
