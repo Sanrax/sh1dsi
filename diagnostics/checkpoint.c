@@ -24,6 +24,7 @@ int main(void)
     Checkpoint second = first, loaded;
     second.saves++;
     second.ticks += 600;
+    second.flags |= DrinkHeld | KitHeld;
 
     for (unsigned i = 0; i < SaveSlots; i++) {
         assert(checkpointRead(".", i, &loaded) == SlotEmpty);
@@ -48,6 +49,8 @@ int main(void)
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
     assert(memcmp(&loaded, &second, sizeof loaded) == 0);
 
+    second.flags |= 64;
+    assert(!checkpointWrite(".", 0, &second));
     second.flags = SilverHeld;
     assert(!checkpointWrite(".", 0, &second));
     assert(checkpointRead(".", 0, &loaded) == SlotReady);

@@ -233,6 +233,65 @@ static unsigned infirmaryInput(const uint8_t *ram, unsigned room, unsigned tick)
     return tick % 40 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
 }
 
+// The common item event keeps Harry standing. Seed beside a pickup and
+// let the retail loader, controller and event code handle both responses.
+static void seedMedicalItem(uint8_t *ram, bool kit)
+{
+    uint8_t *slot = ram + GameWork + 0x90;
+    slot[0xa4] = 3;
+    slot[0xa5] = 9;
+    int32_t health = 100 * 4096, x = kit ? 250055 : 250961, z = kit ? 583680 : 584790;
+    int16_t yaw = kit ? 3072 : 0;
+    memcpy(slot + 0x240, &health, 4);
+    memcpy(slot + 0x244, &x, 4);
+    memcpy(slot + 0x248, &yaw, 2);
+    memcpy(slot + 0x24c, &z, 4);
+    ram[MenuEntry] = 1;
+}
+
+static bool medicalItemInput(const uint8_t *ram, unsigned frame, bool kit)
+{
+    static unsigned start, attempt, lastStep = 99, lastAnim = 99, idle;
+    const uint8_t *save = ram + GameWork + 0x30c;
+    int state = word(ram, GameWork + 0x594), sys = word(ram, SysWork+8);
+    unsigned flag = kit ? 609 : 608;
+    bool flagged = !!(save[0x168+flag/8] & (1u << (flag%8)));
+    unsigned count = 0;
+    for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+        if (save[4*i] == (kit ? 33 : 32)) count += save[4*i+1];
+    if (state != 11 || save[0xa5] != 9) return false;
+    if (sys == 0) {
+        if (start) {
+            fprintf(stderr, "Pickup %u returned at VBlank %u with flag %u and count %u\n",
+                    attempt+1, frame, flagged, count);
+            if (attempt ? (!flagged || count != 1) : (flagged || count)) exit(1);
+            if (++attempt == 2) return true;
+            start = idle = 0;
+        }
+        if (++idle > 120 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    } else if (sys == 10 && word(ram, EventParam) == 3) {
+        if (!start) {
+            start = frame;
+            lastStep = lastAnim = 99;
+            if (!attempt) samplePlayer(ram, "medical");
+        }
+        unsigned step = word(ram, SysWork+16), anim = word(ram, 0xae1ac);
+        unsigned age = frame-start;
+        if (step != lastStep || anim != lastAnim) {
+            fprintf(stderr, "Pickup %u age %u step %u anim %u scale %d flag %u count %u pose %d\n",
+                    attempt+1, age, step, anim, word(ram, 0xae1b0), flagged, count,
+                    (int16_t)word(ram, SysWork+0x4c+0xc));
+            lastStep = step;
+            lastAnim = anim;
+        }
+        if (!attempt && age == 120)
+            captureName = kit ? "reference-kit.ppm" : "reference-drink.ppm";
+        if (!attempt && age >= 140 && age < 144) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+        if (age >= 170 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    return false;
+}
+
 // The first file on an empty PS1 card contains one 512-byte icon header,
 // a 256-byte save index, 128 bytes of options and eleven 640-byte slots.
 static bool savedInfirmary(void)
@@ -261,10 +320,16 @@ static bool savedInfirmary(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east") && strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") && strcmp(argv[1], "save"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") &&
+                      strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
+                      strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
+                      strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit cue system_dir scratch_save_dir\n");
         return 2;
     }
+    bool kit = !strcmp(argv[1], "kit");
+    bool medical = kit || !strcmp(argv[1], "drink");
     bool writeSave = !strcmp(argv[1], "save");
     bool infirmary = writeSave || !strcmp(argv[1], "infirmary");
     bool stairs = infirmary || !strcmp(argv[1], "stairs");
@@ -304,11 +369,13 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            seedSchool(ram);
+        if ((school || walk || medical) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (medical) seedMedicalItem(ram, kit);
+            else seedSchool(ram);
             seeded = true;
         }
-        if (!school && !walk && gameplay >= 300 && gameplay < 480)
+        if (medical) finished = medicalItemInput(ram, frame, kit);
+        if (!medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -518,7 +585,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!school && !walk && gameplay >= 800) finished = true;
+        if (!medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();

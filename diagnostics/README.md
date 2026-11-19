@@ -81,6 +81,13 @@ slot on the emulated memory card for a valid checksum, infirmary location
 4, room 9, the unlocked door and one collected silver medallion. It reports
 the stored position and heading. The runner reads the card in emulator memory.
 
+The `drink` and `kit` routes seed a private Continue slot at a standing pose
+beside MAP1_S00 point 97 or 98. Controller input opens the pickup, selects
+No, opens it again and accepts. The runner verifies flags 608 and 609 and
+inventory IDs 32 and 33 as appropriate. The CSV records each draw-buffer
+change and stderr records item loading, expansion, prompt steps and return
+to gameplay. Keep the two generated prompt captures private.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics
