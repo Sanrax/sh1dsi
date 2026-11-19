@@ -184,13 +184,37 @@ static unsigned eastDoorInput(const uint8_t *ram)
     return up;
 }
 
+static unsigned stairsInput(const uint8_t *ram)
+{
+    unsigned p = SysWork + 0x4c;
+    int x = word(ram, p+0x18), z = word(ram, p+0x20);
+    int yaw = word(ram, p+0x26) & 4095;
+    static unsigned leg;
+    if (leg == 0 && x < -204800) return 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (leg < 2 && yaw < 2030) {
+        leg = 1;
+        return 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    }
+    if (leg < 3 && z > 174700) {
+        leg = 2;
+        return 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    }
+    if (leg < 4 && yaw > 1040) {
+        leg = 3;
+        return 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+    }
+    leg = 4;
+    return 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east") && strcmp(argv[1], "stairs"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs cue system_dir scratch_save_dir\n");
         return 2;
     }
-    bool east = !strcmp(argv[1], "east");
+    bool stairs = !strcmp(argv[1], "stairs");
+    bool east = stairs || !strcmp(argv[1], "east");
     bool door = east || !strcmp(argv[1], "door");
     bool pickup = door || !strcmp(argv[1], "pickup");
     bool school = pickup || !strcmp(argv[1], "school");
@@ -288,10 +312,25 @@ int main(int argc, char **argv)
                                     samplePlayer(ram, "east");
                                     captureName = "reference-school-east.ppm";
                                 }
-                                if (eastAge > 120 && eastAge <= 188)
+                                if (stairs && eastAge > 120) {
+                                    buttons = stairsInput(ram);
+                                    if (eastAge % 24 == 0) {
+                                        unsigned p = SysWork + 0x4c;
+                                        fprintf(stderr, "stair XYZ %u %d %d %d\n", eastAge,
+                                                word(ram,p+0x18), word(ram,p+0x1c), word(ram,p+0x20));
+                                    }
+                                } else if (eastAge > 120 && eastAge <= 188)
                                     buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
-                                if (eastAge > 200 && eastAge % 24 < 4)
+                                if (!stairs && eastAge > 200 && eastAge % 24 < 4)
                                     buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+                            } else if (stairs && sawEast && room == 12 && save[0xa4] == 3) {
+                                buttons = 0;
+                                if (++returnAge == 120) {
+                                    samplePlayer(ram, "first-floor");
+                                    captureName = "reference-school-first-floor.ppm";
+                                    fputs("Verified downstairs with one medallion\n", stderr);
+                                    finished = true;
+                                }
                             } else if (room == 32 && sawEast) {
                                 buttons = 0;
                                 if (++returnAge == 120) {

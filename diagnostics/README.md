@@ -58,3 +58,8 @@ centre of room 32 and uses point 36 at its eastern end. It requires room
 31, turns Harry around and uses point 51 to return to room 32. The trace
 checks flag 70 and inventory at both ends. The private images and player
 coordinates are sampled after 120 gameplay VBlanks in each destination.
+
+The `stairs` route walks south in room 31, turns east and descends the
+original ramp. The game triggers overlay MAP1_S00 at point 80 without an
+action button. The runner logs positions on the slope and checks room 12
+on the first floor with the collected medallion and flag intact.
