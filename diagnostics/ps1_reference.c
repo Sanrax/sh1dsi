@@ -248,7 +248,7 @@ static void seedTower(uint8_t *ram, unsigned inspection)
     slot[0xa5] = 23;
     slot[0x168+71/8] &= ~(1u << (71%8));
     static const struct { int32_t x, z; int16_t yaw; } poses[] = {
-        {-54744, -278671, 1536}, {-49971, -275763, 2048}, {-57651, -283034, 1024}
+        {-54744, -278671, 1536}, {-49971, -275763, 2048}, {-57651, -283034, 1024}, {-59300, -274150, 1536}
     };
     memcpy(slot+0x244, &poses[inspection-1].x, 4);
     memcpy(slot+0x248, &poses[inspection-1].yaw, 2);
@@ -296,6 +296,23 @@ static bool towerInput(const uint8_t *ram, unsigned frame, unsigned inspection)
     }
     if (age > 115 && (lock || message) && frame%30 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
     return false;
+}
+
+static bool towerStairsInput(const uint8_t *ram)
+{
+    static unsigned age;
+    if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
+    const uint8_t *save = ram + GameWork + 0x30c;
+    if (save[0xa4] != 3 || save[0xa5] != 23) exit(1);
+    unsigned p = SysWork+0x4c;
+    if (age >= 120 && age < 330)
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (age >= 360 && age < 540)
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+    if (!(age%6))
+        fprintf(stderr,"Tower stair %u XYZ %d %d %d yaw %d\n",age,word(ram,p+24),
+                word(ram,p+28), word(ram,p+32), word(ram,p+38)&4095);
+    return ++age > 600;
 }
 
 static unsigned pianoInput(const uint8_t *ram, unsigned frame)
@@ -489,8 +506,8 @@ int main(int argc, char **argv)
 {
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
     unsigned tower = 0;
-    static const char *const inspections[] = {"clock", "sun", "moon"};
-    for (unsigned i = 0; argc == 5 && i < 3; i++)
+    static const char *const inspections[] = {"clock", "sun", "moon", "towerstairs"};
+    for (unsigned i = 0; argc == 5 && i < sizeof inspections/sizeof inspections[0]; i++)
         if (!strcmp(argv[1], inspections[i])) tower = i+1;
     bool obstacle = argc == 5 && strlen(argv[1]) == 9 && !strncmp(argv[1], "obstacle", 8) &&
                     argv[1][8] >= '0' && argv[1][8] <= '3';
@@ -499,7 +516,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -562,7 +579,8 @@ int main(int argc, char **argv)
             if (gameplay == 420) finished=true;
         }
         if (courtyard) finished = courtyardInput(ram, frame);
-        if (tower) finished = towerInput(ram, frame, tower);
+        if (tower == 4) finished = towerStairsInput(ram);
+        else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
         if (!tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;

@@ -110,6 +110,12 @@ the VBlank for every event step. The front door route captures its in-world
 lock message and the stopped clock close-up. The others capture their empty
 receptacles. The runs verify that inventory and the first-floor latch survive.
 
+The `towerstairs` route seeds Harry on level courtyard ground facing the
+locked tower door, walks up to the stop, and backs down. Stderr records
+Q12 X/Y/Z and heading every six gameplay VBlanks, including the flat
+ground and landing. The native collision check can evaluate the same
+horizontal coordinates against the converted courtyard surface planes.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics
