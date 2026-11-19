@@ -62,4 +62,7 @@ coordinates are sampled after 120 gameplay VBlanks in each destination.
 The `stairs` route walks south in room 31, turns east and descends the
 original ramp. The game triggers overlay MAP1_S00 at point 80 without an
 action button. The runner logs positions on the slope and checks room 12
-on the first floor with the collected medallion and flag intact.
+on the first floor with the collected medallion and flag intact. Harry then turns back up the stairs.
+The original point 79 loads MAP1_S01 room 31. Success requires the same
+inventory and flag after both crossings. The two reference views record
+120 gameplay VBlanks in each destination.

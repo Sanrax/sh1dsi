@@ -305,6 +305,15 @@ int main(int argc, char **argv)
                             unsigned room = save[0xa5];
                             if (room == 32 && !sawEast) {
                                 buttons = eastDoorInput(ram);
+                            } else if (stairs && room == 31 && returnAge >= 120) {
+                                buttons = 0;
+                                static unsigned upstairsAge;
+                                if (++upstairsAge == 120) {
+                                    samplePlayer(ram, "upstairs");
+                                    captureName = "reference-school-upstairs.ppm";
+                                    fputs("Verified upstairs with one medallion\n", stderr);
+                                    finished = true;
+                                }
                             } else if (room == 31) {
                                 sawEast = true;
                                 buttons = 0;
@@ -329,8 +338,11 @@ int main(int argc, char **argv)
                                     samplePlayer(ram, "first-floor");
                                     captureName = "reference-school-first-floor.ppm";
                                     fputs("Verified downstairs with one medallion\n", stderr);
-                                    finished = true;
                                 }
+                                if (returnAge > 120 && returnAge <= 188)
+                                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+                                if (returnAge > 200)
+                                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
                             } else if (room == 32 && sawEast) {
                                 buttons = 0;
                                 if (++returnAge == 120) {
