@@ -69,6 +69,8 @@ inventory and flag after both crossings. The two reference views record
 
 The `infirmary` route reaches the first floor with the silver medallion,
 unlatches point 50, crosses room 13 and enters the infirmary through point
-37. It verifies map flag 1079, then operates point 89 and samples the
+37. It verifies map flag 1079, returns through point 40 and checks the
+hallway spawn and heading. Harry re-enters, walks to the desk, operates
+point 89 and samples the
 original save interaction after 100 VBlanks. The replay stops before writing
 a memory card.

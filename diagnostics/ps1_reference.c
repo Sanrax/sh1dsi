@@ -268,7 +268,7 @@ int main(int argc, char **argv)
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
     bool sawCorridor = false, sawEast = false;
-    unsigned eastAge = 0, returnAge = 0;
+    unsigned eastAge = 0, returnAge = 0, inside = 0, infirmaryReturn = 0;
     unsigned gameplay = 0, age = 0;
     int lastStep = -1;
     puts("frame,state,sys,map,room,event,step,buffer,interval");
@@ -377,9 +377,22 @@ int main(int argc, char **argv)
                                     captureName = "reference-school-south-hall.ppm";
                                     samplePlayer(ram, "south-hall");
                                 }
-                                buttons = southAge > 120 ? infirmaryInput(ram, room, frame) : 0;
+                                if (inside) {
+                                    buttons = 0;
+                                    if (++infirmaryReturn == 120) {
+                                        samplePlayer(ram, "infirmary-return");
+                                        captureName = "reference-school-infirmary-return.ppm";
+                                        const unsigned p = SysWork+0x4c;
+                                        if (word(ram,p+24) != 591462 || word(ram,p+32) != 77004 ||
+                                            (word(ram,p+38)&4095) != 0) return 1;
+                                    }
+                                    if (infirmaryReturn > 120 && infirmaryReturn <= 188)
+                                        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+                                    if (infirmaryReturn > 200 && frame%24 < 3)
+                                        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+                                } else
+                                    buttons = southAge > 120 ? infirmaryInput(ram, room, frame) : 0;
                             } else if (infirmary && room == 9 && save[0xa4] == 3 && returnAge > 120) {
-                                static unsigned inside;
                                 buttons = 0;
                                 if (++inside == 120) {
                                     samplePlayer(ram, "infirmary");
@@ -388,8 +401,14 @@ int main(int argc, char **argv)
                                     fprintf(stderr, "Infirmary room %u, latch %u, silver %u\n", room,
                                             !!(save[0x168+1079/8] & (1u<<(1079%8))), amount);
                                 }
-                                if (inside > 120)
+                                if (infirmaryReturn) {
                                     buttons = infirmaryInput(ram, room, frame);
+                                    if (word(ram,SysWork+0x4c+24) > 251200 && !buttons)
+                                        captureName = "reference-school-desk.ppm";
+                                } else if (inside > 120 && inside <= 188)
+                                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+                                else if (inside > 200 && frame%24 < 3)
+                                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
                             } else if (room == 32 && sawEast) {
                                 buttons = 0;
                                 if (++returnAge == 120) {
