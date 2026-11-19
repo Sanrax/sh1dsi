@@ -74,3 +74,9 @@ hallway spawn and heading. Harry re-enters, walks to the desk, operates
 point 89 and samples the
 original save interaction after 100 VBlanks. The replay stops before writing
 a memory card.
+
+The `save` route continues through the notebook text and the original card
+menu. Use an empty scratch save directory. The replay checks the first
+slot on the emulated memory card for a valid checksum, infirmary location
+4, room 9, the unlocked door and one collected silver medallion. It reports
+the stored position and heading. The runner reads the card in emulator memory.

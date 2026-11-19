@@ -233,13 +233,40 @@ static unsigned infirmaryInput(const uint8_t *ram, unsigned room, unsigned tick)
     return tick % 40 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
 }
 
+// The first file on an empty PS1 card contains one 512-byte icon header,
+// a 256-byte save index, 128 bytes of options and eleven 640-byte slots.
+static bool savedInfirmary(void)
+{
+    if (retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) < 128*1024) return false;
+    const uint8_t *card = retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    if (!card || card[128] != 0x51 || memcmp(card+128+10, "BASLUS-00707SILENT00", 20))
+        return false;
+    const uint8_t *slot = card+8192+512+256+128;
+    uint8_t checksum = 0;
+    for (unsigned i = 0; i < 640; i++) checksum ^= slot[i];
+    if (checksum != slot[636] || checksum != slot[637] || slot[638] != 0xdc || slot[639] != 0xdc ||
+        slot[0xa4] != 3 || slot[0xa5] != 9 || slot[0xa8] != 4 ||
+        !(slot[0x168+1079/8] & (1u<<(1079%8))) || !(slot[0x168+70/8] & (1u<<(70%8))))
+        return false;
+    if (slot[0xab] > 40) return false;
+    for (unsigned i = 0; i < slot[0xab]; i++) {
+        if (slot[4*i] == 98 && slot[4*i+1] == 1) {
+            fprintf(stderr,"Saved infirmary XZ %d %d yaw %u count %u\n",
+                    word(slot,0x244),word(slot,0x24c),word(slot,0x248)&4095,slot[0xa6]);
+            return true;
+        }
+    }
+    return false;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east") && strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east") && strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") && strcmp(argv[1], "save"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save cue system_dir scratch_save_dir\n");
         return 2;
     }
-    bool infirmary = !strcmp(argv[1], "infirmary");
+    bool writeSave = !strcmp(argv[1], "save");
+    bool infirmary = writeSave || !strcmp(argv[1], "infirmary");
     bool stairs = infirmary || !strcmp(argv[1], "stairs");
     bool east = stairs || !strcmp(argv[1], "east");
     bool door = east || !strcmp(argv[1], "door");
@@ -269,7 +296,7 @@ int main(int argc, char **argv)
     unsigned afterLanding = 0, doorTicks = 0;
     bool sawCorridor = false, sawEast = false;
     unsigned eastAge = 0, returnAge = 0, inside = 0, infirmaryReturn = 0;
-    unsigned gameplay = 0, age = 0;
+    unsigned gameplay = 0, age = 0, saveStart = 0;
     int lastStep = -1;
     puts("frame,state,sys,map,room,event,step,buffer,interval");
     for (unsigned frame = 0; frame < 16000 && !finished; frame++) {
@@ -468,10 +495,19 @@ int main(int argc, char **argv)
             if (gameplay >= 1020) finished = true;
         }
         if (infirmary && state == 11 && ram[GameWork+0x30c+0xa5] == 9 && word(ram, SysWork+8) == 9) {
+            if (!saveStart) saveStart = frame;
             static unsigned saveAge;
             if (++saveAge == 100) {
                 captureName = "reference-school-save.ppm";
                 fprintf(stderr,"Reached original save interaction at VBlank %u\n",frame);
+                finished = !writeSave;
+            }
+        }
+        if (writeSave && saveStart) {
+            unsigned elapsed = frame - saveStart;
+            buttons = elapsed > 200 && elapsed%90 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+            if (state == 16 && elapsed%30 == 0 && savedInfirmary()) {
+                fprintf(stderr,"Verified new card slot at VBlank %u\n",frame);
                 finished = true;
             }
         }
