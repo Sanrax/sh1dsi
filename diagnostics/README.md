@@ -95,6 +95,14 @@ stop with the native port. The routes cover the west double door
 (`obstacle0`), the western wall fixture (`obstacle1`), the southern
 hall lockers (`obstacle2`) and the infirmary door (`obstacle3`).
 
+The `courtyard` route seeds a private Continue slot in southern hallway
+room 13 with the first-floor latch open and the silver medallion collected.
+It uses point 5 to enter courtyard room 23, walks down the entry ramp, then
+turns and returns through point 3. The runner checks the two spawn poses,
+the latch and the inventory. Use the continuous room 23 gameplay segment
+for frame pacing. The three private captures record entry, walking and
+return. Stderr includes camera, fog and lighting values for those poses.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics
