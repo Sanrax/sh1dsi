@@ -116,6 +116,16 @@ Q12 X/Y/Z and heading every six gameplay VBlanks, including the flat
 ground and landing. The native collision check can evaluate the same
 horizontal coordinates against the converted courtyard surface planes.
 
+The `north` route seeds a private pose by courtyard point 4, crosses into
+room 16, walks into the hallway and returns through point 6. It verifies
+both spawn poses and that inventory and the first-floor latch survive.
+Use the continuous room 16 segment for PS1 frame pacing.
+
+The `camerawall` route seeds Q12 X/Z (586000, 78800), facing 0, in the
+southern hallway. It waits 150 gameplay VBlanks and captures the camera
+and frame for comparison with the native chase camera. Keep these
+captures in the private scratch directory.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics

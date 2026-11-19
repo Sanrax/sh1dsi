@@ -174,14 +174,14 @@ static void seedCourtyard(uint8_t *ram)
     ram[MenuEntry] = 1;
 }
 
-static void sampleCourtyardEnvironment(const uint8_t *ram)
+static void sampleSchoolEnvironment(const uint8_t *ram)
 {
     unsigned env = SysWork+0x2388+0x154;
-    fprintf(stderr, "Courtyard fog mode %u distance %d RGB %u %u %u light %d\n",
+    fprintf(stderr, "School fog mode %u distance %d RGB %u %u %u light %d\n",
             ram[env+14], word(ram,env+16), ram[env+20],ram[env+21],ram[env+22],
             (int16_t)word(ram,env+6));
     unsigned render = 0xc4168;
-    fprintf(stderr, "Courtyard render light mode %u fog %u at %d..%d RGB %u %u %u brightness %d light %d\n",
+    fprintf(stderr, "School render light mode %u fog %u at %d..%d RGB %u %u %u brightness %d light %d\n",
             ram[render], ram[render+1], word(ram,render+12), word(ram,render+16),
             ram[render+28], ram[render+29], ram[render+30], word(ram,render+8), word(ram,render+32));
 }
@@ -210,7 +210,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
         if (returnAge == 120) {
             captureName = "reference-courtyard-return.ppm";
             samplePlayer(ram, "courtyard-return");
-            sampleCourtyardEnvironment(ram);
+            sampleSchoolEnvironment(ram);
         }
         return returnAge > 120 && captureName == NULL;
     }
@@ -222,7 +222,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
     }
     if (outside == 120 || outside == 300) {
         samplePlayer(ram, outside == 120 ? "courtyard-entry" : "courtyard-walk");
-        sampleCourtyardEnvironment(ram);
+        sampleSchoolEnvironment(ram);
         captureName = outside == 120 ? "reference-courtyard-entry.ppm" : "reference-courtyard-walk.ppm";
     }
     if (outside % 30 == 0)
@@ -238,6 +238,90 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
         else if (frame%30 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
     }
+    return false;
+}
+
+static void seedCameraWall(uint8_t *ram)
+{
+    seedCourtyard(ram);
+    uint8_t *slot = ram + GameWork + 0x90;
+    int32_t x = 586000, z = 78800;
+    memcpy(slot+0x244, &x, 4);
+    memcpy(slot+0x24c, &z, 4);
+}
+
+static bool cameraWallInput(const uint8_t *ram)
+{
+    static unsigned age;
+    if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 3 || save[0xa5] != 13) exit(1);
+    if (++age == 150) {
+        captureName = "reference-camera-wall.ppm";
+        samplePlayer(ram,"camera-wall");
+    }
+    return age > 150 && captureName == NULL;
+}
+
+static void seedNorth(uint8_t *ram)
+{
+    seedCourtyard(ram);
+    uint8_t *slot = ram + GameWork + 0x90;
+    slot[0xa5] = 23;
+    int32_t x = -80691, z = -220800;
+    memcpy(slot+0x244, &x, 4);
+    memcpy(slot+0x24c, &z, 4);
+}
+
+static bool northInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned outside, inside, returned;
+    if (word(ram, GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 3 || save[0] != 98 || save[1] != 1 ||
+        !(save[0x168+1079/8] & (1u << (1079%8)))) exit(1);
+    unsigned room = save[0xa5], p = SysWork+0x4c;
+    int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
+    if (room == 23 && !inside) {
+        if (++outside > 90) {
+            if (z < -216800) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+            else if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        }
+        return false;
+    }
+    if (room == 23) {
+        if (++returned == 1) {
+            if (x != -80691 || y != -2464 || z != -216678 || yaw != 2048) exit(1);
+            fprintf(stderr, "North return %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
+        }
+        if (returned == 100) {
+            captureName = "reference-north-return.ppm";
+            samplePlayer(ram,"north-return");
+            sampleSchoolEnvironment(ram);
+        }
+        return returned > 100 && captureName == NULL;
+    }
+    if (room != 16) exit(1);
+    if (++inside == 1) {
+        if (x != 546816 || y != -16 || z != 772914 || yaw) exit(1);
+        fprintf(stderr, "North entry %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
+    }
+    if (inside == 100 || inside == 220) {
+        captureName = inside == 100 ? "reference-north-entry.ppm" : "reference-north-walk.ppm";
+        samplePlayer(ram,inside == 100 ? "north-entry" : "north-walk");
+        sampleSchoolEnvironment(ram);
+    }
+    if (inside > 110 && inside < 201) {
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    } else if (inside > 225) {
+        unsigned delta = (2048-yaw)&4095;
+        if (delta > 30 && delta < 4066)
+            buttons = 1u << (delta < 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+        else if (z > 772900) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        else if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    if (inside%30 == 0)
+        fprintf(stderr, "North hall age %u frame %u XYZ %d %d %d yaw %d\n",inside,frame,x,y,z,yaw);
     return false;
 }
 
@@ -504,6 +588,8 @@ static bool savedInfirmary(void)
 
 int main(int argc, char **argv)
 {
+    bool cameraWall = argc == 5 && !strcmp(argv[1], "camerawall");
+    bool north = argc == 5 && !strcmp(argv[1], "north");
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
     unsigned tower = 0;
     static const char *const inspections[] = {"clock", "sun", "moon", "towerstairs"};
@@ -515,8 +601,8 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
-                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs cue system_dir scratch_save_dir\n");
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall)) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -561,8 +647,10 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk || medical || obstacle || courtyard || tower) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (tower) seedTower(ram,tower);
+        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (cameraWall) seedCameraWall(ram);
+            else if (north) seedNorth(ram);
+            else if (tower) seedTower(ram,tower);
             else if (courtyard) seedCourtyard(ram);
             else if (obstacle) seedObstacle(ram, obstacleNumber);
             else if (medical) seedMedicalItem(ram, kit);
@@ -579,10 +667,12 @@ int main(int argc, char **argv)
             if (gameplay == 420) finished=true;
         }
         if (courtyard) finished = courtyardInput(ram, frame);
+        if (north) finished = northInput(ram, frame);
+        if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
-        if (!tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
+        if (!cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -792,7 +882,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
+        if (!cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();
