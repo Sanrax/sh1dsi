@@ -66,3 +66,9 @@ on the first floor with the collected medallion and flag intact. Harry then turn
 The original point 79 loads MAP1_S01 room 31. Success requires the same
 inventory and flag after both crossings. The two reference views record
 120 gameplay VBlanks in each destination.
+
+The `infirmary` route reaches the first floor with the silver medallion,
+unlatches point 50, crosses room 13 and enters the infirmary through point
+37. It verifies map flag 1079, then operates point 89 and samples the
+original save interaction after 100 VBlanks. The replay stops before writing
+a memory card.

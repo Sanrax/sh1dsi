@@ -207,13 +207,40 @@ static unsigned stairsInput(const uint8_t *ram)
     return 1u << RETRO_DEVICE_ID_JOYPAD_UP;
 }
 
+static unsigned infirmaryInput(const uint8_t *ram, unsigned room, unsigned tick)
+{
+    const unsigned p = SysWork + 0x4c;
+    int x = word(ram, p+24), z = word(ram, p+32), yaw = word(ram, p+38) & 4095;
+    const unsigned up = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    const unsigned left = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+    const unsigned right = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    static unsigned leg;
+    if (room == 12) {
+        if (!leg && x > 442777) return up;
+        if (leg < 2 && yaw > 1000) { leg = 1; return right; }
+        if (leg < 3 && z < 200950) { leg = 2; return up; }
+        if (leg < 4 && (yaw < 100 || yaw > 3100)) { leg = 3; return left; }
+        if (x > 438202) { leg = 4; return up; }
+    } else if (room == 13) {
+        if (x > 591700) return up;
+        if (yaw > 2060) return left;
+        if (z > 77000) return up;
+    } else {
+        if (z > 576000 && yaw == 2048) return up;
+        if (yaw > 1040) return left;
+        if (x < 251250) return up;
+    }
+    return tick % 40 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east") && strcmp(argv[1], "stairs"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east") && strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary cue system_dir scratch_save_dir\n");
         return 2;
     }
-    bool stairs = !strcmp(argv[1], "stairs");
+    bool infirmary = !strcmp(argv[1], "infirmary");
+    bool stairs = infirmary || !strcmp(argv[1], "stairs");
     bool east = stairs || !strcmp(argv[1], "east");
     bool door = east || !strcmp(argv[1], "door");
     bool pickup = door || !strcmp(argv[1], "pickup");
@@ -339,10 +366,30 @@ int main(int argc, char **argv)
                                     captureName = "reference-school-first-floor.ppm";
                                     fputs("Verified downstairs with one medallion\n", stderr);
                                 }
-                                if (returnAge > 120 && returnAge <= 188)
+                                if (infirmary && returnAge > 120) buttons = infirmaryInput(ram, room, frame);
+                                else if (returnAge > 120 && returnAge <= 188)
                                     buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
-                                if (returnAge > 200)
+                                if (!infirmary && returnAge > 200)
                                     buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+                            } else if (infirmary && save[0xa4] == 3 && room == 13) {
+                                static unsigned southAge;
+                                if (++southAge == 120) {
+                                    captureName = "reference-school-south-hall.ppm";
+                                    samplePlayer(ram, "south-hall");
+                                }
+                                buttons = southAge > 120 ? infirmaryInput(ram, room, frame) : 0;
+                            } else if (infirmary && room == 9 && save[0xa4] == 3 && returnAge > 120) {
+                                static unsigned inside;
+                                buttons = 0;
+                                if (++inside == 120) {
+                                    samplePlayer(ram, "infirmary");
+                                    captureName = "reference-school-infirmary.ppm";
+                                    if (!(save[0x168+1079/8] & (1u << (1079%8)))) return 1;
+                                    fprintf(stderr, "Infirmary room %u, latch %u, silver %u\n", room,
+                                            !!(save[0x168+1079/8] & (1u<<(1079%8))), amount);
+                                }
+                                if (inside > 120)
+                                    buttons = infirmaryInput(ram, room, frame);
                             } else if (room == 32 && sawEast) {
                                 buttons = 0;
                                 if (++returnAge == 120) {
@@ -382,6 +429,12 @@ int main(int argc, char **argv)
             }
             if (step == 5 && age >= 140 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         }
+        if (infirmary && returnAge > 120 && state == 11 && word(ram, SysWork+8) == 10 &&
+            word(ram, EventParam) == 2) {
+            static unsigned messageAge;
+            if (++messageAge == 60) captureName = "reference-school-unlock.ppm";
+            if (messageAge > 100 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        }
         if (walk && state == 11 && word(ram, SysWork+8) == 0) {
             if (gameplay >= 240 && gameplay < 300) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
             if (gameplay >= 330 && gameplay < 390) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
@@ -394,6 +447,14 @@ int main(int argc, char **argv)
                     (int16_t)word(ram, player+0xc), ram[player+4], word(ram, 0xb9cd0+0x7c),
                     word(ram, 0xb9cd0+0x80), word(ram, 0xb9cd0+0x84));
             if (gameplay >= 1020) finished = true;
+        }
+        if (infirmary && state == 11 && ram[GameWork+0x30c+0xa5] == 9 && word(ram, SysWork+8) == 9) {
+            static unsigned saveAge;
+            if (++saveAge == 100) {
+                captureName = "reference-school-save.ppm";
+                fprintf(stderr,"Reached original save interaction at VBlank %u\n",frame);
+                finished = true;
+            }
         }
         retro_run();
         state = word(ram, GameWork + 0x594);
