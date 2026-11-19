@@ -105,6 +105,8 @@ static void samplePlayer(const uint8_t *ram, const char *view)
             word(ram, camera+0x50), word(ram, camera+0x54), word(ram, camera+0x58),
             word(ram, camera+0x7c), word(ram, camera+0x80), word(ram, camera+0x84),
             word(ram, player+8), word(ram, player+0x128+8));
+    fprintf(stderr, "%s player XZ %d %d yaw %d\n", view, word(ram, player+0x18),
+            word(ram, player+0x20), word(ram, player+0x26) & 4095);
     for (unsigned bone = 0; bone < 18; bone++) {
         unsigned matrix = SysWork + 0x890 + 80*bone + 4;
         fprintf(stderr, "%s bone %u", view, bone);
@@ -160,13 +162,36 @@ static unsigned doorInput(unsigned tick)
     return 0;
 }
 
+// Follow the centre of the second-floor corridor to MAP_POINTS[36].
+static unsigned eastDoorInput(const uint8_t *ram)
+{
+    unsigned p = SysWork + 0x4c;
+    int x = word(ram, p+0x18), z = word(ram, p+0x20);
+    int yaw = word(ram, p+0x26) & 4095;
+    static unsigned stage, attempts;
+    unsigned up = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    unsigned right = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    if (stage == 0 && z < 81760) return up;
+    if (stage < 2 && yaw < 1010) {
+        stage = 1;
+        return right;
+    }
+    stage = 2;
+    if (x >= -44300) return ++attempts % 24 < 4 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+    int correction = 1024 + (z-81920)/4 - yaw;
+    if (correction > 20) return up | right;
+    if (correction < -20) return up | (1u << RETRO_DEVICE_ID_JOYPAD_LEFT);
+    return up;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door"))) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door cue system_dir scratch_save_dir\n");
+    if (argc != 5 || (strcmp(argv[1], "street") && strcmp(argv[1], "school") && strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") && strcmp(argv[1], "door") && strcmp(argv[1], "east"))) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east cue system_dir scratch_save_dir\n");
         return 2;
     }
-    bool door = !strcmp(argv[1], "door");
+    bool east = !strcmp(argv[1], "east");
+    bool door = east || !strcmp(argv[1], "door");
     bool pickup = door || !strcmp(argv[1], "pickup");
     bool school = pickup || !strcmp(argv[1], "school");
     bool walk = !strcmp(argv[1], "walk");
@@ -191,7 +216,8 @@ int main(int argc, char **argv)
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
-    bool sawCorridor = false;
+    bool sawCorridor = false, sawEast = false;
+    unsigned eastAge = 0, returnAge = 0;
     unsigned gameplay = 0, age = 0;
     int lastStep = -1;
     puts("frame,state,sys,map,room,event,step,buffer,interval");
@@ -251,7 +277,32 @@ int main(int argc, char **argv)
                             captureName = "reference-school-corridor.ppm";
                             samplePlayer(ram, "corridor");
                         }
-                        if (doorTicks == 589 && sawCorridor && save[0xa5] == 39) {
+                        if (east && sawCorridor && doorTicks > 392) {
+                            unsigned room = save[0xa5];
+                            if (room == 32 && !sawEast) {
+                                buttons = eastDoorInput(ram);
+                            } else if (room == 31) {
+                                sawEast = true;
+                                buttons = 0;
+                                if (++eastAge == 120) {
+                                    samplePlayer(ram, "east");
+                                    captureName = "reference-school-east.ppm";
+                                }
+                                if (eastAge > 120 && eastAge <= 188)
+                                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+                                if (eastAge > 200 && eastAge % 24 < 4)
+                                    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+                            } else if (room == 32 && sawEast) {
+                                buttons = 0;
+                                if (++returnAge == 120) {
+                                    samplePlayer(ram, "east-return");
+                                    captureName = "reference-school-east-return.ppm";
+                                    fputs("Verified east corridor return with one medallion\n", stderr);
+                                    finished = true;
+                                }
+                            }
+                        }
+                        if (!east && doorTicks == 589 && sawCorridor && save[0xa5] == 39) {
                             captureName = "reference-school-reentry.ppm";
                             samplePlayer(ram, "reentry");
                             fputs("Verified corridor return with one medallion\n", stderr);

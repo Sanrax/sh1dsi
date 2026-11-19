@@ -52,3 +52,9 @@ door at MAP_POINTS[41], enters corridor room 32, turns around and returns
 to music room 39. The two additional private images and camera samples
 are taken 120 gameplay VBlanks after each room load. Success requires the
 collected flag and one medallion in both rooms. The CSV includes loading.
+
+The `east` route follows the same pickup and first crossing, walks down the
+centre of room 32 and uses point 36 at its eastern end. It requires room
+31, turns Harry around and uses point 51 to return to room 32. The trace
+checks flag 70 and inventory at both ends. The private images and player
+coordinates are sampled after 120 gameplay VBlanks in each destination.
