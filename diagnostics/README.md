@@ -86,7 +86,14 @@ beside MAP1_S00 point 97 or 98. Controller input opens the pickup, selects
 No, opens it again and accepts. The runner verifies flags 608 and 609 and
 inventory IDs 32 and 33 as appropriate. The CSV records each draw-buffer
 change and stderr records item loading, expansion, prompt steps and return
-to gameplay. Keep the two generated prompt captures private.
+to gameplay. Keep the generated idle and prompt captures private.
+
+The obstacle routes seed a private Continue slot in the first-floor
+hallway or the southern hall. After 120 idle VBlanks, Harry walks
+forward for 240 VBlanks. Use the last position in stderr to compare each
+stop with the native port. The routes cover the west double door
+(`obstacle0`), the western wall fixture (`obstacle1`), the southern
+hall lockers (`obstacle2`) and the infirmary door (`obstacle3`).
 
 ## Native checkpoint recovery
 
