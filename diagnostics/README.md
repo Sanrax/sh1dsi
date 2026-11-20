@@ -2,7 +2,8 @@
 
 `ps1_reference.c` is a headless frontend for the software Beetle PSX libretro
 core. It uses ordinary core defaults, a digital pad, and the owner's verified
-CUE and US BIOS. Use a little-endian host. Build with the installed libretro
+CUE and a caller-supplied BIOS directory. The core can use embedded OpenBIOS
+when a region firmware is missing. Use a little-endian host. Build with the installed libretro
 header and core library. Run in an empty private directory outside Git.
 The program writes CSV to stdout and the school route writes five PPMs.
 
@@ -156,10 +157,16 @@ It checks flag 74, verifies that the Chemical remains in inventory, and uses
 the pad to decline and accept the gold medallion. The skip variant presses
 Start during the pour. The capture names and log indicate the sampled steps.
 
+The `tower-use-gold` and `tower-use-silver` modes seed both medallions beside
+one receptacle. After the original facing test registers the item, the
+fixture supplies the selection, records the placement and exercises the
+filled-slot inspection. Both items remain present and the boiler stays off.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics
-worktree path. It creates synthetic records in a fresh temporary directory.
+worktree path. It creates a legacy slot, writes new-format slots with the
+statue and inventory flags, and checks recovery from every partial record.
 
 ```sh
 prod=$PWD
