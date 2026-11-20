@@ -145,7 +145,16 @@ The `chemical` route starts in the equipment room facing the Chemical.
 It exercises the original MAP1_S01 event 5, declines once and then
 accepts. Stderr reports pickup steps, model expansion and the inventory
 count. Success requires the pickup flag and one Chemical only after
-acceptance.
+acceptance. A third interaction verifies that the empty shelf has a message
+and keeps the item count unchanged.
+
+The `statue` and `statue-skip` routes start in the lab with one Chemical.
+The digital pad opens and dismisses the hand inspection. Once the original
+facing test registers the Chemical, the frontend supplies the selection to
+the map event router. This fixture exercises the map callback directly.
+It checks flag 74, verifies that the Chemical remains in inventory, and uses
+the pad to decline and accept the gold medallion. The skip variant presses
+Start during the pour. The capture names and log indicate the sampled steps.
 
 ## Native checkpoint recovery
 

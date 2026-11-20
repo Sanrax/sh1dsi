@@ -487,7 +487,7 @@ static void seedChemical(uint8_t *ram)
 
 static bool chemicalInput(const uint8_t *ram, unsigned frame)
 {
-    static unsigned idle, start, attempt, prevAnim=99, prevStep=99;
+    static unsigned idle, start, attempt, prevAnim=99, prevStep=99, shelfAge;
     if (word(ram,GameWork+0x594)!=11) return false;
     const uint8_t *save=ram+GameWork+0x30c;
     if (save[0xa4]!=4 || save[0xa5]!=35) exit(1);
@@ -497,10 +497,14 @@ static bool chemicalInput(const uint8_t *ram, unsigned frame)
     for (unsigned i=0; i<save[0xab] && i<40; i++)
         if (save[4*i]==96) count += save[4*i+1];
     if (!sys) {
+        if (shelfAge) {
+            fprintf(stderr,"Empty Chemical shelf message closed after %u VBlanks\n",shelfAge);
+            return taken && count==1;
+        }
         if (start) {
             fprintf(stderr,"Chemical attempt %u flag %u count %u\n",attempt+1,taken,count);
             if (attempt ? (!taken || count!=1) : (taken || count)) exit(1);
-            if (++attempt==2) return true;
+            attempt++;
             start=idle=0;
         }
         if (++idle==100 && !attempt) {
@@ -508,6 +512,9 @@ static bool chemicalInput(const uint8_t *ram, unsigned frame)
             samplePlayer(ram,captureName);
         }
         if (idle>120 && frame%32<3) buttons=1u << RETRO_DEVICE_ID_JOYPAD_B;
+    } else if (sys==7 && attempt==2) {
+        if (++shelfAge==55) captureName="reference-chemical-empty.ppm";
+        if (shelfAge>=75 && frame%32<3) buttons=1u << RETRO_DEVICE_ID_JOYPAD_B;
     } else if (sys==10 && word(ram,EventParam)==5) {
         if (!start) {
             start=frame;
@@ -519,9 +526,99 @@ static bool chemicalInput(const uint8_t *ram, unsigned frame)
             fprintf(stderr,"Chemical age %u step %u anim %u scale %d\n",age,step,anim,word(ram,0xae1b0));
             prevAnim=anim; prevStep=step;
         }
+        if (age==55 && !attempt) captureName="reference-chemical-full-model.ppm";
         if (age==110 && !attempt) captureName="reference-chemical-prompt.ppm";
         if (!attempt && age>=140 && age<144) buttons=1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
         if (age>=170 && frame%32<3) buttons=1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    return false;
+}
+
+static void seedStatue(uint8_t *ram)
+{
+    seedLabBench(ram);
+    uint8_t *slot = ram + GameWork + 0x90;
+    slot[0] = 96;
+    slot[1] = 1;
+    slot[2] = 1;
+    slot[0xab] = 1;
+    slot[0x168+68/8] |= 1u << (68%8);
+    int32_t x = -242483, z = 404684;
+    int16_t yaw = 0;
+    memcpy(slot+0x244, &x, 4);
+    memcpy(slot+0x248, &yaw, 2);
+    memcpy(slot+0x24c, &z, 4);
+}
+
+static bool statueInput(uint8_t *ram, unsigned frame, bool skip)
+{
+    static unsigned inspect, apply, idle, gold, attempt, previous = 99;
+    static bool used;
+    if (word(ram,GameWork+0x594) != 11) return false;
+    unsigned sys = word(ram,SysWork+8), event = word(ram,EventParam), step = word(ram,SysWork+12);
+    const uint8_t *save = ram + GameWork + 0x30c;
+    bool dissolved = save[0x168+74/8] & (1u << (74%8));
+    bool taken = save[0x168+69/8] & (1u << (69%8));
+    if (save[0xa4] != 4 || save[0xa5] != 34) exit(1);
+
+    const unsigned cross = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    if (!sys) {
+        unsigned chemicalCount = 0, goldCount = 0;
+        for (unsigned i = 0; i < save[0xab] && i < 40; i++) {
+            if (save[i*4] == 96) chemicalCount += save[i*4+1];
+            if (save[i*4] == 97) goldCount += save[i*4+1];
+        }
+        if (chemicalCount != 1) exit(1);
+        if (gold) {
+            fprintf(stderr,"Gold attempt %u flag %u count %u\n", attempt+1, taken, goldCount);
+            if (!dissolved || (attempt ? (!taken || goldCount != 1) : (taken || goldCount))) exit(1);
+            if (++attempt == 2) return true;
+            gold = idle = 0;
+        }
+        if (apply) {
+            fprintf(stderr,"Statue final age %u flag %u Chemical count %u\n", apply, dissolved, chemicalCount);
+            if (!dissolved) exit(1);
+            apply = idle = 0;
+        }
+        ++idle;
+        if (dissolved) {
+            if (idle == 105 && !attempt) {
+                captureName = "reference-statue-open.ppm";
+                samplePlayer(ram,captureName);
+            }
+            if (idle > 125 && frame%32 < 4) buttons = cross;
+        } else if (!inspect && idle > 120 && frame%32 < 3) {
+            buttons = cross;
+        } else if (inspect && !used && idle > 55) {
+            // Seed the item use after the original facing trigger registers it.
+            bool canUse = false;
+            for (unsigned i = 0; i < 5; i++) if (word(ram,0xbcdc0+4*i) == 96) canUse = true;
+            if (!canUse) exit(1);
+            int32_t item = 96;
+            memcpy(ram+SysWork+0x19c, &item, sizeof item);
+            used = true;
+        }
+    } else if (sys == 10 && event == 4) {
+        ++inspect;
+        idle = 0;
+        if (inspect == 130) captureName = "reference-statue-inspect.ppm";
+        if (inspect >= 170 && frame%32 < 3) buttons = cross;
+    } else if (sys == 10 && event == 6) {
+        ++apply;
+        if (step != previous) {
+            fprintf(stderr,"Statue dissolve age %u step %u flag %u\n", apply, step, dissolved);
+            previous = step;
+        }
+        if (skip && apply >= 110 && apply < 114) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
+        if (!skip && (apply == 180 || apply == 420)) {
+            captureName = apply == 180 ? "reference-statue-pour.ppm" : "reference-statue-dissolve.ppm";
+            samplePlayer(ram,captureName);
+        }
+    } else if (sys == 10 && event == 7) {
+        ++gold;
+        if (gold == 100 && !attempt) captureName = "reference-statue-gold.ppm";
+        if (!attempt && gold >= 140 && gold < 144) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+        if (gold >= 170 && frame%32 < 3) buttons = cross;
     }
     return false;
 }
@@ -789,6 +886,8 @@ static bool savedInfirmary(void)
 
 int main(int argc, char **argv)
 {
+    bool skipStatue = argc == 5 && !strcmp(argv[1], "statue-skip");
+    bool statue = skipStatue || (argc == 5 && !strcmp(argv[1], "statue"));
     bool chemical = argc == 5 && !strcmp(argv[1], "chemical");
     bool equipment = argc == 5 && !strcmp(argv[1], "equipment");
     bool labBench = argc == 5 && !strcmp(argv[1], "labbench");
@@ -806,8 +905,8 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
-                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical cue system_dir scratch_save_dir\n");
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue)) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -852,8 +951,9 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute || labBench || equipment || chemical) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (chemical) seedChemical(ram);
+        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute || labBench || equipment || chemical || statue) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (statue) seedStatue(ram);
+            else if (chemical) seedChemical(ram);
             else if (equipment) seedEquipment(ram);
             else if (labBench) seedLabBench(ram);
             else if (labRoute) seedLabRoute(ram);
@@ -881,11 +981,12 @@ int main(int argc, char **argv)
         if (labBench) finished = labBenchInput(ram);
         if (equipment) finished = equipmentInput(ram,frame);
         if (chemical) finished = chemicalInput(ram,frame);
+        if (statue) finished = statueInput(ram,frame,skipStatue);
         if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
-        if (!chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
+        if (!statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -1095,7 +1196,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
+        if (!statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();
