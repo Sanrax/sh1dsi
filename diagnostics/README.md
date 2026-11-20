@@ -127,6 +127,13 @@ southern hallway. It waits 150 gameplay VBlanks and captures the camera
 and frame for comparison with the native chase camera. Keep these
 captures in the private scratch directory.
 
+Set `SH_CAMERA_POSE="3 13 586000 78800 0 70"` for a per-VBlank trace.
+The fields are map, room, Q12 X/Z, heading and signed turn duration in
+VBlanks. Keep the reference stationary through VBlank 150. Positive turn
+durations hold Right and negative durations hold Left. The two local
+captures give the views at VBlanks 150 and 300. Each `cam` row records the
+player's XYZ and heading, camera XYZ and look target XYZ in that order.
+
 The `labroute` replay starts in the upstairs east hallway without either
 medallion. It uses point 52 to enter room 33, crosses the upstairs north
 hall, and uses point 45 to enter chemistry lab room 34. It turns at the

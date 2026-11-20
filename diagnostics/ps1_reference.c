@@ -241,13 +241,21 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+static struct {
+    int map, room, x, z, yaw, turn;
+    bool trace;
+} cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800};
+
 static void seedCameraWall(uint8_t *ram)
 {
     seedCourtyard(ram);
     uint8_t *slot = ram + GameWork + 0x90;
-    int32_t x = 586000, z = 78800;
-    memcpy(slot+0x244, &x, 4);
-    memcpy(slot+0x24c, &z, 4);
+    slot[0xa4] = cameraPose.map;
+    slot[0xa5] = cameraPose.room;
+    int16_t yaw = cameraPose.yaw;
+    memcpy(slot+0x244, &cameraPose.x, 4);
+    memcpy(slot+0x248, &yaw, 2);
+    memcpy(slot+0x24c, &cameraPose.z, 4);
 }
 
 static bool cameraWallInput(const uint8_t *ram)
@@ -255,8 +263,21 @@ static bool cameraWallInput(const uint8_t *ram)
     static unsigned age;
     if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
-    if (save[0xa4] != 3 || save[0xa5] != 13) exit(1);
-    if (++age == 150) {
+    if (save[0xa4] != cameraPose.map || save[0xa5] != cameraPose.room) exit(1);
+    ++age;
+    if (cameraPose.trace) {
+        const unsigned camera = 0xb9cd0, player = SysWork + 0x4c;
+        fprintf(stderr, "cam,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                age, word(ram,player+0x18), word(ram,player+0x1c), word(ram,player+0x20),
+                word(ram,player+0x26)&4095, word(ram,camera+0x50), word(ram,camera+0x54),
+                word(ram,camera+0x58), word(ram,camera+0x7c), word(ram,camera+0x80), word(ram,camera+0x84));
+        if (age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn))
+            buttons = 1u << (cameraPose.turn > 0 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+        if (age == 150 || age == 300)
+            captureName = age == 150 ? "camera-start.ppm" : "camera-end.ppm";
+        return age > 300 && captureName == NULL;
+    }
+    if (age == 150) {
         captureName = "reference-camera-wall.ppm";
         samplePlayer(ram,"camera-wall");
     }
@@ -967,6 +988,17 @@ int main(int argc, char **argv)
     bool labBench = argc == 5 && !strcmp(argv[1], "labbench");
     bool labRoute = argc == 5 && !strcmp(argv[1], "labroute");
     bool cameraWall = argc == 5 && !strcmp(argv[1], "camerawall");
+    const char *pose = cameraWall ? getenv("SH_CAMERA_POSE") : NULL;
+    if (pose) {
+        if (sscanf(pose, "%d %d %d %d %d %d", &cameraPose.map, &cameraPose.room, &cameraPose.x,
+                   &cameraPose.z, &cameraPose.yaw, &cameraPose.turn) != 6 ||
+            cameraPose.map < 0 || cameraPose.map > 255 || cameraPose.room < 0 || cameraPose.room > 255 ||
+            cameraPose.yaw < 0 || cameraPose.yaw >= 4096 || cameraPose.turn < -120 || cameraPose.turn > 120) {
+            fputs("SH_CAMERA_POSE expects map room x z yaw signed_turn_vblanks\n", stderr);
+            return 2;
+        }
+        cameraPose.trace = true;
+    }
     bool north = argc == 5 && !strcmp(argv[1], "north");
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
     unsigned tower = 0;
