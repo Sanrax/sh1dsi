@@ -128,8 +128,14 @@ captures in the private scratch directory.
 
 The `labroute` replay starts in the upstairs east hallway without either
 medallion. It uses point 52 to enter room 33, crosses the upstairs north
-hall, and uses point 45 to enter chemistry lab room 34. It records the
-world pose on both entries. This route ends at the lab entrance.
+hall, and uses point 45 to enter chemistry lab room 34. It turns at the
+lab entrance and uses points 49 and 42 to return. All four crossings log
+the world position, camera and pose. Count buffer changes within each
+uninterrupted gameplay segment for frame pacing.
+
+The `labbench` replay faces east from the lab's west aisle. It records
+the pose after 120 idle VBlanks and again after 180 VBlanks holding Up.
+Compare the stop against the native lab cylinder contacts.
 
 ## Native checkpoint recovery
 

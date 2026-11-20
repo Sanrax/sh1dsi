@@ -339,37 +339,93 @@ static void seedLabRoute(uint8_t *ram)
     ram[MenuEntry]=1;
 }
 
+static unsigned aimOr(int yaw, int target, unsigned fallback)
+{
+    unsigned delta = (target-yaw)&4095;
+    if (delta <= 30 || delta >= 4066) return fallback;
+    return 1u << (delta < 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+}
+
 static bool labRouteInput(const uint8_t *ram, unsigned frame)
 {
-    static unsigned age, hall, routeAge;
+    static unsigned age, leg;
+    static const struct {
+        unsigned room;
+        int x, z, yaw;
+        const char *capture;
+    } visits[] = {
+        {31, -208896, 292864, 3072, NULL},
+        {33, -62668, 784384, 3072, "reference-lab-upper.ppm"},
+        {34, -261324, 398130, 0, "reference-lab-entry.ppm"},
+        {33, -118374, 789299, 2048, "reference-lab-hall-return.ppm"},
+        {31, -208896, 292864, 1024, "reference-lab-east-return.ppm"},
+    };
     if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
     if (save[0xa4] != 4) exit(1);
     unsigned room = save[0xa5], p = SysWork+0x4c;
     int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
-    if (!hall && room != 31) {
-        if (room != 33 || x != -62668 || y || z != 784384 || yaw != 3072) exit(1);
-        hall = room;
-        fprintf(stderr,"Lab route hall %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
+    if (room != visits[leg].room) {
+        if (leg+1 >= sizeof visits/sizeof visits[0] || room != visits[++leg].room) exit(1);
+        age = 0;
+        fprintf(stderr,"Lab route leg %u room %u frame %u XYZ %d %d %d yaw %d\n",leg,room,frame,x,y,z,yaw);
+        if (x != visits[leg].x || z != visits[leg].z || yaw != visits[leg].yaw) exit(1);
     }
-    if (hall && room != hall) {
-        fprintf(stderr,"Lab route entered %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
-        return room == 34 && x == -261324 && !y && z == 398130 && !yaw;
+    if (++age == 100 && visits[leg].capture) {
+        captureName = visits[leg].capture;
+        samplePlayer(ram, captureName);
+        sampleSchoolEnvironment(ram);
     }
-    if (++age % 60 == 0)
-        fprintf(stderr,"Lab route age %u room %u XYZ %d %d %d yaw %d\n",age,room,x,y,z,yaw);
-    if (age < 100) return false;
-    if (!hall) {
-        if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
-        return false;
+    if (age <= 110) return false;
+
+    unsigned action = frame%30 < 4 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+    unsigned forward = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    switch (leg) {
+    case 0:
+        buttons = action;
+        break;
+    case 1:
+        if (x > -118030 && yaw >= 2900 && yaw <= 3200) buttons = forward;
+        else buttons = aimOr(yaw, 0, z < 789330 ? forward : action);
+        break;
+    case 2:
+        buttons = aimOr(yaw, 2048, action);
+        break;
+    case 3:
+        if (z > 784600) buttons = aimOr(yaw, 2048, forward);
+        else if (x < -62800) buttons = aimOr(yaw, 1024, forward);
+        else buttons = aimOr(yaw, 1024, action);
+        break;
+    case 4:
+        return captureName == NULL;
     }
-    if (++routeAge < 70) return false;
-    if (x > -118030 && yaw >= 2900 && yaw <= 3200) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
-    else if (yaw > 30 && yaw < 4066)
-        buttons = 1u << (yaw > 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
-    else if (z < 789330) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
-    else if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
     return false;
+}
+
+static void seedLabBench(uint8_t *ram)
+{
+    seedLabRoute(ram);
+    uint8_t *slot = ram + GameWork+0x90;
+    slot[0xa5] = 34;
+    int32_t x = -261344, z = 411280;
+    int16_t yaw = 1024;
+    memcpy(slot+0x244,&x,4);
+    memcpy(slot+0x248,&yaw,2);
+    memcpy(slot+0x24c,&z,4);
+}
+
+static bool labBenchInput(const uint8_t *ram)
+{
+    static unsigned age;
+    if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 4 || save[0xa5] != 34) exit(1);
+    unsigned p = SysWork+0x4c;
+    if (age == 120 || age == 300)
+        fprintf(stderr,"Lab bench %u XYZ %d %d %d yaw %d\n",age,word(ram,p+24),
+                word(ram,p+28),word(ram,p+32),word(ram,p+38)&4095);
+    if (age >= 120 && age < 300) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    return ++age > 315;
 }
 
 static void seedTower(uint8_t *ram, unsigned inspection)
@@ -635,6 +691,7 @@ static bool savedInfirmary(void)
 
 int main(int argc, char **argv)
 {
+    bool labBench = argc == 5 && !strcmp(argv[1], "labbench");
     bool labRoute = argc == 5 && !strcmp(argv[1], "labroute");
     bool cameraWall = argc == 5 && !strcmp(argv[1], "camerawall");
     bool north = argc == 5 && !strcmp(argv[1], "north");
@@ -649,8 +706,8 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
-                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute cue system_dir scratch_save_dir\n");
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench)) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -695,8 +752,9 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (labRoute) seedLabRoute(ram);
+        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute || labBench) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (labBench) seedLabBench(ram);
+            else if (labRoute) seedLabRoute(ram);
             else if (cameraWall) seedCameraWall(ram);
             else if (north) seedNorth(ram);
             else if (tower) seedTower(ram,tower);
@@ -718,11 +776,12 @@ int main(int argc, char **argv)
         if (courtyard) finished = courtyardInput(ram, frame);
         if (north) finished = northInput(ram, frame);
         if (labRoute) finished = labRouteInput(ram,frame);
+        if (labBench) finished = labBenchInput(ram);
         if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
-        if (!labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
+        if (!labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -932,7 +991,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
+        if (!labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();
