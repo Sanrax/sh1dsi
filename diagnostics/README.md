@@ -137,6 +137,16 @@ The `labbench` replay faces east from the lab's west aisle. It records
 the pose after 120 idle VBlanks and again after 180 VBlanks holding Up.
 Compare the stop against the native lab cylinder contacts.
 
+The `equipment` route starts in the upstairs north hall. It enters the
+equipment room through point 46 and returns through point 50. It records
+both door poses and captures both rooms once the view settles.
+
+The `chemical` route starts in the equipment room facing the Chemical.
+It exercises the original MAP1_S01 event 5, declines once and then
+accepts. Stderr reports pickup steps, model expansion and the inventory
+count. Success requires the pickup flag and one Chemical only after
+acceptance.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics
