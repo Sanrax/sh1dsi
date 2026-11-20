@@ -325,6 +325,53 @@ static bool northInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+static void seedLabRoute(uint8_t *ram)
+{
+    uint8_t *slot = ram + GameWork+0x90;
+    slot[0xa4] = 4;
+    slot[0xa5] = 31;
+    int32_t health = 100*4096, x = -208896, z = 292864;
+    int16_t yaw = 3072;
+    memcpy(slot+0x240,&health,4);
+    memcpy(slot+0x244,&x,4);
+    memcpy(slot+0x248,&yaw,2);
+    memcpy(slot+0x24c,&z,4);
+    ram[MenuEntry]=1;
+}
+
+static bool labRouteInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned age, hall, routeAge;
+    if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 4) exit(1);
+    unsigned room = save[0xa5], p = SysWork+0x4c;
+    int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
+    if (!hall && room != 31) {
+        if (room != 33 || x != -62668 || y || z != 784384 || yaw != 3072) exit(1);
+        hall = room;
+        fprintf(stderr,"Lab route hall %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
+    }
+    if (hall && room != hall) {
+        fprintf(stderr,"Lab route entered %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
+        return room == 34 && x == -261324 && !y && z == 398130 && !yaw;
+    }
+    if (++age % 60 == 0)
+        fprintf(stderr,"Lab route age %u room %u XYZ %d %d %d yaw %d\n",age,room,x,y,z,yaw);
+    if (age < 100) return false;
+    if (!hall) {
+        if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    if (++routeAge < 70) return false;
+    if (x > -118030 && yaw >= 2900 && yaw <= 3200) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    else if (yaw > 30 && yaw < 4066)
+        buttons = 1u << (yaw > 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+    else if (z < 789330) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    else if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    return false;
+}
+
 static void seedTower(uint8_t *ram, unsigned inspection)
 {
     seedCourtyard(ram);
@@ -588,6 +635,7 @@ static bool savedInfirmary(void)
 
 int main(int argc, char **argv)
 {
+    bool labRoute = argc == 5 && !strcmp(argv[1], "labroute");
     bool cameraWall = argc == 5 && !strcmp(argv[1], "camerawall");
     bool north = argc == 5 && !strcmp(argv[1], "north");
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
@@ -601,8 +649,8 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
-                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall cue system_dir scratch_save_dir\n");
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute)) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -647,8 +695,9 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (cameraWall) seedCameraWall(ram);
+        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (labRoute) seedLabRoute(ram);
+            else if (cameraWall) seedCameraWall(ram);
             else if (north) seedNorth(ram);
             else if (tower) seedTower(ram,tower);
             else if (courtyard) seedCourtyard(ram);
@@ -668,11 +717,12 @@ int main(int argc, char **argv)
         }
         if (courtyard) finished = courtyardInput(ram, frame);
         if (north) finished = northInput(ram, frame);
+        if (labRoute) finished = labRouteInput(ram,frame);
         if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
-        if (!cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
+        if (!labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -882,7 +932,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
+        if (!labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();

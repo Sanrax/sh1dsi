@@ -126,6 +126,11 @@ southern hallway. It waits 150 gameplay VBlanks and captures the camera
 and frame for comparison with the native chase camera. Keep these
 captures in the private scratch directory.
 
+The `labroute` replay starts in the upstairs east hallway without either
+medallion. It uses point 52 to enter room 33, crosses the upstairs north
+hall, and uses point 45 to enter chemistry lab room 34. It records the
+world pose on both entries. This route ends at the lab entrance.
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics
