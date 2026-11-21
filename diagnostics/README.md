@@ -146,6 +146,15 @@ The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 poses. They verify points 69, 78 and 73, respectively. Run each in a
 separate scratch directory to retain its arrival capture.
 
+Run `otherworld-classroom-door-1` through `otherworld-classroom-door-8`
+to verify all door directions. Door 4 enters the north classroom
+through its southern door. Doors 5 and 6 return to the hallway
+through the southern and northern doors respectively. Door 7 crosses
+back from the south classroom. Door 8 enters the south classroom from
+below the barrier. Set `SH_CLASSROOM_WALK=1` with door 1 or 2 for a
+longer gameplay segment with two forward steps and a turn. Count
+changes in the drawing buffer after trimming 30 VBlanks at each end.
+
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
 checking flag 93 and the count of inventory item 85.

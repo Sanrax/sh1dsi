@@ -298,9 +298,14 @@ static const struct {
     {12, 19, 448102, 294502, 557874, 431718, 1024, 1024},
     {19, 18, 578355, 385024, 586547, 270336, 2048, 2048},
     {18, 12, 566067, 223641, 448102, 199475, 3072, 3072},
+    {12, 19, 448102, 251904, 557874, 387481, 1024, 1024},
+    {19, 12, 557874, 387481, 448102, 251904, 3072, 3072},
+    {19, 12, 557874, 431718, 448102, 294502, 3072, 3072},
+    {18, 19, 586547, 270336, 578355, 385023, 0, 0},
+    {12, 18, 448102, 199475, 566066, 223641, 1024, 1024},
 };
 static unsigned classroomDoor;
-static bool pictureCard;
+static bool classroomWalk, pictureCard;
 
 static void seedNorth(uint8_t *ram, enum NorthRoute route)
 {
@@ -467,7 +472,12 @@ static bool classroomInput(const uint8_t *ram, unsigned frame, unsigned room,
         captureName = "classroom-route.ppm";
         samplePlayer(ram,"classroom-route");
     }
-    return arrived > 100 && !captureName;
+    if (!classroomWalk) return arrived > 100 && !captureName;
+    if (arrived > 105 && arrived < 170) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (arrived > 192 && arrived < 223) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    if (arrived > 231 && arrived < 298) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (arrived == 298) fprintf(stderr,"Walk end XYZ %d %d %d yaw %u\n",x,y,z,yaw);
+    return arrived > 410 && !captureName;
 }
 
 static bool lobbyEventInput(const uint8_t *ram, unsigned frame)
@@ -1552,6 +1562,13 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[1], "otherworld-lobby-ammo")) lobbyAction = LobbyAmmo;
         else if (!strcmp(argv[1], "otherworld-lobby-fan")) lobbyAction = LobbyFan;
         else if (!strcmp(argv[1], "otherworld-picture-card")) pictureCard = true;
+        static const char classroomPrefix[] = "otherworld-classroom-door-";
+        if (!strncmp(argv[1], classroomPrefix, sizeof classroomPrefix-1)) {
+            const char *digit = argv[1] + sizeof classroomPrefix-1;
+            if (*digit < '1' || *digit > '8' || digit[1]) return 2;
+            classroomDoor = (unsigned)(*digit-'0');
+        }
+        classroomWalk = classroomDoor && getenv("SH_CLASSROOM_WALK") != NULL;
         if (lobbyAction || classroomDoor || pictureCard) northRoute = NorthOtherworld;
     }
     bool otherworldNorth = northRoute != NorthFogSchool;
@@ -1568,7 +1585,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
