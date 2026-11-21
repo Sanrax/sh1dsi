@@ -327,6 +327,16 @@ static bool phoneInput(const uint8_t *ram)
                 samplePlayer(ram, "phone");
         }
         phaseAge++;
+        if (clock % 8 == 0 || phaseAge == 1) {
+            unsigned player = SysWork + 0x4c;
+            unsigned camera = 0xb9cd0;
+            fprintf(stderr, "call,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                    clock, step, word(ram, player + 24), word(ram, player + 32),
+                    word(ram, player + 38) & 4095, word(ram, player + 8),
+                    word(ram, camera + 0x50), word(ram, camera + 0x54), word(ram, camera + 0x58),
+                    word(ram, camera + 0x7c), word(ram, camera + 0x80), word(ram, camera + 0x84),
+                    (int16_t)word(ram, camera + 0x30));
+        }
         static const char *const shots[] = {
             [8] = "phone-reach.ppm", [10] = "phone-answer.ppm",
             [15] = "phone-talk.ppm", [19] = "phone-desk.ppm", [20] = "phone-message.ppm"
@@ -1775,9 +1785,11 @@ int main(int argc, char **argv)
     bool restroomStall = argc == 5 && !strcmp(argv[1], "otherworld-restroom-stall");
     bool restroomAisle = argc == 5 && !strcmp(argv[1], "otherworld-restroom-aisle");
     bool upperBarrier = argc == 5 && !strcmp(argv[1], "otherworld-upper-west-barrier");
+    bool teachersSouth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-south-wall");
+    bool teachersNorth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-north-wall");
     bool phone = argc == 5 && !strcmp(argv[1], "otherworld-teacher-phone");
     bool cameraWall = lockerEast || lockerWest || westBarrier || restroomStall || restroomAisle ||
-                      upperBarrier || slotInspect || slotUse || phone || (argc == 5 && !strcmp(argv[1], "camerawall"));
+                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || (argc == 5 && !strcmp(argv[1], "camerawall"));
     if (lockerEast || lockerWest) {
         cameraPose.map = 5;
         cameraPose.room = 13;
@@ -1805,6 +1817,15 @@ int main(int argc, char **argv)
         cameraPose.yaw = upperBarrier ? 0 : 3072;
         cameraPose.turn = 280;
         cameraPose.last = 470;
+        cameraPose.trace = cameraPose.forward = true;
+    }
+    if (teachersSouth || teachersNorth) {
+        cameraPose.map = 5;
+        cameraPose.room = teachersSouth ? 6 : 7;
+        cameraPose.x = teachersSouth ? 83968 : 92979;
+        cameraPose.z = teachersSouth ? 397312 : 552140;
+        cameraPose.turn = 560;
+        cameraPose.last = 750;
         cameraPose.trace = cameraPose.forward = true;
     }
     if (phone) {
@@ -1885,7 +1906,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;

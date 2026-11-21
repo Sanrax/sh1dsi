@@ -196,7 +196,18 @@ replays capture paired crossings at points 83/87, 84/88, 86/91 and 89/92.
 They seed the completed call flag to isolate the door crossings. Run
 `otherworld-teacher-phone` to trigger the call, advance the message and
 verify that Harry regains control with both story flags set. Set
-`SH_PHONE_SKIP=1` for the Start-button skip route.
+`SH_PHONE_SKIP=1` for the Start-button skip route. Lines prefixed with
+`call,` record the event age, step, Harry's X and Z, yaw, animation
+position in Q12, the camera eye and look-at positions, and projection.
+The original call uses XA bank 2 starting at relative sectors 0 and 1.
+Their EOF markers are at the 554th sector of file 10 channel 0 and the
+462nd of file 10 channel 1, respectively.
+
+The `otherworld-teacher-south-wall` and `otherworld-teacher-north-wall`
+fixtures walk north across the south room and the east side of the north
+room. The settled PS1 Z coordinates are 438626 and 598378 in Q12.
+Use gameplay ages 185 through 541 to sample render intervals before the
+walls stop movement.
 
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
