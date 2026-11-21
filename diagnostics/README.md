@@ -155,6 +155,13 @@ below the barrier. Set `SH_CLASSROOM_WALK=1` with door 1 or 2 for a
 longer gameplay segment with two forward steps and a turn. Count
 changes in the drawing buffer after trimming 30 VBlanks at each end.
 
+The `otherworld-south-hall` and `otherworld-south-return` replays cross
+points 64 and 48 in opposite directions and sample their settled views.
+Set `SH_CLASSROOM_WALK=1` with `otherworld-south-hall` to extend the run.
+The `otherworld-locker-east` and `otherworld-locker-west` replays start
+with the hall centreline aligned with each locker bank. They hold Up
+for 110 VBlanks and log the Q12 pose and camera at every VBlank.
+
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
 checking flag 93 and the count of inventory item 85.

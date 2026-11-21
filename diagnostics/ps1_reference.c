@@ -243,7 +243,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 
 static struct {
     int map, room, x, z, yaw, turn;
-    bool trace;
+    bool trace, forward;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800};
 
 static void seedCameraWall(uint8_t *ram)
@@ -272,7 +272,8 @@ static bool cameraWallInput(const uint8_t *ram)
                 word(ram,player+0x26)&4095, word(ram,camera+0x50), word(ram,camera+0x54),
                 word(ram,camera+0x58), word(ram,camera+0x7c), word(ram,camera+0x80), word(ram,camera+0x84));
         if (age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn))
-            buttons = 1u << (cameraPose.turn > 0 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+            buttons = 1u << (cameraPose.forward ? RETRO_DEVICE_ID_JOYPAD_UP :
+                             cameraPose.turn > 0 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
         if (age == 150 || age == 300)
             captureName = age == 150 ? "camera-start.ppm" : "camera-end.ppm";
         return age > 300 && captureName == NULL;
@@ -294,7 +295,7 @@ static const struct {
     uint8_t from, to;
     int32_t x, z, arrivalX, arrivalZ;
     int16_t yaw, arrivalYaw;
-} classroomDoors[] = {
+} otherworldDoors[] = {
     {12, 19, 448102, 294502, 557874, 431718, 1024, 1024},
     {19, 18, 578355, 385024, 586547, 270336, 2048, 2048},
     {18, 12, 566067, 223641, 448102, 199475, 3072, 3072},
@@ -303,8 +304,10 @@ static const struct {
     {19, 12, 557874, 431718, 448102, 294502, 3072, 3072},
     {18, 19, 586547, 270336, 578355, 385023, 0, 0},
     {12, 18, 448102, 199475, 566066, 223641, 1024, 1024},
+    {12, 13, 438271, 201113, 611123, 81920, 3072, 3072},
+    {13, 12, 611123, 81920, 438271, 201113, 1024, 1024},
 };
-static unsigned classroomDoor;
+static unsigned otherworldDoor;
 static bool classroomWalk, pictureCard;
 
 static void seedNorth(uint8_t *ram, enum NorthRoute route)
@@ -331,12 +334,12 @@ static void seedNorth(uint8_t *ram, enum NorthRoute route)
         int16_t yaw = 2048;
         memcpy(slot+0x248, &yaw, 2);
     }
-    if (classroomDoor) {
-        unsigned i = classroomDoor-1;
-        slot[0xa5] = classroomDoors[i].from;
-        x = classroomDoors[i].x;
-        z = classroomDoors[i].z;
-        memcpy(slot+0x248, &classroomDoors[i].yaw, 2);
+    if (otherworldDoor) {
+        unsigned i = otherworldDoor-1;
+        slot[0xa5] = otherworldDoors[i].from;
+        x = otherworldDoors[i].x;
+        z = otherworldDoors[i].z;
+        memcpy(slot+0x248, &otherworldDoors[i].yaw, 2);
     }
     if (pictureCard) {
         slot[0xa5] = 19;
@@ -452,25 +455,25 @@ static bool eastHallInput(const uint8_t *ram, unsigned frame, unsigned room,
     return returned > 100 && !captureName;
 }
 
-static bool classroomInput(const uint8_t *ram, unsigned frame, unsigned room,
+static bool otherworldDoorInput(const uint8_t *ram, unsigned frame, unsigned room,
                            int x, int y, int z, unsigned yaw)
 {
     static unsigned age, arrived;
-    unsigned i = classroomDoor-1;
-    if (room == classroomDoors[i].from) {
+    unsigned i = otherworldDoor-1;
+    if (room == otherworldDoors[i].from) {
         if (++age > 80 && frame%25 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         if (age > 350) exit(1);
         return false;
     }
     if (++arrived == 1) {
-        if (room != classroomDoors[i].to || x != classroomDoors[i].arrivalX ||
-            z != classroomDoors[i].arrivalZ || yaw != (unsigned)classroomDoors[i].arrivalYaw)
+        if (room != otherworldDoors[i].to || x != otherworldDoors[i].arrivalX ||
+            z != otherworldDoors[i].arrivalZ || yaw != (unsigned)otherworldDoors[i].arrivalYaw)
             exit(1);
-        fprintf(stderr,"Classroom %u arrived in %u XYZ %d %d %d yaw %u\n",classroomDoor,room,x,y,z,yaw);
+        fprintf(stderr,"Door %u arrived in %u XYZ %d %d %d yaw %u\n",otherworldDoor,room,x,y,z,yaw);
     }
     if (arrived == 100) {
-        captureName = "classroom-route.ppm";
-        samplePlayer(ram,"classroom-route");
+        captureName = otherworldDoor <= 8 ? "classroom-route.ppm" : "southhall-route.ppm";
+        samplePlayer(ram,otherworldDoor <= 8 ? "classroom-route" : "southhall-route");
     }
     if (!classroomWalk) return arrived > 100 && !captureName;
     if (arrived > 105 && arrived < 170) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
@@ -593,7 +596,7 @@ static bool northInput(const uint8_t *ram, unsigned frame, enum NorthRoute route
     unsigned room = save[0xa5], p = SysWork+0x4c;
     int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
     if (route == NorthOtherworldEastHall) return eastHallInput(ram,frame,room,x,y,z,yaw);
-    if (classroomDoor) return classroomInput(ram,frame,room,x,y,z,yaw);
+    if (otherworldDoor) return otherworldDoorInput(ram,frame,room,x,y,z,yaw);
     if (room == 23 && !inside) {
         // Circle turns off the light before either load.
         if (route == NorthOtherworldDark && outside >= 60 && outside < 72)
@@ -1536,8 +1539,19 @@ int main(int argc, char **argv)
     bool equipment = argc == 5 && !strcmp(argv[1], "equipment");
     bool labBench = argc == 5 && !strcmp(argv[1], "labbench");
     bool labRoute = argc == 5 && !strcmp(argv[1], "labroute");
-    bool cameraWall = argc == 5 && !strcmp(argv[1], "camerawall");
-    const char *pose = cameraWall ? getenv("SH_CAMERA_POSE") : NULL;
+    bool lockerEast = argc == 5 && !strcmp(argv[1], "otherworld-locker-east");
+    bool lockerWest = argc == 5 && !strcmp(argv[1], "otherworld-locker-west");
+    bool cameraWall = lockerEast || lockerWest || (argc == 5 && !strcmp(argv[1], "camerawall"));
+    if (lockerEast || lockerWest) {
+        cameraPose.map = 5;
+        cameraPose.room = 13;
+        cameraPose.x = lockerEast ? 594330 : 550502;
+        cameraPose.z = 81920;
+        cameraPose.yaw = lockerEast ? 0 : 2048;
+        cameraPose.turn = 110;
+        cameraPose.trace = cameraPose.forward = true;
+    }
+    const char *pose = cameraWall && !cameraPose.forward ? getenv("SH_CAMERA_POSE") : NULL;
     if (pose) {
         if (sscanf(pose, "%d %d %d %d %d %d", &cameraPose.map, &cameraPose.room, &cameraPose.x,
                    &cameraPose.z, &cameraPose.yaw, &cameraPose.turn) != 6 ||
@@ -1555,9 +1569,11 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[1], "north-otherworld-lobby")) northRoute = NorthOtherworldLobby;
         else if (!strcmp(argv[1], "north-otherworld-side-hall")) northRoute = NorthOtherworldSideHall;
         else if (!strcmp(argv[1], "otherworld-east-hall")) northRoute = NorthOtherworldEastHall;
-        else if (!strcmp(argv[1], "otherworld-classroom-entry")) classroomDoor = 1;
-        else if (!strcmp(argv[1], "otherworld-classroom-transfer")) classroomDoor = 2;
-        else if (!strcmp(argv[1], "otherworld-classroom-exit")) classroomDoor = 3;
+        else if (!strcmp(argv[1], "otherworld-classroom-entry")) otherworldDoor = 1;
+        else if (!strcmp(argv[1], "otherworld-classroom-transfer")) otherworldDoor = 2;
+        else if (!strcmp(argv[1], "otherworld-classroom-exit")) otherworldDoor = 3;
+        else if (!strcmp(argv[1], "otherworld-south-hall")) otherworldDoor = 9;
+        else if (!strcmp(argv[1], "otherworld-south-return")) otherworldDoor = 10;
         else if (!strcmp(argv[1], "otherworld-lobby-kit")) lobbyAction = LobbyFirstAid;
         else if (!strcmp(argv[1], "otherworld-lobby-ammo")) lobbyAction = LobbyAmmo;
         else if (!strcmp(argv[1], "otherworld-lobby-fan")) lobbyAction = LobbyFan;
@@ -1566,10 +1582,10 @@ int main(int argc, char **argv)
         if (!strncmp(argv[1], classroomPrefix, sizeof classroomPrefix-1)) {
             const char *digit = argv[1] + sizeof classroomPrefix-1;
             if (*digit < '1' || *digit > '8' || digit[1]) return 2;
-            classroomDoor = (unsigned)(*digit-'0');
+            otherworldDoor = (unsigned)(*digit-'0');
         }
-        classroomWalk = classroomDoor && getenv("SH_CLASSROOM_WALK") != NULL;
-        if (lobbyAction || classroomDoor || pictureCard) northRoute = NorthOtherworld;
+        classroomWalk = otherworldDoor && getenv("SH_CLASSROOM_WALK") != NULL;
+        if (lobbyAction || otherworldDoor || pictureCard) northRoute = NorthOtherworld;
     }
     bool otherworldNorth = northRoute != NorthFogSchool;
     bool north = otherworldNorth || (argc == 5 && !strcmp(argv[1], "north"));
@@ -1585,7 +1601,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
