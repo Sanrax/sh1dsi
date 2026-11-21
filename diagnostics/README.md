@@ -175,6 +175,14 @@ item, the frontend uses the engine's item selection field. Event 11 logs
 the animation and unlock sequence. The replay requires flag 1207, one
 Picture Card after use, and the original crossing into room 11.
 
+Use `otherworld-slot-return` to capture the return from west hall through
+the unlocked door. `otherworld-west-barrier` walks north from z=56 m in
+MAP1_S02 room 11 and records the settled contact in row 470. Count buffer
+changes after trimming the first and last 30 gameplay VBlanks.
+`otherworld-restroom-entry` uses point 81 and verifies the arrival in
+MAP1_S03 room 4. Set `SH_PSX_PRECACHE=1` to use the core's disc precache
+option when the asynchronous disc reader stalls.
+
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
 checking flag 93 and the count of inventory item 85.
