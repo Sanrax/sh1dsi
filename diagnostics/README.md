@@ -137,6 +137,15 @@ Use `north-otherworld-side-hall` to replay the nearby doors at points
 60 and 72. It verifies both poses in rooms 16 and 17 and captures the
 settled views for the next native room.
 
+The `otherworld-east-hall` route uses side hall point 71, walks against
+the east hall barrier, and returns via point 70. It samples both door
+cameras, the barrier stop, and continuous room 12 frame pacing.
+
+The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
+`otherworld-classroom-exit` fixtures seed three independent approach
+poses. They verify points 69, 78 and 73, respectively. Run each in a
+separate scratch directory to retain its arrival capture.
+
 The `otherworld-lobby-kit` and `otherworld-lobby-ammo` routes decline
 and accept the bench pickups in room 15. They verify the original
 flags and inventory counts. The `otherworld-lobby-fan` route walks

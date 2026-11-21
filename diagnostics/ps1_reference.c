@@ -288,7 +288,18 @@ typedef enum { LobbyDefault, LobbyFirstAid, LobbyAmmo, LobbyFan } LobbyAction;
 static LobbyAction lobbyAction;
 
 enum NorthRoute { NorthFogSchool, NorthOtherworld, NorthOtherworldDark,
-                  NorthOtherworldLobby, NorthOtherworldSideHall };
+                  NorthOtherworldLobby, NorthOtherworldSideHall, NorthOtherworldEastHall };
+
+static const struct {
+    uint8_t from, to;
+    int32_t x, z, arrivalX, arrivalZ;
+    int16_t yaw, arrivalYaw;
+} classroomDoors[] = {
+    {12, 19, 448102, 294502, 557874, 431718, 1024, 1024},
+    {19, 18, 578355, 385024, 586547, 270336, 2048, 2048},
+    {18, 12, 566067, 223641, 448102, 199475, 3072, 3072},
+};
+static unsigned classroomDoor;
 
 static void seedNorth(uint8_t *ram, enum NorthRoute route)
 {
@@ -306,6 +317,20 @@ static void seedNorth(uint8_t *ram, enum NorthRoute route)
         slot[0xa5] = 16;
         x = 564838;
         z = 788700;
+    }
+    if (route == NorthOtherworldEastHall) {
+        slot[0xa5] = 17;
+        x = 570163;
+        z = 561970;
+        int16_t yaw = 2048;
+        memcpy(slot+0x248, &yaw, 2);
+    }
+    if (classroomDoor) {
+        unsigned i = classroomDoor-1;
+        slot[0xa5] = classroomDoors[i].from;
+        x = classroomDoors[i].x;
+        z = classroomDoors[i].z;
+        memcpy(slot+0x248, &classroomDoors[i].yaw, 2);
     }
     if (lobbyAction) {
         slot[0xa5] = 15;
@@ -364,6 +389,77 @@ static bool northAdjacentInput(const uint8_t *ram, unsigned frame, unsigned room
         samplePlayer(ram,sideHall ? "side-hall-return" : "otherworld-lobby-return");
     }
     return age > 100 && !captureName;
+}
+
+static bool eastHallInput(const uint8_t *ram, unsigned frame, unsigned room,
+                         int x, int y, int z, unsigned yaw)
+{
+    static unsigned age, hallAge, returned;
+    unsigned action = frame%30 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+    const unsigned walk = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (room == 17 && !hallAge) {
+        if (++age > 100) buttons = action;
+        if (age == 400) exit(1);
+        return false;
+    }
+    if (room == 12) {
+        if (++hallAge == 1) {
+            if (x != 441548 || y != -16 || z != 297779 || yaw != 2048) exit(1);
+            fprintf(stderr,"East entry %u XYZ %d %d %d yaw %u\n",room,x,y,z,yaw);
+        }
+        if (hallAge == 100) {
+            captureName = "east-entry.ppm";
+            samplePlayer(ram,"east-entry");
+        }
+        if (hallAge >= 120 && hallAge < 780) buttons = walk;
+        if (hallAge == 795) {
+            if (x != 441548 || y != -16 || z != 248420 || yaw != 2048) exit(1);
+            fprintf(stderr,"East barrier XYZ %d %d %d yaw %u\n",x,y,z,yaw);
+            captureName = "east-barrier.ppm";
+            samplePlayer(ram,"east-barrier");
+        }
+        if (hallAge > 810) {
+            unsigned delta = (4096-yaw)&4095;
+            if (delta > 24 && delta < 4072)
+                buttons = 1u << (delta < 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+            else buttons = z < 297600 ? walk : action;
+        }
+        if (hallAge >= 1700) exit(1);
+        return false;
+    }
+    if (room != 17) exit(1);
+    if (++returned == 1) {
+        if (x != 570163 || y || z != 561970 || yaw) exit(1);
+        fprintf(stderr,"Side hall return %u XYZ %d %d %d yaw %u\n",room,x,y,z,yaw);
+    }
+    if (returned == 100) {
+        captureName = "east-return.ppm";
+        samplePlayer(ram,"east-return");
+    }
+    return returned > 100 && !captureName;
+}
+
+static bool classroomInput(const uint8_t *ram, unsigned frame, unsigned room,
+                           int x, int y, int z, unsigned yaw)
+{
+    static unsigned age, arrived;
+    unsigned i = classroomDoor-1;
+    if (room == classroomDoors[i].from) {
+        if (++age > 80 && frame%25 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (age > 350) exit(1);
+        return false;
+    }
+    if (++arrived == 1) {
+        if (room != classroomDoors[i].to || x != classroomDoors[i].arrivalX ||
+            z != classroomDoors[i].arrivalZ || yaw != (unsigned)classroomDoors[i].arrivalYaw)
+            exit(1);
+        fprintf(stderr,"Classroom %u arrived in %u XYZ %d %d %d yaw %u\n",classroomDoor,room,x,y,z,yaw);
+    }
+    if (arrived == 100) {
+        captureName = "classroom-route.ppm";
+        samplePlayer(ram,"classroom-route");
+    }
+    return arrived > 100 && !captureName;
 }
 
 static bool lobbyEventInput(const uint8_t *ram, unsigned frame)
@@ -445,6 +541,8 @@ static bool northInput(const uint8_t *ram, unsigned frame, enum NorthRoute route
     };
     unsigned room = save[0xa5], p = SysWork+0x4c;
     int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
+    if (route == NorthOtherworldEastHall) return eastHallInput(ram,frame,room,x,y,z,yaw);
+    if (classroomDoor) return classroomInput(ram,frame,room,x,y,z,yaw);
     if (room == 23 && !inside) {
         // Circle turns off the light before either load.
         if (route == NorthOtherworldDark && outside >= 60 && outside < 72)
@@ -1405,10 +1503,14 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[1], "north-otherworld-dark")) northRoute = NorthOtherworldDark;
         else if (!strcmp(argv[1], "north-otherworld-lobby")) northRoute = NorthOtherworldLobby;
         else if (!strcmp(argv[1], "north-otherworld-side-hall")) northRoute = NorthOtherworldSideHall;
+        else if (!strcmp(argv[1], "otherworld-east-hall")) northRoute = NorthOtherworldEastHall;
+        else if (!strcmp(argv[1], "otherworld-classroom-entry")) classroomDoor = 1;
+        else if (!strcmp(argv[1], "otherworld-classroom-transfer")) classroomDoor = 2;
+        else if (!strcmp(argv[1], "otherworld-classroom-exit")) classroomDoor = 3;
         else if (!strcmp(argv[1], "otherworld-lobby-kit")) lobbyAction = LobbyFirstAid;
         else if (!strcmp(argv[1], "otherworld-lobby-ammo")) lobbyAction = LobbyAmmo;
         else if (!strcmp(argv[1], "otherworld-lobby-fan")) lobbyAction = LobbyFan;
-        if (lobbyAction) northRoute = NorthOtherworld;
+        if (lobbyAction || classroomDoor) northRoute = NorthOtherworld;
     }
     bool otherworldNorth = northRoute != NorthFogSchool;
     bool north = otherworldNorth || (argc == 5 && !strcmp(argv[1], "north"));
@@ -1424,7 +1526,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
