@@ -205,3 +205,9 @@ The Otherworld trace reports the intro steps and XA voice IDs and checks the
 position when Harry regains control. The full route captures each dialogue
 view. Use `clock-skip-otherworld` to send Start during the first dialogue event and
 check the original skip pose.
+
+The `clock-otherworld-light` route plays the full intro, switches the
+flashlight off and on with Circle, then turns right and walks forward.
+Stderr reports the applied environment and lamp values. The five
+`reference-otherworld-light-*.ppm` files show the initial lit view, the fog
+with the flashlight off, the relit view, the turn and the new position.
