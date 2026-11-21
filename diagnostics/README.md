@@ -183,3 +183,10 @@ cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" "$prod/source/checkpoint.c" \
     "$diag/diagnostics/checkpoint.c" -o "$scratch/checkpoint"
 (cd "$scratch" && ./checkpoint)
 ```
+
+The `clock-passage` route starts from a private Continue slot with the boiler
+powered. Harry uses the courtyard entrance, walks against the sealed interior
+door, dismisses the message and descends the ladder. The trace includes the
+door and hatch stops, the ladder callback duration and the restored passage
+pose. Four private PPM captures cover entry, the door notice, the ladder and
+the settled passage view. Run it with the same arguments as `school`.

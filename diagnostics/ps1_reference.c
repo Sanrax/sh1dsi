@@ -701,6 +701,95 @@ static bool towerInput(const uint8_t *ram, unsigned frame, unsigned inspection)
     return false;
 }
 
+static void seedClockPassage(uint8_t *ram)
+{
+    seedTower(ram, 1);
+    uint8_t *slot = ram + GameWork + 0x90;
+    slot[0x168+71/8] |= 1u << (71%8);
+    slot[0x168+72/8] |= (1u << (72%8)) | (1u << (73%8));
+}
+
+static bool clockPassage(const uint8_t *ram, unsigned frame)
+{
+    static enum { Courtyard, Arrival, Door, Notice, Hatch, Passage } stage;
+    static unsigned age, climb, climbStart;
+    if (word(ram,GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram + GameWork + 0x30c;
+    unsigned room = save[0xa5], sys = word(ram,SysWork+8);
+    unsigned event = word(ram,EventParam), step = word(ram,SysWork+12);
+    unsigned player = SysWork+0x4c;
+    int x = word(ram,player+24), z = word(ram,player+32), yaw = word(ram,player+38)&4095;
+    unsigned action = frame%28 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+    const unsigned forward = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (save[0xa4] != 3 || (save[0x168+72/8] & 3) != 3 || save[0] != 98 || save[1] != 1)
+        exit(1);
+    if (stage == Door && sys == 7 && event == 21) {
+        fprintf(stderr,"Interior door stop XZ %d %d yaw %d\n",x,z,yaw);
+        stage = Notice;
+        age = 0;
+    }
+    if (stage == Notice && sys == 7) {
+        if (++age == 110) captureName = "reference-clock-door-inside.ppm";
+        if (age > 120) buttons = action;
+        return false;
+    }
+    if (stage == Hatch && room == 22 && sys == 10 && event == 15) {
+        if (!climbStart) climbStart = frame;
+        if (step == 3 && ++climb == 75) {
+            samplePlayer(ram,"clock-ladder");
+            captureName = "reference-clock-ladder.ppm";
+        }
+    }
+    if (sys) return false;
+    ++age;
+    switch (stage) {
+    case Courtyard:
+        if (room == 23) {
+            if (age > 80) buttons = action;
+            break;
+        }
+        if (room != 20 || x != -409600 || z != -244121 || yaw != 2048) exit(1);
+        stage = Arrival;
+        age = 0;
+        break;
+    case Arrival:
+        if (age == 100) {
+            samplePlayer(ram,"clock-entry");
+            captureName = "reference-clock-entry.ppm";
+            stage = Door;
+            age = 0;
+        }
+        break;
+    case Door:
+        if (age > 450) exit(1);
+        buttons = aimOr(yaw,0,age < 280 ? forward : action);
+        break;
+    case Notice:
+        stage = Hatch;
+        age = 0;
+        break;
+    case Hatch:
+        if (room == 20) {
+            buttons = aimOr(yaw,2048,z > -247500 || age < 240 ? forward : action);
+            if (age == 235) fprintf(stderr,"Ladder stop XZ %d %d yaw %d\n",x,z,yaw);
+        } else if (room == 22 && climbStart) {
+            if (x != -245760 || z != -260915 || yaw != 0) exit(1);
+            fprintf(stderr,"Ladder event elapsed %u VBlanks\n",frame-climbStart);
+            stage = Passage;
+            age = 0;
+        }
+        break;
+    case Passage:
+        if (age == 60) {
+            samplePlayer(ram,"clock-passage");
+            captureName = "reference-clock-passage.ppm";
+        }
+        if (age > 60 && !captureName) return true;
+        break;
+    }
+    return false;
+}
+
 static bool towerStairsInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -980,6 +1069,7 @@ static bool savedInfirmary(void)
 int main(int argc, char **argv)
 {
     bool silverUse = argc == 5 && !strcmp(argv[1], "tower-use-silver");
+    bool clockRoute = argc == 5 && !strcmp(argv[1], "clock-passage");
     bool medallionUse = silverUse || (argc == 5 && !strcmp(argv[1], "tower-use-gold"));
     bool skipStatue = argc == 5 && !strcmp(argv[1], "statue-skip");
     bool statue = skipStatue || (argc == 5 && !strcmp(argv[1], "statue"));
@@ -1011,8 +1101,8 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "walk") && strcmp(argv[1], "pickup") &&
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
-                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver cue system_dir scratch_save_dir\n");
+                      strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -1057,8 +1147,9 @@ int main(int argc, char **argv)
         buttons = 0;
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
-        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute || labBench || equipment || chemical || statue || medallionUse) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (medallionUse) seedTowerUse(ram,silverUse);
+        if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute || labBench || equipment || chemical || statue || medallionUse || clockRoute) && state == 7 && !seeded && word(ram, MenuState) == 1) {
+            if (clockRoute) seedClockPassage(ram);
+            else if (medallionUse) seedTowerUse(ram,silverUse);
             else if (statue) seedStatue(ram);
             else if (chemical) seedChemical(ram);
             else if (equipment) seedEquipment(ram);
@@ -1089,12 +1180,13 @@ int main(int argc, char **argv)
         if (equipment) finished = equipmentInput(ram,frame);
         if (chemical) finished = chemicalInput(ram,frame);
         if (statue) finished = statueInput(ram,frame,skipStatue);
+        if (clockRoute) finished = clockPassage(ram,frame);
         if (medallionUse) finished = towerUse(ram,frame,silverUse);
         if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
-        if (!medallionUse && !statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
+        if (!clockRoute && !medallionUse && !statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 300 && gameplay < 480)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         if (school && !landed && state == 11 && gameplay > 240 && frame%60 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -1304,7 +1396,7 @@ int main(int argc, char **argv)
         const uint8_t *save = ram + GameWork + 0x30c;
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
-        if (!medallionUse && !statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
+        if (!clockRoute && !medallionUse && !statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
     }
     retro_unload_game();
     retro_deinit();
