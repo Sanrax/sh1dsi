@@ -134,6 +134,12 @@ in a different scratch directory to continue through the central hall
 door, from point 59 to point 62, then return. This route verifies
 both additional poses and records the entry cameras.
 
+The `otherworld-lobby-kit` and `otherworld-lobby-ammo` routes decline
+and accept the bench pickups in room 15. They verify the original
+flags and inventory counts. The `otherworld-lobby-fan` route walks
+against the end of the alcove, then captures both warning pages.
+Keep the generated captures in the private scratch directory.
+
 The `camerawall` route seeds Q12 X/Z (586000, 78800), facing 0, in the
 southern hallway. It waits 150 gameplay VBlanks and captures the camera
 and frame for comparison with the native chase camera. Keep these
