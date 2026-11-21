@@ -709,10 +709,12 @@ static void seedClockPassage(uint8_t *ram)
     slot[0x168+72/8] |= (1u << (72%8)) | (1u << (73%8));
 }
 
-static bool clockPassage(const uint8_t *ram, unsigned frame)
+enum ClockRoute { ClockDescend, ClockReturnSouth, ClockAscendNorth };
+
+static bool clockPassage(const uint8_t *ram, unsigned frame, enum ClockRoute route)
 {
     static enum { Courtyard, Arrival, Door, Notice, Hatch, Passage } stage;
-    static unsigned age, climb, climbStart;
+    static unsigned age, climb, climbStart, ascent, ascentStart;
     if (word(ram,GameWork+0x594) != 11) return false;
     const uint8_t *save = ram + GameWork + 0x30c;
     unsigned room = save[0xa5], sys = word(ram,SysWork+8);
@@ -738,6 +740,13 @@ static bool clockPassage(const uint8_t *ram, unsigned frame)
         if (step == 3 && ++climb == 75) {
             samplePlayer(ram,"clock-ladder");
             captureName = "reference-clock-ladder.ppm";
+        }
+    }
+    if (stage == Passage && sys == 10 && event == 16) {
+        if (!ascentStart) ascentStart = frame;
+        if (step == 4 && ++ascent == 75) {
+            samplePlayer(ram,"clock-ascent");
+            captureName = "reference-clock-ascent.ppm";
         }
     }
     if (sys) return false;
@@ -784,7 +793,27 @@ static bool clockPassage(const uint8_t *ram, unsigned frame)
             samplePlayer(ram,"clock-passage");
             captureName = "reference-clock-passage.ppm";
         }
-        if (age > 60 && !captureName) return true;
+        if (route == ClockDescend) return age > 60 && !captureName;
+        if (ascentStart && room != 22) {
+            bool south = route == ClockReturnSouth;
+            int32_t expectedX = south ? -409600 : -573440;
+            int32_t expectedZ = south ? -247398 : -244121;
+            int expectedYaw = south ? 0 : 2048;
+            if (room != (south ? 20 : 21) || x != expectedX || z != expectedZ || yaw != expectedYaw)
+                exit(1);
+            fprintf(stderr,"\nAscent to room %u after %u VBlanks, XZ %d %d yaw %d\n",
+                    room,frame-ascentStart,x,z,yaw);
+            return true;
+        }
+        if (age == 530 || (route == ClockReturnSouth && age == 1140))
+            fprintf(stderr,"\nPassage stop XYZ %d %d %d yaw %d\n",x,word(ram,player+28),z,yaw);
+        if (age > 80 && age < 540) buttons = forward;
+        if (route == ClockAscendNorth && age >= 540) buttons = action;
+        if (route == ClockReturnSouth && age >= 620 && age < 1150)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+        if (route == ClockReturnSouth && age >= 1150)
+            buttons = aimOr(yaw,2048,action);
+        if (age > 1350) exit(1);
         break;
     }
     return false;
@@ -1069,7 +1098,9 @@ static bool savedInfirmary(void)
 int main(int argc, char **argv)
 {
     bool silverUse = argc == 5 && !strcmp(argv[1], "tower-use-silver");
-    bool clockRoute = argc == 5 && !strcmp(argv[1], "clock-passage");
+    bool clockSouth = argc == 5 && !strcmp(argv[1], "clock-return-south");
+    bool clockNorth = argc == 5 && !strcmp(argv[1], "clock-ascend-north");
+    bool clockRoute = clockSouth || clockNorth || (argc == 5 && !strcmp(argv[1], "clock-passage"));
     bool medallionUse = silverUse || (argc == 5 && !strcmp(argv[1], "tower-use-gold"));
     bool skipStatue = argc == 5 && !strcmp(argv[1], "statue-skip");
     bool statue = skipStatue || (argc == 5 && !strcmp(argv[1], "statue"));
@@ -1102,7 +1133,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -1180,7 +1211,9 @@ int main(int argc, char **argv)
         if (equipment) finished = equipmentInput(ram,frame);
         if (chemical) finished = chemicalInput(ram,frame);
         if (statue) finished = statueInput(ram,frame,skipStatue);
-        if (clockRoute) finished = clockPassage(ram,frame);
+        if (clockRoute)
+            finished = clockPassage(ram, frame, clockSouth ? ClockReturnSouth :
+                                    clockNorth ? ClockAscendNorth : ClockDescend);
         if (medallionUse) finished = towerUse(ram,frame,silverUse);
         if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
