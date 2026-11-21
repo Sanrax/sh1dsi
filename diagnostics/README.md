@@ -133,6 +133,9 @@ hall trip and check fog after both loads. Run `north-otherworld-lobby`
 in a different scratch directory to continue through the central hall
 door, from point 59 to point 62, then return. This route verifies
 both additional poses and records the entry cameras.
+Use `north-otherworld-side-hall` to replay the nearby doors at points
+60 and 72. It verifies both poses in rooms 16 and 17 and captures the
+settled views for the next native room.
 
 The `otherworld-lobby-kit` and `otherworld-lobby-ammo` routes decline
 and accept the bench pickups in room 15. They verify the original
