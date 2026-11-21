@@ -128,6 +128,12 @@ courtyard. The same spawn checks apply, and the variant also verifies
 the map and intro flag after both loads. The Otherworld interior
 uses the original `SU0304.IPD` chunk.
 
+Use `north-otherworld-dark` to switch off the flashlight before the
+hall trip and check fog after both loads. Run `north-otherworld-lobby`
+in a different scratch directory to continue through the central hall
+door, from point 59 to point 62, then return. This route verifies
+both additional poses and records the entry cameras.
+
 The `camerawall` route seeds Q12 X/Z (586000, 78800), facing 0, in the
 southern hallway. It waits 150 gameplay VBlanks and captures the camera
 and frame for comparison with the native chase camera. Keep these

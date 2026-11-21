@@ -299,9 +299,57 @@ static void seedNorth(uint8_t *ram, bool otherworld)
     memcpy(slot+0x24c, &z, 4);
 }
 
-static bool northInput(const uint8_t *ram, unsigned frame, bool otherworld)
+enum NorthRoute { NorthFogSchool, NorthOtherworld, NorthOtherworldDark, NorthOtherworldLobby };
+
+static bool northLobbyInput(const uint8_t *ram, unsigned frame, unsigned room,
+                           int x, int y, int z, unsigned yaw)
+{
+    static unsigned stage, age;
+    const unsigned forward = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    unsigned action = frame%30 < 4 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+    if (!stage && room == 16) {
+        if (++age > 80) buttons = z < 789300 ? forward : action;
+        if (age > 430) exit(1);
+        return false;
+    }
+    if (!stage) {
+        if (room != 15 || x != 409600 || y || z != 561970 || yaw) exit(1);
+        fprintf(stderr,"Lobby entry %u XYZ %d %d %d yaw %u\n",room,x,y,z,yaw);
+        stage = 1;
+        age = 0;
+    }
+    if (stage == 1 && room == 15) {
+        if (++age == 100) {
+            captureName = "reference-otherworld-lobby-entry.ppm";
+            samplePlayer(ram,"otherworld-lobby-entry");
+        }
+        if (age > 110 && age < 200) buttons = forward;
+        if (age > 210) {
+            unsigned delta = (2048-yaw)&4095;
+            if (delta > 30 && delta < 4066)
+                buttons = 1u << (delta < 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+            else buttons = z > 561900 ? forward : action;
+        }
+        if (age > 630) exit(1);
+        return false;
+    }
+    if (stage == 1) {
+        if (room != 16 || x != 546816 || y != -16 || z != 789299 || yaw != 2048) exit(1);
+        fprintf(stderr,"Hall return %u XYZ %d %d %d yaw %u\n",room,x,y,z,yaw);
+        stage = 2;
+        age = 0;
+    }
+    if (++age == 100) {
+        captureName = "reference-otherworld-lobby-return.ppm";
+        samplePlayer(ram,"otherworld-lobby-return");
+    }
+    return age > 100 && !captureName;
+}
+
+static bool northInput(const uint8_t *ram, unsigned frame, enum NorthRoute route)
 {
     static unsigned outside, inside, returned;
+    bool otherworld = route != NorthFogSchool;
     if (word(ram, GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
     if (save[0xa4] != (otherworld ? 5 : 3) || save[0] != 98 || save[1] != 1 ||
@@ -315,11 +363,18 @@ static bool northInput(const uint8_t *ram, unsigned frame, bool otherworld)
     unsigned room = save[0xa5], p = SysWork+0x4c;
     int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
     if (room == 23 && !inside) {
+        // Circle turns off the light before either load.
+        if (route == NorthOtherworldDark && outside >= 60 && outside < 72)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A;
         if (++outside > 90) {
             if (z < -216800) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
             else if (frame%30 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         }
         return false;
+    }
+    if (route == NorthOtherworldLobby) {
+        inside = 1;
+        return northLobbyInput(ram,frame,room,x,y,z,yaw);
     }
     if (room == 23) {
         if (++returned == 1) {
@@ -330,6 +385,7 @@ static bool northInput(const uint8_t *ram, unsigned frame, bool otherworld)
             captureName = views[2];
             samplePlayer(ram,"north-return");
             sampleSchoolEnvironment(ram);
+            if (otherworld && ram[0xc4169] != (route == NorthOtherworldDark)) exit(1);
         }
         return returned > 100 && captureName == NULL;
     }
@@ -342,6 +398,7 @@ static bool northInput(const uint8_t *ram, unsigned frame, bool otherworld)
         captureName = views[inside == 100 ? 0 : 1];
         samplePlayer(ram,inside == 100 ? "north-entry" : "north-walk");
         sampleSchoolEnvironment(ram);
+        if (otherworld && ram[0xc4169] != (route == NorthOtherworldDark)) exit(1);
     }
     if (inside > 110 && inside < 201) {
         buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
@@ -1259,7 +1316,13 @@ int main(int argc, char **argv)
         }
         cameraPose.trace = true;
     }
-    bool otherworldNorth = argc == 5 && !strcmp(argv[1], "north-otherworld");
+    enum NorthRoute northRoute = NorthFogSchool;
+    if (argc == 5) {
+        if (!strcmp(argv[1], "north-otherworld")) northRoute = NorthOtherworld;
+        else if (!strcmp(argv[1], "north-otherworld-dark")) northRoute = NorthOtherworldDark;
+        else if (!strcmp(argv[1], "north-otherworld-lobby")) northRoute = NorthOtherworldLobby;
+    }
+    bool otherworldNorth = northRoute != NorthFogSchool;
     bool north = otherworldNorth || (argc == 5 && !strcmp(argv[1], "north"));
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
     unsigned tower = 0;
@@ -1273,7 +1336,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -1345,7 +1408,7 @@ int main(int argc, char **argv)
             if (gameplay == 420) finished=true;
         }
         if (courtyard) finished = courtyardInput(ram, frame);
-        if (north) finished = northInput(ram, frame, otherworldNorth);
+        if (north) finished = northInput(ram, frame, northRoute);
         if (labRoute) finished = labRouteInput(ram,frame);
         if (labBench) finished = labBenchInput(ram);
         if (equipment) finished = equipmentInput(ram,frame);
