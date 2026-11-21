@@ -300,6 +300,7 @@ static const struct {
     {18, 12, 566067, 223641, 448102, 199475, 3072, 3072},
 };
 static unsigned classroomDoor;
+static bool pictureCard;
 
 static void seedNorth(uint8_t *ram, enum NorthRoute route)
 {
@@ -331,6 +332,13 @@ static void seedNorth(uint8_t *ram, enum NorthRoute route)
         x = classroomDoors[i].x;
         z = classroomDoors[i].z;
         memcpy(slot+0x248, &classroomDoors[i].yaw, 2);
+    }
+    if (pictureCard) {
+        slot[0xa5] = 19;
+        x = 567951;
+        z = 406732;
+        int16_t yaw = 1024;
+        memcpy(slot+0x248,&yaw,2);
     }
     if (lobbyAction) {
         slot[0xa5] = 15;
@@ -523,12 +531,45 @@ static bool lobbyEventInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+static bool pictureCardInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned wait, start, attempt;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 5 || save[0xa5] != 19) exit(1);
+    unsigned sys = word(ram,SysWork+8), count = 0;
+    bool taken = (save[0x168+93/8] & (1u << (93%8))) != 0;
+    for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+        if (save[4*i] == 85) count += save[4*i+1];
+    if (!sys) {
+        if (start) {
+            fprintf(stderr,"Card attempt %u elapsed %u VBlanks flag %u count %u\n",
+                    attempt+1,frame-start,taken,count);
+            if (taken != (attempt != 0) || count != attempt) exit(1);
+            if (++attempt == 2) return true;
+            start = wait = 0;
+        }
+        if (++wait > 100 && frame%30 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (wait > 380) exit(1);
+    } else if (sys == 10 && word(ram,EventParam) == 12) {
+        if (!start) {
+            start = frame;
+            if (!attempt) samplePlayer(ram,"picture-card");
+        }
+        unsigned age = frame-start;
+        if (!attempt && age == 120) captureName = "picture-card-prompt.ppm";
+        if (!attempt && age >= 140 && age < 144) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+        if (age >= 170 && frame%32 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    return false;
+}
+
 static bool northInput(const uint8_t *ram, unsigned frame, enum NorthRoute route)
 {
     static unsigned outside, inside, returned;
     bool otherworld = route != NorthFogSchool;
     if (word(ram, GameWork+0x594) != 11) return false;
     if (lobbyAction) return lobbyEventInput(ram,frame);
+    if (pictureCard) return pictureCardInput(ram,frame);
     if (word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
     if (save[0xa4] != (otherworld ? 5 : 3) || save[0] != 98 || save[1] != 1 ||
@@ -1510,7 +1551,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[1], "otherworld-lobby-kit")) lobbyAction = LobbyFirstAid;
         else if (!strcmp(argv[1], "otherworld-lobby-ammo")) lobbyAction = LobbyAmmo;
         else if (!strcmp(argv[1], "otherworld-lobby-fan")) lobbyAction = LobbyFan;
-        if (lobbyAction || classroomDoor) northRoute = NorthOtherworld;
+        else if (!strcmp(argv[1], "otherworld-picture-card")) pictureCard = true;
+        if (lobbyAction || classroomDoor || pictureCard) northRoute = NorthOtherworld;
     }
     bool otherworldNorth = northRoute != NorthFogSchool;
     bool north = otherworldNorth || (argc == 5 && !strcmp(argv[1], "north"));
@@ -1526,7 +1568,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;

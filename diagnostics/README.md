@@ -146,6 +146,16 @@ The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 poses. They verify points 69, 78 and 73, respectively. Run each in a
 separate scratch directory to retain its arrival capture.
 
+The `otherworld-picture-card` fixture starts at point 29 in room 19.
+It declines and accepts the pickup through the original prompts,
+checking flag 93 and the count of inventory item 85.
+
+The two classroom streams are `SU0302` and `SU0301`. In `SU0302`,
+`SU2FC11` CLUT 2 uses indices 0 and 15 for transparency within
+U 208–255 and V 0–127. Rekey that tile locally before choosing the
+page's common transparent index. The inspection model is `UNQ55.TMD`
+with CLUT 7 from `TIM01.TIM`.
+
 The `otherworld-lobby-kit` and `otherworld-lobby-ammo` routes decline
 and accept the bench pickups in room 15. They verify the original
 flags and inventory counts. The `otherworld-lobby-fan` route walks
