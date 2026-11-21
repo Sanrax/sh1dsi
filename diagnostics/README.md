@@ -122,6 +122,12 @@ room 16, walks into the hallway and returns through point 6. It verifies
 both spawn poses and that inventory and the first-floor latch survive.
 Use the continuous room 16 segment for PS1 frame pacing.
 
+The `north-otherworld` variant starts after the MAP1_S02 intro at
+courtyard point 7. It enters room 16 through point 9 and returns to the
+courtyard. The same spawn checks apply, and the variant also verifies
+the map and intro flag after both loads. The Otherworld interior
+uses the original `SU0304.IPD` chunk.
+
 The `camerawall` route seeds Q12 X/Z (586000, 78800), facing 0, in the
 southern hallway. It waits 150 gameplay VBlanks and captures the camera
 and frame for comparison with the native chase camera. Keep these

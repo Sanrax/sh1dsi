@@ -284,23 +284,34 @@ static bool cameraWallInput(const uint8_t *ram)
     return age > 150 && captureName == NULL;
 }
 
-static void seedNorth(uint8_t *ram)
+static void seedNorth(uint8_t *ram, bool otherworld)
 {
     seedCourtyard(ram);
     uint8_t *slot = ram + GameWork + 0x90;
     slot[0xa5] = 23;
-    int32_t x = -80691, z = -220800;
+    if (otherworld) {
+        slot[0xa4] = 5;
+        slot[0x168+72/8] |= 3;
+        slot[0x168+91/8] |= 1u << (91%8);
+    }
+    int32_t x = -80691, z = otherworld ? -218000 : -220800;
     memcpy(slot+0x244, &x, 4);
     memcpy(slot+0x24c, &z, 4);
 }
 
-static bool northInput(const uint8_t *ram, unsigned frame)
+static bool northInput(const uint8_t *ram, unsigned frame, bool otherworld)
 {
     static unsigned outside, inside, returned;
     if (word(ram, GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
-    if (save[0xa4] != 3 || save[0] != 98 || save[1] != 1 ||
+    if (save[0xa4] != (otherworld ? 5 : 3) || save[0] != 98 || save[1] != 1 ||
         !(save[0x168+1079/8] & (1u << (1079%8)))) exit(1);
+    if (otherworld && !(save[0x168+91/8] & (1u << (91%8)))) exit(1);
+    const char *const views[] = {
+        otherworld ? "reference-otherworld-north-entry.ppm" : "reference-north-entry.ppm",
+        otherworld ? "reference-otherworld-north-walk.ppm" : "reference-north-walk.ppm",
+        otherworld ? "reference-otherworld-north-return.ppm" : "reference-north-return.ppm"
+    };
     unsigned room = save[0xa5], p = SysWork+0x4c;
     int x = word(ram,p+24), y = word(ram,p+28), z = word(ram,p+32), yaw = word(ram,p+38)&4095;
     if (room == 23 && !inside) {
@@ -316,7 +327,7 @@ static bool northInput(const uint8_t *ram, unsigned frame)
             fprintf(stderr, "North return %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
         }
         if (returned == 100) {
-            captureName = "reference-north-return.ppm";
+            captureName = views[2];
             samplePlayer(ram,"north-return");
             sampleSchoolEnvironment(ram);
         }
@@ -328,7 +339,7 @@ static bool northInput(const uint8_t *ram, unsigned frame)
         fprintf(stderr, "North entry %u frame %u XYZ %d %d %d yaw %d\n",room,frame,x,y,z,yaw);
     }
     if (inside == 100 || inside == 220) {
-        captureName = inside == 100 ? "reference-north-entry.ppm" : "reference-north-walk.ppm";
+        captureName = views[inside == 100 ? 0 : 1];
         samplePlayer(ram,inside == 100 ? "north-entry" : "north-walk");
         sampleSchoolEnvironment(ram);
     }
@@ -1248,7 +1259,8 @@ int main(int argc, char **argv)
         }
         cameraPose.trace = true;
     }
-    bool north = argc == 5 && !strcmp(argv[1], "north");
+    bool otherworldNorth = argc == 5 && !strcmp(argv[1], "north-otherworld");
+    bool north = otherworldNorth || (argc == 5 && !strcmp(argv[1], "north"));
     bool courtyard = argc == 5 && !strcmp(argv[1], "courtyard");
     unsigned tower = 0;
     static const char *const inspections[] = {"clock", "sun", "moon", "towerstairs"};
@@ -1261,7 +1273,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -1315,7 +1327,7 @@ int main(int argc, char **argv)
             else if (labBench) seedLabBench(ram);
             else if (labRoute) seedLabRoute(ram);
             else if (cameraWall) seedCameraWall(ram);
-            else if (north) seedNorth(ram);
+            else if (north) seedNorth(ram, otherworldNorth);
             else if (tower) seedTower(ram,tower);
             else if (courtyard) seedCourtyard(ram);
             else if (obstacle) seedObstacle(ram, obstacleNumber);
@@ -1333,7 +1345,7 @@ int main(int argc, char **argv)
             if (gameplay == 420) finished=true;
         }
         if (courtyard) finished = courtyardInput(ram, frame);
-        if (north) finished = northInput(ram, frame);
+        if (north) finished = northInput(ram, frame, otherworldNorth);
         if (labRoute) finished = labRouteInput(ram,frame);
         if (labBench) finished = labBenchInput(ram);
         if (equipment) finished = equipmentInput(ram,frame);
