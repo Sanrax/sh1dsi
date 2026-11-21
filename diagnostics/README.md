@@ -200,3 +200,8 @@ The `clock-return-far` variant goes through room 21's hatch and checks
 the landing at the north end of room 22. `clock-enter-otherworld` uses
 room 21's outer door and waits for the Otherworld courtyard cutscene to
 restore control. Both trace the far tower camera and wall stops.
+
+The Otherworld trace reports the intro steps and XA voice IDs and checks the
+position when Harry regains control. The full route captures each dialogue
+view. Use `clock-skip-otherworld` to send Start during the first dialogue event and
+check the original skip pose.

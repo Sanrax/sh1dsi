@@ -709,19 +709,40 @@ static void seedClockPassage(uint8_t *ram)
     slot[0x168+72/8] |= (1u << (72%8)) | (1u << (73%8));
 }
 
-enum ClockRoute { ClockDescend, ClockReturnSouth, ClockAscendNorth, ClockReturnFromFar, ClockEnterOtherworld };
+enum ClockRoute { ClockDescend, ClockReturnSouth, ClockAscendNorth, ClockReturnFromFar, ClockEnterOtherworld, ClockSkipOtherworld };
 
-static bool otherworldEntry(const uint8_t *ram, unsigned frame, unsigned room, unsigned sys, unsigned event)
+static bool otherworldEntry(const uint8_t *ram, unsigned frame, unsigned room, unsigned sys,
+                            unsigned event, bool skip)
 {
-    static unsigned introStart, age;
+    static unsigned introStart, age, lastStep = 99, lastXa;
     unsigned player = SysWork+0x4c;
     if (room != 23) exit(1);
     if (!introStart && sys == 10 && event == 5) {
         introStart = frame;
         fprintf(stderr,"\nOtherworld courtyard intro at VBlank %u\n",frame);
     }
-    if (!introStart || sys) return false;
+    if (!introStart) return false;
+    if (sys == 10 && event == 5) {
+        unsigned step = word(ram,SysWork+12), elapsed = frame-introStart;
+        unsigned xa = word(ram,0xc165c)&65535; // g_Sd_AudioWork.xaAudioIdx
+        if (step != lastStep || xa != lastXa) {
+            fprintf(stderr,"Intro %u step %u XA %u XYZ %d %d %d yaw %d\n",
+                    elapsed,step,xa,word(ram,player+24),word(ram,player+28),
+                    word(ram,player+32),word(ram,player+38)&4095);
+            lastStep = step;
+            lastXa = xa;
+        }
+        if (elapsed == 260) captureName = "reference-otherworld-dialogue-1.ppm";
+        if (elapsed == 740) captureName = "reference-otherworld-dialogue-2.ppm";
+        if (elapsed == 1440) captureName = "reference-otherworld-dialogue-3.ppm";
+        if (skip && elapsed >= 198 && elapsed < 209) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
+    }
+    if (sys) return false;
     if (!age++) {
+        int x = word(ram,player+24), y = word(ram,player+28), z = word(ram,player+32);
+        if (x != (skip ? -74465 : -74458) || y || z != (skip ? -254935 : -254955) ||
+            (word(ram,player+38)&4095) != 3584)
+            exit(1);
         fprintf(stderr,"Otherworld intro restored control after %u VBlanks, XYZ %d %d %d yaw %d\n",
                 frame-introStart,word(ram,player+24),word(ram,player+28),word(ram,player+32),
                 word(ram,player+38)&4095);
@@ -745,8 +766,9 @@ static bool clockPassage(const uint8_t *ram, unsigned frame, enum ClockRoute rou
     int x = word(ram,player+24), z = word(ram,player+32), yaw = word(ram,player+38)&4095;
     unsigned action = frame%28 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
     const unsigned forward = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
-    if (route == ClockEnterOtherworld && save[0xa4] == 5)
-        return otherworldEntry(ram,frame,room,sys,event);
+    bool enterOtherworld = route == ClockEnterOtherworld || route == ClockSkipOtherworld;
+    if (enterOtherworld && save[0xa4] == 5)
+        return otherworldEntry(ram,frame,room,sys,event,route == ClockSkipOtherworld);
     if (save[0xa4] != 3 || (save[0x168+72/8] & 3) != 3 || save[0] != 98 || save[1] != 1)
         exit(1);
     if (stage == Door && sys == 7 && event == 21) {
@@ -856,12 +878,12 @@ static bool clockPassage(const uint8_t *ram, unsigned frame, enum ClockRoute rou
             samplePlayer(ram,"far-tower");
             captureName = "reference-far-tower.ppm";
         }
-        if (route == ClockEnterOtherworld) {
+        if (enterOtherworld) {
             if (age > 120) buttons = age < 280 ? forward : action;
         } else if (age > 120) {
             buttons = aimOr(yaw,0,age < 390 ? forward : action);
         }
-        if (age == (route == ClockEnterOtherworld ? 270u : 380u))
+        if (age == (enterOtherworld ? 270u : 380u))
             fprintf(stderr,"Far tower stop XZ %d %d yaw %d\n",x,z,yaw);
         if (age > 700) exit(1);
         break;
@@ -1162,7 +1184,8 @@ int main(int argc, char **argv)
     bool clockSouth = argc == 5 && !strcmp(argv[1], "clock-return-south");
     bool clockNorth = argc == 5 && !strcmp(argv[1], "clock-ascend-north");
     bool clockFar = argc == 5 && !strcmp(argv[1], "clock-return-far");
-    bool clockOtherworld = argc == 5 && !strcmp(argv[1], "clock-enter-otherworld");
+    bool clockSkipOtherworld = argc == 5 && !strcmp(argv[1], "clock-skip-otherworld");
+    bool clockOtherworld = clockSkipOtherworld || (argc == 5 && !strcmp(argv[1], "clock-enter-otherworld"));
     bool clockRoute = clockSouth || clockNorth || clockFar || clockOtherworld ||
                       (argc == 5 && !strcmp(argv[1], "clock-passage"));
     bool medallionUse = silverUse || (argc == 5 && !strcmp(argv[1], "tower-use-gold"));
@@ -1197,7 +1220,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|camerawall|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -1278,6 +1301,7 @@ int main(int argc, char **argv)
         if (clockRoute)
             finished = clockPassage(ram, frame, clockSouth ? ClockReturnSouth :
                                     clockNorth ? ClockAscendNorth : clockFar ? ClockReturnFromFar :
+                                    clockSkipOtherworld ? ClockSkipOtherworld :
                                     clockOtherworld ? ClockEnterOtherworld : ClockDescend);
         if (medallionUse) finished = towerUse(ram,frame,silverUse);
         if (cameraWall) finished = cameraWallInput(ram);
