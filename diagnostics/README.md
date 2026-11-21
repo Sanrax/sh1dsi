@@ -162,6 +162,13 @@ The `otherworld-locker-east` and `otherworld-locker-west` replays start
 with the hall centreline aligned with each locker bank. They hold Up
 for 110 VBlanks and log the Q12 pose and camera at every VBlank.
 
+The `otherworld-reception` and `otherworld-reception-return` replays
+cross points 50 and 53. The `otherworld-slot-inspect` replay approaches
+point 26 from its reception side, uses the action button and dismisses
+the messages twice. It logs state changes in the original inspection and
+captures both angles from event 10. The event uses `RECEPDR1.TIM` and
+`RECEPDR2.TIM` with MAP1_S02 messages 23, 25, 26 and 27.
+
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
 checking flag 93 and the count of inventory item 85.
