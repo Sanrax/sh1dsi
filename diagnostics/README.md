@@ -195,3 +195,8 @@ The `clock-return-south` and `clock-ascend-north` variants walk the length
 of the passage and exercise the two exits. Both trace the far stop and
 capture the original ascent camera. The south route also walks back and
 records the near stop. Each route checks the destination room and pose.
+
+The `clock-return-far` variant goes through room 21's hatch and checks
+the landing at the north end of room 22. `clock-enter-otherworld` uses
+room 21's outer door and waits for the Otherworld courtyard cutscene to
+restore control. Both trace the far tower camera and wall stops.
