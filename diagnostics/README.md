@@ -169,6 +169,12 @@ the messages twice. It logs state changes in the original inspection and
 captures both angles from event 10. The event uses `RECEPDR1.TIM` and
 `RECEPDR2.TIM` with MAP1_S02 messages 23, 25, 26 and 27.
 
+The `otherworld-slot-use` replay starts at point 26 with the card in
+the private Continue slot. Once the original facing check registers the
+item, the frontend uses the engine's item selection field. Event 11 logs
+the animation and unlock sequence. The replay requires flag 1207, one
+Picture Card after use, and the original crossing into room 11.
+
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
 checking flag 93 and the count of inventory item 85.

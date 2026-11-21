@@ -321,6 +321,69 @@ static bool slotInspectInput(const uint8_t *ram)
     return false;
 }
 
+static bool slotUseInput(uint8_t *ram)
+{
+    static unsigned idle, age, held;
+    static int last = -1;
+    static bool attempted, opened;
+    if (word(ram,GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram + GameWork + 0x30c;
+    unsigned room = save[0xa5];
+    if (save[0xa4] != 5) exit(1);
+    int sys = word(ram,SysWork+8), step = word(ram,SysWork+0xc);
+    bool door = (save[0x168+1207/8] & (1u << (1207%8))) != 0;
+    if (!sys) {
+        if (room != 8) {
+            const unsigned player = SysWork+0x4c;
+            if (!opened || !door || room != 11 || word(ram,player+24) != 253952 ||
+                word(ram,player+32) != 173670 || (word(ram,player+38)&4095) != 3072)
+                exit(1);
+            fprintf(stderr,"Slot crossing arrived in %u XYZ %d %d %d yaw %d\n",room,
+                    word(ram,player+24),word(ram,player+28),word(ram,player+32),
+                    word(ram,player+38)&4095);
+            captureName = "slot-crossing.ppm";
+            return true;
+        }
+        if (last >= 0) {
+            unsigned cards = 0;
+            for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+                if (save[4*i] == 85) cards += save[4*i+1];
+            fprintf(stderr,"Slot event duration %u door %u card count %u\n",age,door,cards);
+            if (!door || cards != 1) exit(1);
+            opened = true;
+            last = -1;
+            idle = 0;
+        }
+        if (++idle >= 100 && !attempted) {
+            const unsigned card = 85;
+            for (unsigned i = 0; i < 5; i++) {
+                if (word(ram,0xbcdc0+4*i) != (int)card) continue;
+                memcpy(ram+SysWork+0x19c,&card,sizeof card);
+                attempted = true;
+                break;
+            }
+        }
+        if (opened && idle > 100 && idle%25 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (idle > 300) exit(1);
+    } else if (sys == 10 && word(ram,EventParam) == 11) {
+        age++;
+        if (last != step) {
+            fprintf(stderr,"Slot use age %u step %d door %u\n",age,step,door);
+            last = step;
+            held = 0;
+        }
+        if (++held == 28 && step == 3) {
+            captureName = "slot-insert.ppm";
+            samplePlayer(ram,"slot-insert");
+        }
+        if (held == 20 && step == 7) samplePlayer(ram,"slot-recover");
+        if (held == 65 && step == 5) captureName = "slot-used.ppm";
+        if (held > 70 && step == 5 && held%18 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (age > 650) exit(1);
+    }
+    return false;
+}
+
 typedef enum { LobbyDefault, LobbyFirstAid, LobbyAmmo, LobbyFan } LobbyAction;
 static LobbyAction lobbyAction;
 
@@ -1583,7 +1646,8 @@ int main(int argc, char **argv)
     bool lockerEast = argc == 5 && !strcmp(argv[1], "otherworld-locker-east");
     bool lockerWest = argc == 5 && !strcmp(argv[1], "otherworld-locker-west");
     bool slotInspect = argc == 5 && !strcmp(argv[1], "otherworld-slot-inspect");
-    bool cameraWall = lockerEast || lockerWest || slotInspect || (argc == 5 && !strcmp(argv[1], "camerawall"));
+    bool slotUse = argc == 5 && !strcmp(argv[1], "otherworld-slot-use");
+    bool cameraWall = lockerEast || lockerWest || slotInspect || slotUse || (argc == 5 && !strcmp(argv[1], "camerawall"));
     if (lockerEast || lockerWest) {
         cameraPose.map = 5;
         cameraPose.room = 13;
@@ -1593,14 +1657,14 @@ int main(int argc, char **argv)
         cameraPose.turn = 110;
         cameraPose.trace = cameraPose.forward = true;
     }
-    if (slotInspect) {
+    if (slotInspect || slotUse) {
         cameraPose.map = 5;
         cameraPose.room = 8;
         cameraPose.x = 231014;
         cameraPose.z = 79052;
         cameraPose.yaw = 3072;
     }
-    const char *pose = cameraWall && !cameraPose.forward && !slotInspect ? getenv("SH_CAMERA_POSE") : NULL;
+    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse ? getenv("SH_CAMERA_POSE") : NULL;
     if (pose) {
         if (sscanf(pose, "%d %d %d %d %d %d", &cameraPose.map, &cameraPose.room, &cameraPose.x,
                    &cameraPose.z, &cameraPose.yaw, &cameraPose.turn) != 6 ||
@@ -1652,7 +1716,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -1705,7 +1769,16 @@ int main(int argc, char **argv)
             else if (equipment) seedEquipment(ram);
             else if (labBench) seedLabBench(ram);
             else if (labRoute) seedLabRoute(ram);
-            else if (cameraWall) seedCameraWall(ram);
+            else if (cameraWall) {
+                seedCameraWall(ram);
+                if (slotUse) {
+                    uint8_t *slot = ram+GameWork+0x90;
+                    slot[4] = 85;
+                    slot[5] = 1;
+                    slot[0xab] = 2;
+                    slot[0x168+93/8] |= 1u << (93%8);
+                }
+            }
             else if (north) seedNorth(ram, northRoute);
             else if (tower) seedTower(ram,tower);
             else if (courtyard) seedCourtyard(ram);
@@ -1737,7 +1810,9 @@ int main(int argc, char **argv)
                                     clockSkipOtherworld ? ClockSkipOtherworld :
                                     clockOtherworld ? ClockEnterOtherworld : ClockDescend);
         if (medallionUse) finished = towerUse(ram,frame,silverUse);
-        if (cameraWall) finished = slotInspect ? slotInspectInput(ram) : cameraWallInput(ram);
+        if (slotUse) finished = slotUseInput(ram);
+        else if (slotInspect) finished = slotInspectInput(ram);
+        else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
