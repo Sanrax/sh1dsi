@@ -183,6 +183,21 @@ changes after trimming the first and last 30 gameplay VBlanks.
 MAP1_S03 room 4. Set `SH_PSX_PRECACHE=1` to use the core's disc precache
 option when the asynchronous disc reader stalls.
 
+Use `otherworld-restroom-roundtrip` to cross all four doors at points
+81, 9, 58 and 10 and capture the arrivals. Set `SH_RESTROOM_DARK=1` to
+turn off the flashlight at the start and verify that it stays off across
+the overlay changes. The `otherworld-restroom-stall`,
+`otherworld-restroom-aisle` and `otherworld-upper-west-barrier` replays
+trace movement and camera poses around the stall, along the sink aisle
+and up to the upstairs barrier.
+
+The `otherworld-teacher-door-1` through `otherworld-teacher-door-8`
+replays capture paired crossings at points 83/87, 84/88, 86/91 and 89/92.
+They seed the completed call flag to isolate the door crossings. Run
+`otherworld-teacher-phone` to trigger the call, advance the message and
+verify that Harry regains control with both story flags set. Set
+`SH_PHONE_SKIP=1` for the Start-button skip route.
+
 The `otherworld-picture-card` fixture starts at point 29 in room 19.
 It declines and accepts the pickup through the original prompts,
 checking flag 93 and the count of inventory item 85.
