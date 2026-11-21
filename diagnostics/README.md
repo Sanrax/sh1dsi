@@ -199,9 +199,17 @@ verify that Harry regains control with both story flags set. Set
 `SH_PHONE_SKIP=1` for the Start-button skip route. Lines prefixed with
 `call,` record the event age, step, Harry's X and Z, yaw, animation
 position in Q12, the camera eye and look-at positions, and projection.
+The replay also captures the return camera and records the desk
+visibility and subtitle transitions. In the full run, pages 32–34 start
+at ages 936, 1122 and 1305. Pages 35 and 36 start at 1603 and 1744.
 The original call uses XA bank 2 starting at relative sectors 0 and 1.
 Their EOF markers are at the 554th sector of file 10 channel 0 and the
 462nd of file 10 channel 1, respectively.
+
+The `otherworld-west-north-latch` fixture starts just inside point 80,
+opens the latch and crosses to the north hall. It then returns through
+point 56 and checks flag 1181 and both arrival poses. The original
+doors play sound pair 13.
 
 The `otherworld-teacher-south-wall` and `otherworld-teacher-north-wall`
 fixtures walk north across the south room and the east side of the north

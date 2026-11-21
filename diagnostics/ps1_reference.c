@@ -313,6 +313,8 @@ static bool phoneInput(const uint8_t *ram)
             fprintf(stderr, "Phone restored control after %u VBlanks XYZ %d %d %d yaw %d\n",
                     clock, word(ram, player + 24), word(ram, player + 28),
                     word(ram, player + 32), word(ram, player + 38) & 4095);
+            samplePlayer(ram, "phone-return");
+            captureName = "phone-return.ppm";
             return true;
         }
         if (++idle > 340) exit(1);
@@ -327,6 +329,24 @@ static bool phoneInput(const uint8_t *ram)
                 samplePlayer(ram, "phone");
         }
         phaseAge++;
+        static int previousPage = -1, previousBorder = -1, previousItem = -1;
+        unsigned page = word(ram, 0xa99ac), border = word(ram, SysWork+0x30);
+        int hiddenDesk = (save[0x168+99/8] >> (99%8)) & 1;
+        if (step == 15 || step == 20) {
+            if ((int)page != previousPage) {
+                fprintf(stderr, "Phone page %u age %u\n", page, clock);
+                previousPage = page;
+            }
+        }
+        if ((int)border != previousBorder || hiddenDesk != previousItem) {
+            fprintf(stderr, "Phone border %u hide-desk %d age %u\n", border, hiddenDesk, clock);
+            previousBorder = border;
+            previousItem = hiddenDesk;
+        }
+        if (clock == 975) captureName = "phone-voice-first.ppm";
+        if (clock == 1160) captureName = "phone-voice-second.ppm";
+        if (clock == 1340) captureName = "phone-voice-third.ppm";
+        if (clock == 1930) captureName = "phone-blackout.ppm";
         if (clock % 8 == 0 || phaseAge == 1) {
             unsigned player = SysWork + 0x4c;
             unsigned camera = 0xb9cd0;
@@ -348,6 +368,74 @@ static bool phoneInput(const uint8_t *ram)
         if (getenv("SH_PHONE_SKIP") && step == 2 && phaseAge >= 30 && phaseAge < 34)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
         if (clock > 5400) exit(1);
+    }
+    return false;
+}
+
+static bool westLatchInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned age, stage;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    unsigned sys = word(ram, SysWork+8);
+    unsigned room = save[0xa5];
+    bool open = save[0x168+1181/8] & (1u << (1181%8));
+    unsigned player = SysWork+0x4c;
+    int x = word(ram,player+24), z = word(ram,player+32);
+    unsigned yaw = word(ram,player+38)&4095;
+
+    if (save[0xa4] != 5) exit(1);
+    if (stage == 0 && sys == 10 && word(ram, EventParam) == 2) {
+        stage = 1;
+        age = 0;
+        fprintf(stderr,"West latch message at %u\n",frame);
+    }
+    if (++age > 440) exit(1);
+    if (stage == 1 && sys == 10) {
+        if (age == 68) captureName = "west-latch.ppm";
+        if (age > 100 && age%25 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    if (sys) return false;
+    if (stage == 1) {
+        if (!open) exit(1);
+        stage = 2;
+        age = 0;
+    }
+    if (stage == 2 && room != 11) {
+        if (!open || room != 16 || x != 509132 || z != 784384 || yaw != 1024) exit(1);
+        fprintf(stderr,"West latch crossed into %u XZ %d %d yaw %u\n",room,x,z,yaw);
+        stage = 3;
+        age = 0;
+    }
+    if (stage == 3 && room == 11) {
+        if (!open || x != 253952 || z != 289996 || yaw != 3072) exit(1);
+        fprintf(stderr,"West latch returned to %u XZ %d %d yaw %u\n",room,x,z,yaw);
+        stage = 4;
+        age = 0;
+    }
+    if (stage == 4) {
+        if (age == 90) {
+            captureName = "west-latch-return.ppm";
+            samplePlayer(ram,"west-latch-return");
+        }
+        return age > 90 && captureName == NULL;
+    }
+    if (stage == 3) {
+        if (age == 90) {
+            captureName = "west-latch-crossing.ppm";
+            samplePlayer(ram,"west-latch-crossing");
+        }
+        if (age > 96) {
+            unsigned delta = (3072-yaw)&4095;
+            if (delta > 60 && delta < 4036) {
+                buttons = 1u << (delta < 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+            } else if (age%25 < 3) {
+                buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+            }
+        }
+    } else if (age > 75 && age%25 < 3) {
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
     }
     return false;
 }
@@ -1787,9 +1875,10 @@ int main(int argc, char **argv)
     bool upperBarrier = argc == 5 && !strcmp(argv[1], "otherworld-upper-west-barrier");
     bool teachersSouth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-south-wall");
     bool teachersNorth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-north-wall");
+    bool westLatch = argc == 5 && !strcmp(argv[1], "otherworld-west-north-latch");
     bool phone = argc == 5 && !strcmp(argv[1], "otherworld-teacher-phone");
     bool cameraWall = lockerEast || lockerWest || westBarrier || restroomStall || restroomAisle ||
-                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || (argc == 5 && !strcmp(argv[1], "camerawall"));
+                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || westLatch || (argc == 5 && !strcmp(argv[1], "camerawall"));
     if (lockerEast || lockerWest) {
         cameraPose.map = 5;
         cameraPose.room = 13;
@@ -1828,6 +1917,13 @@ int main(int argc, char **argv)
         cameraPose.last = 750;
         cameraPose.trace = cameraPose.forward = true;
     }
+    if (westLatch) {
+        cameraPose.map = 5;
+        cameraPose.room = 11;
+        cameraPose.x = 253952;
+        cameraPose.z = 289996;
+        cameraPose.yaw = 1024;
+    }
     if (phone) {
         cameraPose.map = 5;
         cameraPose.room = 7;
@@ -1842,7 +1938,7 @@ int main(int argc, char **argv)
         cameraPose.z = 79052;
         cameraPose.yaw = 3072;
     }
-    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse && !phone ? getenv("SH_CAMERA_POSE") : NULL;
+    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse && !phone && !westLatch ? getenv("SH_CAMERA_POSE") : NULL;
     if (pose) {
         if (sscanf(pose, "%d %d %d %d %d %d", &cameraPose.map, &cameraPose.room, &cameraPose.x,
                    &cameraPose.z, &cameraPose.yaw, &cameraPose.turn) != 6 ||
@@ -1906,7 +2002,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -2003,6 +2099,7 @@ int main(int argc, char **argv)
         if (slotUse) finished = slotUseInput(ram);
         else if (slotInspect) finished = slotInspectInput(ram);
         else if (phone) finished = phoneInput(ram);
+        else if (westLatch) finished = westLatchInput(ram,frame);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
