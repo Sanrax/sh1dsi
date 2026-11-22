@@ -2151,6 +2151,11 @@ int main(int argc, char **argv)
             return 2;
         }
         cameraPose.trace = true;
+        if (getenv("SH_CAMERA_WALK")) {
+            cameraPose.forward = true;
+            cameraPose.turn = 230;
+            cameraPose.last = 430;
+        }
     }
     enum NorthRoute northRoute = NorthFogSchool;
     if (argc == 5) {

@@ -221,6 +221,14 @@ the pile near points 33 and 34, declines and accepts the pickup, then
 returns through point 61. It checks flag 110 and inventory item 99 and
 captures both arrivals and the full pickup prompt.
 
+Set `SH_CAMERA_WALK=1` with `camerawall` and `SH_CAMERA_POSE` to hold
+Up for 230 gameplay VBlanks and sample the settled contact. For the
+three locker banks outside the music room, use map 4, room 31,
+X = -204390 and yaw = 3072. The Z values 187597, 227328 and 253542
+give X stops -207269, -207271 and -207237 respectively. Use map 3,
+room 13, pose 540672/81920/3072 for the double doors west of the
+infirmary. The PS1 stops at X = 535387.
+
 The `otherworld-west-stair` fixture walks from MAP1_S02 room 11 through
 point 95 without an action button. It checks the arrival in MAP1_S03 room
 30, turns around and walks back through point 71. Lines prefixed with
