@@ -237,6 +237,21 @@ look-at positions. The first settled arrival is (-413696, 3728, 316620)
 and the return is (237568, -2848, 303104), both facing east. Keep both
 captures local.
 
+The `otherworld-roof-roundtrip` fixture crosses MAP1_S03 points 72 and 7
+and the paired roof doors at points 5 and 6. It starts in room 30 and
+reaches rooms 40 and 41 using pad input. The `roof,` lines report each
+stage's room, Q12 position and heading. Four local captures show the
+stair, roof, stair return and second-floor return cameras.
+
+Use `otherworld-roof-key` to examine the hanging key at point 17 and
+verify flag 112. The `otherworld-roof-ball` fixture equips inventory
+item 99 when its facing check succeeds at point 20 and verifies flag 111.
+The `otherworld-roof-valve` fixture starts at point 21 with both flags
+set, accepts the prompt and checks flag 113. Run each in its own private
+directory. The reference runs completed their scripted interactions in
+329, 319 and 1,625 VBlanks respectively. Stderr records each event step
+and camera. Keep the captures and saves local.
+
 The `otherworld-teacher-south-wall` and `otherworld-teacher-north-wall`
 fixtures walk north across the south room and the east side of the north
 room. The settled PS1 Z coordinates are 438626 and 598378 in Q12.

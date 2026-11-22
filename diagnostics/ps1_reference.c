@@ -255,6 +255,8 @@ static struct {
     bool trace, forward;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
+static unsigned roofEvent;
+
 static void seedCameraWall(uint8_t *ram)
 {
     seedCourtyard(ram);
@@ -265,6 +267,15 @@ static void seedCameraWall(uint8_t *ram)
     memcpy(slot+0x244, &cameraPose.x, 4);
     memcpy(slot+0x248, &yaw, 2);
     memcpy(slot+0x24c, &cameraPose.z, 4);
+    if (roofEvent >= 2) {
+        slot[4] = 99;
+        slot[5] = 1;
+        slot[0xab] = 2;
+        slot[0x168+110/8] |= 1u << (110%8);
+        if (roofEvent == 3)
+            slot[0x168+111/8] |= 1u << (111%8);
+        if (roofEvent == 3) slot[0x168+112/8] |= 1u << (112%8);
+    }
 }
 
 static bool cameraWallInput(const uint8_t *ram)
@@ -612,6 +623,127 @@ static bool westStairInput(const uint8_t *ram)
             samplePlayer(ram,"west-stair-return");
         }
         return age > 90 && captureName == NULL;
+    }
+    return false;
+}
+
+static bool roofRouteInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned age, stage;
+    if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    unsigned map = save[0xa4], room = save[0xa5];
+    const unsigned player = SysWork + 0x4c;
+    int x = word(ram,player+24), y = word(ram,player+28), z = word(ram,player+32);
+    unsigned yaw = word(ram,player+38)&4095;
+    const uint16_t action = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    const uint16_t walk = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (map != 6 || ++age > 510) exit(1);
+    fprintf(stderr,"roof,%u,%u,%u,%d,%d,%d,%u\n",stage,age,room,x,y,z,yaw);
+    switch (stage) {
+    case 0:
+        if (room != 30) { stage++; age = 0; }
+        else if (age > 105) buttons = walk;
+        break;
+    case 1:
+        if (age == 90) {
+            captureName = "roof-stair-arrival.ppm";
+            samplePlayer(ram,"roof-stair-arrival");
+        }
+        if (age > 100 && x < -233070) buttons = walk;
+        else if (age > 100 && frame%24 < 5) buttons = action;
+        if (z > -65000) { stage++; age = 0; buttons = 0; }
+        break;
+    case 2:
+        if (age == 90) {
+            captureName = "roof-arrival.ppm";
+            samplePlayer(ram,"roof-arrival");
+        }
+        if (age > 100 && turnTo(yaw,3072)) { stage++; age = 0; }
+        break;
+    case 3:
+        if (z < -65000) { stage++; age = 0; }
+        else if (frame%24 < 5) buttons = action;
+        break;
+    case 4:
+        if (room == 30) { stage++; age = 0; }
+        else if (age > 100) buttons = walk;
+        else if (age == 90) {
+            captureName = "roof-stair-return.ppm";
+            samplePlayer(ram,"roof-stair-return");
+        }
+        break;
+    case 5:
+        if (age == 90) {
+            captureName = "roof-second-floor.ppm";
+            samplePlayer(ram,"roof-second-floor");
+        }
+        return age > 90 && captureName == NULL;
+    }
+    return false;
+}
+
+static bool roofEventInput(uint8_t *ram)
+{
+    static const unsigned events[] = {0,7,15,8};
+    static const unsigned flags[] = {0,112,111,113};
+    static const char *captures[] = {NULL,"roof-key-hole.ppm","roof-ball-hole.ppm","roof-valve-turn.ppm"};
+    static unsigned age, hold, clock;
+    static int last = -1;
+    static bool chosen, done;
+    if (word(ram,GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 6 || save[0xa5] != 41) exit(1);
+    int sys = word(ram,SysWork+8);
+    if (!sys) {
+        if (last >= 0) {
+            unsigned flag = flags[roofEvent];
+            if (!(save[0x168+flag/8] & (1u << (flag%8)))) exit(1);
+            fprintf(stderr,"Roof event %u finished at %u VBlanks with flag %u\n",events[roofEvent],clock,flag);
+            age = 0;
+            last = -1;
+            done = true;
+        }
+        if (++age > 380) exit(1);
+        if (done) {
+            if (age == 90) {
+                captureName = "roof-event-return.ppm";
+                samplePlayer(ram,"roof-event-return");
+            }
+            return age > 90 && captureName == NULL;
+        }
+        if (age < 100) return false;
+        if (roofEvent == 2) {
+            if (!chosen) {
+                const unsigned item = 99;
+                for (unsigned i = 0; i < 5; i++) {
+                    if (word(ram,0xbcdc0+4*i) != (int)item) continue;
+                    memcpy(ram+SysWork+0x19c,&item,sizeof item);
+                    chosen = true;
+                    break;
+                }
+            }
+        } else if (age%22 < 4) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    if (sys != 10 || (unsigned)word(ram,EventParam) != events[roofEvent]) return false;
+    if (++clock > 2200) exit(1);
+    int step = word(ram,SysWork+12);
+    if (step != last) {
+        hold = 0;
+        last = step;
+        fprintf(stderr,"Roof event %u age %u step %d\n",events[roofEvent],clock,step);
+        samplePlayer(ram,"roof-event");
+    }
+    hold++;
+    if (roofEvent != 3 && step == 7) {
+        if (hold == 65) captureName = captures[roofEvent];
+        if (hold > 80 && hold%15 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    if (roofEvent == 3) {
+        if (step == 2 && hold > 75 && hold%18 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (step == 7 && hold == 40) captureName = captures[roofEvent];
+        if (step == 9 && hold == 65) captureName = "roof-valve-water.ppm";
     }
     return false;
 }
@@ -2051,6 +2183,12 @@ int main(int argc, char **argv)
     bool upperBarrier = argc == 5 && !strcmp(argv[1], "otherworld-upper-west-barrier");
     bool teachersSouth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-south-wall");
     bool teachersNorth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-north-wall");
+    if (argc == 5) {
+        if (!strcmp(argv[1], "otherworld-roof-key")) roofEvent=1;
+        else if (!strcmp(argv[1], "otherworld-roof-ball")) roofEvent=2;
+        else if (!strcmp(argv[1], "otherworld-roof-valve")) roofEvent=3;
+    }
+    bool roofRoute = argc == 5 && !strcmp(argv[1], "otherworld-roof-roundtrip");
     bool westStair = argc == 5 && !strcmp(argv[1], "otherworld-west-stair");
     bool storage = argc == 5 && !strcmp(argv[1], "otherworld-storage-ball");
     bool northLocked = argc == 5 && !strcmp(argv[1], "otherworld-north-west-locked");
@@ -2058,7 +2196,7 @@ int main(int argc, char **argv)
     bool westLatch = argc == 5 && !strcmp(argv[1], "otherworld-west-north-latch");
     bool phone = argc == 5 && !strcmp(argv[1], "otherworld-teacher-phone");
     bool cameraWall = lockerEast || lockerWest || westBarrier || restroomStall || restroomAisle ||
-                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || westLatch || northLocked || northWestWalk || storage || westStair || (argc == 5 && !strcmp(argv[1], "camerawall"));
+                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || westLatch || northLocked || northWestWalk || storage || westStair || roofRoute || roofEvent || (argc == 5 && !strcmp(argv[1], "camerawall"));
     if (lockerEast || lockerWest) {
         cameraPose.map = 5;
         cameraPose.room = 13;
@@ -2096,6 +2234,22 @@ int main(int argc, char **argv)
         cameraPose.turn = 560;
         cameraPose.last = 750;
         cameraPose.trace = cameraPose.forward = true;
+    }
+    if (roofEvent) {
+        static const struct {int x,z,yaw;} poses[]={{0,0,0},
+            {-68812,-70451,2048}, {-44236,-72089,1024}, {-44441,-52838,1024}};
+        cameraPose.map = 6;
+        cameraPose.room = 41;
+        cameraPose.x = poses[roofEvent].x;
+        cameraPose.z = poses[roofEvent].z;
+        cameraPose.yaw = poses[roofEvent].yaw;
+    }
+    if (roofRoute) {
+        cameraPose.map = 6;
+        cameraPose.room = 30;
+        cameraPose.x = -402432;
+        cameraPose.z = 303104;
+        cameraPose.yaw = 3072;
     }
     if (westStair) {
         cameraPose.map = 5;
@@ -2141,7 +2295,7 @@ int main(int argc, char **argv)
         cameraPose.z = 79052;
         cameraPose.yaw = 3072;
     }
-    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse && !phone && !westLatch && !northLocked && !storage && !westStair ? getenv("SH_CAMERA_POSE") : NULL;
+    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse && !phone && !westLatch && !northLocked && !storage && !westStair && !roofRoute && !roofEvent ? getenv("SH_CAMERA_POSE") : NULL;
     if (pose) {
         if (sscanf(pose, "%d %d %d %d %d %d", &cameraPose.map, &cameraPose.room, &cameraPose.x,
                    &cameraPose.z, &cameraPose.yaw, &cameraPose.turn) != 6 ||
@@ -2210,7 +2364,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-north-west-locked|otherworld-north-west-walk|otherworld-storage-ball|otherworld-west-stair|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-north-west-locked|otherworld-north-west-walk|otherworld-storage-ball|otherworld-west-stair|otherworld-roof-roundtrip|otherworld-roof-key|otherworld-roof-ball|otherworld-roof-valve|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -2310,6 +2464,8 @@ int main(int argc, char **argv)
         else if (westLatch) finished = westLatchInput(ram,frame);
         else if (northLocked) finished = lockedNorthInput(ram,frame);
         else if (storage) finished = storageInput(ram,frame);
+        else if (roofEvent) finished = roofEventInput(ram);
+        else if (roofRoute) finished = roofRouteInput(ram,frame);
         else if (westStair) finished = westStairInput(ram);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
