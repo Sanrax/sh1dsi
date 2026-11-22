@@ -629,7 +629,12 @@ static bool westStairInput(const uint8_t *ram)
 
 static bool roofRouteInput(const uint8_t *ram, unsigned frame)
 {
-    static unsigned age, stage;
+    static unsigned age, stage, leg;
+    static const struct {int x,z;} path[] = {
+        {-106496,-45056}, {-69632,-45056}, {-57344,-45465}, {-57344,-52428},
+        {-44700,-52428}, {-57344,-52428}, {-57344,-45465}, {-69632,-45056},
+        {-106496,-45056}, {-122470,-45056}
+    };
     if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
     unsigned map = save[0xa4], room = save[0xa5];
@@ -659,7 +664,17 @@ static bool roofRouteInput(const uint8_t *ram, unsigned frame)
             captureName = "roof-arrival.ppm";
             samplePlayer(ram,"roof-arrival");
         }
-        if (age > 100 && turnTo(yaw,3072)) { stage++; age = 0; }
+        if (age > 100 && getenv("SH_ROOF_WALK") && leg < sizeof path/sizeof path[0]) {
+            int tolerance = leg+1 == sizeof path/sizeof path[0] ? 240 : 410;
+            if (moveTo(x,z,yaw,path[leg].x,path[leg].z,tolerance)) {
+                if (leg == 4) {
+                    captureName = "roof-valve-approach.ppm";
+                    samplePlayer(ram,"roof-valve-approach");
+                }
+                age = 101;
+                leg++;
+            }
+        } else if (age > 100 && turnTo(yaw,3072)) { stage++; age = 0; }
         break;
     case 3:
         if (z < -65000) { stage++; age = 0; }

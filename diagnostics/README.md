@@ -242,6 +242,11 @@ and the paired roof doors at points 5 and 6. It starts in room 30 and
 reaches rooms 40 and 41 using pad input. The `roof,` lines report each
 stage's room, Q12 position and heading. Four local captures show the
 stair, roof, stair return and second-floor return cameras.
+Set `SH_ROOF_WALK=1` to walk around the tank to the valve and return.
+This adds a settled valve view and a longer pacing sample in room 41.
+The west-side tank and north railing approaches also use `camerawall`
+with `SH_CAMERA_WALK=1`. Use map 6, room 41, X/Z -81920/-45056 and
+yaw 2048 (tank) or 0 (railing). Their Z stops are -47913 and -40538.
 
 Use `otherworld-roof-key` to examine the hanging key at point 17 and
 verify flag 112. The `otherworld-roof-ball` fixture equips inventory
