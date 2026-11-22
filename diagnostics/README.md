@@ -254,8 +254,12 @@ item 99 when its facing check succeeds at point 20 and verifies flag 111.
 The `otherworld-roof-valve` fixture starts at point 21 with both flags
 set, accepts the prompt and checks flag 113. Run each in its own private
 directory. The reference runs completed their scripted interactions in
-329, 319 and 1,625 VBlanks respectively. Stderr records each event step
-and camera. Keep the captures and saves local.
+329, 319 and 1,625 VBlanks respectively. Set `SH_ROOF_NO_BALL=1`
+with the valve route to reproduce the wrong-hole message. That branch
+completed in 1,321 VBlanks with flag 113 clear. The `roof-motion,` rows
+include both live animation clocks and keyframes. The two short
+interactions settle at frame 917 and rise through frame 929.
+Keep the captures and saves local.
 
 The `otherworld-teacher-south-wall` and `otherworld-teacher-north-wall`
 fixtures walk north across the south room and the east side of the north

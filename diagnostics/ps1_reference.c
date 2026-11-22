@@ -256,6 +256,7 @@ static struct {
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
 static unsigned roofEvent;
+static bool roofValveUnplugged;
 
 static void seedCameraWall(uint8_t *ram)
 {
@@ -272,7 +273,7 @@ static void seedCameraWall(uint8_t *ram)
         slot[5] = 1;
         slot[0xab] = 2;
         slot[0x168+110/8] |= 1u << (110%8);
-        if (roofEvent == 3)
+        if (roofEvent == 3 && !roofValveUnplugged)
             slot[0x168+111/8] |= 1u << (111%8);
         if (roofEvent == 3) slot[0x168+112/8] |= 1u << (112%8);
     }
@@ -713,8 +714,9 @@ static bool roofEventInput(uint8_t *ram)
     if (!sys) {
         if (last >= 0) {
             unsigned flag = flags[roofEvent];
-            if (!(save[0x168+flag/8] & (1u << (flag%8)))) exit(1);
-            fprintf(stderr,"Roof event %u finished at %u VBlanks with flag %u\n",events[roofEvent],clock,flag);
+            bool set = (save[0x168+flag/8] >> (flag%8)) & 1;
+            if (set == roofValveUnplugged) exit(1);
+            fprintf(stderr,"Roof event %u finished at %u VBlanks with flag %u = %d\n",events[roofEvent],clock,flag,set);
             age = 0;
             last = -1;
             done = true;
@@ -751,6 +753,10 @@ static bool roofEventInput(uint8_t *ram)
         samplePlayer(ram,"roof-event");
     }
     hold++;
+    const unsigned actor = SysWork+0x4c;
+    fprintf(stderr,"roof-motion,%u,%u,%d,%d,%d,%d,%d\n",roofEvent,clock,step,
+            word(ram,actor+8),word(ram,actor+0x128+8),
+            (uint16_t)word(ram,actor+0xc),(uint16_t)word(ram,actor+0x128+0xc));
     if (roofEvent != 3 && step == 7) {
         if (hold == 65) captureName = captures[roofEvent];
         if (hold > 80 && hold%15 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -759,6 +765,8 @@ static bool roofEventInput(uint8_t *ram)
         if (step == 2 && hold > 75 && hold%18 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         if (step == 7 && hold == 40) captureName = captures[roofEvent];
         if (step == 9 && hold == 65) captureName = "roof-valve-water.ppm";
+        if (step == 10 && roofValveUnplugged && hold > 75 && hold%18 < 3)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
     }
     return false;
 }
@@ -2201,7 +2209,10 @@ int main(int argc, char **argv)
     if (argc == 5) {
         if (!strcmp(argv[1], "otherworld-roof-key")) roofEvent=1;
         else if (!strcmp(argv[1], "otherworld-roof-ball")) roofEvent=2;
-        else if (!strcmp(argv[1], "otherworld-roof-valve")) roofEvent=3;
+        else if (!strcmp(argv[1], "otherworld-roof-valve")) {
+            roofEvent = 3;
+            roofValveUnplugged = getenv("SH_ROOF_NO_BALL") != NULL;
+        }
     }
     bool roofRoute = argc == 5 && !strcmp(argv[1], "otherworld-roof-roundtrip");
     bool westStair = argc == 5 && !strcmp(argv[1], "otherworld-west-stair");
