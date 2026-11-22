@@ -8,7 +8,7 @@ header and core library. Run in an empty private directory outside Git.
 The program writes CSV to stdout and the school route writes five PPMs.
 
 ```sh
-cc -O2 -Wall -Wextra -I"$LIBRETRO_INCLUDE" ps1_reference.c "$BEETLE_CORE" -o "$SCRATCH/reference"
+cc -O2 -Wall -Wextra -I"$LIBRETRO_INCLUDE" ps1_reference.c "$BEETLE_CORE" -lm -o "$SCRATCH/reference"
 cd "$SCRATCH"
 mkdir -p saves
 ./reference street "$CUE" "$BIOS_DIR" "$PWD/saves" > street.csv
@@ -210,6 +210,16 @@ The `otherworld-west-north-latch` fixture starts just inside point 80,
 opens the latch and crosses to the north hall. It then returns through
 point 56 and checks flag 1181 and both arrival poses. The original
 doors play sound pair 13.
+
+Use `otherworld-north-west-locked` to approach from the north side with
+the latch closed. It checks the refusal and logs the jamb contact.
+The `otherworld-north-west-walk` fixture starts at the arrival point
+facing east and records the hallway walk for frame pacing.
+
+The `otherworld-storage-ball` fixture enters through point 58, walks to
+the pile near points 33 and 34, declines and accepts the pickup, then
+returns through point 61. It checks flag 110 and inventory item 99 and
+captures both arrivals and the full pickup prompt.
 
 The `otherworld-teacher-south-wall` and `otherworld-teacher-north-wall`
 fixtures walk north across the south room and the east side of the north

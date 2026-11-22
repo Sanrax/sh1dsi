@@ -1,6 +1,7 @@
 // Read the USA 1.1 game's render-buffer index once per emulated VBlank.
 // Link to the software Beetle PSX libretro core. See diagnostics/README.md.
 #include <libretro.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -372,6 +373,35 @@ static bool phoneInput(const uint8_t *ram)
     return false;
 }
 
+static bool lockedNorthInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned age, messageAge, closed;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 5 || save[0xa5] != 16 ||
+        (save[0x168+1181/8] & (1u << (1181%8)))) exit(1);
+    unsigned sys = word(ram, SysWork+8);
+    if (sys == 10 && word(ram, EventParam) == 1) {
+        if (++messageAge == 68 && !closed) captureName = "north-latch-locked.ppm";
+        if (messageAge > 100 && messageAge%24 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    if (sys) return false;
+    unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32);
+    if (messageAge) {
+        if (x < 508700 || x > 508900 || z != 784384) exit(1);
+        fprintf(stderr,"North latch stayed locked after attempt %u at XZ %d %d\n",closed+1,x,z);
+        if (++closed == 2) return true;
+        age = 0;
+        messageAge = 0;
+    }
+    if (++age > 380) exit(1);
+    if (!closed && age >= 65 && age < 145) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    if (age > 160 && frame%25 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    return false;
+}
+
 static bool westLatchInput(const uint8_t *ram, unsigned frame)
 {
     static unsigned age, stage;
@@ -436,6 +466,110 @@ static bool westLatchInput(const uint8_t *ram, unsigned frame)
         }
     } else if (age > 75 && age%25 < 3) {
         buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    return false;
+}
+
+static bool turnTo(unsigned yaw, unsigned desired)
+{
+    unsigned diff = (desired-yaw)&4095;
+    if (diff < 40 || diff > 4056) return true;
+    buttons = 1u << (diff < 2048 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+    return false;
+}
+
+static bool moveTo(int x, int z, unsigned yaw, int targetX, int targetZ, int tolerance)
+{
+    int dx = targetX-x, dz = targetZ-z;
+    if ((int64_t)dx*dx+(int64_t)dz*dz <= tolerance*tolerance) return true;
+    unsigned desired = (unsigned)(lround(atan2(dx,dz)*2048/3.141592653589793) & 4095);
+    if (turnTo(yaw,desired)) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    return false;
+}
+
+static bool storageInput(const uint8_t *ram, unsigned frame)
+{
+    static unsigned step, age, messageAge, attempt, storageRoom;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 5) exit(1);
+    unsigned sys = word(ram, SysWork+8), room = save[0xa5], player = SysWork+0x4c;
+    int x = word(ram,player+24), z = word(ram,player+32);
+    unsigned yaw = word(ram,player+38)&4095;
+    bool taken = save[0x168+110/8] & (1u << (110%8));
+    unsigned count = 0;
+    for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+        if (save[4*i] == 99) count += save[4*i+1];
+    unsigned action = frame%24 < 3 ? 1u << RETRO_DEVICE_ID_JOYPAD_B : 0;
+
+    if (step == 5 && sys == 10 && word(ram,EventParam) == 13) {
+        if (++messageAge == 1) fprintf(stderr,"Storage ball interaction at XZ %d %d yaw %u\n",x,z,yaw);
+        if (!attempt && messageAge == 100) {
+            samplePlayer(ram,"storage-ball-prompt");
+            captureName = "storage-ball-prompt.ppm";
+        }
+        if (!attempt && messageAge >= 124 && messageAge < 129)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+        if (messageAge >= 145) buttons = action;
+        return false;
+    }
+    if (sys) return false;
+    if (++age > 480) {
+        fprintf(stderr,"Storage stalled at step %u room %u XZ %d %d heading %u\n",step,room,x,z,yaw);
+        exit(1);
+    }
+    switch (step) {
+    case 0:
+        if (room != 16) {
+            storageRoom = room;
+            fprintf(stderr,"Storage entered room %u XZ %d %d heading %u\n",room,x,z,yaw);
+            step = 1;
+            age = 0;
+        } else if (age > 100) buttons = action;
+        break;
+    case 1:
+        if (room != storageRoom) exit(1);
+        if (age == 90) {
+            samplePlayer(ram,"storage-arrival");
+            captureName = "storage-arrival.ppm";
+        }
+        if (age >= 100 && moveTo(x,z,yaw,407142,410624,320)) {step = 2; age = 0;}
+        break;
+    case 2:
+        if (moveTo(x,z,yaw,410009,411648,220)) {step = 3; age = 0;}
+        break;
+    case 3:
+        if (turnTo(yaw,3888)) {step = 5; age = 0;}
+        break;
+    case 5:
+        if (!messageAge && age > 30) buttons = action;
+        if (messageAge) {
+            if (taken != !!attempt || count != attempt) exit(1);
+            fprintf(stderr,"Storage ball attempt %u flag %d inventory %u\n",attempt+1,taken,count);
+            age = messageAge = 0;
+            if (++attempt == 2) step = 6;
+        }
+        break;
+    case 6:
+        if (moveTo(x,z,yaw,407142,410624,330)) {step = 7; age = 0;}
+        break;
+    case 7:
+        if (moveTo(x,z,yaw,407142,397311,320)) {step = 8; age = 0;}
+        break;
+    case 8:
+        if (room == 16) {
+            if (!taken || count != 1 || x != 512409 || z != 789299 || yaw != 2048) exit(1);
+            fprintf(stderr,"Storage returned to north hall with ball at XZ %d %d heading %u\n",x,z,yaw);
+            step = 9;
+            age = 0;
+        } else if (turnTo(yaw,2048)) buttons = action;
+        break;
+    case 9:
+        if (age == 90) {
+            samplePlayer(ram,"storage-return");
+            captureName = "storage-return.ppm";
+        }
+        return age > 90 && captureName == NULL;
     }
     return false;
 }
@@ -1875,10 +2009,13 @@ int main(int argc, char **argv)
     bool upperBarrier = argc == 5 && !strcmp(argv[1], "otherworld-upper-west-barrier");
     bool teachersSouth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-south-wall");
     bool teachersNorth = argc == 5 && !strcmp(argv[1], "otherworld-teacher-north-wall");
+    bool storage = argc == 5 && !strcmp(argv[1], "otherworld-storage-ball");
+    bool northLocked = argc == 5 && !strcmp(argv[1], "otherworld-north-west-locked");
+    bool northWestWalk = argc == 5 && !strcmp(argv[1], "otherworld-north-west-walk");
     bool westLatch = argc == 5 && !strcmp(argv[1], "otherworld-west-north-latch");
     bool phone = argc == 5 && !strcmp(argv[1], "otherworld-teacher-phone");
     bool cameraWall = lockerEast || lockerWest || westBarrier || restroomStall || restroomAisle ||
-                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || westLatch || (argc == 5 && !strcmp(argv[1], "camerawall"));
+                      upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || westLatch || northLocked || northWestWalk || storage || (argc == 5 && !strcmp(argv[1], "camerawall"));
     if (lockerEast || lockerWest) {
         cameraPose.map = 5;
         cameraPose.room = 13;
@@ -1917,6 +2054,22 @@ int main(int argc, char **argv)
         cameraPose.last = 750;
         cameraPose.trace = cameraPose.forward = true;
     }
+    if (storage) {
+        cameraPose.map = 5;
+        cameraPose.room = 16;
+        cameraPose.x = 512409;
+        cameraPose.z = 789299;
+    }
+    if (northLocked || northWestWalk) {
+        cameraPose.map = 5;
+        cameraPose.room = 16;
+        cameraPose.x = 509132;
+        cameraPose.z = 784384;
+        cameraPose.yaw = northLocked ? 3072 : 1024;
+        cameraPose.turn = 200;
+        cameraPose.last = 390;
+        cameraPose.trace = cameraPose.forward = northWestWalk;
+    }
     if (westLatch) {
         cameraPose.map = 5;
         cameraPose.room = 11;
@@ -1938,7 +2091,7 @@ int main(int argc, char **argv)
         cameraPose.z = 79052;
         cameraPose.yaw = 3072;
     }
-    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse && !phone && !westLatch ? getenv("SH_CAMERA_POSE") : NULL;
+    const char *pose = cameraWall && !cameraPose.forward && !slotInspect && !slotUse && !phone && !westLatch && !northLocked && !storage ? getenv("SH_CAMERA_POSE") : NULL;
     if (pose) {
         if (sscanf(pose, "%d %d %d %d %d %d", &cameraPose.map, &cameraPose.room, &cameraPose.x,
                    &cameraPose.z, &cameraPose.yaw, &cameraPose.turn) != 6 ||
@@ -2002,7 +2155,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-north-west-locked|otherworld-north-west-walk|otherworld-storage-ball|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -2100,6 +2253,8 @@ int main(int argc, char **argv)
         else if (slotInspect) finished = slotInspectInput(ram);
         else if (phone) finished = phoneInput(ram);
         else if (westLatch) finished = westLatchInput(ram,frame);
+        else if (northLocked) finished = lockedNorthInput(ram,frame);
+        else if (storage) finished = storageInput(ram,frame);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
