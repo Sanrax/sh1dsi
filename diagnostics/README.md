@@ -221,6 +221,14 @@ the pile near points 33 and 34, declines and accepts the pickup, then
 returns through point 61. It checks flag 110 and inventory item 99 and
 captures both arrivals and the full pickup prompt.
 
+The `otherworld-west-stair` fixture walks from MAP1_S02 room 11 through
+point 95 without an action button. It checks the arrival in MAP1_S03 room
+30, turns around and walks back through point 71. Lines prefixed with
+`stair,` report stage, age, map, room, Q12 X/Y/Z, yaw and camera eye and
+look-at positions. The first settled arrival is (-413696, 3728, 316620)
+and the return is (237568, -2848, 303104), both facing east. Keep both
+captures local.
+
 The `otherworld-teacher-south-wall` and `otherworld-teacher-north-wall`
 fixtures walk north across the south room and the east side of the north
 room. The settled PS1 Z coordinates are 438626 and 598378 in Q12.
