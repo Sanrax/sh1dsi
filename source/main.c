@@ -34,7 +34,8 @@ typedef struct {
 enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        PromptMove, PromptCancel, PromptConfirm, InsertMedallion, TowerChime,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
-       OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked, RoofDoorOpen, RoofDoorClose, ToneCount };
+       OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
+       RoofDoorOpen, RoofDoorClose, DrainBallSound, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
@@ -129,14 +130,15 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEF";
+    static const char versions[] = "123456789ABCDEFG";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
                  !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
     const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
     valid = version != NULL;
     if (valid && version != versions) {
         static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
-                                          BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide, DoorLocked, RoofDoorOpen, ToneCount};
+                                          BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
+                                          DoorLocked, RoofDoorOpen, DrainBallSound, ToneCount};
         toneCount = counts[version-versions];
         valid = loadTones(file, toneCount);
     }
@@ -166,6 +168,11 @@ static void playTone(int id)
 static void playTowerSound(bool chime)
 {
     playTone(chime ? TowerChime : InsertMedallion);
+}
+
+static void playDrainSound(void)
+{
+    playTone(DrainBallSound);
 }
 
 static void playSlotSound(bool unlocked)
@@ -328,6 +335,7 @@ int main(void)
         pickupRestore(point.flags);
         statueRestore(point.flags);
         towerRestore(point.flags);
+        roofDrainRestore(point.roofFlags);
     }
     bool inRoom = hasRoom;
     int previousImage = -1;
@@ -358,9 +366,18 @@ int main(void)
             int sound = -1;
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
-                roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() && !slotActive() && !phoneActive());
+                roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
+                                            !slotActive() && !phoneActive() && !roofDrainActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
+            } else if (inRoom && roofDrainActive()) {
+                bool reveal;
+                roomChanged |= roofDrainTick(&reveal, playDrainSound);
+                if (reveal) {
+                    inspectionFadeLength = inspectionFade = RoofDrainRevealVBlanks;
+                    previousTime = systemCounterGetTicks();
+                    debt = step;
+                }
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -408,6 +425,8 @@ int main(void)
                 } else if (canInteract) {
                     RoomExit exit = playerDestination(pressed & KEY_A);
                     TowerPoint tower = pressed & (KEY_A | KEY_SELECT) ? playerFacingTower() : NoTowerPoint;
+                    DrainPoint drain = pressed & (KEY_A | KEY_SELECT) ? playerFacingRoofDrain() : NoDrainPoint;
+                    bool plug = (pressed & KEY_SELECT) && roofDrainCanPlug(drain, pickupFlags());
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered())
                         exit = (RoomExit){.room = ClockTower};
                     SchoolRoom next = exit.room;
@@ -426,6 +445,13 @@ int main(void)
                     } else if ((pressed & KEY_A) && playerStartAscent()) {
                         inspectionFade = 0;
                         roomChanged = true;
+                    } else if (plug || ((pressed & KEY_A) && drain != NoDrainPoint)) {
+                        if (!roofDrainStart(assetDir, drain, plug)) stop("Missing or invalid roofdrain.dat.");
+                        inspectionFade = 0;
+                        setBrightness(1, 0);
+                        roomChanged = true;
+                        previousTime = systemCounterGetTicks();
+                        debt = step;
                     } else if ((pressed & KEY_SELECT) && !slotUnlocked() && (pickupFlags() & PictureCardHeld) &&
                                playerFacingSlot()) {
                         if (!slotStart(assetDir)) stop("Missing or invalid cardslot.dat.");
@@ -445,6 +471,7 @@ int main(void)
                         debt = step;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
+                        point.roofFlags = roofDrainFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
                                       (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);

@@ -9,7 +9,7 @@
 bool playerLoad(FILE *file, unsigned version);
 bool playerReady(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
-               PlayerScriptedTurnLeft, PlayerScriptedTurnRight } PlayerAction;
+               PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise } PlayerAction;
 typedef struct {
     int x, y, z, watchX, watchY, watchZ;
 } CameraPose;
@@ -48,6 +48,8 @@ void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 void playerFinishPhone(bool skipped);
 bool playerFacingScatteredCards(void);
 TowerPoint playerFacingTower(void);
+DrainPoint playerFacingRoofDrain(void);
+bool playerLoadDrainAnimation(FILE *file);
 void playerSavePose(Checkpoint *point);
 void playerRestorePose(const Checkpoint *point);
 typedef struct StairExit StairExit;

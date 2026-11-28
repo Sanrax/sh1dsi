@@ -20,4 +20,13 @@ bool slotUnlocked(void);
 bool slotTick(unsigned pressed, void (*playSound)(bool unlocked));
 void slotDrawPrompt(int bg);
 
+typedef enum { NoDrainPoint, HangingKeyDrain, RubberBallDrain } DrainPoint;
+enum { RoofDrainRevealVBlanks = 27 };
+unsigned roofDrainFlags(void);
+void roofDrainRestore(unsigned flags);
+bool roofDrainCanPlug(DrainPoint point, unsigned items);
+bool roofDrainStart(const char *dir, DrainPoint point, bool plug);
+bool roofDrainActive(void);
+bool roofDrainTick(bool *revealRoom, void (*playSound)(void));
+
 #endif

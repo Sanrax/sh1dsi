@@ -37,12 +37,19 @@ _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
                sizeof(Corner) == 4 && sizeof(Batch) == 4, "player file layout");
 
 static Bone bones[18];
-enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour, DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang };
-static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380};
-static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29};
-static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9};
-static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10};
-static int8_t frames[409][156];
+enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
+       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise };
+static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424};
+static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12};
+static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15};
+static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10};
+static int8_t frames[436][156];
+static const unsigned scripted[] = {
+    [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
+    [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
+    [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight,
+    [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise
+};
 static int ladderAge = -1;
 static int ladderHeight;
 static SchoolRoom ladderTower;
@@ -438,6 +445,12 @@ bool playerLoadPhoneAnimation(FILE *file)
     return fread(frames+firstFrame[PhoneReach], sizeof frames[0], count, file) == count;
 }
 
+bool playerLoadDrainAnimation(FILE *file)
+{
+    unsigned count = frameCount[DrainKneel]+frameCount[DrainRise];
+    return fread(frames+firstFrame[DrainKneel], sizeof frames[0], count, file) == count;
+}
+
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend)
 {
     unsigned next = hang ? PhoneHang : PhoneReach;
@@ -478,7 +491,7 @@ static bool onLadder(void)
 
 bool playerActionDone(PlayerAction action)
 {
-    return clip == (action == PlayerKneel ? Kneel : Rise) &&
+    return clip == scripted[action] &&
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
@@ -490,11 +503,6 @@ bool playerTick(int turn, int walk, PlayerAction action)
     tickFraction += 33366 * 4096;
     int dt = tickFraction / 1000000;
     tickFraction %= 1000000;
-    static const unsigned scripted[] = {
-        [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
-        [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
-        [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight
-    };
     unsigned next = action == PlayerMove ?
         locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, dt) : scripted[action];
     advanceRoadCamera();
@@ -867,6 +875,19 @@ bool playerFacingScatteredCards(void)
 {
     return facingEdge(569344, 407961, 2304, 1, 0) ||
            facingEdge(571801, 405504, 2304, 0, 1);
+}
+
+DrainPoint playerFacingRoofDrain(void)
+{
+    if (roomCurrent() != SchoolRooftop) return NoDrainPoint;
+    // MAP1_S03 points 17/18 face the key. Points 19/20 face the plug hole.
+    if (facingEdge(-68812, -72089, 1280, 0, -1) ||
+        facingEdge(-69632, -71680, 768, -1, 0))
+        return HangingKeyDrain;
+    if (facingEdge(-42598, -72089, 2048, 0, -1) ||
+        facingEdge(-42598, -72089, 2048, 1, 0))
+        return RubberBallDrain;
+    return NoDrainPoint;
 }
 
 TowerPoint playerFacingTower(void)

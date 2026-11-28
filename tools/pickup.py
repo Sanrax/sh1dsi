@@ -5,10 +5,11 @@ import struct
 from notebook import font_advance
 
 
-def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=False, subtitle=False, otherworld=False):
-    scene = 2 if subtitle or otherworld else 0 if first_floor else 1
+def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=False, subtitle=False,
+                otherworld=False, rooftop=False):
+    scene = 3 if rooftop else 2 if subtitle or otherworld else 0 if first_floor else 1
     overlay = disc.read(f"VIN/MAP1_S{scene:02d}.BIN")
-    table = (0x800dd1bc, 0x800dcf5c, 0x800e1854)[scene]
+    table = (0x800dd1bc, 0x800dcf5c, 0x800e1854, 0x800e19e0)[scene]
     base = 0x800c9578
 
     def message(number):

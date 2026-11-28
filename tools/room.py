@@ -793,9 +793,12 @@ def school_room(disc, room=39):
             pages.extend(pixels)
             palettes.extend(colors)
         elif room == 36:
-            # MAP1_S03 places the valve separately from the roof geometry.
-            x, y, z = (int(v*4096)>>4 for v in (-10.49, -0.7, -12.92))
-            add_model(b"VALVE_HI", (4096,0,0,0,4096,0,0,0,4096), (x+10240,y,z+10240))
+            # MAP1_S03 places the valve and drain plug as separate world objects.
+            identity = (4096,0,0,0,4096,0,0,0,4096)
+            for name, position, state in ((b"VALVE_HI", (-10.49, -0.7, -12.92), 0),
+                                          (b"BALL_HID", (-10.25, 0.2, -17.75), 19)):
+                x, y, z = (int(v*4096)>>4 for v in position)
+                add_model(name, identity, (x+10240,y,z+10240), state)
         elif room == 26:
             extra = lobby_pickups(disc) + b"".join(
                 prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True) for n in (48, 49)

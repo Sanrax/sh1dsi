@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Adapted from the school inspections and MAP1_S02 events 10 and 11.
+// Adapted from the school inspections and the MAP1_S02 and MAP1_S03 events.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include <stddef.h>
@@ -46,13 +46,13 @@ static bool readMessage(FILE *file, Message *text)
     return glyphsRead(file, text->glyphs, text->count);
 }
 
-static bool readTowerMessage(FILE *file, uint32_t offset, unsigned first, Message *text)
+static bool readMessageAt(FILE *file, uint32_t offset, unsigned first, Message *text)
 {
     return offset >= first && offset < first+16*1024 &&
            !fseek(file, offset, SEEK_SET) && readMessage(file, text);
 }
 
-static bool readTowerImage(FILE *file, unsigned header, unsigned image, Background *out)
+static bool readImage(FILE *file, unsigned header, unsigned image, Background *out)
 {
     return !fseek(file, header+image*sizeof *out, SEEK_SET) && fread(out, sizeof *out, 1, file) == 1;
 }
@@ -79,10 +79,10 @@ static bool readTower(const char *dir, TowerPoint point, Art *art, Background *f
         else if (point == SilverMoon && (placed & MoonPlaced)) image = FilledMoon;
     }
     ok = ok && (!filled || updated) && fread(messages, sizeof messages[0], count, file) == count &&
-         readTowerImage(file, header, image, &art->scene) &&
-         readTowerMessage(file, messages[message], firstMessage, &art->inscription);
-    if (ok && point == TowerDoor) ok = readTowerMessage(file, messages[0], firstMessage, &art->lock);
-    if (ok && filled) ok = readTowerImage(file, header, point == GoldenSun ? FilledSun : FilledMoon, filled);
+         readImage(file, header, image, &art->scene) &&
+         readMessageAt(file, messages[message], firstMessage, &art->inscription);
+    if (ok && point == TowerDoor) ok = readMessageAt(file, messages[0], firstMessage, &art->lock);
+    if (ok && filled) ok = readImage(file, header, point == GoldenSun ? FilledSun : FilledMoon, filled);
     fclose(file);
     return ok;
 }
@@ -319,6 +319,94 @@ unsigned handInspect(const char *dir)
     if (ok) inspect(art, false, 57, 43);
     free(art);
     return ok ? 33 : 0;
+}
+
+static struct {
+    Background image;
+    Message text;
+} *drainArt;
+static enum { DrainIdle, DrainStopping, DrainKneeling, DrainReveal, DrainRising } drainPhase;
+static unsigned drainFlags, drainReveal;
+static bool drainPlug;
+
+unsigned roofDrainFlags(void) { return drainFlags; }
+void roofDrainRestore(unsigned flags) { drainFlags = flags & (RoofKeySeen | RoofBallPlugged); }
+bool roofDrainActive(void) { return drainPhase != DrainIdle; }
+
+bool roofDrainCanPlug(DrainPoint point, unsigned items)
+{
+    return point == RubberBallDrain && (items & RubberBallHeld) && !(drainFlags & RoofBallPlugged);
+}
+
+bool roofDrainStart(const char *dir, DrainPoint point, bool plug)
+{
+    enum { KeyHole, EmptyHole, PluggedHole, DrainImageCount };
+    enum { HangingKey, NothingSpecial, BallInPipe, BallUsed, DrainMessageCount };
+    bool plugged = drainFlags & RoofBallPlugged;
+    unsigned image = point == HangingKeyDrain ? KeyHole : plugged || plug ? PluggedHole : EmptyHole;
+    unsigned text = point == HangingKeyDrain ? HangingKey : plug ? BallUsed : plugged ? BallInPipe : NothingSpecial;
+    char path[64], magic[4];
+    uint32_t messages[DrainMessageCount];
+    snprintf(path, sizeof path, "%s/roofdrain.dat", dir);
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    drainArt = malloc(sizeof *drainArt);
+    bool ok = drainArt && fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHD1", 4) &&
+              fread(messages, sizeof messages, 1, file) == 1 && playerLoadDrainAnimation(file);
+    long firstImage = ok ? ftell(file) : -1;
+    ok = firstImage >= 0 && readImage(file, firstImage, image, &drainArt->image) &&
+         readMessageAt(file, messages[text], firstImage+DrainImageCount*sizeof(Background), &drainArt->text);
+    fclose(file);
+    if (!ok) {
+        free(drainArt);
+        drainArt = NULL;
+        return false;
+    }
+    if (point == HangingKeyDrain) drainFlags |= RoofKeySeen;
+    drainPlug = plug;
+    drainPhase = DrainStopping;
+    return true;
+}
+
+bool roofDrainTick(bool *revealRoom, void (*playSound)(void))
+{
+    *revealRoom = false;
+    if (drainPhase == DrainStopping) {
+        if (!playerStopped()) return playerTick(0, 0, PlayerMove);
+        drainPhase = DrainKneeling;
+    }
+    if (drainPhase == DrainReveal) {
+        if (--drainReveal == 0) drainPhase = DrainRising;
+        return false;
+    }
+    PlayerAction action = drainPhase == DrainKneeling ? PlayerDrainKneel : PlayerDrainRise;
+    bool redraw = playerTick(0, 0, action);
+    if (!playerActionDone(action)) return redraw;
+    if (drainPhase == DrainRising) {
+        drainPhase = DrainIdle;
+        return redraw;
+    }
+
+    // MAP1_S03 events 7 and 15 show the close-up after Harry kneels.
+    fade(26, true);
+    bgHide(0);
+    if (drainPlug) {
+        drainFlags |= RoofBallPlugged;
+        playSound();
+    }
+    uint16_t *screen = openScreen();
+    drawBackground(screen, &drainArt->image);
+    bgShow(3);
+    fade(23, false);
+    showMessage(screen, &drainArt->text, 1);
+    fade(23, true);
+    closeScreen();
+    free(drainArt);
+    drainArt = NULL;
+    drainReveal = RoofDrainRevealVBlanks;
+    drainPhase = DrainReveal;
+    *revealRoom = true;
+    return true;
 }
 
 enum { SlotFirst, SlotRepeat, SlotSurprise, SlotClose, SlotMessages };

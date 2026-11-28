@@ -23,7 +23,8 @@ typedef struct {
 
 enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
        IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
-       LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch, PictureCardBatch, PhoneDeskBatch, RubberBallBatch };
+       LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
+       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -572,7 +573,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     geometry = lit ? NULL : malloc(geometryBytes);
     litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
     if (!geometry && !litGeometry) return false;
-    unsigned maxState = rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
+    bool roof = room == SchoolRooftop;
+    unsigned maxState = roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
                         corridor ? StaticBatch : FallenSilverBatch;
     uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
@@ -584,6 +586,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
             ((chemical || pour || phoneRoom || rubberBall) && b->page >= scenePages) ||
             (rubberBall && b->state != StaticBatch && b->state != RubberBallBatch) ||
             (phoneRoom && b->state != StaticBatch && b->state != PhoneDeskBatch) ||
+            (roof && b->state != StaticBatch && b->state != RoofBallBatch) ||
             b->quads > (total-pos)/4)
             return false;
         if (lit) {
@@ -791,6 +794,7 @@ void roomDraw(const Medallion *medal)
         [PictureCardBatch] = !pickupHidden(PictureCard),
         [PhoneDeskBatch] = phoneDeskVisible(),
         [RubberBallBatch] = !pickupHidden(RubberBall),
+        [RoofBallBatch] = (roofDrainFlags() & RoofBallPlugged) != 0,
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];

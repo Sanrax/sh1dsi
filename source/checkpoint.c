@@ -12,7 +12,7 @@ typedef struct {
     uint32_t ticks, saves;
     uint16_t yaw;
     uint8_t room, legacyFlags;
-    uint16_t flags, reserved;
+    uint16_t flags, roofFlags;
     uint32_t checksum;
 } Record;
 _Static_assert(sizeof(Record) == 36 && offsetof(Record, flags) == 28 &&
@@ -31,7 +31,8 @@ static Checkpoint decode(const Record *r)
 {
     unsigned flags = r->magic[3] == '1' ? r->legacyFlags : r->flags;
     return (Checkpoint){.x = r->x, .z = r->z, .ticks = r->ticks, .saves = r->saves,
-                        .yaw = r->yaw, .room = r->room, .flags = flags};
+                        .yaw = r->yaw, .room = r->room, .flags = flags,
+                        .roofFlags = r->magic[3] == '3' ? r->roofFlags : 0};
 }
 
 static bool valid(const Checkpoint *p)
@@ -44,6 +45,8 @@ static bool valid(const Checkpoint *p)
            (!(p->flags & SunPlaced) || (p->flags & GoldHeld)) &&
            (!(p->flags & MoonPlaced) || (p->flags & SilverHeld)) &&
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
+           !(p->roofFlags & ~(RoofKeySeen | RoofBallPlugged)) &&
+           (!(p->roofFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
            p->x >= 52*4096 && p->x <= 66*4096 && p->z >= 133*4096 && p->z <= 147*4096;
 }
 
@@ -55,8 +58,9 @@ static bool validRecord(const Record *r, size_t size)
         memcpy(&oldChecksum, (const uint8_t *)r+offsetof(Record, flags), sizeof oldChecksum);
         if ((r->legacyFlags & HandOpened) || oldChecksum != checksum(r, offsetof(Record, flags)))
             return false;
-    } else if (size != sizeof *r || memcmp(r->magic, "SHC2", 4) || r->legacyFlags ||
-               r->reserved || r->checksum != checksum(r, offsetof(Record, checksum))) {
+    } else if (size != sizeof *r || memcmp(r->magic, "SHC", 3) || r->legacyFlags ||
+               (r->magic[3] != '3' && (r->magic[3] != '2' || r->roofFlags)) ||
+               r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
     }
     Checkpoint point = decode(r);
@@ -119,9 +123,10 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    Record r = {.magic = {'S','H','C','2'}, .generation = state == SlotReady ? old.generation+1 : 1,
+    Record r = {.magic = {'S','H','C',point->roofFlags ? '3' : '2'},
+                .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
-                .yaw = point->yaw, .room = point->room, .flags = point->flags};
+                .yaw = point->yaw, .room = point->room, .flags = point->flags, .roofFlags = point->roofFlags};
     r.checksum = checksum(&r, offsetof(Record, checksum));
     unsigned target = state == SlotEmpty ? 0 : 1-copy;
     FILE *file = openCopy(dir, slot, target, "wb");

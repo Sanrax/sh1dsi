@@ -11,10 +11,11 @@ enum { BoilerPowered = 2048 };
 enum { LobbyKitHeld = 4096, LobbyBulletsHeld = 8192, PictureCardHeld = 16384, RubberBallHeld = 32768 };
 enum { PickupFlags = SilverHeld | DrinkHeld | KitHeld | ChemicalTaken | GoldHeld |
                      LobbyKitHeld | LobbyBulletsHeld | PictureCardHeld | RubberBallHeld };
+enum { RoofKeySeen = 1, RoofBallPlugged = 2 };
 typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;
-    uint16_t yaw, flags;
+    uint16_t yaw, flags, roofFlags;
     uint8_t room;
 } Checkpoint;
 

@@ -83,7 +83,7 @@ def statue_sound(vab):
                        volume, vab[tone+3]) + pcm
 
 
-def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab):
+def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab):
     # MAP1_S01 and g_Vab_InfoTable: SFX_PAIRS[1, 2] use BASE.VAB.
     samples = bytearray()
     notes = [(1, n, 127) for n in (48, 51, 52, 53, 54, 56, 59, 61)]
@@ -122,4 +122,6 @@ def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab):
     tones.extend(convert_tones(base_vab, [(2, 56, 38)], samples))
     # MAP1_S03 connects the rooftop through sound pair 14.
     tones.extend(convert_tones(base_vab, [(2, 52, 127), (2, 53, 127)], samples))
+    # Sfx 1461 uses MEP103 program 0, note 74, with a -30 level adjustment.
+    tones.extend(convert_tones(roof_vab, [(0, 74, 49)], samples))
     return tones + struct.pack("<H", starts[0]) + samples

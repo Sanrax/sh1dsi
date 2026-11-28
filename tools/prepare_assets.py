@@ -81,17 +81,34 @@ def card_slot_data(disc):
     return struct.pack("<4sI", b"SHR1", 8+len(motion)) + motion + images + text
 
 
+def roof_drain_data(disc):
+    # MAP1_S03 events 7 and 15 use animation states 59 and 60.
+    source = disc.read("ANIM/HB_M1S03.ANM")
+    motion = source[(903-676)*156:(930-676)*156]
+    if len(motion) != 27*156:
+        raise ValueError("incomplete rooftop drain animation")
+    images = b"".join(background(disc.read(f"TIM/{name}.TIM"), uv_height=239)
+                      for name in ("HOLEKEY0", "BALLHOL1", "BALLHOLE"))
+    offsets = []
+    messages = bytearray()
+    for number in (32, 35, 34, 36):
+        offsets.append(20+len(motion)+len(images)+len(messages))
+        messages.extend(prompt_data(disc, number, choices=False, map_bearings=True, rooftop=True))
+    return struct.pack("<4s4I", b"SHD1", *offsets) + motion + images + messages
+
+
 def prepare(cue):
     with open_disc(cue) as disc:
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
         tables = overlay[offset:offset+11] + overlay[offset+12:offset+17]
-        data = (b"SHPF" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
+        data = (b"SHPG" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
                 + background(disc.read("TIM/PIANO2.TIM"))
                 + school_bank(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
-                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB")))
+                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
+                              disc.read("SND/MEP103.VAB")))
         notebook = notebook_data(disc, background)
         tower = tower_data(disc)
         hand = (b"SHV1" + background(disc.read("TIM/HAND.TIM"), uv_height=239)
@@ -124,6 +141,7 @@ def prepare(cue):
         storage = school_room(disc, 19)
         roof_stairs = school_room(disc, 18)
         rooftop = school_room(disc, 36)
+        drain = roof_drain_data(disc)
         west_latch = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True)
                               for n in (12, 13))
         restroom = school_room(disc, 14)
@@ -166,6 +184,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("storageroom.dat"), storage)
     write_asset(OUTPUT.with_name("roofstairs.dat"), roof_stairs)
     write_asset(OUTPUT.with_name("rooftop.dat"), rooftop)
+    write_asset(OUTPUT.with_name("roofdrain.dat"), drain)
     write_asset(OUTPUT.with_name("restroom.dat"), restroom)
     write_asset(OUTPUT.with_name("otherworldupperwest.dat"), otherworld_upper_west)
     write_asset(OUTPUT.with_name("teacherssouth.dat"), teachers_south)

@@ -107,7 +107,10 @@ Turn back down the same flight to return to the first floor. For the
 roof, step off the lower flight, turn south a short way along the
 landing, and take the other westbound flight. Press A at the door at
 the top to step onto the roof. The same door and stairs return to the
-second floor.
+second floor. On the roof, walk around the tank and follow the railing to
+the drains. Face either drain and press A to inspect it. Face the empty
+pipe and press Select with the Rubber Ball to plug it. A or B closes the
+inspection. The valve and key retrieval are still in development.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
@@ -115,5 +118,5 @@ or Right changes the confirmation choice. After saving, B returns to the room.
 On a fresh boot, A loads the highlighted checkpoint and B starts at the piano.
 The game keeps up to eleven slots in `/sh1dsi/` on the card containing the game
 data. The notebook remembers the Chemical, the statue, the filled tower
-slots, boiler power, the medallions and the medical supplies. Keep the
+slots, boiler power, the medallions, medical supplies and the drain state. Keep the
 `note*.sav` files when updating the port.

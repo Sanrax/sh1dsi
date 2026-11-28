@@ -26,7 +26,9 @@ original phone call. Start skips it and returns control to Harry. The
 doors beyond the barrier unlock from the west hall and reconnect it to
 the north hall. The storage room opens from the north hall, and Harry can
 inspect, decline or collect the Rubber Ball. The two west flights and
-their roof door reach the tank and valve on the Otherworld rooftop.
+their roof door reach the tank and valve on the Otherworld rooftop. Harry
+can inspect the hanging key and both states of the plug hole, and use the
+Rubber Ball to plug the pipe.
 Upstairs, the east corridor connects through the north hall to the chemistry lab
 and equipment room. Harry can collect the Chemical, open the hand statue
 and take the gold medallion.
@@ -1439,10 +1441,49 @@ See the replay instructions on `diagnostics/dsi`. Native simulation uses
   The 1,480-byte DSpico driver patches into the new ROM and preserves
   unit code 3. Pico-Launcher and hardware validation remain pending.
 
+## Otherworld rooftop drains
+
+- MAP1_S03 points 17–20 activate the original close-ups and messages.
+  Harry uses the original kneel and rise frames. Select at the plug
+  hole uses the Rubber Ball and introduces the original world prop and
+  MEP103 placement sound. Inspecting the hole again describes the ball.
+  The PS1 reference retained inventory item 99 after placement.
+- The melonDS 1.1 DSi DLDI probe used the PS1 interaction positions.
+  It verified the key, empty hole, ball placement, inspection of the
+  plugged hole, a repeat key inspection and the return to the stairs.
+  Select did nothing with an empty inventory or after placement.
+  Both close-ups rendered on the top LCD with the lower LCD black.
+  In the 128 rows above the text, the key and ball captures differed
+  from the resampled PS1 references by 0.78 and 0.48 RGB levels on
+  average on a 0–255 scale.
+- On uninstrumented virtual SD, Harry continued from the powered-boiler
+  notebook, crossed the passage, collected the ball in storage, used the
+  Picture Card, and reached the roof by the west stairs. The replay
+  inspected the key, resumed from an emulator snapshot at the pipe curb,
+  then inspected the empty hole, used the ball and rechecked the pipe.
+  At the curb the native stop differed from the PS1 by 13 Q12 units
+  (3.2 mm), and the original south-facing trigger worked from there.
+- From the A or Select trigger, the native replay took 62–63 VBlanks
+  to begin the fade, 49 to reveal the message, and 100 after dismissal
+  to return control. The PS1 key and plug references spent 70 and 68
+  VBlanks kneeling and 61 and 58 rising. PS1 scene intervals averaged
+  48.60 ms kneeling and 46.08 ms rising for the key, and 33.37 ms in
+  both phases for the ball. Across 387 continuous native roof scene
+  intervals the mean was 33.21 ms, the 95th percentile was 33.43 ms
+  and the maximum was 48.42 ms. Physical DSi timing remains pending.
+- The notebook extension stores the seen key and placed ball, and
+  reads both earlier save formats. A host replay round-tripped the
+  new format and rejected invalid flag combinations. The focused
+  DLDI replay used the infirmary notebook and restored both roof
+  flags and the collected ball after a cold boot.
+- Two independent BlocksDS builds reproduced the TWL ROM and all
+  41 local data files byte for byte. The updated ROM also accepts the
+  DSpico DLDI patch and retains unit code 3.
+
 ## Next
 
-1. Port the roof drain inspections and Rubber Ball placement using the captured PS1 events.
-2. Port the valve sequence and continue to the key pickup, checking school collision and posters along the route.
+1. Port the drainage valve prompt, water sequence and both outcomes.
+2. Continue from the flushed key to its pickup, checking collision and posters along the way.
 3. Measure boot, scene pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
