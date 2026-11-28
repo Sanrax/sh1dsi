@@ -221,7 +221,8 @@ Floor collisionFloor(int x, int z)
         return (Floor){.height = -16};
     }
     if (room == Infirmary) return (Floor){.height = -48};
-    if (room == NorthHall) return (Floor){.height = -16};
+    if (room == NorthHall || room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall)
+        return (Floor){.height = -16};
     if (room != EastCorridor)
         return (Floor){.height = room == SchoolCorridor ? 48 : 0};
     // SCFE01 surfaces 11 and 12. The walls confine Harry to the stair

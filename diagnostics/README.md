@@ -11,8 +11,8 @@ to the card root and launch it in DSi mode.
 The lower screen opens the room list at boot. Up and Down select a room,
 L and R move by a page, A loads the selection, and B closes the list.
 Press Start during free movement to open it again. The top screen
-uses the regular room and movement code. The menu has 36 entries across
-35 rooms, including both restroom routes. It uses the original door or
+uses the regular room and movement code. The menu has 41 entries across
+40 rooms, including both restroom routes. It uses the original door or
 stair arrival when available. The passage entry starts by the south ladder.
 Use OW 1F east stair landing to reach the stair side of the latched door.
 Turn Harry around and walk up the ramp to test the two-way stair link.

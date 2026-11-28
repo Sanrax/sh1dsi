@@ -4,13 +4,21 @@
 #include <stdio.h>
 #include "medallion.h"
 
-typedef enum { MusicRoom = 39, OtherworldUpperEastHall = 37, SchoolRooftop = 36, EquipmentRoom = 35, ChemistryLab = 34, UpperNorthHall = 33, SchoolCorridor = 32,
+typedef enum { OtherworldWestClassroomNorth = 41, OtherworldWestClassroomSouth = 40,
+               MusicRoom = 39, OtherworldLockerRoom = 38, OtherworldUpperEastHall = 37, SchoolRooftop = 36,
+               EquipmentRoom = 35, ChemistryLab = 34, UpperNorthHall = 33, SchoolCorridor = 32,
                EastCorridor = 31, SouthClassroom = 30, NorthClassroom = 29, OtherworldEastHall = 28, OtherworldSideHall = 27, OtherworldLobby = 26,
                OtherworldNorthHall = 25, OtherworldCourtyard = 24, Courtyard = 23,
                TowerPassage = 22, FarClockTower = 21, ClockTower = 20,
                FirstFloor = 12, OtherworldSouthHall = 11, SouthHall = 13, NorthHall = 16, OtherworldWestHall = 10, OtherworldReception = 8, Infirmary = 9,
                OtherworldRestroom = 14, OtherworldUpperRestroom = 15, OtherworldUpperWestHall = 17, RoofStairs = 18, OtherworldStorage = 19,
-               TeachersSouth = 6, TeachersNorth = 7, BasementStair = 3, BoilerRoom = 2 } SchoolRoom;
+               TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } SchoolRoom;
+
+static inline bool roomIsClassroom(SchoolRoom room)
+{
+    return room == NorthClassroom || room == SouthClassroom ||
+           room == OtherworldWestClassroomNorth || room == OtherworldWestClassroomSouth;
+}
 
 static inline bool roomIsTeachersRoom(SchoolRoom room)
 {

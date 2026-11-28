@@ -103,6 +103,24 @@ static const Door schoolDoors[] = {
     // MAP1_S02 points 58 and 61, the storage room door.
     {OtherworldNorthHall, OtherworldStorage, 512409, 790937, 0, -1, 2304},
     {OtherworldStorage, OtherworldNorthHall, 407142, 395673, 0, 1, 2304},
+    // MAP1_S03 points 60–69 connect the two west classrooms around the break.
+    {OtherworldUpperWestHall, OtherworldWestClassroomSouth, -408780, 196608, 1, 0, 2304},
+    {OtherworldWestClassroomSouth, OtherworldUpperWestHall, -557875, 391577, -1, 0, 2304},
+    {OtherworldUpperWestHall, OtherworldWestClassroomSouth, -408780, 239206, 1, 0, 2304},
+    {OtherworldWestClassroomSouth, OtherworldUpperWestHall, -557875, 435814, -1, 0, 2304},
+    {OtherworldUpperWestHall, OtherworldWestClassroomNorth, -408780, 249036, 1, 0, 2304},
+    {OtherworldWestClassroomNorth, OtherworldUpperWestHall, -560332, 551321, -1, 0, 2304},
+    {OtherworldUpperWestHall, OtherworldWestClassroomNorth, -408780, 292044, 1, 0, 2304},
+    {OtherworldWestClassroomNorth, OtherworldUpperWestHall, -560332, 595558, -1, 0, 2304},
+    {OtherworldWestClassroomSouth, OtherworldWestClassroomNorth, -579993, 439910, 0, -1, 2304},
+    {OtherworldWestClassroomNorth, OtherworldWestClassroomSouth, -582451, 547225, 0, 1, 2304},
+    // MAP1_S03 points 57/33, 56/27 and 28/30.
+    {OtherworldUpperWestHall, OtherworldUpperNorthHall, -395673, 289996, -1, 0, 3584},
+    {OtherworldUpperNorthHall, OtherworldUpperWestHall, -139673, 784384, 1, 0, 3584},
+    {OtherworldUpperWestHall, OtherworldUpperSouthHall, -395673, 198246, -1, 0, 3584},
+    {OtherworldUpperSouthHall, OtherworldUpperWestHall, -121241, 81920, 1, 0, 3584},
+    {OtherworldUpperSouthHall, OtherworldLockerRoom, -63897, 75366, 0, 1, 2304},
+    {OtherworldLockerRoom, OtherworldUpperSouthHall, -230195, 68812, 0, 1, 2304},
     // MAP1_S03 points 5 and 6 lead out to the roof.
     {RoofStairs, SchoolRooftop, -231833, -70451, -1, 0, 2304},
     {SchoolRooftop, RoofStairs, -124108, -45056, 1, 0, 2304},
@@ -178,6 +196,9 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case OtherworldSideHall:
     case OtherworldEastHall:
     case OtherworldUpperEastHall:
+    case OtherworldUpperNorthHall:
+    case OtherworldUpperSouthHall:
+    case OtherworldLockerRoom:
     case OtherworldSouthHall:
     case OtherworldReception:
     case OtherworldWestHall:
@@ -191,6 +212,8 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case SchoolRooftop:
     case NorthClassroom:
     case SouthClassroom:
+    case OtherworldWestClassroomNorth:
+    case OtherworldWestClassroomSouth:
     case TowerPassage: break; // These rooms require a stream origin.
     case SouthHall: return (RoomOrigin){140*4096, 20*4096};
     }
@@ -363,8 +386,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool otherworld = room == OtherworldCourtyard || room == OtherworldNorthHall || lobby ||
                       room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                       room == OtherworldSouthHall || room == OtherworldReception || room == OtherworldWestHall ||
-                      (pictureCard || rubberBall) || room == SouthClassroom || roomIsRestroom(room) ||
-                      room == OtherworldUpperWestHall || room == RoofStairs || room == SchoolRooftop ||
+                      rubberBall || roomIsClassroom(room) || roomIsRestroom(room) ||
+                      room == OtherworldUpperWestHall || room == OtherworldUpperNorthHall ||
+                      room == OtherworldUpperSouthHall || room == OtherworldLockerRoom ||
+                      room == RoofStairs || room == SchoolRooftop ||
                       roomIsTeachersRoom(room);
     if (!hasOrigin && (room == BasementStair || room == BoilerRoom ||
                        room == ClockTower || room == FarClockTower || room == TowerPassage ||
