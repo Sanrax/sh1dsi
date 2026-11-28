@@ -110,7 +110,10 @@ the top to step onto the roof. The same door and stairs return to the
 second floor. On the roof, walk around the tank and follow the railing to
 the drains. Face either drain and press A to inspect it. Face the empty
 pipe and press Select with the Rubber Ball to plug it. A or B closes the
-inspection. The valve and key retrieval are still in development.
+inspection. After looking at the hanging key, face the valve beside
+the tank and press A. Choose Yes to open it. With the pipe plugged, the
+water releases the key. A second inspection shows the empty opening.
+Recovering the key below the roof is still in development.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left

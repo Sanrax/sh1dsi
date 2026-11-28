@@ -28,7 +28,8 @@ the north hall. The storage room opens from the north hall, and Harry can
 inspect, decline or collect the Rubber Ball. The two west flights and
 their roof door reach the tank and valve on the Otherworld rooftop. Harry
 can inspect the hanging key and both states of the plug hole, and use the
-Rubber Ball to plug the pipe.
+Rubber Ball to plug the pipe. Turning the valve with the pipe plugged
+releases the key and changes the rooftop close-up.
 Upstairs, the east corridor connects through the north hall to the chemistry lab
 and equipment room. Harry can collect the Chemical, open the hand statue
 and take the gold medallion.
@@ -1480,10 +1481,34 @@ See the replay instructions on `diagnostics/dsi`. Native simulation uses
   41 local data files byte for byte. The updated ROM also accepts the
   DSpico DLDI patch and retains unit code 3.
 
+## Otherworld rooftop valve
+
+- MAP1_S03 point 21 shows the valve sign before Harry sees the key.
+  After the inspection it offers the original Yes/No prompt. The two
+  outcomes use the original camera track, hand animation and MEP103
+  effects. The dry branch leaves the key in place. The plugged branch
+  releases it and uses the second drain close-up.
+- In melonDS 1.1 DSi over DLDI, a focused replay checked the sign,
+  declining the prompt, the wrong-hole message, the plugged outcome
+  and the changed drain close-up. Each sequence played two creaks,
+  six clicks, and one flow loop that stopped during closing.
+- The water views averaged 33.34 ms over 192 intervals for the dry
+  branch and 33.36 ms over 510 for the plugged branch. Both had a
+  33.43 ms 95th percentile. The PS1 means were 33.47 ms over 164
+  intervals and 50.05 ms over 240. Native geometry peaked at 164
+  polygons and 673 vertices, with no overflow.
+- The DSi uses the original water atlas with a palette adapted to
+  hardware alpha blending and shorter fixed-point strips. Sampled
+  water views differed by 10.60–11.27 RGB levels on average on a
+  0–255 scale, with the DSi gutter brighter.
+- Two BlocksDS builds reproduced the unit-code-3 ROM and 42 local data
+  files. The new `roofvalve.dat` is 29,220 bytes. The converter also
+  updates `rooftop.dat`, `roofdrain.dat` and `piano.dat`.
+
 ## Next
 
-1. Port the drainage valve prompt, water sequence and both outcomes.
-2. Continue from the flushed key to its pickup, checking collision and posters along the way.
+1. Follow the flushed key down to the courtyard and port its pickup.
+2. Open the classroom route and check collision and decals along the way.
 3. Measure boot, scene pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

@@ -795,10 +795,25 @@ def school_room(disc, room=39):
         elif room == 36:
             # MAP1_S03 places the valve and drain plug as separate world objects.
             identity = (4096,0,0,0,4096,0,0,0,4096)
-            for name, position, state in ((b"VALVE_HI", (-10.49, -0.7, -12.92), 0),
+            for name, position, state in ((b"VALVE_HI", (-10.49, -0.7, -12.92), 20),
                                           (b"BALL_HID", (-10.25, 0.2, -17.75), 19)):
                 x, y, z = (int(v*4096)>>4 for v in position)
                 add_model(name, identity, (x+10240,y,z+10240), state)
+            water = disc.read("TIM/WATER.TIM")
+            image = 8 + struct.unpack_from("<I", water, 8)[0]
+            if struct.unpack_from("<II4H", water, 4) != (8, 76, 0, 0, 16, 2) or \
+                    struct.unpack_from("<I4H", water, image) != (8204, 0, 0, 32, 128):
+                raise ValueError("unexpected rooftop water atlas")
+            page_info.append((len(pages), 128, len(palettes)//32, 1))
+            pages.extend(water[image+12:image+8204])
+            # The PS1 adds this low-intensity palette to the backdrop.
+            # Compensate for the DSi's alpha blend against the gutter's
+            # average color. Keep zero as the transparent atlas index.
+            for i, color in enumerate(struct.unpack_from("<16H", water, 20)):
+                r, g, b = color & 31, color >> 5 & 31, color >> 10 & 31
+                palettes.extend(struct.pack("<H", 0 if not i else
+                                (6+4*r) | ((5+4*g) << 5) | ((4+4*b) << 10)))
+            magic = b"SHM3"
         elif room == 26:
             extra = lobby_pickups(disc) + b"".join(
                 prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True) for n in (48, 49)

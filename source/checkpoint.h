@@ -11,7 +11,8 @@ enum { BoilerPowered = 2048 };
 enum { LobbyKitHeld = 4096, LobbyBulletsHeld = 8192, PictureCardHeld = 16384, RubberBallHeld = 32768 };
 enum { PickupFlags = SilverHeld | DrinkHeld | KitHeld | ChemicalTaken | GoldHeld |
                      LobbyKitHeld | LobbyBulletsHeld | PictureCardHeld | RubberBallHeld };
-enum { RoofKeySeen = 1, RoofBallPlugged = 2 };
+enum { RoofKeySeen = 1, RoofBallPlugged = 2, RoofValveSign = 4, RoofKeyFlushed = 8 };
+enum { RoofFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
 typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;

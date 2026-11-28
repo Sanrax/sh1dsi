@@ -10,6 +10,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "valve.h"
 
 typedef struct {
     uint16_t palette[256];
@@ -35,15 +36,15 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        PromptMove, PromptCancel, PromptConfirm, InsertMedallion, TowerChime,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
-       RoofDoorOpen, RoofDoorClose, DrainBallSound, ToneCount };
+       RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
 };
 static Tone tones[ToneCount];
-static uint8_t samples[432 * 1024] __attribute__((aligned(32)));
+static uint8_t samples[544 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
-static uint16_t humLoop;
+static uint16_t humLoop, waterLoop;
 static const char *assetDir;
 
 static FILE *openAsset(const char *name)
@@ -104,6 +105,8 @@ static bool loadTones(FILE *file, unsigned count)
         return false;
     if (count > BoilerHum && (fread(&humLoop, sizeof humLoop, 1, file) != 1 ||
                                (humLoop & 1) || 2u*humLoop >= tones[BoilerHum].bytes)) return false;
+    if (count > ValveWaterSound && (fread(&waterLoop, sizeof waterLoop, 1, file) != 1 ||
+                               (waterLoop & 1) || 2u*waterLoop >= tones[ValveWaterSound].bytes)) return false;
     size_t size = fread(samples, 1, sizeof samples, file);
     for (unsigned i = 0; i < count; i++) {
         const Tone *tone = &tones[i];
@@ -130,7 +133,7 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEFG";
+    static const char versions[] = "123456789ABCDEFGH";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
                  !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
     const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
@@ -138,7 +141,7 @@ static bool loadPiano(void)
     if (valid && version != versions) {
         static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
                                           BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
-                                          DoorLocked, RoofDoorOpen, DrainBallSound, ToneCount};
+                                          DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, ToneCount};
         toneCount = counts[version-versions];
         valid = loadTones(file, toneCount);
     }
@@ -173,6 +176,38 @@ static void playTowerSound(bool chime)
 static void playDrainSound(void)
 {
     playTone(DrainBallSound);
+}
+
+static int waterChannel = -1;
+
+static void playValveSound(ValveSound sound)
+{
+    if (toneCount <= ValveWaterSound) return;
+    if (sound == ValveCreak || sound == ValveClick) {
+        playTone(sound == ValveCreak ? ValveCreakSound : ValveClickSound);
+        return;
+    }
+    if (waterChannel >= 0) {
+        soundKill(waterChannel);
+        waterChannel = -1;
+    }
+    if (sound == ValveStartWater) {
+        const Tone *tone = &tones[ValveWaterSound];
+        waterChannel = soundPlaySample(samples + tone->offset, SoundFormat_16Bit, tone->bytes-2u*waterLoop,
+                                       tone->rate, 0, tone->pan, true, waterLoop/2);
+    }
+}
+
+static void updateValveWater(void)
+{
+    static unsigned previous;
+    if (waterChannel < 0) {
+        previous = 0;
+        return;
+    }
+    unsigned volume = roofValveVolume()*tones[ValveWaterSound].volume/4096;
+    if (volume != previous) soundSetVolume(waterChannel, volume);
+    previous = volume;
 }
 
 static void playSlotSound(bool unlocked)
@@ -367,7 +402,7 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
-                                            !slotActive() && !phoneActive() && !roofDrainActive());
+                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
             } else if (inRoom && roofDrainActive()) {
@@ -378,6 +413,8 @@ int main(void)
                     previousTime = systemCounterGetTicks();
                     debt = step;
                 }
+            } else if (inRoom && roofValveActive()) {
+                roomChanged |= roofValveTick(pressed, playValveSound);
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -447,6 +484,13 @@ int main(void)
                         roomChanged = true;
                     } else if (plug || ((pressed & KEY_A) && drain != NoDrainPoint)) {
                         if (!roofDrainStart(assetDir, drain, plug)) stop("Missing or invalid roofdrain.dat.");
+                        inspectionFade = 0;
+                        setBrightness(1, 0);
+                        roomChanged = true;
+                        previousTime = systemCounterGetTicks();
+                        debt = step;
+                    } else if ((pressed & KEY_A) && playerFacingRoofValve() && roofValveAvailable()) {
+                        if (!roofValveStart(assetDir)) stop("Missing or invalid roofvalve.dat.\nRun the asset converter.");
                         inspectionFade = 0;
                         setBrightness(1, 0);
                         roomChanged = true;
@@ -525,7 +569,9 @@ int main(void)
             debt -= step;
         }
 
-        lightingScreen(inRoom && roomHasNormals(), otherworldIntroActive() || slotActive() ? 19 : phoneBorder());
+        int border = otherworldIntroActive() || slotActive() ? 19 :
+                     roofValveActive() ? roofValveBorder() : phoneBorder();
+        lightingScreen(inRoom && roomHasNormals(), border);
         int imageIndex = inRoom ? 2 : piano.checking;
         if (inRoom && (previousImage != imageIndex || roomChanged)) {
             roomDraw(&medal);
@@ -541,8 +587,10 @@ int main(void)
             if (roomCurrent() == OtherworldCourtyard) otherworldDrawSubtitle(bg);
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);
+            else if (roofValveActive()) roofValveDrawPrompt(bg);
             else pickupDrawPrompt(bg);
             updateBoilerHum();
+            updateValveWater();
         }
         previousImage = imageIndex;
         oamSetXY(&oamMain, 0, ((piano.x >> 12) + 160) * 4 / 5,

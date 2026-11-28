@@ -24,6 +24,7 @@ typedef enum { NoDrainPoint, HangingKeyDrain, RubberBallDrain } DrainPoint;
 enum { RoofDrainRevealVBlanks = 27 };
 unsigned roofDrainFlags(void);
 void roofDrainRestore(unsigned flags);
+void roofDrainSetFlags(unsigned flags);
 bool roofDrainCanPlug(DrainPoint point, unsigned items);
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug);
 bool roofDrainActive(void);

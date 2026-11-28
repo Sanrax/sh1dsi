@@ -330,7 +330,8 @@ static unsigned drainFlags, drainReveal;
 static bool drainPlug;
 
 unsigned roofDrainFlags(void) { return drainFlags; }
-void roofDrainRestore(unsigned flags) { drainFlags = flags & (RoofKeySeen | RoofBallPlugged); }
+void roofDrainRestore(unsigned flags) { drainFlags = flags & RoofFlags; }
+void roofDrainSetFlags(unsigned flags) { drainFlags |= flags & RoofFlags; }
 bool roofDrainActive(void) { return drainPhase != DrainIdle; }
 
 bool roofDrainCanPlug(DrainPoint point, unsigned items)
@@ -340,22 +341,30 @@ bool roofDrainCanPlug(DrainPoint point, unsigned items)
 
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug)
 {
-    enum { KeyHole, EmptyHole, PluggedHole, DrainImageCount };
-    enum { HangingKey, NothingSpecial, BallInPipe, BallUsed, DrainMessageCount };
+    enum { KeyHole, EmptyHole, PluggedHole, FlushedHole, DrainImageCount };
+    enum { HangingKey, NothingSpecial, BallInPipe, BallUsed, KeyDownDrain, DrainMessageCount };
     bool plugged = drainFlags & RoofBallPlugged;
     unsigned image = point == HangingKeyDrain ? KeyHole : plugged || plug ? PluggedHole : EmptyHole;
     unsigned text = point == HangingKeyDrain ? HangingKey : plug ? BallUsed : plugged ? BallInPipe : NothingSpecial;
+    if (point == HangingKeyDrain && (drainFlags & RoofKeyFlushed)) {
+        image = FlushedHole;
+        text = KeyDownDrain;
+    }
     char path[64], magic[4];
     uint32_t messages[DrainMessageCount];
     snprintf(path, sizeof path, "%s/roofdrain.dat", dir);
     FILE *file = fopen(path, "rb");
     if (!file) return false;
     drainArt = malloc(sizeof *drainArt);
-    bool ok = drainArt && fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHD1", 4) &&
-              fread(messages, sizeof messages, 1, file) == 1 && playerLoadDrainAnimation(file);
+    bool ok = drainArt && fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHD", 3);
+    bool extended = ok && magic[3] == '2';
+    unsigned count = extended ? DrainMessageCount : DrainMessageCount-1;
+    ok = ok && (extended || magic[3] == '1') && text < count &&
+         fread(messages, sizeof messages[0], count, file) == count && playerLoadDrainAnimation(file);
     long firstImage = ok ? ftell(file) : -1;
+    unsigned images = extended ? DrainImageCount : DrainImageCount-1;
     ok = firstImage >= 0 && readImage(file, firstImage, image, &drainArt->image) &&
-         readMessageAt(file, messages[text], firstImage+DrainImageCount*sizeof(Background), &drainArt->text);
+         readMessageAt(file, messages[text], firstImage+images*sizeof(Background), &drainArt->text);
     fclose(file);
     if (!ok) {
         free(drainArt);
