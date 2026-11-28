@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Adapted from MAP1_S01 events 5 and 11, MAP1_S00 CommonItemTake, Event_ItemTake
-// and Gfx_PickupItemAnimate.
+// Adapted from the school pickup events, Event_ItemTake and Gfx_PickupItemAnimate.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include <string.h>
@@ -24,7 +23,7 @@ typedef struct {
 static Corner silverCorners[156*3], drinkCorners[124*3], kitCorners[76*3];
 static Corner chemicalCorners[188*3], goldCorners[156*3];
 static Corner lobbyKitCorners[76*3], lobbyBulletCorners[44*3], cardCorners[4*3];
-static Corner ballCorners[352*3];
+static Corner ballCorners[352*3], classroomKeyCorners[248*3];
 static const struct {
     int x, z;
     unsigned flag;
@@ -40,6 +39,8 @@ static const struct {
     [LobbyBullets] = {399441, 567705, LobbyBulletsHeld, lobbyBulletCorners, sizeof lobbyBulletCorners/sizeof(Corner)},
     [PictureCard] = {0, 0, PictureCardHeld, cardCorners, sizeof cardCorners/sizeof(Corner)},
     [RubberBall] = {0, 0, RubberBallHeld, ballCorners, sizeof ballCorners/sizeof(Corner)},
+    // MAP1_S02 point 103.
+    [ClassroomKey] = {-66355, -211353, 0, classroomKeyCorners, sizeof classroomKeyCorners/sizeof(Corner)},
 };
 static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
@@ -214,11 +215,16 @@ bool pickupActive(void)
     return phase != Inactive;
 }
 
+static bool kneelingPickup(PickupItem item)
+{
+    return item == SilverMedallion || item == ClassroomKey;
+}
+
 static void preparePickup(PickupItem item)
 {
     activeItem = item;
     ticks = selected = flash = shown = 0;
-    phase = item == SilverMedallion ? Stopping : Preparing;
+    phase = kneelingPickup(item) ? Stopping : Preparing;
 }
 
 void pickupStart(void)
@@ -267,6 +273,8 @@ void pickupStart(void)
     } else if (roomCurrent() == OtherworldLobby) {
         first = LobbyKit;
         last = LobbyBullets;
+    } else if (roomCurrent() == OtherworldCourtyard) {
+        first = last = ClassroomKey;
     } else {
         return;
     }
@@ -281,13 +289,19 @@ void pickupStart(void)
 
 PlayerAction pickupAction(void)
 {
-    if (activeItem == SilverMedallion && (phase == Kneeling || phase == Inspecting)) return PlayerKneel;
-    return phase == Rising ? PlayerRise : PlayerMove;
+    if (kneelingPickup(activeItem) && (phase == Kneeling || phase == Inspecting))
+        return activeItem == ClassroomKey ? PlayerDrainKneel : PlayerKneel;
+    if (phase == Rising)
+        return activeItem == ClassroomKey ? PlayerDrainRise : PlayerRise;
+    return PlayerMove;
 }
 
 bool pickupHidden(PickupItem item)
 {
-    return (phase == Inspecting && activeItem == item) || (collected & pickups[item].flag);
+    if (phase == Inspecting && activeItem == item) return true;
+    if (item == ClassroomKey)
+        return !(roofDrainFlags() & RoofKeyFlushed) || (roofDrainFlags() & ClassroomKeyTaken);
+    return (collected & pickups[item].flag) != 0;
 }
 
 PickupSound pickupTick(unsigned pressed)
@@ -373,7 +387,7 @@ PickupSound pickupTick(unsigned pressed)
         if (playerStopped()) phase = Kneeling;
         break;
     case Kneeling:
-        if (playerActionDone(PlayerKneel)) {
+        if (playerActionDone(pickupAction())) {
             ticks = selected = flash = shown = 0;
             phase = Inspecting;
         }
@@ -401,16 +415,18 @@ PickupSound pickupTick(unsigned pressed)
             if (previous != selected) flash = 0;
             if (pressed & (KEY_A|KEY_B)) {
                 bool accept = (pressed & KEY_A) && !selected && !(pressed & KEY_B);
-                if (accept)
-                    collected |= pickups[activeItem].flag;
-                phase = silver ? Rising : Inactive;
+                if (accept) {
+                    if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
+                    else collected |= pickups[activeItem].flag;
+                }
+                phase = kneelingPickup(activeItem) ? Rising : Inactive;
                 return accept ? PickupConfirm : PickupCancel;
             }
             if (previous != selected) return PickupMove;
         }
         break;
     case Rising:
-        if (playerActionDone(PlayerRise)) phase = Inactive;
+        if (playerActionDone(pickupAction())) phase = Inactive;
         break;
     default:
         break;
@@ -447,9 +463,12 @@ void pickupDrawItem(void)
         scale = silver ? (int)(age-2)*4096/15 : (int)age*4096/(chemical ? 21 : 15);
     if (scale > 4096) scale = 4096;
     glScalef32(scale, scale, scale);
-    unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ? TEXTURE_SIZE_64 :
+    unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ||
+                      activeItem == ClassroomKey ? TEXTURE_SIZE_64 :
                       activeItem == LobbyKit || activeItem == LobbyBullets ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
-    GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) | (GL_RGB16 << 26);
+    unsigned cutout = activeItem == ClassroomKey ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
+    GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) |
+                     (GL_RGB16 << 26) | cutout;
     GFX_PAL_FORMAT = m->paletteAddress;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | POLY_FORMAT_LIGHT0);
     glBegin(GL_TRIANGLES);

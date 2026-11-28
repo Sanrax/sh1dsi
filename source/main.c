@@ -584,7 +584,7 @@ int main(void)
             memcpy(BG_PALETTE, image->palette, sizeof image->palette);
         }
         if (inRoom) {
-            if (roomCurrent() == OtherworldCourtyard) otherworldDrawSubtitle(bg);
+            if (otherworldIntroActive()) otherworldDrawSubtitle(bg);
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);
             else if (roofValveActive()) roofValveDrawPrompt(bg);

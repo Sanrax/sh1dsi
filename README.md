@@ -113,7 +113,9 @@ pipe and press Select with the Rubber Ball to plug it. A or B closes the
 inspection. After looking at the hanging key, face the valve beside
 the tank and press A. Choose Yes to open it. With the pipe plugged, the
 water releases the key. A second inspection shows the empty opening.
-Recovering the key below the roof is still in development.
+Return through the north hall to the Otherworld courtyard and find the
+gutter east of the north doors. Face the key in the gutter and press A,
+then choose Yes to take it. The classroom door is still in development.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
@@ -121,5 +123,5 @@ or Right changes the confirmation choice. After saving, B returns to the room.
 On a fresh boot, A loads the highlighted checkpoint and B starts at the piano.
 The game keeps up to eleven slots in `/sh1dsi/` on the card containing the game
 data. The notebook remembers the Chemical, the statue, the filled tower
-slots, boiler power, the medallions, medical supplies and the drain state. Keep the
-`note*.sav` files when updating the port.
+slots, boiler power, the medallions, medical supplies and the rooftop and
+courtyard key state. Keep the `note*.sav` files when updating the port.
