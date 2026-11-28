@@ -177,6 +177,7 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case OtherworldLobby:
     case OtherworldSideHall:
     case OtherworldEastHall:
+    case OtherworldUpperEastHall:
     case OtherworldSouthHall:
     case OtherworldReception:
     case OtherworldWestHall:
@@ -360,7 +361,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool pictureCard = room == NorthClassroom;
     bool rubberBall = room == OtherworldStorage;
     bool otherworld = room == OtherworldCourtyard || room == OtherworldNorthHall || lobby ||
-                      room == OtherworldSideHall || room == OtherworldEastHall ||
+                      room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                       room == OtherworldSouthHall || room == OtherworldReception || room == OtherworldWestHall ||
                       (pictureCard || rubberBall) || room == SouthClassroom || roomIsRestroom(room) ||
                       room == OtherworldUpperWestHall || room == RoofStairs || room == SchoolRooftop ||
