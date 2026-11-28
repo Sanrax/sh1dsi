@@ -1,0 +1,89 @@
+#include <nds.h>
+#include <stdio.h>
+#include "room_picker.h"
+
+typedef struct { RoomSelection entry; const char *name; } RoomChoice;
+
+static const RoomChoice rooms[] = {
+    {{MusicRoom, SchoolCorridor}, "Music room"},
+    {{SchoolCorridor, MusicRoom}, "Music room corridor"},
+    {{EastCorridor, SchoolCorridor}, "School 2F east hall"},
+    {{UpperNorthHall, EastCorridor}, "School 2F north hall"},
+    {{ChemistryLab, UpperNorthHall}, "Chemistry lab"},
+    {{EquipmentRoom, UpperNorthHall}, "Equipment room"},
+    {{FirstFloor, EastCorridor}, "School 1F stair landing"},
+    {{SouthHall, FirstFloor}, "School 1F south hall"},
+    {{Infirmary, SouthHall}, "Infirmary / notebook"},
+    {{Courtyard, SouthHall}, "School courtyard"},
+    {{NorthHall, Courtyard}, "School 1F north hall"},
+    {{BasementStair, FirstFloor}, "Basement stairs"},
+    {{BoilerRoom, BasementStair}, "Boiler room"},
+    {{ClockTower, Courtyard}, "Clock tower"},
+    {{TowerPassage, ClockTower}, "Underground passage"},
+    {{FarClockTower, TowerPassage}, "Far clock tower"},
+    {{OtherworldCourtyard, OtherworldNorthHall}, "OW courtyard"},
+    {{OtherworldNorthHall, OtherworldCourtyard}, "OW 1F north hall"},
+    {{OtherworldLobby, OtherworldNorthHall}, "OW lobby"},
+    {{OtherworldSideHall, OtherworldNorthHall}, "OW side hall"},
+    {{OtherworldStorage, OtherworldNorthHall}, "OW storage room"},
+    {{OtherworldEastHall, OtherworldSideHall}, "OW 1F east hall"},
+    {{NorthClassroom, OtherworldEastHall}, "OW north classroom"},
+    {{SouthClassroom, NorthClassroom}, "OW south classroom"},
+    {{OtherworldSouthHall, OtherworldEastHall}, "OW 1F south hall"},
+    {{OtherworldReception, OtherworldSouthHall}, "OW reception"},
+    {{OtherworldWestHall, OtherworldReception}, "OW 1F west hall"},
+    {{OtherworldRestroom, OtherworldUpperWestHall}, "OW restroom via 2F"},
+    {{TeachersSouth, OtherworldWestHall}, "OW south teachers' room"},
+    {{TeachersNorth, TeachersSouth}, "OW north teachers' room"},
+    {{OtherworldUpperWestHall, OtherworldWestHall}, "OW 2F west hall"},
+    {{OtherworldUpperRestroom, OtherworldWestHall}, "OW restroom via 1F"},
+    {{RoofStairs, OtherworldUpperWestHall}, "OW roof stairs"},
+    {{SchoolRooftop, RoofStairs}, "OW rooftop"}
+};
+
+enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };
+
+bool roomPicker(SchoolRoom current, RoomSelection *selected)
+{
+    static PrintConsole screen;
+    static bool initialized;
+    if (!initialized) {
+        vramSetBankH(VRAM_H_SUB_BG);
+        consoleInit(&screen, 0, BgType_Text4bpp, BgSize_T_256x256, 7, 0, false, true);
+        initialized = true;
+    }
+    consoleSelect(&screen);
+    setBrightness(2, 0);
+    unsigned cursor = 0;
+    for (unsigned i = 0; i < RoomCount; i++)
+        if (rooms[i].entry.room == current) cursor = i;
+    unsigned top = cursor / Rows * Rows;
+    bool redraw = true, load = false;
+    for (;;) {
+        if (redraw) {
+            consoleClear();
+            printf("Silent Hill room inspector\n");
+            printf("Room %u of %u\n\n", cursor+1, RoomCount);
+            for (unsigned i = top; i < top+Rows && i < RoomCount; i++)
+                printf("%c %s\n", i == cursor ? '>' : ' ', rooms[i].name);
+            printf("\x1b[20;0HUp/Down room  L/R page\nA load   B close");
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned pressed = keysDown();
+        if (pressed & (KEY_A | KEY_B)) {
+            load = pressed & KEY_A;
+            break;
+        }
+        unsigned previous = cursor;
+        if (pressed & KEY_UP) cursor = (cursor+RoomCount-1)%RoomCount;
+        else if (pressed & KEY_DOWN) cursor = (cursor+1)%RoomCount;
+        else if (pressed & KEY_L) cursor = cursor < Rows ? 0 : cursor-Rows;
+        else if (pressed & KEY_R) cursor = cursor+Rows < RoomCount ? cursor+Rows : RoomCount-1;
+        top = cursor / Rows * Rows;
+        redraw = cursor != previous;
+    }
+    setBrightness(2, -16);
+    if (load) *selected = rooms[cursor].entry;
+    return load;
+}

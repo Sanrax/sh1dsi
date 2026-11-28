@@ -1,5 +1,26 @@
 # USA 1.1 PS1 reference
 
+## Room inspector
+
+Build from this worktree with `make sdcard` after running
+`python3 tools/prepare_assets.py "/path/to/Silent Hill (USA).cue"`.
+The local `dist/sh1dsi-rooms.nds` uses the same `sh1dsi/` data
+directory as the production build at the same revision. Copy the ROM
+to the card root and launch it in DSi mode.
+
+The lower screen opens the room list at boot. Up and Down select a room,
+L and R move by a page, A loads the selection, and B closes the list.
+Press Start during free movement to open it again. The top screen
+uses the regular room and movement code. The menu provides one entry per
+connected room, including both restroom routes. It uses the original
+door or stair arrival when available. The passage entry starts on the
+floor by the south ladder so it is ready to explore.
+
+A diagnostic launch starts a fresh session. Jumping between rooms keeps the
+current puzzle and item state. The notebook writes to separate
+`diag*.sav` files while the production build uses `note*.sav`.
+
+
 `ps1_reference.c` is a headless frontend for the software Beetle PSX libretro
 core. It uses ordinary core defaults, a digital pad, and the owner's verified
 CUE and a caller-supplied BIOS directory. The core can use embedded OpenBIOS

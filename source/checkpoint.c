@@ -70,7 +70,7 @@ static bool validRecord(const Record *r, size_t size)
 static FILE *openCopy(const char *dir, unsigned slot, unsigned copy, const char *mode)
 {
     char path[64];
-    int length = snprintf(path, sizeof path, "%s/note%02u%c.sav", dir, slot+1, 'a'+copy);
+    int length = snprintf(path, sizeof path, "%s/diag%02u%c.sav", dir, slot+1, 'a'+copy);
     if (slot >= SaveSlots || length < 0 || (size_t)length >= sizeof path) {
         errno = EINVAL;
         return NULL;

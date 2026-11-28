@@ -8,6 +8,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "room_picker.h"
 
 typedef struct {
     int8_t parent, rotation, translation, offset[3];
@@ -733,6 +734,44 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         roadEyeX = d->room == SouthHall ? 611329 : x-212;
         roadEyeZ = z;
     }
+}
+
+bool playerSelectRoom(SchoolRoom from)
+{
+    SchoolRoom room = roomCurrent();
+    ladderAge = -1;
+    followingRoad = doorRail = false;
+    doorView = NULL;
+    switch (room) {
+    case MusicRoom:
+        warp(-409605, 81765, 1024);
+        return true;
+    case TowerPassage:
+        northPassageRoad = false;
+        roadEyeZ = -264192;
+        warp(-245760, -260915, 0);
+        return true;
+    default:
+        break;
+    }
+    RoomExit exit = {.room = room};
+    for (unsigned i = 0; i < sizeof stairExits/sizeof stairExits[0]; i++) {
+        if (stairExits[i].from == from && stairExits[i].to == room) {
+            exit.stairs = &stairExits[i];
+            break;
+        }
+    }
+    if (!exit.stairs) {
+        for (unsigned i = 0; i < roomDoorCount; i++) {
+            if (roomDoor(i)->room != from || roomDoorArrival(i)->room != room) continue;
+            exit.arrival = roomDoorArrival(i);
+            break;
+        }
+    }
+    if (!exit.stairs && !exit.arrival && room != ClockTower && room != FarClockTower)
+        return false;
+    playerEnterRoom(from, exit);
+    return true;
 }
 
 static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz);

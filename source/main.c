@@ -10,6 +10,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "room_picker.h"
 
 typedef struct {
     uint16_t palette[256];
@@ -208,11 +209,11 @@ static void loadWestLatch(void)
     if (!valid) stop("Invalid westlatch.dat.");
 }
 
-static void changeRoom(RoomExit exit)
+static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
 {
-    SchoolRoom from = roomCurrent(), next = exit.room;
+    SchoolRoom previous = roomCurrent(), next = exit.room;
     bool east = next == EastCorridor || from == EastCorridor;
-    bool otherworldIntro = from == FarClockTower && next == OtherworldCourtyard;
+    bool otherworldIntro = !picked && from == FarClockTower && next == OtherworldCourtyard;
     bool otherworldHall = from == OtherworldNorthHall || next == OtherworldNorthHall ||
                           from == OtherworldSouthHall || next == OtherworldSouthHall;
     bool pair12 = from == OtherworldSideHall || next == OtherworldSideHall ||
@@ -227,7 +228,7 @@ static void changeRoom(RoomExit exit)
     bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
     bool slotDoor = roomUsesCardDoor(from, next);
     bool roofDoor = from == SchoolRooftop || next == SchoolRooftop;
-    bool door = !exit.stairs && next != TowerPassage && from != TowerPassage;
+    bool door = !picked && !exit.stairs && next != TowerPassage && from != TowerPassage;
     bool boilerDoor = toneCount > BoilerDoorClose && (next == BoilerRoom || from == BoilerRoom);
     int opening = hall ? HallOpen : DoorOpen, closing = hall ? HallClose : DoorClose;
     if (towerDoor) {
@@ -268,10 +269,14 @@ static void changeRoom(RoomExit exit)
         loadWestLatch();
         westLatchLoaded = true;
     }
-    if (from == TeachersNorth) phoneUnload();
+    if (previous == TeachersNorth) phoneUnload();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
-    playerEnterRoom(from, exit);
+    if (picked) {
+        if (!playerSelectRoom(from)) stop("Room inspector entry is missing.");
+    } else {
+        playerEnterRoom(from, exit);
+    }
     if (otherworldIntro) otherworldStartIntro();
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
@@ -313,33 +318,15 @@ int main(void)
     Piano piano = {0};
     Medallion medal = {0};
     Checkpoint point = {0};
-    NotebookResult boot = hasRoom ? notebookMenu(assetDir, true, &point) : NotebookClosed;
-    if (boot == NotebookMissingArt) {
-        fclose(roomFile);
-        stop("Missing notebook.dat");
-    }
     if (roomFile) {
-        bool ok = boot == NotebookLoaded ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom);
+        bool ok = roomLoad(roomFile, MusicRoom);
         fclose(roomFile);
         if (!ok) stop("Invalid music room data");
-    }
-    if (boot == NotebookLoaded) {
-        FILE *savedRoom = openRoom(Infirmary);
-        if (!savedRoom) stop("Missing infirmary.dat");
-        bool ok = roomLoad(savedRoom, Infirmary);
-        fclose(savedRoom);
-        if (!ok) stop("Invalid infirmary data");
-        playerRestorePose(&point);
-        piano.solved = (point.flags & PianoSolved) != 0;
-        medal.phase = piano.solved ? MedalFinished : MedalHanging;
-        pickupRestore(point.flags);
-        statueRestore(point.flags);
-        towerRestore(point.flags);
-        roofDrainRestore(point.roofFlags);
     }
     bool inRoom = hasRoom;
     int previousImage = -1;
     bool enteringRoom = false;
+    bool showPicker = hasRoom;
     unsigned inspectionFade = 0, inspectionFadeLength = 0;
     systemCounterSetup();
     uint32_t previousTime = systemCounterGetTicks(), debt = 0, pressed = 0;
@@ -357,25 +344,25 @@ int main(void)
         scanKeys();
         pressed |= keysDown();
         unsigned held = keysHeld();
+        bool settled = inRoom && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
+                       !roofDrainActive() && !playerLadderActive() && !pickupActive() && !statueActive() &&
+                       (medal.phase == MedalHanging || medal.phase == MedalFinished);
+        if (showPicker || ((pressed & KEY_START) && settled)) {
+            RoomSelection selected;
+            if (roomPicker(roomCurrent(), &selected)) {
+                inspectionFade = 0;
+                changeRoom((RoomExit){.room = selected.room}, selected.from, true);
+                enteringRoom = true;
+                previousImage = -1;
+            }
+            showPicker = false;
+            previousTime = systemCounterGetTicks();
+            pressed = debt = 0;
+            continue;
+        }
         uint32_t now = systemCounterGetTicks();
         uint32_t elapsed = now - previousTime;
         previousTime = now;
-        static uint32_t count, sum, minimum = UINT32_MAX, maximum;
-        if (previousImage >= 0 && count < 600) {
-            sum += elapsed;
-            if (elapsed < minimum) minimum = elapsed;
-            if (elapsed > maximum) maximum = elapsed;
-            if (++count == 600) {
-                char line[96];
-                snprintf(line, sizeof line, "Piano loop, 600 intervals: %lu %lu %lu us (min mean max)",
-                         (unsigned long)systemCounterTicksToUsec(minimum),
-                         (unsigned long)systemCounterTicksToUsec(sum) / count,
-                         (unsigned long)systemCounterTicksToUsec(maximum));
-                nocashMessage(line);
-                FILE *report = fopen("fat:/piano-frame.txt", "w");
-                if (report) { fputs(line, report); fclose(report); }
-            }
-        }
         debt += elapsed > 4 * step ? 4 * step : elapsed;
         bool roomChanged = false;
         while (debt >= step) {
@@ -407,7 +394,7 @@ int main(void)
                 SchoolRoom arrival = roomCurrent();
                 roomChanged |= playerLadderTick(pressed & KEY_START, &arrival);
                 if (arrival != roomCurrent()) {
-                    changeRoom((RoomExit){.room = arrival});
+                    changeRoom((RoomExit){.room = arrival}, roomCurrent(), false);
                     previousTime = systemCounterGetTicks();
                     debt = step;
                 }
@@ -453,7 +440,7 @@ int main(void)
                         if (westLatchStart(unlock)) sound = unlock ? DoorUnlock : DoorLocked;
                     } else if (next != roomCurrent()) {
                         inspectionFade = 0;
-                        changeRoom(exit);
+                        changeRoom(exit, roomCurrent(), false);
                         enteringRoom = !playerLadderActive() && !otherworldIntroActive();
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
