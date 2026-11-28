@@ -22,6 +22,11 @@ ROOM_NORMALS = 128
 ROOM_LAYOUTS = {
     2: ROOM_BOILER_EVENT,
     3: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES,
+    4: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    5: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    38: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    40: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    41: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -96,6 +101,9 @@ def collision_edges(ipd, room):
     x, z, vertices, surfaces, count, cylinders, vert, surface, polygon = struct.unpack_from("<ii4B3I", collision)
     expected = {6: (0, 20480, 16, 3, 16, 0), 7: (0, 30720, 36, 5, 36, 0),
                 2: (0, -10240, 35, 9, 43, 0), 3: (10240, -10240, 25, 4, 26, 0),
+                4: (-10240, 40960, 25, 4, 26, 0), 5: (-10240, 0, 24, 5, 26, 0),
+                38: (-20480, 0, 27, 5, 27, 0),
+                40: (-40960, 20480, 44, 10, 44, 0), 41: (-40960, 30720, 48, 12, 50, 0),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -173,6 +181,14 @@ def collision_edges(ipd, room):
         # SUFE01 keeps the broken floor barrier across the upper hall.
         if room == 37 and (other != 255 or i < 5):
             continue
+        # Use the authored inner walls and locker banks, omitting the outer
+        # shells and internal splits.
+        if room == 4 and not (5 <= i <= 12 or i >= 18):
+            continue
+        if room == 5 and (other != 255 or i < 4 or i > 20):
+            continue
+        if room == 38 and not 4 <= i <= 22:
+            continue
         # Use the inner shell and the furniture silhouettes on both floors.
         if room == 33 and 24 <= i < 32:
             continue
@@ -194,7 +210,7 @@ def collision_edges(ipd, room):
             continue
         # Keep the inside shell and the desks. The outer shell is beyond
         # the usable classrooms. Shared edges 11 and 13 in room 30 lie outside it.
-        if (room == 29 and i < 8) or (room == 30 and (i < 8 or i in (11, 13))):
+        if room in (29, 30, 40, 41) and (i < 8 or (room in (30, 41) and i in (11, 13))):
             continue
         # SU0000 shares an outer shell with the stall partition.
         if room == 14 and (i < 4 or 8 <= i <= 11 or i == 19):
@@ -424,8 +440,8 @@ def water_atlas(disc, *, gutter=False):
 def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
-              37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37) else "SC"
+              40: (252, 2), 41: (252, 3), 4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -453,6 +469,18 @@ def school_room(disc, room=39):
         cluts = list(struct.iter_unpack("<16H", tim[20:20 + rows*32]))
         pixels = bytearray(tim[image+12:image+size])
         regions = ()
+        unused_cutouts = ()
+        if room == 5 and name == "SU2FTC1":
+            regions = ((5, 0, 1, (64, 191, 192, 255)), (6, 0, 1, (240, 255, 96, 191)))
+            unused_cutouts = ((4, 1, {11, 12, 13, 14, 15}, (32, 63, 192, 223)),)
+        if room == 5 and name == "SU2FTC2":
+            regions = ((2, 9, 0, (144, 191, 0, 255)), (3, 15, 0, (192, 255, 0, 159)))
+            unused_cutouts = ((2, 9, {15}, (144, 191, 0, 255)),)
+        if room == 5 and name == "SU2FTCH":
+            unused_cutouts = ((1, 11, {13, 14, 15}, (0, 95, 128, 223)),)
+        if room == 38 and name == "SU2FL2":
+            regions = ((3, 1, 0, (64, 95, 128, 159)),)
+            unused_cutouts = ((3, 1, {11, 12, 13, 14, 15}, (64, 95, 128, 159)),)
         if room in (23, 24) and name == "SC1FSE2":
             # The tree and window palettes each have their own cutout index.
             regions = ((2, 14, 0, (0, 63, 0, 127)), (4, 15, 0, (64, 159, 0, 63)))
@@ -483,11 +511,24 @@ def school_room(disc, room=39):
             regions = ((1, 10, 0, (80, 127, 128, 175)),)
         if room == 14 and name == "SU1FWW2":
             regions = ((6, 15, 0, (96, 191, 128, 255)),)
-        if room == 6 and name == "SU2FC11":
+        if room in (6, 40) and name == "SU2FC11":
             # The chain's tile uses index 0 while the door and window use 1.
             regions = ((3, 0, 1, (160, 207, 0, 143)),)
         if room == 18 and name == "SU3FTH":
             regions = ((1, 14, 15, (64, 127, 0, 63)), (2, 14, 15, (0, 63, 0, 47)))
+        # Some tiles use a short palette padded with zero words. Verify
+        # the unused indices before normalizing the page's real cutout key.
+        for row, key, unused, rect in unused_cutouts:
+            if {j for j, color in enumerate(cluts[row]) if not color} != unused | {key}:
+                raise ValueError("unexpected padded cutout palette")
+            left, right, top, bottom = rect
+            for y in range(top, bottom + 1):
+                start = y*words*2 + left//2
+                stop = y*words*2 + right//2 + 1
+                if any((b & 15) in unused or b >> 4 in unused for b in pixels[start:stop]):
+                    raise ValueError("padded palette index appears in a cutout tile")
+            remapped_regions[i, row] = rect
+            cluts[row] = tuple(1 if j in unused else color for j, color in enumerate(cluts[row]))
         for row, key, target, rect in regions:
             if {j for j, value in enumerate(cluts[row]) if not value} != {key}:
                 raise ValueError("unexpected cutout palette")
@@ -498,7 +539,7 @@ def school_room(disc, room=39):
                 for j in range(y*words*2+left//2, y*words*2+right//2+1):
                     pixels[j] ^= mask | mask << 4
             cluts[row] = tuple(cluts[row][j ^ mask] for j in range(16))
-        if room in (6, 7, 29) and name == "SU2FC11":
+        if room in (6, 7, 29, 40, 41) and name == "SU2FC11":
             if {i for i, color in enumerate(cluts[2]) if color == 0} != {0, 15}:
                 raise ValueError("unexpected classroom cutout palette")
             # Both transparent indices share the door tile. Move them to
@@ -715,6 +756,15 @@ def school_room(disc, room=39):
                 coord, = struct.unpack_from("<h", group, offset)
                 struct.pack_into("<h", group, offset, side*max(side*coord, minimum))
 
+    if room == 38:
+        # Map_WorldObjectsInit places the three locker leaves separately.
+        identity = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
+        for name, position in ((b"TOBIRA00", (-58.81, -1.4, 18.02)),
+                               (b"TOBIRA01", (-58.81, -1.4, 18.02)),
+                               (b"TOBIRA2_", (-61.0, -1.05, 20.97))):
+            x, y, z = (int(v*4096) >> 4 for v in position)
+            add_model(name, identity, (x + 20480, y, z))
+
     if room == 7:
         # Map_WorldObjectsInit places both parts of the original phone.
         angle = int(-78.3*4096/360)*math.tau/4096
@@ -901,7 +951,7 @@ def school_room(disc, room=39):
     # so convert the texels and CLUTs together after all textured batches are known.
     for page, (name, size, cluts) in enumerate(scene_textures):
         row_keys = [{idx for idx, color in enumerate(clut) if color == 0} for clut in cluts]
-        if room in (10, 11, 17, 25, 28, 37) and name == "SU1FT1":
+        if room in (4, 10, 11, 17, 25, 28, 37) and name == "SU1FT1":
             # CLUT 4 has unused zero entries after index 10. Its tile and
             # CLUT 0 both use index 1 for transparency.
             offset, width, _, _ = page_info[page]

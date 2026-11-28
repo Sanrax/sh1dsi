@@ -115,7 +115,17 @@ the tank and press A. Choose Yes to open it. With the pipe plugged, the
 water releases the key. A second inspection shows the empty opening.
 Return through the north hall to the Otherworld courtyard and find the
 gutter east of the north doors. Face the key in the gutter and press A,
-then choose Yes to take it. The classroom door is still in development.
+then choose Yes to take it.
+
+From the upstairs west stair landing, turn toward the hall and walk south
+along the east side of the landing. The east double doors lead to the north
+hall. Across from them, take the northern single door into the west
+classrooms. Follow the aisle south, then use the door near the southwest
+corner to enter the next classroom. Its southernmost east door returns
+to the far side of the broken floor. Cross to the double doors for the
+south hall and follow it to the locker-room door on the south wall. The
+locker sequence and the library route to the classroom-key door are
+still in development.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left

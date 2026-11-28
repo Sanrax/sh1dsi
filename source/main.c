@@ -77,6 +77,9 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldSideHall: name = "otherworldside"; break;
     case OtherworldEastHall: name = "otherworldeast"; break;
     case OtherworldUpperEastHall: name = "otherworlduppereast"; break;
+    case OtherworldUpperNorthHall: name = "otherworlduppernorth"; break;
+    case OtherworldUpperSouthHall: name = "otherworlduppersouth"; break;
+    case OtherworldLockerRoom: name = "otherworldlocker"; break;
     case OtherworldSouthHall: name = "otherworldsouth"; break;
     case OtherworldReception: name = "reception"; break;
     case OtherworldWestHall: name = "otherworldwest"; break;
@@ -90,6 +93,8 @@ static FILE *openRoom(SchoolRoom room)
     case SchoolRooftop: name = "rooftop"; break;
     case NorthClassroom: name = "classroomnorth"; break;
     case SouthClassroom: name = "classroomsouth"; break;
+    case OtherworldWestClassroomNorth: name = "westclassroomnorth"; break;
+    case OtherworldWestClassroomSouth: name = "westclassroomsouth"; break;
     case TowerPassage: name = "passage"; break;
     case BasementStair: name = "basement"; break;
     case BoilerRoom: name = "boiler"; break;
@@ -250,14 +255,16 @@ static void changeRoom(RoomExit exit)
     bool east = next == EastCorridor || from == EastCorridor;
     bool otherworldIntro = from == FarClockTower && next == OtherworldCourtyard;
     bool otherworldHall = from == OtherworldNorthHall || next == OtherworldNorthHall ||
-                          from == OtherworldSouthHall || next == OtherworldSouthHall;
+                          from == OtherworldSouthHall || next == OtherworldSouthHall ||
+                          from == OtherworldUpperNorthHall || next == OtherworldUpperNorthHall ||
+                          from == OtherworldUpperSouthHall || next == OtherworldUpperSouthHall;
     bool pair12 = from == OtherworldSideHall || next == OtherworldSideHall ||
-                  from == NorthClassroom || next == NorthClassroom ||
-                  from == SouthClassroom || next == SouthClassroom ||
+                  roomIsClassroom(from) || roomIsClassroom(next) ||
                   from == OtherworldReception || next == OtherworldReception ||
                   roomIsRestroom(from) || roomIsRestroom(next) ||
                   roomIsTeachersRoom(from) || roomIsTeachersRoom(next) ||
-                  from == OtherworldStorage || next == OtherworldStorage;
+                  from == OtherworldStorage || next == OtherworldStorage ||
+                  from == OtherworldLockerRoom || next == OtherworldLockerRoom;
     bool hall = east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
                 (from == FirstFloor && next == SouthHall) || (from == SouthHall && next == FirstFloor);
     bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
