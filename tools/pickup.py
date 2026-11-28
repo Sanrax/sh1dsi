@@ -169,6 +169,12 @@ def rubber_ball(disc):
     return model, *key_item_tile(disc, 192, 3)
 
 
+def classroom_key(disc):
+    model = model_corners(disc.read("ITEM/UNQ46.TMD"), (124, 117, 248), (330, 14), 64, 64, u_offset=64)
+    model.extend(prompt_data(disc, 51, map_bearings=True, otherworld=True))
+    return model, *key_item_tile(disc, 64, 5, column=64)
+
+
 def lobby_pickups(disc):
     kit = model_corners(disc.read("ITEM/UNQ20.TMD"), (40, 34, 76), (11, 15), 0, 0)
     bullets = model_corners(disc.read("ITEM/UNQC0.TMD"), (24, 21, 44), (779, 15), 0, -64, u_offset=192)

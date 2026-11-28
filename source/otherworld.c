@@ -62,6 +62,36 @@ void otherworldStartIntro(void)
     displayed = -1;
 }
 
+void otherworldDrawDrainWater(unsigned texture, unsigned palette, unsigned fog, unsigned frame)
+{
+    // MAP1_S02 runs two short streams in opposite directions along the gutter.
+    RoomOrigin origin = roomOrigin();
+    const int y = -410/2, z = (origin.z+209715)/2;
+    const int minX = (-67174-origin.x)/2, maxX = (-60620-origin.x)/2;
+    GFX_TEX_FORMAT = texture;
+    GFX_PAL_FORMAT = palette;
+    glColor(RGB15(31,31,31));
+    for (unsigned i = 0; i < 10; i++) {
+        int along = (frame*7 + i*2089)%6554;
+        int tail = along > 2048 ? along-2048 : 0;
+        int x = i & 1 ? maxX-along/2 : minX+along/2;
+        int tx = i & 1 ? maxX-tail/2 : minX+tail/2;
+        int fade = along < 1024 ? along : along > 5530 ? 6554-along : 1024;
+        int u = i%3 ? 32 : 0, v = i%3 == 2 ? 64 : 0;
+        glPolyFmt(POLY_ALPHA(1+fade/128) | POLY_CULL_NONE | POLY_ID(16+i) | fog);
+        glBegin(GL_QUADS);
+        glTexCoord2t16(u*16,v*16);
+        glVertex3v16(x,y,z-409);
+        glTexCoord2t16((u+31)*16,v*16);
+        glVertex3v16(x,y,z+409);
+        glTexCoord2t16((u+31)*16,(v+63)*16);
+        glVertex3v16(tx,y,z+409);
+        glTexCoord2t16(u*16,(v+63)*16);
+        glVertex3v16(tx,y,z-409);
+        glEnd();
+    }
+}
+
 bool otherworldIntroActive(void)
 {
     return introAge >= 0;

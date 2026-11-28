@@ -941,8 +941,9 @@ DrainPoint playerFacingRoofDrain(void)
 {
     if (roomCurrent() != SchoolRooftop) return NoDrainPoint;
     // MAP1_S03 points 17/18 face the key. Points 19/20 face the plug hole.
-    if (facingEdge(-68812, -72089, 1280, 0, -1) ||
-        facingEdge(-69632, -71680, 768, -1, 0))
+    if (!(roofDrainFlags() & ClassroomKeyTaken) &&
+        (facingEdge(-68812, -72089, 1280, 0, -1) ||
+         facingEdge(-69632, -71680, 768, -1, 0)))
         return HangingKeyDrain;
     if (facingEdge(-42598, -72089, 2048, 0, -1) ||
         facingEdge(-42598, -72089, 2048, 1, 0))

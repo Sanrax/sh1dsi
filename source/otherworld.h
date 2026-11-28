@@ -12,5 +12,6 @@ bool otherworldTickIntro(bool skip);
 void otherworldDrawSubtitle(int bg);
 CameraPose otherworldIntroView(void);
 int otherworldIntroProjection(void);
+void otherworldDrawDrainWater(unsigned texture, unsigned palette, unsigned fog, unsigned frame);
 
 #endif

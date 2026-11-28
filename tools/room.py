@@ -5,7 +5,7 @@ import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from phone import receiver_texture
-from pickup import chemical_pickup, gold_pickup, lobby_pickups, medical_pickups, picture_card, prompt_data, rubber_ball, silver_pickup
+from pickup import classroom_key, chemical_pickup, gold_pickup, lobby_pickups, medical_pickups, picture_card, prompt_data, rubber_ball, silver_pickup
 from vab import statue_sound
 from xa import courtyard_voices
 
@@ -397,6 +397,25 @@ def smoke_atlas(disc):
     return pixels + bytes(32*32), struct.pack("<H", 0x7fff) + bytes(62)
 
 
+def water_atlas(disc, *, gutter=False):
+    water = disc.read("TIM/WATER.TIM")
+    image = 8 + struct.unpack_from("<I", water, 8)[0]
+    if struct.unpack_from("<II4H", water, 4) != (8, 76, 0, 0, 16, 2) or \
+            struct.unpack_from("<I4H", water, image) != (8204, 0, 0, 32, 128):
+        raise ValueError("unexpected water atlas")
+    pixels = water[image+12:image+8204]
+    if gutter:
+        # The courtyard uses only the stream strips in the right half.
+        pixels = b"".join(pixels[i+32:i+64] for i in range(0, len(pixels), 64))
+    # The PS1 adds this low-intensity palette to the backdrop. Compensate
+    # for the DSi's alpha blend against the gutter's average color.
+    palette = bytearray(2)
+    for color, in struct.iter_unpack("<H", water[22:52]):
+        r, g, b = color & 31, color >> 5 & 31, color >> 10 & 31
+        palette.extend(struct.pack("<H", (6+4*r) | ((5+4*g) << 5) | ((4+4*b) << 10)))
+    return pixels, palette
+
+
 def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
@@ -432,6 +451,9 @@ def school_room(disc, room=39):
         if room in (23, 24) and name == "SC1FSE2":
             # The tree and window palettes each have their own cutout index.
             regions = ((2, 14, 0, (0, 63, 0, 127)), (4, 15, 0, (64, 159, 0, 63)))
+        if room == 24 and name == "SC1FSEH":
+            # The key uses index 5 in a separate tile of the courtyard atlas.
+            regions = ((7, 5, 0, (64, 127, 96, 127)),)
         if room == 22 and name == "SC1FURA2":
             # The end-wall tile can share the shaft palette's cutout index.
             regions = ((5, 2, 15, (128, 239, 208, 255)),)
@@ -774,6 +796,24 @@ def school_room(disc, room=39):
             extra = courtyard_look_frames(disc) + b"".join(
                 prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True) for n in (15, 16, 17)
             ) + courtyard_voices(disc)
+            # MAP1_S02 puts KEY_HIDE at the drain after the roof event.
+            chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
+            angle = int(-19.3*4096/360)*math.tau/4096
+            c, s = round(math.cos(angle)*4096), round(math.sin(angle)*4096)
+            x, y, z = (int(v*4096)>>4 for v in (-16.51, -0.11, -51.54))
+            add_model(b"KEY_HIDE", (c,0,s,0,4096,0,-s,0,c), (x-chunk_x,y,z-chunk_z), 21)
+            # Player states 59 and 60 share the rooftop kneel and rise clips.
+            motion = disc.read("ANIM/HB_M1S02.ANM")[(903-676)*156:(930-676)*156]
+            if len(motion) != 27*156:
+                raise ValueError("incomplete classroom key animation")
+            key, pixels, colors = classroom_key(disc)
+            gutter, gutter_colors = water_atlas(disc, gutter=True)
+            for texture, palette in ((pixels, colors), (gutter, gutter_colors)):
+                page_info.append((len(pages), 64, len(palettes)//32, 1))
+                pages.extend(texture)
+                palettes.extend(palette)
+            extra += motion + key
+            magic = b"SHM4"
         elif room == 29:
             # Map_WorldObjectsInit places the card with a 46.2-degree yaw.
             angle = int(46.2*4096/360)*math.tau/4096
@@ -799,20 +839,10 @@ def school_room(disc, room=39):
                                           (b"BALL_HID", (-10.25, 0.2, -17.75), 19)):
                 x, y, z = (int(v*4096)>>4 for v in position)
                 add_model(name, identity, (x+10240,y,z+10240), state)
-            water = disc.read("TIM/WATER.TIM")
-            image = 8 + struct.unpack_from("<I", water, 8)[0]
-            if struct.unpack_from("<II4H", water, 4) != (8, 76, 0, 0, 16, 2) or \
-                    struct.unpack_from("<I4H", water, image) != (8204, 0, 0, 32, 128):
-                raise ValueError("unexpected rooftop water atlas")
+            water, water_colors = water_atlas(disc)
             page_info.append((len(pages), 128, len(palettes)//32, 1))
-            pages.extend(water[image+12:image+8204])
-            # The PS1 adds this low-intensity palette to the backdrop.
-            # Compensate for the DSi's alpha blend against the gutter's
-            # average color. Keep zero as the transparent atlas index.
-            for i, color in enumerate(struct.unpack_from("<16H", water, 20)):
-                r, g, b = color & 31, color >> 5 & 31, color >> 10 & 31
-                palettes.extend(struct.pack("<H", 0 if not i else
-                                (6+4*r) | ((5+4*g) << 5) | ((4+4*b) << 10)))
+            pages.extend(water)
+            palettes.extend(water_colors)
             magic = b"SHM3"
         elif room == 26:
             extra = lobby_pickups(disc) + b"".join(

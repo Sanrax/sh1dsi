@@ -47,8 +47,8 @@ static bool valid(const Checkpoint *p)
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
            !(p->roofFlags & ~RoofFlags) &&
            (!(p->roofFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
-           (!(p->roofFlags & RoofKeyFlushed) ||
-            (p->roofFlags & RoofFlags) == RoofFlags) &&
+           (!(p->roofFlags & (RoofKeyFlushed | ClassroomKeyTaken)) ||
+            (p->roofFlags & RoofPuzzleFlags) == RoofPuzzleFlags) &&
            p->x >= 52*4096 && p->x <= 66*4096 && p->z >= 133*4096 && p->z <= 147*4096;
 }
 
