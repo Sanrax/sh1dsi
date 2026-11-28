@@ -11,8 +11,8 @@ to the card root and launch it in DSi mode.
 The lower screen opens the room list at boot. Up and Down select a room,
 L and R move by a page, A loads the selection, and B closes the list.
 Press Start during free movement to open it again. The top screen
-uses the regular room and movement code. The menu provides one entry per
-connected room, including both restroom routes. It uses the original
+uses the regular room and movement code. The menu lists all 34 connected
+rooms, including both restroom routes. It uses the original
 door or stair arrival when available. The passage entry starts on the
 floor by the south ladder so it is ready to explore.
 

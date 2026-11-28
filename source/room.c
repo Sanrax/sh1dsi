@@ -9,6 +9,7 @@
 #include "otherworld.h"
 #include "lighting.h"
 #include "phone.h"
+#include "valve.h"
 
 typedef struct {
     uint32_t offset;
@@ -24,7 +25,7 @@ typedef struct {
 enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
        IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
        LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
-       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch };
+       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -215,6 +216,7 @@ static LitCorner *litGeometry;
 static LitPoint *lightPoints;
 static uint16_t *lightColors;
 static uint16_t lightCount;
+static bool roofWater;
 
 bool roomHasNormals(void) { return litGeometry != NULL; }
 
@@ -347,7 +349,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (room == EquipmentRoom) magic = "SHQ1";
     if (room == Infirmary) magic = "SHI1";
     if (fread(&header, sizeof header, 1, file) != 1) return false;
-    bool hasOrigin = !memcmp(header.magic, "SHM2", 4);
+    bool water = room == SchoolRooftop && !memcmp(header.magic, "SHM3", 4);
+    bool hasOrigin = water || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
     bool lobby = room == OtherworldLobby;
     bool pictureCard = room == NorthClassroom;
@@ -400,7 +403,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = hasOrigin ? "SHM2" : "SHM1";
+        magic = water ? "SHM3" : hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
         if (layout.flags & RoomFloorPlanes)
             floorLayout = layout.flags & RoomGroundPlanes ? CountedGroundPlanes : CountedFloorPlanes;
@@ -423,11 +426,11 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool hand = room == ChemistryLab && !memcmp(header.magic, "SHL2", 4);
     bool pour = room == ChemistryLab && !memcmp(header.magic, "SHL3", 4);
     bool infirmaryItems = medical || (room == Infirmary && !memcmp(header.magic, "SHI2", 4));
-    enum { KeyTileBytes = 64*64/2, SmokeTileBytes = 32*128, SupplyTileBytes = 64*128/2 };
+    enum { KeyTileBytes = 64*64/2, SmokeTileBytes = 32*128, SupplyTileBytes = 64*128/2, WaterTileBytes = 128*128/2 };
     bool phoneRoom = room == TeachersNorth;
-    unsigned itemPages = pour ? 2 : chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom ? 1 : 0;
+    unsigned itemPages = pour ? 2 : chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom || water ? 1 : 0;
     unsigned itemBytes = pour ? KeyTileBytes+SmokeTileBytes : (chemical || pictureCard || rubberBall || phoneRoom) ? KeyTileBytes :
-                         infirmaryItems ? 64*256/2 : lobby ? SupplyTileBytes : 0;
+                         infirmaryItems ? 64*256/2 : lobby ? SupplyTileBytes : water ? WaterTileBytes : 0;
     unsigned itemOffset = 128*1024-itemBytes;
     if (header.textureBytes < itemBytes) return false;
     unsigned sceneBytes = header.textureBytes - itemBytes;
@@ -457,12 +460,13 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         const Page *p = &pages[i];
         bool atlas = itemPages && i >= scenePages;
         bool smoke = pour && i == scenePages+1;
-        if (atlas && (p->width != (smoke ? 32 : 64) ||
+        bool waterAtlas = water && atlas;
+        if (atlas && (p->width != (smoke ? 32 : waterAtlas ? 128 : 64) ||
             p->offset != sceneBytes+(smoke ? KeyTileBytes : 0) ||
             p->palettes != (smoke || lobby ? 2u : infirmaryItems ? 4u : 1u)))
             return false;
         unsigned limit = atlas ? header.textureBytes : sceneBytes;
-        unsigned pageBytes = smoke ? SmokeTileBytes : atlas && lobby ? SupplyTileBytes :
+        unsigned pageBytes = smoke ? SmokeTileBytes : waterAtlas ? WaterTileBytes : atlas && lobby ? SupplyTileBytes :
                              atlas && !infirmaryItems ? KeyTileBytes : p->width*128u;
         if ((!atlas && p->width != 128 && p->width != 256) || (p->offset & 7) ||
             p->offset > limit || pageBytes > limit-p->offset ||
@@ -495,6 +499,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     }
     vramSetBankC(VRAM_C_TEXTURE_SLOT0);
     vramSetBankE(VRAM_E_TEX_PALETTE);
+    roofWater = water;
     if ((corridor || header.magic[3] >= '4') &&
         !collisionLoad(file, room, edgeLayout, floorLayout, origin)) return false;
     if (latchText && !latchLoad(file)) return false;
@@ -574,7 +579,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
     if (!geometry && !litGeometry) return false;
     bool roof = room == SchoolRooftop;
-    unsigned maxState = roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
+    unsigned maxState = water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
                         corridor ? StaticBatch : FallenSilverBatch;
     uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
@@ -583,10 +588,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         if (fread(b, sizeof *b, 1, file) != 1 || b->page >= header.pages ||
             b->state > maxState || b->flags > (streamed || room == Courtyard ? 7 : 3) ||
             b->palette >= pages[b->page].palettes ||
-            ((chemical || pour || phoneRoom || rubberBall) && b->page >= scenePages) ||
+            ((chemical || pour || phoneRoom || rubberBall || water) && b->page >= scenePages) ||
             (rubberBall && b->state != StaticBatch && b->state != RubberBallBatch) ||
             (phoneRoom && b->state != StaticBatch && b->state != PhoneDeskBatch) ||
-            (roof && b->state != StaticBatch && b->state != RoofBallBatch) ||
+            (roof && b->state != StaticBatch && b->state != RoofBallBatch && b->state != RoofValveBatch) ||
             b->quads > (total-pos)/4)
             return false;
         if (lit) {
@@ -716,14 +721,14 @@ void roomDraw(const Medallion *medal)
     // MAP1_S01 medallion cameras. Local origin (-100, 0, 20), 2 metres/unit.
     // Screen_CutsceneCameraStateUpdate masks the 320x240 picture at y=±96.
     // Shrink the frustum with the viewport to keep the original pixel scale.
-    bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive();
+    bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
     int border = statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
-                 gameplay && !intro && !slot ? 6 : 19;
+                 valve ? roofValveBorder() : gameplay && !intro && !slot ? 6 : 19;
     glViewport(0, border, 255, 191-border);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     const int distance = intro ? otherworldIntroProjection() : phone ? phoneProjection() :
-                         statueCamera() || slot ? 376 : gameplay ? 224 :
+                         statueCamera() || slot || (valve && border > 6) ? 376 : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = 1024; // 0.25 scene units, Q12.
     int horizontal = 160 * near / distance;
@@ -760,7 +765,7 @@ void roomDraw(const Medallion *medal)
     ClipPlane planes[6];
     // Only the room geometry gets the additional scale, applied below.
     const ClipPlane *updated = updateRoomFrustum(planes, wideGeometry ? 2 : 1) ? planes : NULL;
-    if (playerReady()) {
+    if (playerReady() && !roofValveHidePlayer()) {
         GFX_TEX_FORMAT = (skin.offset >> 3) | (TEXTURE_SIZE_256 << 20)
                          | (TEXTURE_SIZE_256 << 23) | (GL_RGB16 << 26);
         unsigned receiverTexture = 0, receiverPalette = 0;
@@ -772,7 +777,26 @@ void roomDraw(const Medallion *medal)
         }
         playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette);
     }
-    if (lit) lightingShade(lightPoints, lightColors, lightCount, &lamp, wideGeometry ? 2 : 3);
+    if (lit) {
+        if (roofValveHidePlayer()) {
+            CameraPose camera;
+            roofValveView(&camera);
+            int dx = (camera.watchX-camera.x)/16, dy = (camera.watchY-camera.y)/16,
+                dz = (camera.watchZ-camera.z)/16;
+            int length = sqrt32(dx*dx+dy*dy+dz*dz);
+            if (length) {
+                RoomOrigin origin = roomOrigin();
+                lamp = (Flashlight){.x=(camera.x-origin.x)/16, .y=(camera.y > -6144 ? camera.y : -6144)/16,
+                    .z=(camera.z-origin.z)/16, .dx=4096*dx/length, .dy=4096*dy/length, .dz=4096*dz/length};
+            }
+        }
+        lightingShade(lightPoints, lightColors, lightCount, &lamp, wideGeometry ? 2 : 3);
+    }
+    if (roofWater && roofValveHidePlayer()) {
+        const Page *water = &pages[header.pages-1];
+        roofValveDrawWater((water->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
+                          (GL_RGB16 << 26) | GL_TEXTURE_COLOR0_TRANSPARENT, 2*water->firstPalette, fog);
+    }
     if (wideGeometry) glScalef32(8192, 8192, 8192);
     bool visible[] = {
         [StaticBatch] = true,
@@ -795,6 +819,7 @@ void roomDraw(const Medallion *medal)
         [PhoneDeskBatch] = phoneDeskVisible(),
         [RubberBallBatch] = !pickupHidden(RubberBall),
         [RoofBallBatch] = (roofDrainFlags() & RoofBallPlugged) != 0,
+        [RoofValveBatch] = true,
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
@@ -803,12 +828,20 @@ void roomDraw(const Medallion *medal)
         if (count && visible[b->state]) {
             bool spinning = b->state == LobbyNearFanBatch || b->state == LobbyFarFanBatch;
             bool moving = b->state == HangingSilverBatch && medal->phase >= MedalSwing;
+            bool turning = b->state == RoofValveBatch && roofValveAngle();
             if (moving) {
                 // SHR1 stores the hanging model with its Q8 pivot baked in.
                 glPushMatrix();
                 glTranslatef32(2048, -medal->y / 2, (20 * 4096 - medal->z) / 2);
                 glRotateXi(medal->angle * 8);
                 glTranslatef32(-2048, -5488, 7640);
+            } else if (turning) {
+                // VALVE_HI is baked at its Q8 pivot in the rooftop stream.
+                int px = (10240-2686)*4, py = 180*4, pz = (3308-10240)*4;
+                glPushMatrix();
+                glTranslatef32(px,py,pz);
+                glRotateXi(roofValveAngle()*8);
+                glTranslatef32(-px,-py,-pz);
             } else if (spinning) {
                 // Pivots in Q8 relative to the (100, 140) lobby origin.
                 unsigned fan = b->state-LobbyNearFanBatch;
@@ -831,7 +864,7 @@ void roomDraw(const Medallion *medal)
             if (lit) {
                 const LitCorner *vertices = lit;
                 for (unsigned j = 0; j < chunkCount; j++) {
-                    if (updated) inView[j] = spinning || chunkVisible(&chunk[j], updated);
+                    if (updated) inView[j] = spinning || turning || chunkVisible(&chunk[j], updated);
                     if (inView[j]) submitLitGeometry(vertices, chunk[j].words);
                     vertices += chunk[j].words;
                 }
@@ -840,7 +873,7 @@ void roomDraw(const Medallion *medal)
             else
                 submitGeometry(commands, count);
             glEnd();
-            if (moving || spinning) glPopMatrix(1);
+            if (moving || spinning || turning) glPopMatrix(1);
         }
         if (lit) lit += count;
         else commands += count;

@@ -124,4 +124,16 @@ def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab):
     tones.extend(convert_tones(base_vab, [(2, 52, 127), (2, 53, 127)], samples))
     # Sfx 1461 uses MEP103 program 0, note 74, with a -30 level adjustment.
     tones.extend(convert_tones(roof_vab, [(0, 74, 49)], samples))
-    return tones + struct.pack("<H", starts[0]) + samples
+    # Sfx 1463 and 1462 are the valve's creak and clicks. Sfx 1465 loops.
+    tones.extend(convert_tones(roof_vab, [(0, 73, 49), (0, 72, 44)], samples))
+    tone = tone_row(roof_vab, 0, 52)
+    raw = sample_data(roof_vab, struct.unpack_from("<H", roof_vab, tone+22)[0])
+    water = decode_vag(raw, looping=True)
+    repeat, = (i*28 for i, flags in enumerate(raw[1:len(water)//56*16:16]) if flags & 4)
+    if not 0 < 2*repeat < len(water):
+        raise ValueError("unexpected roof water loop")
+    volume = roof_vab[tone+2] * roof_vab[33] * 107 // (127*127)
+    tones.extend(struct.pack("<IIHBB", len(samples), len(water), tone_rate(roof_vab, tone, 52),
+                             volume, roof_vab[tone+3]))
+    samples.extend(water)
+    return tones + struct.pack("<HH", starts[0], repeat) + samples

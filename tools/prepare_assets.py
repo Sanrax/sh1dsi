@@ -88,13 +88,30 @@ def roof_drain_data(disc):
     if len(motion) != 27*156:
         raise ValueError("incomplete rooftop drain animation")
     images = b"".join(background(disc.read(f"TIM/{name}.TIM"), uv_height=239)
-                      for name in ("HOLEKEY0", "BALLHOL1", "BALLHOLE"))
+                      for name in ("HOLEKEY0", "BALLHOL1", "BALLHOLE", "HOLEKEY1"))
     offsets = []
     messages = bytearray()
-    for number in (32, 35, 34, 36):
-        offsets.append(20+len(motion)+len(images)+len(messages))
+    for number in (32, 35, 34, 36, 33):
+        offsets.append(24+len(motion)+len(images)+len(messages))
         messages.extend(prompt_data(disc, number, choices=False, map_bearings=True, rooftop=True))
-    return struct.pack("<4s4I", b"SHD1", *offsets) + motion + images + messages
+    return struct.pack("<4s5I", b"SHD2", *offsets) + motion + images + messages
+
+
+def roof_valve_data(disc):
+    overlay = disc.read("VIN/MAP1_S03.BIN")
+    # Camera times and the two arrays of eye and watch coordinates.
+    start = 0x800E1F7C - 0x800C9578
+    times = overlay[start:start+12]
+    poses = struct.unpack_from("<30i", overlay, start+12)
+    camera = b"".join(struct.pack("<6i", *poses[i:i+3], *poses[i+15:i+18])
+                      for i in range(0, 15, 3))
+    source = disc.read("ANIM/HB_M1S03.ANM")
+    motion = source[(1045-676)*156:(1093-676)*156]
+    if len(motion) != 48*156:
+        raise ValueError("incomplete valve animation")
+    text = b"".join(prompt_data(disc, n, choices=n==40, map_bearings=True, rooftop=True)
+                    for n in (31, 40, 41))
+    return b"SHV2" + times + camera + motion + text
 
 
 def prepare(cue):
@@ -103,7 +120,7 @@ def prepare(cue):
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
         tables = overlay[offset:offset+11] + overlay[offset+12:offset+17]
-        data = (b"SHPG" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
+        data = (b"SHPH" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
                 + background(disc.read("TIM/PIANO2.TIM"))
                 + school_bank(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
@@ -142,6 +159,7 @@ def prepare(cue):
         roof_stairs = school_room(disc, 18)
         rooftop = school_room(disc, 36)
         drain = roof_drain_data(disc)
+        valve = roof_valve_data(disc)
         west_latch = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True)
                               for n in (12, 13))
         restroom = school_room(disc, 14)
@@ -185,6 +203,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("roofstairs.dat"), roof_stairs)
     write_asset(OUTPUT.with_name("rooftop.dat"), rooftop)
     write_asset(OUTPUT.with_name("roofdrain.dat"), drain)
+    write_asset(OUTPUT.with_name("roofvalve.dat"), valve)
     write_asset(OUTPUT.with_name("restroom.dat"), restroom)
     write_asset(OUTPUT.with_name("otherworldupperwest.dat"), otherworld_upper_west)
     write_asset(OUTPUT.with_name("teacherssouth.dat"), teachers_south)

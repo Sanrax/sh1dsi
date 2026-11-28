@@ -9,6 +9,8 @@
 #include "otherworld.h"
 #include "phone.h"
 #include "room_picker.h"
+#include "valve.h"
+#include <math.h>
 
 typedef struct {
     int8_t parent, rotation, translation, offset[3];
@@ -39,12 +41,12 @@ _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
 
 static Bone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
-       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise };
-static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424};
-static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12};
+       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise, ValveClip };
+static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436};
+static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10};
-static int8_t frames[436][156];
+static int8_t frames[436+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -452,6 +454,11 @@ bool playerLoadDrainAnimation(FILE *file)
     return fread(frames+firstFrame[DrainKneel], sizeof frames[0], count, file) == count;
 }
 
+bool playerLoadValveAnimation(FILE *file)
+{
+    return fread(frames+firstFrame[ValveClip], sizeof frames[0], ValveFrames, file) == ValveFrames;
+}
+
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend)
 {
     unsigned next = hang ? PhoneHang : PhoneReach;
@@ -539,6 +546,20 @@ static void warp(int worldX, int worldZ, int heading)
     speed = 0;
     clip = Idle;
     frameQ12 = blendQ12 = 0;
+}
+
+void playerBeginValve(void)
+{
+    warp(-46899, -53043, 1024);
+    doorRail = followingRoad = false;
+}
+
+void playerValveFrame(unsigned frame, unsigned blend)
+{
+    if (clip != ValveClip) blendFrom = firstFrame[clip] + (frameQ12 >> 12);
+    clip = ValveClip;
+    frameQ12 = frame;
+    blendQ12 = blend;
 }
 
 void playerWarpForSlot(void)
@@ -929,6 +950,12 @@ DrainPoint playerFacingRoofDrain(void)
     return NoDrainPoint;
 }
 
+bool playerFacingRoofValve(void)
+{
+    // MAP1_S03 point 21 faces the valve on the railing.
+    return roomCurrent() == SchoolRooftop && facingEdge(-43008, -52838, 1536, 1, 0);
+}
+
 TowerPoint playerFacingTower(void)
 {
     if (roomCurrent() != Courtyard) return NoTowerPoint;
@@ -1022,6 +1049,8 @@ int playerSetCamera(void)
     }
     CameraPose phone;
     if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);
+    CameraPose valve;
+    if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (roomIsRestroom(room)) {
         // The fixed-angle roads show opposite sides of the stall partition.
         static const CameraPose views[] = {
@@ -1151,7 +1180,7 @@ static void skeleton(Matrix world[18])
     const int8_t *b = frames[firstFrame[clip]+(index+1)%frameCount[clip]];
     if (blendQ12) {
         a = frames[blendFrom];
-        b = frames[firstFrame[clip]];
+        b = frames[firstFrame[clip]+(clip == ValveClip ? index : 0)];
         alpha = 4096-blendQ12;
     }
     world[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
@@ -1174,6 +1203,18 @@ static void skeleton(Matrix world[18])
                 world[i].r[j][k] = dot(parent->r[j], columns[k]);
         }
     }
+}
+
+int playerValveHandAngle(void)
+{
+    // MAP1_S03 transforms this point on Harry's right hand for the valve pivot.
+    static const int16_t grip[] = {9, 4, 28};
+    Matrix world[18];
+    skeleton(world);
+    const Matrix *hand = &world[10];
+    int y = (hand->t[1]+dot(hand->r[1], grip))*16;
+    int forward = hand->t[0]+dot(hand->r[0], grip);
+    return (int)(atan2f(y+2867, z-forward*16+52920)*651.89865f);
 }
 
 typedef struct {
