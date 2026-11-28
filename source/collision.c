@@ -126,9 +126,10 @@ bool collisionLoad(FILE *file, SchoolRoom room, EdgeLayout edgeLayout, FloorLayo
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
     bool hallSeam = room == OtherworldEastHall || room == OtherworldWestHall ||
-                    room == OtherworldUpperWestHall;
+                    room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
     int maxZ = room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
-    int maxX = room == NorthHall || room == OtherworldNorthHall ? 17*4096 : 16*4096;
+    bool wideHall = room == NorthHall || room == OtherworldNorthHall || room == OtherworldUpperEastHall;
+    int maxX = wideHall ? 17*4096 : 16*4096;
     for (unsigned i = 0; i < edgeCount; i++) {
         int16_t in[8] = {0};
         if (fread(in, sizeof in[0], wordsPerEdge, file) != wordsPerEdge) return false;

@@ -16,15 +16,26 @@ stairs connect its floors. Harry can cross the teachers' rooms, hear the
 phone call and unlatch the north-hall doors. The storage room has the Rubber
 Ball. On the roof Harry can inspect the drains, use the ball and turn the
 valve. After the key washes down, Harry can return to the courtyard and
-take the classroom key. Its door and onward route are still pending.
+take the classroom key. The east staircase connects the first and second
+floors at the original landing poses. The stair-side latch and the route
+around the upstairs break to the key door are still pending.
 
 Checkpoint saves restore the infirmary pose, pickups and story flags.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and can load all 34 connected rooms using the normal room loader.
+session and uses the normal room loader. Its 36 entries cover 35 rooms
+and include a separate spawn at the first-floor east stair landing.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
+  mode from the inspector's stair-side landing. Both transition poses
+  matched the original PS1 replay. The upstairs broken floor, locker
+  bank and west wall stopped Harry within 0.01 m of the PS1 samples.
+  The first-floor stair-side door still needs its original latch logic.
+- Two independent BlocksDS builds reproduced the TWL ROM and all 43
+  local data files. The 135,390-byte upstairs hall stream uses the
+  original SUFE01 geometry, textures, collision and ramp surfaces.
 - The courtyard now has the original key model, pickup prompt and kneel
   and rise animations from MAP1_S02 event 20. The prop and gutter flow
   appear after the rooftop valve releases the key. Declining returns the
@@ -41,10 +52,6 @@ It keeps its own notebook files.
 - The PS1 replay accepted and declined item 70 from the original
   courtyard trigger. The port uses its original water texture through
   DSi alpha blending. Camera and lighting still differ at the gutter.
-- Two BlocksDS builds reproduced the TWL ROM and all 42 local data files.
-  Only `otherworld.dat` changes from the valve build. It includes the
-  key, pickup animation and a 64 × 128 gutter atlas. The updated
-  1,181,348-byte file leaves the earlier courtyard collision data intact.
 
 ## Build and media
 
@@ -77,6 +84,7 @@ frame times and I/O timings remain pending.
 | Valve water, unplugged | 33.47 ms | 33.34 ms |
 | Valve water, plugged | 50.05 ms | 33.36 ms |
 | Classroom key prompt and pickup | 50.05 ms during the prompt (110 intervals) | 33.43 ms over the pickup scene (180 intervals) |
+| Otherworld upstairs east stair hall | 33.37 ms (86 intervals) | 33.33 ms (180 intervals, 15.22–33.49 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -90,9 +98,11 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Connect the second-floor corridor and key door. The PS1 replay captured
-   the unlock notice and the arrival at MAP1_S03 point 52.
-2. Port the classroom and its continuation toward the library, checking room collision and decals along the way.
+1. Connect the upstairs route around the broken floor and reproduce the
+   one-way first-floor stair latch at MAP1_S02 points 27 and 28.
+2. Port the original key use, classroom entry at MAP1_S03 point 52
+   and the route to the library. Compare doors, decals and collision
+   against the PS1 replay.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

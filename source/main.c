@@ -77,6 +77,7 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldLobby: name = "otherworldlobby"; break;
     case OtherworldSideHall: name = "otherworldside"; break;
     case OtherworldEastHall: name = "otherworldeast"; break;
+    case OtherworldUpperEastHall: name = "otherworlduppereast"; break;
     case OtherworldSouthHall: name = "otherworldsouth"; break;
     case OtherworldReception: name = "reception"; break;
     case OtherworldWestHall: name = "otherworldwest"; break;

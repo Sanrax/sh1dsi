@@ -1,4 +1,4 @@
-# USA 1.1 PS1 reference
+# DSi diagnostics
 
 ## Room inspector
 
@@ -11,15 +11,19 @@ to the card root and launch it in DSi mode.
 The lower screen opens the room list at boot. Up and Down select a room,
 L and R move by a page, A loads the selection, and B closes the list.
 Press Start during free movement to open it again. The top screen
-uses the regular room and movement code. The menu lists all 34 connected
-rooms, including both restroom routes. It uses the original
-door or stair arrival when available. The passage entry starts on the
-floor by the south ladder so it is ready to explore.
+uses the regular room and movement code. The menu has 36 entries across
+35 rooms, including both restroom routes. It uses the original door or
+stair arrival when available. The passage entry starts by the south ladder.
+Use OW 1F east stair landing to reach the stair side of the latched door.
+Turn Harry around and walk up the ramp to test the two-way stair link.
+A return to the picker remembers the last entry while Harry stays in
+that room.
 
 A diagnostic launch starts a fresh session. Jumping between rooms keeps the
 current puzzle and item state. The notebook writes to separate
 `diag*.sav` files while the production build uses `note*.sav`.
 
+## USA 1.1 PS1 reference
 
 `ps1_reference.c` is a headless frontend for the software Beetle PSX libretro
 core. It uses ordinary core defaults, a digital pad, and the owner's verified

@@ -98,6 +98,8 @@ static const DoorView doorViews[] = {
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}, 0},
     {FirstFloor, BasementStair, {442003, -5049, 182974, 451525, 736, 173841}, 0},
+    {OtherworldUpperEastHall, OtherworldEastHall, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
+    {OtherworldEastHall, OtherworldUpperEastHall, {441903, -10240, 180089, 451754, -5616, 188747}, 0},
     {NorthClassroom, OtherworldEastHall, {567327, -10982, 420909, 560623, -4096, 433260}, 431718},
     {NorthClassroom, OtherworldEastHall, {572418, -10944, 393185, 561236, -4096, 387192}, 387481},
     {OtherworldEastHall, NorthClassroom, {448313, -8003, 294502, 425784, -3404, 294247}, 294502},
@@ -249,6 +251,7 @@ static const ChaseRoad chaseRoads[MusicRoom] = {
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
     [OtherworldSideHall] = {2108, 2364, 2187, 2291, ChaseAlongX},
     [OtherworldEastHall] = {1710, 1756, 964, 1169, ChaseAlongZ},
+    [OtherworldUpperEastHall] = {-814, -771, 684, 964, ChaseAlongZ},
     [TeachersSouth] = {252, 355, 1523, 1718, ChaseArea},
     [TeachersNorth] = {268, 371, 2137, 2332, ChaseArea},
     [NorthClassroom] = {2182, 2265, 1505, 1681, ChaseArea},
@@ -302,6 +305,8 @@ static void advanceRoadCamera(void)
     const ChaseRoad *road = &chaseRoads[room == OtherworldNorthHall ? NorthHall : room];
     if (room == BasementStair && x >= 57*4096) road = &basementRamp;
     if (room == OtherworldEastHall && z < eastLowerHall.maxZ*256) road = &eastLowerHall;
+    static const ChaseRoad upperEastNorth = {-814, -771, 966, 1168, ChaseAlongZ};
+    if (room == OtherworldUpperEastHall && z >= upperEastNorth.minZ*256) road = &upperEastNorth;
     static const ChaseRoad westUpperHall = {947, 993, 952, 1236, ChaseAlongZ};
     if (room == OtherworldWestHall && z >= westUpperHall.minZ*256) road = &westUpperHall;
     static const ChaseRoad upperWestMiddle = {-1596, -1545, 750, 952, ChaseAlongZ};
@@ -673,6 +678,9 @@ static const StairExit stairExits[] = {
     {FirstFloor, EastCorridor, 462848, 188006, 6144, 6144, -192512, 174899, 3072, -204178, 184306},
     {FirstFloor, BasementStair, 462848, 174489, 6144, 6144, 237568, -77824, 3072, 224047, -85118},
     {BasementStair, FirstFloor, 245760, -77824, 6144, 6144, 454656, 174489, 3072, 442003, 182974},
+    // MAP1_S02 point 93 ascends to MAP1_S03. Point 70 descends.
+    {OtherworldEastHall, OtherworldUpperEastHall, 462848, 188006, 6144, 6144, -192512, 174899, 3072, -204155, 184255},
+    {OtherworldUpperEastHall, OtherworldEastHall, -184320, 174899, 6144, 6144, 454656, 188006, 3072, 441903, 180089},
     // MAP1_S02 point 95 ascends to MAP1_S03. Point 71 returns below it.
     {OtherworldWestHall, OtherworldUpperWestHall, 229376, 303104, 6144, 6144, -413696, 316620, 1024, -399991, 309222},
     {OtherworldUpperWestHall, OtherworldWestHall, -421888, 316620, 6144, 6144, 237568, 303104, 1024, 250053, 311239},
@@ -1028,7 +1036,7 @@ int playerSetCamera(void)
     bool corridor = classroom || reception || roomIsTeachersRoom(room) ||
                     room == SchoolCorridor || room == SouthHall || room == NorthHall ||
                     room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby ||
-                    room == OtherworldSideHall || room == OtherworldEastHall ||
+                    room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                     room == OtherworldSouthHall || room == OtherworldWestHall ||
                     room == OtherworldUpperWestHall || room == OtherworldStorage;
     bool equipment = room == EquipmentRoom;

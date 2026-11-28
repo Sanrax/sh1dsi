@@ -27,6 +27,8 @@ static const RoomChoice rooms[] = {
     {{OtherworldSideHall, OtherworldNorthHall}, "OW side hall"},
     {{OtherworldStorage, OtherworldNorthHall}, "OW storage room"},
     {{OtherworldEastHall, OtherworldSideHall}, "OW 1F east hall"},
+    {{OtherworldEastHall, OtherworldUpperEastHall}, "OW 1F east stair landing"},
+    {{OtherworldUpperEastHall, OtherworldEastHall}, "OW 2F east stair hall"},
     {{NorthClassroom, OtherworldEastHall}, "OW north classroom"},
     {{SouthClassroom, NorthClassroom}, "OW south classroom"},
     {{OtherworldSouthHall, OtherworldEastHall}, "OW 1F south hall"},
@@ -54,9 +56,16 @@ bool roomPicker(SchoolRoom current, RoomSelection *selected)
     }
     consoleSelect(&screen);
     setBrightness(2, 0);
-    unsigned cursor = 0;
-    for (unsigned i = 0; i < RoomCount; i++)
-        if (rooms[i].entry.room == current) cursor = i;
+    static unsigned lastEntry;
+    unsigned cursor = lastEntry;
+    if (rooms[cursor].entry.room != current) {
+        for (unsigned i = 0; i < RoomCount; i++) {
+            if (rooms[i].entry.room == current) {
+                cursor = i;
+                break;
+            }
+        }
+    }
     unsigned top = cursor / Rows * Rows;
     bool redraw = true, load = false;
     for (;;) {
@@ -84,6 +93,9 @@ bool roomPicker(SchoolRoom current, RoomSelection *selected)
         redraw = cursor != previous;
     }
     setBrightness(2, -16);
-    if (load) *selected = rooms[cursor].entry;
+    if (load) {
+        lastEntry = cursor;
+        *selected = rooms[cursor].entry;
+    }
     return load;
 }
