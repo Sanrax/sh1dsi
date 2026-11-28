@@ -6,6 +6,12 @@ import tempfile
 from pathlib import Path
 
 from disc import open_disc
+from harry import card_slot_frames
+from notebook import notebook_data
+from phone import phone_data
+from pickup import prompt_data
+from vab import school_bank
+from room import school_room
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi/piano.dat"
 
@@ -23,13 +29,14 @@ def indexed_tim(data, mode):
     return data[20:20 + 2 * colors], data[img + 12:img + length], words * 2, height
 
 
-def background(data):
+def background(data, uv_height=240):
     palette, pixels, stride, height = indexed_tim(data, 1)
     if (stride, height) != (320, 240):
         raise ValueError("expected a 320 by 240 event background")
     # Sample the center of each native LCD pixel across the whole PS1 frame.
-    image = bytes(pixels[((2*y + 1)*5//8)*stride + (2*x + 1)*5//8]
-                  for y in range(192) for x in range(256))
+    columns = [(2*x + 1)*5//8 for x in range(256)]
+    rows = [((2*y + 1)*5//8*uv_height + uv_height//2)//240 for y in range(192)]
+    image = bytes(pixels[v*stride+u] for v in rows for u in columns)
     return palette + image
 
 
@@ -50,24 +57,153 @@ def piano_cursor(data):
     return sprite
 
 
+def tower_data(disc):
+    # Screen_BackgroundImgDrawBlackFadeIn maps V=239 to the edge at Y=240.
+    images = b"".join(background(disc.read(f"TIM/{name}.TIM"), uv_height=239)
+                      for name in ("CLOCK", "GOLD1", "SILVER1", "GOLD2", "SILVER2", "CLOCK12", "CLOCK5"))
+    offsets = []
+    messages = bytearray()
+    for number in (15, 16, 19, 20, 17, 18):
+        text = prompt_data(disc, number, first_floor=True, choices=False, map_bearings=True)
+        if not 0 < struct.unpack_from("<H", text)[0] <= 40:
+            raise ValueError("invalid clock tower message length")
+        offsets.append(28+len(images)+len(messages))
+        messages.extend(text)
+    return struct.pack("<4s6I", b"SHT2", *offsets) + images + messages
+
+
+def card_slot_data(disc):
+    motion = card_slot_frames(disc) + prompt_data(disc, 30, choices=False,
+                                                 map_bearings=True, otherworld=True)
+    images = b"".join(background(disc.read(f"TIM/RECEPDR{i}.TIM"), uv_height=239) for i in (1, 2))
+    text = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True)
+                    for n in (23, 25, 26, 27))
+    return struct.pack("<4sI", b"SHR1", 8+len(motion)) + motion + images + text
+
+
+def roof_drain_data(disc):
+    # MAP1_S03 events 7 and 15 use animation states 59 and 60.
+    source = disc.read("ANIM/HB_M1S03.ANM")
+    motion = source[(903-676)*156:(930-676)*156]
+    if len(motion) != 27*156:
+        raise ValueError("incomplete rooftop drain animation")
+    images = b"".join(background(disc.read(f"TIM/{name}.TIM"), uv_height=239)
+                      for name in ("HOLEKEY0", "BALLHOL1", "BALLHOLE"))
+    offsets = []
+    messages = bytearray()
+    for number in (32, 35, 34, 36):
+        offsets.append(20+len(motion)+len(images)+len(messages))
+        messages.extend(prompt_data(disc, number, choices=False, map_bearings=True, rooftop=True))
+    return struct.pack("<4s4I", b"SHD1", *offsets) + motion + images + messages
+
+
 def prepare(cue):
     with open_disc(cue) as disc:
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
         tables = overlay[offset:offset+11] + overlay[offset+12:offset+17]
-        data = (b"SHP1" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
+        data = (b"SHPG" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
-                + background(disc.read("TIM/PIANO2.TIM")))
-    OUTPUT.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.NamedTemporaryFile(dir=OUTPUT.parent, delete=False) as tmp:
+                + background(disc.read("TIM/PIANO2.TIM"))
+                + school_bank(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
+                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
+                              disc.read("SND/MEP103.VAB")))
+        notebook = notebook_data(disc, background)
+        tower = tower_data(disc)
+        hand = (b"SHV1" + background(disc.read("TIM/HAND.TIM"), uv_height=239)
+                + prompt_data(disc, 15, choices=False, map_bearings=True))
+        room = school_room(disc)
+        corridor = school_room(disc, 32)
+        east = school_room(disc, 31)
+        first_floor = school_room(disc, 12)
+        south = school_room(disc, 13)
+        north = school_room(disc, 16)
+        upper_north = school_room(disc, 33)
+        laboratory = school_room(disc, 34)
+        equipment = school_room(disc, 35)
+        courtyard = school_room(disc, 23)
+        infirmary = school_room(disc, 9)
+        basement = school_room(disc, 3)
+        boiler = school_room(disc, 2)
+        clock_room = school_room(disc, 20)
+        passage = school_room(disc, 22)
+        far_tower = school_room(disc, 21)
+        otherworld = school_room(disc, 24)
+        otherworld_north = school_room(disc, 25)
+        otherworld_lobby = school_room(disc, 26)
+        otherworld_side = school_room(disc, 27)
+        otherworld_east = school_room(disc, 28)
+        otherworld_south = school_room(disc, 11)
+        reception = school_room(disc, 8)
+        slot = card_slot_data(disc)
+        otherworld_west = school_room(disc, 10)
+        storage = school_room(disc, 19)
+        roof_stairs = school_room(disc, 18)
+        rooftop = school_room(disc, 36)
+        drain = roof_drain_data(disc)
+        west_latch = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True)
+                              for n in (12, 13))
+        restroom = school_room(disc, 14)
+        otherworld_upper_west = school_room(disc, 17)
+        teachers_south = school_room(disc, 6)
+        teachers_north = school_room(disc, 7)
+        phone = phone_data(disc)
+        classroom_north = school_room(disc, 29)
+        classroom_south = school_room(disc, 30)
+    write_asset(OUTPUT.with_name("notebook.dat"), notebook)
+    write_asset(OUTPUT.with_name("tower.dat"), tower)
+    write_asset(OUTPUT.with_name("hand.dat"), hand)
+    write_asset(OUTPUT, data)
+    write_asset(OUTPUT.with_name("room.dat"), room)
+    write_asset(OUTPUT.with_name("corridor.dat"), corridor)
+    write_asset(OUTPUT.with_name("east.dat"), east)
+    write_asset(OUTPUT.with_name("firstfloor.dat"), first_floor)
+    write_asset(OUTPUT.with_name("south.dat"), south)
+    write_asset(OUTPUT.with_name("north.dat"), north)
+    write_asset(OUTPUT.with_name("uppernorth.dat"), upper_north)
+    write_asset(OUTPUT.with_name("laboratory.dat"), laboratory)
+    write_asset(OUTPUT.with_name("equipment.dat"), equipment)
+    write_asset(OUTPUT.with_name("courtyard.dat"), courtyard)
+    write_asset(OUTPUT.with_name("infirmary.dat"), infirmary)
+    write_asset(OUTPUT.with_name("basement.dat"), basement)
+    write_asset(OUTPUT.with_name("boiler.dat"), boiler)
+    write_asset(OUTPUT.with_name("clockroom.dat"), clock_room)
+    write_asset(OUTPUT.with_name("passage.dat"), passage)
+    write_asset(OUTPUT.with_name("fartower.dat"), far_tower)
+    write_asset(OUTPUT.with_name("otherworld.dat"), otherworld)
+    write_asset(OUTPUT.with_name("otherworldnorth.dat"), otherworld_north)
+    write_asset(OUTPUT.with_name("otherworldlobby.dat"), otherworld_lobby)
+    write_asset(OUTPUT.with_name("otherworldside.dat"), otherworld_side)
+    write_asset(OUTPUT.with_name("otherworldeast.dat"), otherworld_east)
+    write_asset(OUTPUT.with_name("otherworldsouth.dat"), otherworld_south)
+    write_asset(OUTPUT.with_name("reception.dat"), reception)
+    write_asset(OUTPUT.with_name("cardslot.dat"), slot)
+    write_asset(OUTPUT.with_name("otherworldwest.dat"), otherworld_west)
+    write_asset(OUTPUT.with_name("westlatch.dat"), west_latch)
+    write_asset(OUTPUT.with_name("storageroom.dat"), storage)
+    write_asset(OUTPUT.with_name("roofstairs.dat"), roof_stairs)
+    write_asset(OUTPUT.with_name("rooftop.dat"), rooftop)
+    write_asset(OUTPUT.with_name("roofdrain.dat"), drain)
+    write_asset(OUTPUT.with_name("restroom.dat"), restroom)
+    write_asset(OUTPUT.with_name("otherworldupperwest.dat"), otherworld_upper_west)
+    write_asset(OUTPUT.with_name("teacherssouth.dat"), teachers_south)
+    write_asset(OUTPUT.with_name("teachersnorth.dat"), teachers_north)
+    write_asset(OUTPUT.with_name("phone.dat"), phone)
+    write_asset(OUTPUT.with_name("classroomnorth.dat"), classroom_north)
+    write_asset(OUTPUT.with_name("classroomsouth.dat"), classroom_south)
+
+
+def write_asset(output, data):
+    output.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as tmp:
         try:
             tmp.write(data)
             tmp.close()
-            os.replace(tmp.name, OUTPUT)
+            os.replace(tmp.name, output)
         finally:
             Path(tmp.name).unlink(missing_ok=True)
-    print(f"Prepared {OUTPUT.name} ({len(data)} bytes) in dist/sh1dsi/")
+    print(f"Prepared {output.name} ({len(data)} bytes) in dist/sh1dsi/")
 
 
 if __name__ == "__main__":

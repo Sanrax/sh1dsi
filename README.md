@@ -19,11 +19,104 @@ before reading named files from the game's archive.
 python3 tools/prepare_assets.py "/path/to/Silent Hill (USA).cue"
 ```
 
-Copy `dist/sh1dsi/` to the root of the same SD card as the launcher will use
-for the port. The data belongs to the original game and is for local use.
+Run `make sdcard` after conversion. Copy the contents of `dist/` to the
+card root. The directory includes the ROM and its local runtime data. Keep the
+generated game data on your own devices. Rerun the converter when updating an
+existing installation.
 
-Run `make sdcard` after asset preparation. Copy the contents of `dist/` to
-the card root. The current build enters the school piano event directly.
-Press A to examine it, move the cursor with the D-pad, press A to strike a
-key, and press B to back out. Solving the puzzle ends the interaction for
-this session.
+The build starts with Harry standing at Midwich's piano. Up and Down walk forward and backward.
+Left and Right turn him. Face the keys and press A to inspect the piano, then A again
+to examine the keyboard. Move the cursor with the D-pad and
+press A to strike a key. B backs out one view at a time. Solving the puzzle
+starts the silver medallion cutscene. Start skips back to the room camera.
+Walk up to the fallen medallion, face it and press A. Up and Down select a
+reply. A confirms it and B declines. Accepting keeps the medallion in
+inventory. Face the music-room door and press A to enter the
+corridor. Turn back toward the same door to return, or follow the corridor
+east and press A as you approach the double door. It leads to the adjoining
+second-floor hallway. Follow it past the stair landing to the far double
+doors to reach the upstairs north hall. Its two single doors lead to the
+chemistry lab and equipment room. In the equipment room, go around the
+near end of the central shelves and face the Chemical bottle on the west
+shelf. Press A to inspect it and choose Yes to take it. In the lab, face the
+hand on the bench. A inspects it and Select uses the Chemical if you have it.
+Start skips the pour. After the hand opens, press A and choose Yes to take
+the gold medallion. Walk onto the stair
+landing in the second-floor hallway to reach the first floor, and turn back
+up the stairs to return.
+On the first floor, face the double
+door on the western wall near the stairs and press A to unlock it. Dismiss the
+message with A or B, then press A to enter the southern hallway. The door
+stays unlocked. Walk west along the southern hallway and face
+the single door on the south wall to enter the infirmary. Face the health
+drink or first-aid kit and press A to inspect it. Choose Yes to take it or
+press B to leave it. The double doors on the other side of the southern
+hallway lead to the courtyard. Turn around and face those doors to return.
+Cross the courtyard and use the opposite double doors to reach the north hall.
+Face the clock tower door or either medallion slot and press A to inspect it.
+With a medallion in inventory, face its matching slot and press Select to
+place it. Inspect the clock again to see the new reading.
+Take the first-floor stairs to the basement and face the boiler switch.
+Press A to operate it. The silver medallion placement enables the switch.
+Once the boiler is running, face the clock tower door and press A to enter.
+The courtyard door is one-way. Walk to the hatch and press A to descend into
+the passage. Face either ladder and press A to climb to its tower. Start skips
+a climb once Harry starts moving. The far tower's outer door opens onto the
+Otherworld courtyard. The arrival scene uses the original dialogue, and Start
+skips it. Harry can walk the courtyard after the scene. Press Y to switch the
+flashlight on or off. Cross the courtyard and face the north double doors.
+Press A to enter the Otherworld north hall. Turn around and use the same
+doors to return. The flashlight keeps its setting across both crossings.
+The double doors straight across the hall lead to the north lobby. Inside,
+face either supply on the benches and press A to inspect it. Accept or
+decline it with the same controls as the infirmary pickups. Press A at the
+far opening to read both pages of the fan warning. The lobby entrance
+returns to the north hall. The single door immediately
+right of the lobby double doors leads to the side hall. Walk across
+the side hall to the single door on the same wall to reach the east
+hall. Use either of the first two classroom doors on the east wall. Face
+the card on the desk in the north classroom and press A to inspect it.
+Pick it up, then use the door at the south end to cross into the next
+classroom. Its southwest door opens onto the far side of the barrier.
+Use the double doors across this section of the east hall to enter the
+south hall. Follow the hall west and use the single door on the south
+wall to enter reception. The same door returns to the hall. Face the slot
+in reception's west wall and press A to inspect it. Press Select there
+with the Picture Card in inventory. After the animation and message,
+press A to go through the unlocked door into the west hall. Face the
+nearby west-wall door and press A to enter the women's restroom. Leave the
+restroom to reach the upstairs west hall. Returning through the same doors
+takes Harry back to the first-floor west hall. The next two doors on the
+west wall lead into the southern teachers' room. Cross that room and use
+its north door to reach the northern teachers' room. Keep to the east of
+the desk and chairs and leave by the east door near the far end to get
+past the west-hall barrier. Facing the exit triggers the phone call
+automatically. A or B advances Harry's final replies. Start skips the
+scene. Once Harry is beyond the barrier, face the double doors on the
+east wall and press A to unlatch them. Dismiss the notice with A or B,
+then press A to reach the north hall. The doors stay unlocked in both
+directions. Run the current asset converter to update the local data.
+
+From those double doors, the next single door to the east leads to the
+storage room. Walk to the pile at the far end, face the Rubber Ball, and
+press A to inspect it. Choose Yes to take it or No to leave it on the pile.
+
+Beyond the northern teachers' room, follow the west hall north and take
+the steps on the left. Walk up to reach the second-floor west hall.
+Turn back down the same flight to return to the first floor. For the
+roof, step off the lower flight, turn south a short way along the
+landing, and take the other westbound flight. Press A at the door at
+the top to step onto the roof. The same door and stairs return to the
+second floor. On the roof, walk around the tank and follow the railing to
+the drains. Face either drain and press A to inspect it. Face the empty
+pipe and press Select with the Rubber Ball to plug it. A or B closes the
+inspection. The valve and key retrieval are still in development.
+
+Face the notebook on the eastern desk and press A. A or B advances the first
+visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
+or Right changes the confirmation choice. After saving, B returns to the room.
+On a fresh boot, A loads the highlighted checkpoint and B starts at the piano.
+The game keeps up to eleven slots in `/sh1dsi/` on the card containing the game
+data. The notebook remembers the Chemical, the statue, the filled tower
+slots, boiler power, the medallions, medical supplies and the drain state. Keep the
+`note*.sav` files when updating the port.

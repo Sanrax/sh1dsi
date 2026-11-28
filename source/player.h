@@ -1,0 +1,67 @@
+#ifndef SH1_PLAYER_H
+#define SH1_PLAYER_H
+#include "room.h"
+#include "lighting.h"
+#include "checkpoint.h"
+#include "inspection.h"
+#include <stdio.h>
+
+bool playerLoad(FILE *file, unsigned version);
+bool playerReady(void);
+typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
+               PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise } PlayerAction;
+typedef struct {
+    int x, y, z, watchX, watchY, watchZ;
+} CameraPose;
+bool playerLoadCourtyardLook(FILE *file);
+void playerScriptedPose(int worldX, int worldZ, int heading);
+void playerFinishOtherworld(bool skipped);
+bool playerTick(int turn, int walk, PlayerAction action);
+bool playerStopped(void);
+bool playerActionDone(PlayerAction action);
+bool playerFacingPoint(int worldX, int worldZ);
+void playerWarpForMedal(void);
+void playerWarpForPour(void);
+bool playerLoadPour(FILE *file);
+bool playerLoadLadder(FILE *file, bool ascent);
+bool playerStartAscent(void);
+bool playerLadderActive(void);
+bool playerLadderTick(bool skip, SchoolRoom *arrival);
+enum { LadderRevealVBlanks = 46 };
+bool playerFacingPiano(void);
+bool playerFacingNotebook(void);
+bool playerFacingBoiler(void);
+bool playerFacingTowerExit(void);
+bool playerFacingLobbyFan(void);
+bool playerFacingChemical(void);
+bool playerFacingHand(void);
+bool playerFacingCard(void);
+bool playerFacingRubberBall(void);
+bool playerFacingSlot(void);
+bool playerLoadSlot(FILE *file);
+void playerWarpForSlot(void);
+void playerSlotFrame(unsigned frame, unsigned blend);
+void playerFinishSlot(void);
+bool playerFacingPhone(void);
+bool playerLoadPhoneAnimation(FILE *file);
+void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
+void playerFinishPhone(bool skipped);
+bool playerFacingScatteredCards(void);
+TowerPoint playerFacingTower(void);
+DrainPoint playerFacingRoofDrain(void);
+bool playerLoadDrainAnimation(FILE *file);
+void playerSavePose(Checkpoint *point);
+void playerRestorePose(const Checkpoint *point);
+typedef struct StairExit StairExit;
+typedef struct {
+    SchoolRoom room;
+    const StairExit *stairs;
+    const Door *arrival;
+} RoomExit;
+RoomExit playerDestination(bool action);
+void playerEnterRoom(SchoolRoom from, RoomExit exit);
+int playerSetCamera(void);
+void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
+                unsigned receiverTexture, unsigned receiverPalette);
+
+#endif
