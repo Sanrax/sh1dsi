@@ -1,4 +1,4 @@
-"""Extract Split Head's closed-head rig, animation and sounds."""
+"""Extract Split Head's rig, both head meshes, animation and sounds."""
 import struct
 
 from harry import mesh_geometry
@@ -11,8 +11,10 @@ def split_head_data(disc):
         raise ValueError("unexpected Split Head meshes")
 
     def head_variant(index, _):
-        # WorldGfx_SplitHeadMeshSwap selects models 26–34 for the closed head.
-        return None if 17 <= index <= 25 else 0
+        # WorldGfx_SplitHeadMeshSwap selects models 17–25 for the open head.
+        if index < 17:
+            return 0
+        return 128 if index < 26 else 64
 
     vertices, groups = mesh_geometry(model, head_variant, 4)
     anm = disc.read("ANIM/FAT.ANM")
@@ -20,9 +22,8 @@ def split_head_data(disc):
         "<HBBHBBIIHBB", anm)
     if (rotations, translations, stride, bones, active, frames, scale, root_y) != (25, 3, 234, 25, 0xffffffff, 202, 2, 0):
         raise ValueError("unexpected Split Head animation")
-    # Keep the attack and idle/walk blocks contiguous for native frame interpolation.
-    motion = anm[offset+41*stride:offset+51*stride] + anm[offset+162*stride:offset+202*stride]
-    if len(motion) != 50*stride:
+    motion = anm[offset:offset+frames*stride]
+    if len(motion) != frames*stride:
         raise ValueError("incomplete Split Head animation")
 
     tim = disc.read("CHARA/FAT.TIM")
@@ -34,8 +35,12 @@ def split_head_data(disc):
         raise ValueError("unexpected Split Head skin transparency")
 
     samples = bytearray()
-    tones = convert_tones(disc.read("SND/MAP105.VAB"), ((0, 38, 64), (0, 36, 64)), samples)
-    data = bytearray(struct.pack("<4sHHII", b"SHBH", len(vertices), len(groups),
+    # MAP1_S05 effects 1472, 1471, 1477, 1475 and 1479 in the ambient bank.
+    # The footstep uses the rate measured in the PS1 replay.
+    tones = convert_tones(disc.read("SND/MAP105.VAB"),
+                          ((0, 38, 64), (0, 36, 64), (0, 42, 64),
+                           (0, 40, 64), (0, 44, 64)), samples)
+    data = bytearray(struct.pack("<4sHHII", b"SHB2", len(vertices), len(groups),
                                  sum(len(g)//4 for g in groups.values()), len(samples)))
     data.extend(anm[20:20+6*bones])
     data.extend(motion)

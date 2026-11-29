@@ -145,8 +145,10 @@ either boiler valve and press A. Choose a direction with Up or Down, then
 press A to turn it. Choose Stop or press B to leave the controls. The
 passage clears when both hinged doors are open. Walk through the gate and
 onto the lift to descend into Split Head's arena. Start skips the fire
-introduction after it begins. Split Head circles the wheel and lunges in
-the current build. Damage and victory progression are still in development.
+introduction after it begins. Body shots make Split Head roar and switch to
+its open-jaw attack. Time shotgun blasts for when the jaws open. This build
+plays the boss collapse. Harry's damage and the exit from the arena are
+still in development.
 
 The men's restroom is down the first-floor west hall, past the women's
 restroom door when heading north from reception. Press A facing the closed

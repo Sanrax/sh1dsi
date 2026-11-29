@@ -548,7 +548,7 @@ int main(void)
                 if (combat) {
                     if (aim && !shotgunActive() && !shotgunLoad(assetDir))
                         stop("Missing or invalid shotgun.dat.\nRun the asset converter.");
-                    shotgunTick(aim, (pressed | held) & KEY_A);
+                    if (shotgunTick(aim, (pressed | held) & KEY_A)) playerFireShotgun();
                 }
                 if (playerFree) {
                     turn = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);

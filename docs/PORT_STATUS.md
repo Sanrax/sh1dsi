@@ -30,29 +30,33 @@ unlatches from the landing. The basement corridor connects to the storage
 and boiler rooms. Both boiler valves move the paired doors, and Harry can
 walk through once both are open. The lift beyond the gate takes Harry into
 Split Head's arena for the fire introduction. Split Head circles the wheel,
-blocks Harry's path and performs its closed-head lunge. The storage room
-contains an ampoule and two boxes of shells. The first-floor west hall
-connects to the men's restroom, where the stall scene reveals the shotgun.
-Harry can ready the shotgun, fire and reload using the shells from storage.
+lunges and changes to its open-jaw attack after taking enough damage. The
+shotgun can hit the body, do extra damage through the open jaws and finish
+the fight with the original collapse animation. The storage room contains
+an ampoule and two boxes of shells. The first-floor west hall connects to
+the men's restroom, where the stall scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
 session and uses the normal room loader. Its 50 entries include Split Head's
-arena, the men's restroom and the Otherworld basement rooms.
+arena with a shotgun and two spare boxes, the men's restroom and the
+Otherworld basement rooms.
 It keeps its own notebook files.
 
 ## Latest verification
 
-- A focused melonDS 1.1 DSi replay from the arena arrival pose checked
-  Split Head's closed-head model, gait, path around the wheel, contact with
-  Harry, lunge and recovery. The DSi uses the original FAT mesh, skeleton,
-  animation samples and effects from the local dump. The AI ports the
-  initial states with a wheel tangent and measured ground clearance in
-  place of the PS1's randomized geometry probes and animated chest offsets.
-  The arena peaked at 905 polygons and 3,333 vertices in the replay.
-- The PS1 comparison initialized the saved enemy flags and started from
-  the same arena arrival. It confirmed the approach and closed lunge.
-  Damage, the open-jaw attack and boss defeat remain pending.
+- A focused melonDS 1.1 DSi replay over virtual console SD checked that a
+  shot blocked by the wheel spent a shell without damaging Split Head.
+  Body hits triggered the roar. Two timed shots into the open jaws killed
+  the boss and played its collapse. Both meshes and all animation and
+  effects for these states come from the verified USA 1.1 dump.
+- The normal-difficulty PS1 reference measured body hits of 538–627 and
+  an open-jaw hit of 19,008 at the side of the arena. The DSi replay
+  measured body hits of 599–610 and jaw hits of 19,040 and 19,360 before
+  clamping to remaining health. The port approximates Harry's aim and
+  muzzle position and uses a wheel tangent for boss navigation. Harry's
+  hit reactions, damage, game over and the victory transition remain
+  pending.
 - A focused melonDS 1.1 DSi replay over virtual console SD seeded the
   open boiler gate, walked onto the lift and played the full fire
   introduction. The arena arrival matched the PS1 pose. Controls stayed
@@ -212,6 +216,7 @@ frame times and I/O timings remain pending.
 | Otherworld men's restroom, aim and held fire | 33.367 ms (120 buffer changes) | 33.430 ms (120 submissions, 33.247–33.611 ms) |
 | Split Head arena, control return and wheel approach | 34.896 ms (120 buffer changes) | 33.291 ms (120 submissions, 16.726–33.438 ms) |
 | Split Head arena with active boss | 43.655 ms (120 buffer changes, 33.367–66.733 ms) | 33.279 ms (120 submissions, 16.596–33.581 ms) |
+| Split Head arena with shotgun drawn | 45.740 ms (120 buffer changes, 16.683–66.733 ms) | 33.430 ms (120 submissions, 33.275–33.586 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -225,9 +230,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port Split Head's open-jaw attack, damage and shotgun targeting.
-2. Add the boss defeat sequence and the school exit.
-3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
+1. Add Harry's lunge damage, fatal bite and game over.
+2. Port the victory fade and Alessa scene into MAP1_S06.
+3. Connect the K. Gordon key, church bell and post-boss school exit.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

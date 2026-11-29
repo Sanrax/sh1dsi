@@ -15,7 +15,7 @@ void shotgunCollect(bool weapon);
 void shotgunSave(Checkpoint *point);
 void shotgunRestore(const Checkpoint *point);
 bool shotgunActive(void);
-void shotgunTick(bool aim, bool trigger);
+bool shotgunTick(bool aim, bool trigger);
 ShotgunPose shotgunPose(void);
 void shotgunDraw(unsigned firstPalette, unsigned fog);
 

@@ -18,6 +18,7 @@ bool playerLoadCourtyardLook(FILE *file);
 void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(bool skipped);
 bool playerTick(int turn, int walk, PlayerAction action);
+void playerFireShotgun(void);
 bool playerStopped(void);
 bool playerActionDone(PlayerAction action);
 bool playerFacingPoint(int worldX, int worldZ);
