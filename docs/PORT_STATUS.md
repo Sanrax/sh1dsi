@@ -35,6 +35,9 @@ shotgun can hit the body, do extra damage through the open jaws and finish
 the fight with the original collapse animation. The arena dims and plays
 the Alessa movie. Harry wakes in the normal school boiler room for the
 two-shot dialogue scene before control returns.
+Harry can take the K. Gordon key from the boiler-room floor. The original
+boiler ambience starts during the dialogue and carries into the basement
+stairs. Notebook saves preserve the key.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -43,13 +46,28 @@ scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 50 entries include Split Head's
-arena with a shotgun and two spare boxes, the men's restroom and the
-Otherworld basement rooms.
+session and uses the normal room loader. Its 51 entries include Split Head's
+arena with a shotgun and two spare boxes, the Otherworld basement rooms,
+and the restored boiler room with the key available for inspection.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi replay over virtual console SD walked from
+  the wake pose to the key, declined, accepted on retry and returned
+  from the basement stairs with the key held. A cold load from a
+  checkpoint with the key kept the prop hidden. The boiler loop played
+  during dialogue and quietened at the stair entry.
+- In the original PS1 replay, the first pickup attempt declined the key
+  and returned control after 265 VBlanks. Accepting it on the second
+  attempt returned control after 255 VBlanks and added item 71. The port
+  uses the original floor and inspection models, map text, and kneel and
+  rise clips. Its chase camera uses a different angle at the pickup.
+- The restored boiler loop uses the original MAP106 VAB sample and
+  volume ramp. Stairway volume follows Harry's elevation. The port mixes
+  it at center and stops it at the upstairs landing.
+- A host checkpoint check round-tripped the key in SHC7, rejected a key
+  flag without the boss clear flag, and read SHC6 with the key absent.
 - A focused melonDS 1.1 DSi replay over virtual console SD beat the
   seeded Split Head fight and skipped the movie into MAP1_S06. It checked
   both camera poses, the flashlight reveal, all five subtitle lines and
@@ -58,7 +76,7 @@ It keeps its own notebook files.
   channels and restored control. The scene lasted about 25 seconds in
   the emulator, following the PS1 replay's 1,485-VBlank duration. It uses
   the port's flashlight shading and shows each subtitle at once. The
-  flashlight glow sprite and boiler ambient loop are still pending.
+  flashlight glow sprite is still pending.
 - A focused melonDS 1.1 DSi run over virtual console SD fired the final
   shotgun shot from a seeded fight, held Harry in place through the
   victory fade and played all 248 frames of the original Alessa movie in
@@ -245,7 +263,7 @@ frame times and I/O timings remain pending.
 | Split Head arena, control return and wheel approach | 34.896 ms (120 buffer changes) | 33.291 ms (120 submissions, 16.726–33.438 ms) |
 | Split Head arena with active boss | 43.655 ms (120 buffer changes, 33.367–66.733 ms) | 33.279 ms (120 submissions, 16.596–33.581 ms) |
 | Split Head arena with shotgun drawn | 45.740 ms (120 buffer changes, 16.683–66.733 ms) | 33.430 ms (120 submissions, 33.275–33.586 ms) |
-| Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | Pending |
+| Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | 33.414 ms (first 120 submissions, 31.502–33.434 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -259,9 +277,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Add the K. Gordon key pickup and restored boiler ambience.
-2. Add the church bell scene at the school entrance.
-3. Connect the post-boss school exit to the route toward Balkan Church.
+1. Add the church bell scene at the school entrance.
+2. Connect the post-boss school exit to the Old Town street route.
+3. Link the route through the K. Gordon house toward Balkan Church.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

@@ -35,7 +35,7 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
        LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
        BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
-       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch };
+       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -452,7 +452,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool basementItems = room == OtherworldBasementStorage && !memcmp(header.magic, "SHM6", 4);
     bool shotgun = room == OtherworldMensRestroom && !memcmp(header.magic, "SHM7", 4);
     bool lift = room == OtherworldBoilerRoom && !memcmp(header.magic, "SHM8", 4);
-    bool hasOrigin = water || classroomKey || libraryKey || basementItems || shotgun || lift || !memcmp(header.magic, "SHM2", 4);
+    bool restoredBoiler = room == BoilerRoom && !memcmp(header.magic, "SHM9", 4);
+    if (room == BoilerRoom && arenaCleared() != restoredBoiler) return false;
+    bool hasOrigin = water || classroomKey || libraryKey || basementItems || shotgun || lift ||
+                     restoredBoiler || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
     bool lobby = room == OtherworldLobby;
     bool pictureCard = room == NorthClassroom;
@@ -480,7 +483,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (streamed && (!corridor || fread(&layout, sizeof layout, 1, file) != 1 ||
                      layout.room != streamRoom || layout.reserved ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
-                     ((layout.flags & RoomNormals) && (!hasOrigin || (!otherworld && room != BoilerRoom))) ||
+                     ((layout.flags & RoomNormals) && (!hasOrigin || (!otherworld && !restoredBoiler))) ||
+                     (restoredBoiler && layout.flags != RoomNormals) ||
                      ((layout.flags & RoomLadderAscent) && (!hasOrigin || room != TowerPassage)) ||
                      ((layout.flags & RoomDoorNotice) && (!hasOrigin || room != ClockTower)) ||
                      ((layout.flags & RoomBoilerEvent) && (!hasOrigin || room != BoilerRoom)) ||
@@ -512,7 +516,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = lift ? "SHM8" : shotgun ? "SHM7" : basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
+        magic = restoredBoiler ? "SHM9" : lift ? "SHM8" : shotgun ? "SHM7" :
+                basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
                 hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
         if (layout.flags & RoomFloorPlanes)
@@ -541,9 +546,9 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool phoneRoom = room == TeachersNorth;
     unsigned itemPages = pour || classroomKey ? 2 :
                          chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom ||
-                         water || libraryKey || basementItems || shotgun || arena ? 1 : 0;
+                         water || libraryKey || restoredBoiler || basementItems || shotgun || arena ? 1 : 0;
     unsigned itemBytes = classroomKey ? KeyTileBytes+GutterTileBytes : pour ? KeyTileBytes+SmokeTileBytes :
-                         (chemical || pictureCard || rubberBall || phoneRoom || libraryKey || shotgun) ? KeyTileBytes :
+                         (chemical || pictureCard || rubberBall || phoneRoom || libraryKey || restoredBoiler || shotgun) ? KeyTileBytes :
                          infirmaryItems || basementItems ? 64*256/2 : lobby ? SupplyTileBytes : water || arena ? WaterTileBytes : 0;
     unsigned itemOffset = 128*1024-itemBytes;
     if (header.textureBytes < itemBytes) return false;
@@ -631,6 +636,9 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (libraryKey && (!playerLoadDrainAnimation(file) ||
         !pickupLoad(file, LibraryReserveKey, itemOffset, pages[scenePages].firstPalette) ||
         !lockerBodyLoad(file))) return false;
+    if (restoredBoiler && (!playerLoadDrainAnimation(file) ||
+        !pickupLoad(file, GordonKey, itemOffset, pages[scenePages].firstPalette) ||
+        !boilerAmbienceLoad(file))) return false;
     if (boilerGate && !boilerGateLoad(file)) return false;
     if (lift && !arenaLoadLift(file)) return false;
     if (arena && (header.pages != 4 || !arenaLoad(file))) return false;
@@ -711,7 +719,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
     if (!geometry && !litGeometry) return false;
     bool roof = room == SchoolRooftop;
-    unsigned maxState = arena ? ArenaWheelBatch : lift ? BoilerLiftBatch : shotgun ? RestroomShotgunBatch : basementItems ? BasementSpareShellsBatch : boilerGate ? BoilerSouthLeaf : libraryKey ? LibraryReserveKeyBatch : locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
+    unsigned maxState = restoredBoiler ? GordonKeyBatch :
+                        arena ? ArenaWheelBatch : lift ? BoilerLiftBatch : shotgun ? RestroomShotgunBatch : basementItems ? BasementSpareShellsBatch : boilerGate ? BoilerSouthLeaf : libraryKey ? LibraryReserveKeyBatch : locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
                         corridor ? StaticBatch : FallenSilverBatch;
     uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
@@ -725,6 +734,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
             (phoneRoom && b->state != StaticBatch && b->state != PhoneDeskBatch) ||
             (roof && b->state != StaticBatch && b->state != RoofBallBatch && b->state != RoofValveBatch) ||
             (classroomKey && b->state != StaticBatch && b->state != ClassroomKeyBatch) ||
+            (restoredBoiler && (b->page >= scenePages || (b->state != StaticBatch && b->state != GordonKeyBatch))) ||
             (locker && b->state != StaticBatch && b->state < LockerLeavesBatch) ||
             b->quads > (total-pos)/4)
             return false;
@@ -985,6 +995,7 @@ void roomDraw(const Medallion *medal)
         [BoilerLiftBatch] = true,
         [ArenaSphereBatch] = true,
         [ArenaWheelBatch] = true,
+        [GordonKeyBatch] = !pickupHidden(GordonKey),
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];

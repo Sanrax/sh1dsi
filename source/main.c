@@ -371,6 +371,8 @@ static void changeRoom(RoomExit exit)
         arenaUnloadLift();
     }
     if (from == SplitHeadArena && next != from) arenaUnload();
+    if (!arenaCleared() || (next != BoilerRoom && next != BasementStair)) boilerAmbienceUnload();
+    if (next == BasementStair && arenaCleared()) lightingExtinguishFlashlight();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     playerEnterRoom(from, exit);
@@ -389,6 +391,7 @@ static void changeRoom(RoomExit exit)
 
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
 {
+    boilerAmbienceUnload();
     *piano = (Piano){0};
     *medal = (Medallion){0};
     *point = (Checkpoint){0};
@@ -423,6 +426,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
     pickupRestoreSupplies(point->schoolFlags);
     shotgunRestore(point);
     arenaRestore(point->splitHeadCleared);
+    pickupRestoreGordonKey(point->gordonKeyTaken);
     lockerRestore(point->lockerFlags);
     phoneReset();
     slotReset();
@@ -707,6 +711,7 @@ int main(void)
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);
                         point.splitHeadCleared = arenaCleared();
+                        point.gordonKeyTaken = pickupGordonKeyTaken();
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
@@ -786,6 +791,7 @@ int main(void)
             else if (boilerGateActive()) boilerGateDrawPrompt(bg);
             else pickupDrawPrompt(bg);
             updateBoilerHum();
+            boilerAmbienceUpdate();
             updateValveWater();
         }
         previousImage = imageIndex;
