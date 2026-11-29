@@ -15,6 +15,7 @@
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "arena.h"
+#include "split_head.h"
 
 typedef struct {
     uint32_t offset;
@@ -917,6 +918,7 @@ void roomDraw(const Medallion *medal)
         playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette,
                    !lockerBodyActive() && !stall);
     }
+    if (arena) splitHeadDraw(lightingActorColor());
     if (lit) {
         if (roofValveHidePlayer()) {
             CameraPose camera;

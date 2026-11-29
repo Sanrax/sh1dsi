@@ -14,6 +14,7 @@
 #include "shotgun.h"
 #include "arena.h"
 #include "room_picker.h"
+#include "split_head.h"
 #include "valve.h"
 #include <math.h>
 
@@ -607,6 +608,10 @@ bool playerTick(int turn, int walk, PlayerAction action)
     tickFraction %= 1000000;
     unsigned next = action == PlayerMove ?
         locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, dt) : scripted[action];
+    if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
+        splitHeadTick(x, z, dt);
+        splitHeadBumpPlayer(&x, &z);
+    }
     advanceRoadCamera();
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);

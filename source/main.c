@@ -16,6 +16,7 @@
 #include "shotgun.h"
 #include "arena.h"
 #include "room_picker.h"
+#include "split_head.h"
 #include "valve.h"
 
 typedef struct {
@@ -375,7 +376,10 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         playerEnterRoom(from, exit);
     }
     if (otherworldIntro) otherworldStartIntro();
-    if (next == SplitHeadArena) arenaEnter(picked);
+    if (next == SplitHeadArena) {
+        if (!splitHeadLoad(assetDir)) stop("Missing or invalid splithead.dat.\nRun the asset converter.");
+        arenaEnter(picked);
+    }
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
     // one second, including time already spent on disc or card reads.

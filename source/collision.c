@@ -250,12 +250,12 @@ static int edgeHeight(const Edge *e, int alongA, int alongB)
     return length ? e->ay + (e->by-e->ay)*distance/length : e->ay;
 }
 
-static bool pushFromEdge(const Edge *e, int *x, int *z, int feet, bool hasHeight)
+static bool pushFromEdge(const Edge *e, int *x, int *z, int feet, bool hasHeight, int radius)
 {
     int fromAX = *x-e->ax, fromAZ = *z-e->az;
     int fromBX = *x-e->bx, fromBZ = *z-e->bz;
-    if ((fromAX > Radius && fromBX > Radius) || (fromAX < -Radius && fromBX < -Radius) ||
-        (fromAZ > Radius && fromBZ > Radius) || (fromAZ < -Radius && fromBZ < -Radius))
+    if ((fromAX > radius && fromBX > radius) || (fromAX < -radius && fromBX < -radius) ||
+        (fromAZ > radius && fromBZ > radius) || (fromAZ < -radius && fromBZ < -radius))
         return false;
 
     int alongA = fromAX*e->tx + fromAZ*e->tz;
@@ -268,9 +268,9 @@ static bool pushFromEdge(const Edge *e, int *x, int *z, int feet, bool hasHeight
             dx = fromAX;
             dz = fromAZ;
         }
-        if (abs(dx) >= Radius || abs(dz) >= Radius) return false;
+        if (abs(dx) >= radius || abs(dz) >= radius) return false;
         distance = sqrt32(dx*dx + dz*dz);
-        if (distance >= Radius || !distance) return false;
+        if (distance >= radius || !distance) return false;
         nx = dx*4096/distance;
         nz = dz*4096/distance;
     } else {
@@ -278,28 +278,29 @@ static bool pushFromEdge(const Edge *e, int *x, int *z, int feet, bool hasHeight
         nz = e->tx;
         int side = (fromBX*nx + fromBZ*nz) >> 12;
         distance = abs(side);
-        if (distance >= Radius) return false;
+        if (distance >= radius) return false;
         if (side < 0) { nx = -nx; nz = -nz; }
     }
     // An edge below the actor's feet cannot push the ground collision circle.
     if (hasHeight && feet < edgeHeight(e, alongA, alongB)) return false;
-    *x += (nx*(Radius-distance)) >> 12;
-    *z += (nz*(Radius-distance)) >> 12;
+    *x += (nx*(radius-distance)) >> 12;
+    *z += (nz*(radius-distance)) >> 12;
     return true;
 }
 
-static bool pushFromCylinder(const ObstacleCylinder *c, int *x, int *z)
+static bool pushFromCylinder(const ObstacleCylinder *c, int *x, int *z, int radius)
 {
+    int limit = c->radius+radius-Radius;
     int dx = *x-c->x, dz = *z-c->z;
-    if (abs(dx) >= c->radius || abs(dz) >= c->radius) return false;
+    if (abs(dx) >= limit || abs(dz) >= limit) return false;
     int distance = sqrt32(dx*dx + dz*dz);
-    if (distance >= c->radius || !distance) return false;
-    *x += dx*(c->radius-distance)/distance;
-    *z += dz*(c->radius-distance)/distance;
+    if (distance >= limit || !distance) return false;
+    *x += dx*(limit-distance)/distance;
+    *z += dz*(limit-distance)/distance;
     return true;
 }
 
-void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
+void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius)
 {
     int x = *worldX + dx, z = *worldZ + dz;
     int feet = floorHeight >> 4;
@@ -317,14 +318,19 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
     for (unsigned pass = 0; pass < 2; pass++) {
         bool contact = false;
         for (unsigned i = 0; i < edgeCount; i++)
-            contact |= pushFromEdge(&edges[i], &x, &z, feet, i < heightEdgeCount);
+            contact |= pushFromEdge(&edges[i], &x, &z, feet, i < heightEdgeCount, radius);
         for (unsigned i = 0; i < cylinderCount; i++)
-            contact |= pushFromCylinder(&cylinders[i], &x, &z);
-        if (body) contact |= pushFromCylinder(&lockerBody, &x, &z);
-        if (gate) contact |= pushFromEdge(&shutter, &x, &z, feet, true);
-        if (stall) contact |= pushFromEdge(&stallDoor, &x, &z, feet, true);
+            contact |= pushFromCylinder(&cylinders[i], &x, &z, radius);
+        if (body) contact |= pushFromCylinder(&lockerBody, &x, &z, radius);
+        if (gate) contact |= pushFromEdge(&shutter, &x, &z, feet, true, radius);
+        if (stall) contact |= pushFromEdge(&stallDoor, &x, &z, feet, true, radius);
         if (!contact) break;
     }
     *worldX = x;
     *worldZ = z;
+}
+
+void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
+{
+    collisionMoveActor(worldX,worldZ,dx,dz,floorHeight,Radius);
 }

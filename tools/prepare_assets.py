@@ -13,6 +13,7 @@ from pickup import prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
 from shotgun import shotgun_data
+from split_head import split_head_data
 from xa import restroom_stall_audio
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi/piano.dat"
@@ -199,6 +200,7 @@ def prepare(cue):
         basement_storage = school_room(disc, 48)
         otherworld_boiler = school_room(disc, 49)
         split_head_arena = school_room(disc, 51)
+        split_head = split_head_data(disc)
         mens_restroom = school_room(disc, 50)
         stall_audio = restroom_stall_audio(disc)
         shotgun = shotgun_data(disc)
@@ -249,6 +251,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("basementstorage.dat"), basement_storage)
     write_asset(OUTPUT.with_name("otherworldboiler.dat"), otherworld_boiler)
     write_asset(OUTPUT.with_name("splitheadarena.dat"), split_head_arena)
+    write_asset(OUTPUT.with_name("splithead.dat"), split_head)
     write_asset(OUTPUT.with_name("mensrestroom.dat"), mens_restroom)
     write_asset(OUTPUT.with_name("shotgunstall.dat"), stall_audio)
     write_asset(OUTPUT.with_name("shotgun.dat"), shotgun)
