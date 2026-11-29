@@ -379,6 +379,7 @@ int main(void)
         statueRestore(point.flags);
         towerRestore(point.flags);
         roofDrainRestore(point.roofFlags);
+        lockerRestore(point.lockerFlags);
     }
     bool inRoom = hasRoom;
     int previousImage = -1;
@@ -410,9 +411,16 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
-                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive());
+                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() && !lockerActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
+            } else if (inRoom && lockerActive()) {
+                roomChanged |= lockerTick(pressed);
+                if (!lockerActive()) {
+                    inspectionFadeLength = inspectionFade = LockerRevealVBlanks;
+                    previousTime = systemCounterGetTicks();
+                    debt = step;
+                }
             } else if (inRoom && roofDrainActive()) {
                 bool reveal;
                 roomChanged |= roofDrainTick(&reveal, playDrainSound);
@@ -521,9 +529,17 @@ int main(void)
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
+                    } else if ((pressed & KEY_A) && playerFacingLocker()) {
+                        if (!lockerStart(assetDir)) stop("Missing or invalid locker.dat.\nRun the asset converter.");
+                        inspectionFade = 0;
+                        setBrightness(1, 0);
+                        roomChanged = true;
+                        previousTime = systemCounterGetTicks();
+                        debt = step;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
                         point.roofFlags = roofDrainFlags();
+                        point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
                                       (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);

@@ -10,6 +10,7 @@
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
+#include "inspection.h"
 
 typedef struct {
     uint32_t offset;
@@ -25,7 +26,7 @@ typedef struct {
 enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
        IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
        LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
-       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch };
+       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -366,6 +367,7 @@ static long roomFileSize(FILE *file, long position)
 static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
 {
     bool corridor = room != MusicRoom;
+    bool locker = room == OtherworldLockerRoom;
     const char *magic = "SHC1";
     if (room == FirstFloor) magic = "SHF1";
     if (room == EastCorridor) magic = "SHE1";
@@ -618,7 +620,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
     if (!geometry && !litGeometry) return false;
     bool roof = room == SchoolRooftop;
-    unsigned maxState = classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
+    unsigned maxState = locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
                         corridor ? StaticBatch : FallenSilverBatch;
     uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
@@ -632,6 +634,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
             (phoneRoom && b->state != StaticBatch && b->state != PhoneDeskBatch) ||
             (roof && b->state != StaticBatch && b->state != RoofBallBatch && b->state != RoofValveBatch) ||
             (classroomKey && b->state != StaticBatch && b->state != ClassroomKeyBatch) ||
+            (locker && b->state != StaticBatch && b->state < LockerLeavesBatch) ||
             b->quads > (total-pos)/4)
             return false;
         if (lit) {
@@ -866,6 +869,8 @@ void roomDraw(const Medallion *medal)
         [RoofBallBatch] = (roofDrainFlags() & RoofBallPlugged) != 0,
         [RoofValveBatch] = true,
         [ClassroomKeyBatch] = !pickupHidden(ClassroomKey),
+        [LockerLeavesBatch] = true,
+        [LockerContentsBatch] = lockerAngle() <= -65,
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
@@ -875,6 +880,7 @@ void roomDraw(const Medallion *medal)
             bool spinning = b->state == LobbyNearFanBatch || b->state == LobbyFarFanBatch;
             bool moving = b->state == HangingSilverBatch && medal->phase >= MedalSwing;
             bool turning = b->state == RoofValveBatch && roofValveAngle();
+            bool openingLocker = b->state == LockerLeavesBatch && lockerAngle();
             if (moving) {
                 // SHR1 stores the hanging model with its Q8 pivot baked in.
                 glPushMatrix();
@@ -888,6 +894,13 @@ void roomDraw(const Medallion *medal)
                 glTranslatef32(px,py,pz);
                 glRotateXi(roofValveAngle()*8);
                 glTranslatef32(-px,-py,-pz);
+            } else if (openingLocker) {
+                // MAP1_S03 cat-locker pivot in the SUFE00 room coordinates.
+                const int px = 304*8, pz = 507*8;
+                glPushMatrix();
+                glTranslatef32(px, 0, pz);
+                glRotateYi(-lockerAngle()*8);
+                glTranslatef32(-px, 0, -pz);
             } else if (spinning) {
                 // Pivots in Q8 relative to the (100, 140) lobby origin.
                 unsigned fan = b->state-LobbyNearFanBatch;
@@ -910,7 +923,7 @@ void roomDraw(const Medallion *medal)
             if (lit) {
                 const LitCorner *vertices = lit;
                 for (unsigned j = 0; j < chunkCount; j++) {
-                    if (updated) inView[j] = spinning || turning || chunkVisible(&chunk[j], updated);
+                    if (updated) inView[j] = spinning || turning || openingLocker || chunkVisible(&chunk[j], updated);
                     if (inView[j]) submitLitGeometry(vertices, chunk[j].words);
                     vertices += chunk[j].words;
                 }
@@ -919,7 +932,7 @@ void roomDraw(const Medallion *medal)
             else
                 submitGeometry(commands, count);
             glEnd();
-            if (moving || spinning || turning) glPopMatrix(1);
+            if (moving || spinning || turning || openingLocker) glPopMatrix(1);
         }
         if (lit) lit += count;
         else commands += count;

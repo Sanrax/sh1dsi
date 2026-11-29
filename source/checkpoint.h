@@ -15,11 +15,12 @@ enum { RoofKeySeen = 1, RoofBallPlugged = 2, RoofValveSign = 4, RoofKeyFlushed =
 enum { ClassroomKeyTaken = 16 };
 enum { RoofPuzzleFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
 enum { RoofFlags = RoofPuzzleFlags | ClassroomKeyTaken };
+enum { CatLockerOpened = 1 };
 typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;
     uint16_t yaw, flags, roofFlags;
-    uint8_t room;
+    uint8_t room, lockerFlags;
 } Checkpoint;
 
 typedef enum { SlotEmpty, SlotReady, SlotDamaged, SlotUnavailable } SlotState;

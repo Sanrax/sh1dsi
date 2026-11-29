@@ -757,13 +757,14 @@ def school_room(disc, room=39):
                 struct.pack_into("<h", group, offset, side*max(side*coord, minimum))
 
     if room == 38:
-        # Map_WorldObjectsInit places the three locker leaves separately.
+        # MAP1_S03 animates both leaves of the former cat locker in unison.
         identity = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
-        for name, position in ((b"TOBIRA00", (-58.81, -1.4, 18.02)),
-                               (b"TOBIRA01", (-58.81, -1.4, 18.02)),
-                               (b"TOBIRA2_", (-61.0, -1.05, 20.97))):
+        for name, position, state in ((b"TOBIRA00", (-58.81, -1.4, 18.02), 22),
+                                      (b"TOBIRA01", (-58.81, -1.4, 18.02), 22),
+                                      (b"HAKO1_HI", (-58.81, -1.4, 18.02), 23),
+                                      (b"TOBIRA2_", (-61.0, -1.05, 20.97), 0)):
             x, y, z = (int(v*4096) >> 4 for v in position)
-            add_model(name, identity, (x + 20480, y, z))
+            add_model(name, identity, (x + 20480, y, z), state)
 
     if room == 7:
         # Map_WorldObjectsInit places both parts of the original phone.

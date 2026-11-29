@@ -2,6 +2,8 @@
 #define SH1_INSPECTION_H
 #include <stdbool.h>
 
+struct CameraPose;
+
 typedef enum { NoTowerPoint, TowerDoor, GoldenSun, SilverMoon } TowerPoint;
 
 // Returns the final room fade length in VBlanks, or zero on an asset error.
@@ -11,6 +13,15 @@ unsigned towerPlace(const char *dir, TowerPoint point, void (*playSound)(bool ch
 unsigned towerFlags(void);
 void towerRestore(unsigned flags);
 unsigned handInspect(const char *dir);
+
+enum { LockerRevealVBlanks = 26 };
+bool lockerActive(void);
+bool lockerStart(const char *dir);
+bool lockerTick(unsigned pressed);
+bool lockerView(struct CameraPose *out);
+int lockerAngle(void);
+unsigned lockerFlags(void);
+void lockerRestore(unsigned flags);
 
 enum { SlotRevealVBlanks = 24 };
 unsigned slotInspect(const char *dir);

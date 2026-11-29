@@ -11,7 +11,7 @@ typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;
     uint16_t yaw;
-    uint8_t room, legacyFlags;
+    uint8_t room, eventFlags;
     uint16_t flags, roofFlags;
     uint32_t checksum;
 } Record;
@@ -29,10 +29,12 @@ static uint32_t checksum(const Record *r, size_t length)
 
 static Checkpoint decode(const Record *r)
 {
-    unsigned flags = r->magic[3] == '1' ? r->legacyFlags : r->flags;
+    char version = r->magic[3];
+    unsigned flags = version == '1' ? r->eventFlags : r->flags;
     return (Checkpoint){.x = r->x, .z = r->z, .ticks = r->ticks, .saves = r->saves,
                         .yaw = r->yaw, .room = r->room, .flags = flags,
-                        .roofFlags = r->magic[3] == '3' ? r->roofFlags : 0};
+                        .roofFlags = version >= '3' ? r->roofFlags : 0,
+                        .lockerFlags = version == '4' ? r->eventFlags : 0};
 }
 
 static bool valid(const Checkpoint *p)
@@ -45,7 +47,7 @@ static bool valid(const Checkpoint *p)
            (!(p->flags & SunPlaced) || (p->flags & GoldHeld)) &&
            (!(p->flags & MoonPlaced) || (p->flags & SilverHeld)) &&
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
-           !(p->roofFlags & ~RoofFlags) &&
+           !(p->roofFlags & ~RoofFlags) && !(p->lockerFlags & ~CatLockerOpened) &&
            (!(p->roofFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
            (!(p->roofFlags & (RoofKeyFlushed | ClassroomKeyTaken)) ||
             (p->roofFlags & RoofPuzzleFlags) == RoofPuzzleFlags) &&
@@ -58,10 +60,11 @@ static bool validRecord(const Record *r, size_t size)
         // SHC1 stored an 8-bit flag byte and its checksum at offset 28.
         uint32_t oldChecksum;
         memcpy(&oldChecksum, (const uint8_t *)r+offsetof(Record, flags), sizeof oldChecksum);
-        if ((r->legacyFlags & HandOpened) || oldChecksum != checksum(r, offsetof(Record, flags)))
+        if ((r->eventFlags & HandOpened) || oldChecksum != checksum(r, offsetof(Record, flags)))
             return false;
-    } else if (size != sizeof *r || memcmp(r->magic, "SHC", 3) || r->legacyFlags ||
-               (r->magic[3] != '3' && (r->magic[3] != '2' || r->roofFlags)) ||
+    } else if (size != sizeof *r || memcmp(r->magic, "SHC", 3) ||
+               (r->magic[3] != '4' &&
+                (r->eventFlags || (r->magic[3] != '3' && (r->magic[3] != '2' || r->roofFlags)))) ||
                r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
     }
@@ -125,10 +128,12 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    Record r = {.magic = {'S','H','C',point->roofFlags ? '3' : '2'},
+    char version = point->lockerFlags ? '4' : point->roofFlags ? '3' : '2';
+    Record r = {.magic = {'S','H','C',version},
                 .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
-                .yaw = point->yaw, .room = point->room, .flags = point->flags, .roofFlags = point->roofFlags};
+                .yaw = point->yaw, .room = point->room, .eventFlags = point->lockerFlags,
+                .flags = point->flags, .roofFlags = point->roofFlags};
     r.checksum = checksum(&r, offsetof(Record, checksum));
     unsigned target = state == SlotEmpty ? 0 : 1-copy;
     FILE *file = openCopy(dir, slot, target, "wb");
