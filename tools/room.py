@@ -5,6 +5,7 @@ import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from boiler import boiler_gate_data
+from arena import fire_texture, lift_data, arena_sound
 from phone import receiver_texture
 from locker import locker_body_data
 from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_pickup, library_reserve_key,
@@ -39,6 +40,7 @@ ROOM_LAYOUTS = {
     48: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     49: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     50: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    51: ROOM_EDGE_HEIGHTS | ROOM_WIDE_VERTICES | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -121,6 +123,7 @@ def collision_edges(ipd, room):
                 47: (10240, -10240, 30, 7, 33, 0),
                 48: (0, -20480, 26, 5, 26, 0), 49: (10240, -20480, 38, 9, 44, 0),
                 50: (0, 10240, 28, 4, 28, 0),
+                51: (0, -10240, 12, 2, 12, 1),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -175,6 +178,9 @@ def collision_edges(ipd, room):
             continue
         # Load the walls of SU0001. The stall edge is controlled by event 15.
         if room == 50 and not (4 <= i < 16 or 20 <= i < 24):
+            continue
+        # The arena's other outlines are below the walkable grate.
+        if room == 51 and floor != 1:
             continue
         # The outer roof perimeter lies beyond the playable shaft walls.
         if room in (20, 21) and i < 4:
@@ -297,6 +303,12 @@ def collision_edges(ipd, room):
     if layout is not None or room == 12:
         stride = 16 if edge_heights else 12
         output = struct.pack("<H", len(output)//stride) + output
+    if room == 51:
+        cylinder_offset, = struct.unpack_from("<I", collision, 0x18)
+        flags, px, py, pz, radius = struct.unpack_from("<H4h", collision, cylinder_offset)
+        if (flags, py, radius) != (12, -128, 508):
+            raise ValueError("unexpected arena cylinder")
+        output += struct.pack("<3h", px-5120, pz-5120, radius)
     if layout is None or not layout & ROOM_FLOOR_PLANES:
         return output
 
@@ -473,9 +485,9 @@ def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
               40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
-              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254), 50: (0, 1),
+              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254), 50: (0, 1), 51: (0, 255),
               3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50) else "SC"
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50, 51) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -837,9 +849,14 @@ def school_room(disc, room=39):
                                       (b"RING2_HI", (60.5, -1.04, -59.0), 0),
                                       (b"DOOR1_HI", (58.4, 0, -59.6), 27),
                                       (b"DOOR2_HI", (58.4, 0, -60.4), 28),
-                                      (b"BOX_HIDE", (54.47, 0, -60.0), 0)):
+                                      (b"BOX_HIDE", (54.47, 0, -60.0), 34)):
             x, y, z = (int(v*4096) >> 4 for v in position)
             add_model(name, identity, (x-10240, y, z+20480), state)
+
+    if room == 51:
+        identity = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
+        for name, y, state in ((b"SPHERE_H", 1.58, 35), (b"WHEEL_HI", -0.06, 36)):
+            add_model(name, identity, (int(19.7*256), int(y*256), int(-19.1*256)+10240), state)
 
     if room == 50:
         # MAP1_S02's trap door and its original floor pickup.
@@ -938,7 +955,14 @@ def school_room(disc, room=39):
         }[room]
         extra = b""
         if room == 49:
-            extra = boiler_gate_data(disc)
+            magic = b"SHM8"
+            extra = boiler_gate_data(disc) + lift_data(disc)
+        if room == 51:
+            pixels, colors = fire_texture(disc)
+            page_info.append((len(pages), 128, len(palettes)//32, 1))
+            pages.extend(pixels)
+            palettes.extend(colors)
+            extra = arena_sound(disc)
         if room == 48:
             magic = b"SHM6"
             extra = basement_pickups(disc)

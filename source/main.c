@@ -14,6 +14,7 @@
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "shotgun.h"
+#include "arena.h"
 #include "valve.h"
 
 typedef struct {
@@ -110,6 +111,7 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldBasementStair: name = "otherworldbasement"; break;
     case OtherworldBasementStorage: name = "basementstorage"; break;
     case OtherworldBoilerRoom: name = "otherworldboiler"; break;
+    case SplitHeadArena: name = "splitheadarena"; break;
     case OtherworldMensRestroom: name = "mensrestroom"; break;
     case BoilerRoom: name = "boiler"; break;
     default: return NULL;
@@ -313,7 +315,7 @@ static void changeRoom(RoomExit exit)
     bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
     bool slotDoor = roomUsesCardDoor(from, next);
     bool roofDoor = from == SchoolRooftop || next == SchoolRooftop;
-    bool door = !exit.stairs && next != TowerPassage && from != TowerPassage;
+    bool door = !exit.stairs && next != TowerPassage && from != TowerPassage && next != SplitHeadArena;
     bool boilerDoor = toneCount > BoilerDoorClose && (next == BoilerRoom || from == BoilerRoom);
     int opening = hall ? HallOpen : DoorOpen, closing = hall ? HallClose : DoorClose;
     if (towerDoor) {
@@ -359,11 +361,16 @@ static void changeRoom(RoomExit exit)
     }
     if (from == TeachersNorth) phoneUnload();
     if (from == OtherworldLockerRoom && next != from) lockerBodyUnload();
-    if (from == OtherworldBoilerRoom && next != from) boilerGateUnload();
+    if (from == OtherworldBoilerRoom && next != from) {
+        boilerGateUnload();
+        arenaUnloadLift();
+    }
+    if (from == SplitHeadArena && next != from) arenaUnload();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     playerEnterRoom(from, exit);
     if (otherworldIntro) otherworldStartIntro();
+    if (next == SplitHeadArena) arenaEnter(false);
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
     // one second, including time already spent on disc or card reads.
@@ -466,7 +473,7 @@ int main(void)
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
                                             !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() &&
                                             !lockerActive() && !lockerBodyActive() && !boilerGateActive() &&
-                                            !shotgunStallActive());
+                                            !shotgunStallActive() && !arenaLiftActive() && roomCurrent() != SplitHeadArena);
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
             } else if (inRoom && lockerBodyActive()) {
@@ -492,6 +499,20 @@ int main(void)
                 roomChanged |= boilerGateTick(pressed);
             } else if (inRoom && shotgunStallActive()) {
                 roomChanged |= shotgunStallTick();
+            } else if (inRoom && arenaLiftActive()) {
+                if (arenaTickLift()) {
+                    changeRoom((RoomExit){.room = SplitHeadArena});
+                    enteringRoom = true;
+                    previousTime = systemCounterGetTicks();
+                    debt = step;
+                    roomChanged = true;
+                } else {
+                    setBrightness(1, arenaLiftBrightness());
+                    roomChanged |= !(point.ticks & 1);
+                }
+            } else if (inRoom && roomCurrent() == SplitHeadArena && arenaIntroActive()) {
+                arenaTick(pressed & KEY_START);
+                roomChanged |= playerTick(0, 0, PlayerMove);
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -512,6 +533,7 @@ int main(void)
                 if (!playerLadderActive())
                     inspectionFadeLength = inspectionFade = LadderRevealVBlanks;
             } else if (inRoom) {
+                if (roomCurrent() == SplitHeadArena) arenaTick(false);
                 MedalPhase phase = medal.phase;
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
                 int turn = 0, walk = 0;
@@ -542,7 +564,10 @@ int main(void)
                     sound = 9;
                 bool canInteract = !wasActive && !combat && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
-                if (canInteract && (phoneStart() || lockerBodyStart())) {
+                if (canInteract && playerOnBoilerLift()) {
+                    if (!arenaStartLift()) stop("Update the boiler room with the asset converter.");
+                    roomChanged = true;
+                } else if (canInteract && (phoneStart() || lockerBodyStart())) {
                     roomChanged = true;
                 } else if (canInteract) {
                     RoomExit exit = playerDestination(pressed & KEY_A);
@@ -683,7 +708,9 @@ int main(void)
             debt -= step;
         }
 
-        int border = otherworldIntroActive() || slotActive() || shotgunStallActive() ? 19 :
+        int border = arenaLiftActive() ? arenaLiftBorder() :
+                     otherworldIntroActive() || slotActive() || shotgunStallActive() ||
+                     (roomCurrent() == SplitHeadArena && arenaIntroActive()) ? 19 :
                      roofValveActive() ? roofValveBorder() : phoneBorder();
         lightingScreen(inRoom && roomHasNormals(), border);
         int imageIndex = inRoom ? 2 : piano.checking;

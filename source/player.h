@@ -10,7 +10,7 @@ bool playerLoad(FILE *file, unsigned version);
 bool playerReady(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
-               PlayerShotgunReach, PlayerShotgunRise } PlayerAction;
+               PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
 typedef struct CameraPose {
     int x, y, z, watchX, watchY, watchZ;
 } CameraPose;
@@ -33,6 +33,8 @@ bool playerFacingPiano(void);
 bool playerFacingNotebook(void);
 bool playerFacingBoiler(void);
 unsigned playerFacingBoilerValve(void);
+bool playerOnBoilerLift(void);
+bool playerLoadBoilerDescent(FILE *file);
 bool playerFacingTowerExit(void);
 bool playerFacingLobbyFan(void);
 bool playerFacingChemical(void);

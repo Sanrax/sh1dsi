@@ -11,6 +11,7 @@ static uint16_t shading[256];
 static int beam = FullBeam, previousBeam = -1;
 static bool enabled = true;
 static int intensity, ambient, shadedBeam;
+static int arenaLight = -1, shadedArena = -1;
 static Flashlight shadedLamp;
 
 void lightingLoadRoom(bool newMap)
@@ -20,6 +21,7 @@ void lightingLoadRoom(bool newMap)
         enabled = true;
     }
     previousBeam = shadedBeam = -1;
+    shadedArena = -1;
     if (!projection[8]) {
         // H=16 in the PS1 lighting projection. The divide caps at 2.0.
         for (unsigned i = 0; i < 512; i++)
@@ -72,6 +74,10 @@ void lightingScreen(bool active, int border)
 
 unsigned lightingFog(void)
 {
+    if (arenaLight >= 0) {
+        glDisable(GL_FOG);
+        return 0;
+    }
     if (beam != previousBeam) {
         // MAP1_S02's applied endpoint presets.
         intensity = (2867*beam)/FullBeam;
@@ -112,8 +118,17 @@ unsigned lightingFog(void)
     return POLY_FOG;
 }
 
+void lightingArena(int brightness) { arenaLight = brightness; }
+
+static uint16_t fireColor(int level)
+{
+    if (level > 31) level = 31;
+    return RGB15(level, level*3/5, level/3);
+}
+
 uint16_t lightingActorColor(void)
 {
+    if (arenaLight >= 0) return fireColor(arenaLight/450+4);
     // Harry's current mesh stream shares one tint across the actor.
     return shading[ambient + 65*beam/FullBeam];
 }
@@ -146,6 +161,22 @@ static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
 ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                             const Flashlight *lamp, unsigned positionShift)
 {
+    if (arenaLight >= 0) {
+        if (shadedArena == arenaLight) return;
+        shadedArena = arenaLight;
+        shadedBeam = -1;
+        // MAP1_S05 places its overhead light at (19.7, -3, -19.1).
+        for (unsigned i = 0; i < count; i++) {
+            const LitPoint *p = &points[i];
+            int dx = (p->x >> positionShift)+77;
+            int dy = 768-(p->y >> positionShift);
+            int dz = (p->z >> positionShift)+231;
+            unsigned distance = dx*dx+dy*dy+dz*dz;
+            unsigned light = ((unsigned)arenaLight/128)*32768/(32768+distance/12);
+            colors[i] = fireColor(4+light);
+        }
+        return;
+    }
     if (shadedBeam == beam && (!intensity || !memcmp(&shadedLamp, lamp, sizeof *lamp)))
         return;
     shadedBeam = beam;
