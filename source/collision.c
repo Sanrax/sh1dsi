@@ -5,6 +5,7 @@
 #include "collision.h"
 #include "checkpoint.h"
 #include "inspection.h"
+#include "boiler_gate.h"
 
 typedef struct {
     int ax, az, bx, bz;
@@ -301,6 +302,9 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
     int x = *worldX + dx, z = *worldZ + dz;
     int feet = floorHeight >> 4;
     bool body = roomCurrent() == OtherworldLockerRoom && (lockerFlags() & LockerBodyFell);
+    bool gate = roomCurrent() == OtherworldBoilerRoom && !boilerGateOpened();
+    // SU01FE Block perimeter. The usable side faces the boiler controls.
+    static const Edge shutter = {239728, -247808, 239728, -243712, 0, -4096, -613, -613};
     // DEAD lies across part of the west aisle. Rotate its source offset 90 degrees.
     static const ObstacleCylinder lockerBody = {-248299, 84746, Radius+1351};
     // The largest walking step is under five centimetres. A second pass
@@ -312,6 +316,7 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
         for (unsigned i = 0; i < cylinderCount; i++)
             contact |= pushFromCylinder(&cylinders[i], &x, &z);
         if (body) contact |= pushFromCylinder(&lockerBody, &x, &z);
+        if (gate) contact |= pushFromEdge(&shutter, &x, &z, feet, true);
         if (!contact) break;
     }
     *worldX = x;

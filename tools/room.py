@@ -4,6 +4,7 @@ import math
 import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
+from boiler import boiler_gate_data
 from phone import receiver_texture
 from locker import locker_body_data
 from pickup import library_reserve_key, classroom_key, chemical_pickup, gold_pickup, lobby_pickups, medical_pickups, picture_card, prompt_data, rubber_ball, silver_pickup
@@ -33,6 +34,8 @@ ROOM_LAYOUTS = {
     44: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     45: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     47: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES | ROOM_NORMALS,
+    48: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    49: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -113,6 +116,7 @@ def collision_edges(ipd, room):
                 42: (-30720, 30720, 20, 5, 22, 0), 43: (-20480, 30720, 24, 6, 26, 0),
                 44: (-10240, 10240, 40, 10, 42, 0), 45: (-10240, 20480, 40, 9, 40, 0),
                 47: (10240, -10240, 30, 7, 33, 0),
+                48: (0, -20480, 26, 5, 26, 0), 49: (10240, -20480, 38, 9, 44, 0),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -158,6 +162,12 @@ def collision_edges(ipd, room):
             continue
         # SU01FF has a descending flight and a corridor around its low end.
         if room == 47 and not (i < 4 or 11 <= i <= 15 or 22 <= i <= 24 or i >= 29):
+            continue
+        if room == 48 and not (4 <= i <= 7 or i >= 12):
+            continue
+        # Boiler corridors are formed by the exposed inner edges. The
+        # shutter crossing is controlled by the two valve positions.
+        if room == 49 and (i < 4 or i >= 36 or other != 255):
             continue
         # The outer roof perimeter lies beyond the playable shaft walls.
         if room in (20, 21) and i < 4:
@@ -456,8 +466,9 @@ def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
               40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
-              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47) else "SC"
+              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254),
+              3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -576,8 +587,8 @@ def school_room(disc, room=39):
                     pixels[x] = indices[value & 15] | indices[value >> 4] << 4
             color = cluts[2]
             cluts[2] = (color[1], 0, *color[2:15], color[1])
-        if (room, name) in ((19, "SUBFO2"), (47, "SUBFT1")):
-            row, rect = (7, (176, 223, 160, 255)) if room == 19 else (1, (208, 255, 0, 95))
+        if (room in (19, 48) and name == "SUBFO2") or (room == 47 and name == "SUBFT1"):
+            row, rect = (1, (208, 255, 0, 95)) if room == 47 else (7, (176, 223, 160, 255))
             if {i for i, color in enumerate(cluts[row]) if color == 0} != {0, 13}:
                 raise ValueError("unexpected storage or basement cutout palette")
             remapped_regions[i, row] = (rect,)
@@ -795,6 +806,17 @@ def school_room(disc, room=39):
             x, y, z = (int(v*4096) >> 4 for v in position)
             add_model(name, identity, (x + 20480, y, z), state)
 
+    if room == 49:
+        # MAP1_S02 Map_WorldObjectsInit. Only the two hinged doors rotate.
+        identity = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
+        for name, position, state in ((b"RING1_HI", (60.5, -1.04, -61.0), 0),
+                                      (b"RING2_HI", (60.5, -1.04, -59.0), 0),
+                                      (b"DOOR1_HI", (58.4, 0, -59.6), 27),
+                                      (b"DOOR2_HI", (58.4, 0, -60.4), 28),
+                                      (b"BOX_HIDE", (54.47, 0, -60.0), 0)):
+            x, y, z = (int(v*4096) >> 4 for v in position)
+            add_model(name, identity, (x-10240, y, z+20480), state)
+
     if room == 7:
         # Map_WorldObjectsInit places both parts of the original phone.
         angle = int(-78.3*4096/360)*math.tau/4096
@@ -861,6 +883,8 @@ def school_room(disc, room=39):
             33: b"SHH1", 34: b"SHL3", 35: b"SHQ2"
         }[room]
         extra = b""
+        if room == 49:
+            extra = boiler_gate_data(disc)
         if room == 2:
             # MAP1_S00 places the two switch models and the green indicator.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)

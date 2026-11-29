@@ -11,6 +11,7 @@
 #include "otherworld.h"
 #include "phone.h"
 #include "locker_body.h"
+#include "boiler_gate.h"
 #include "room_picker.h"
 #include "valve.h"
 
@@ -106,6 +107,8 @@ static FILE *openRoom(SchoolRoom room)
     case TowerPassage: name = "passage"; break;
     case BasementStair: name = "basement"; break;
     case OtherworldBasementStair: name = "otherworldbasement"; break;
+    case OtherworldBasementStorage: name = "basementstorage"; break;
+    case OtherworldBoilerRoom: name = "otherworldboiler"; break;
     case BoilerRoom: name = "boiler"; break;
     default: return NULL;
     }
@@ -298,6 +301,8 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
                   roomIsRestroom(from) || roomIsRestroom(next) ||
                   roomIsTeachersRoom(from) || roomIsTeachersRoom(next) ||
                   roomIsLibrary(from) || roomIsLibrary(next) ||
+                  from == OtherworldBasementStorage || next == OtherworldBasementStorage ||
+                  from == OtherworldBoilerRoom || next == OtherworldBoilerRoom ||
                   from == OtherworldStorage || next == OtherworldStorage ||
                   from == OtherworldLockerRoom || next == OtherworldLockerRoom;
     bool hall = east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
@@ -351,6 +356,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     }
     if (previous == TeachersNorth) phoneUnload();
     if (previous == OtherworldLockerRoom && next != previous) lockerBodyUnload();
+    if (previous == OtherworldBoilerRoom && next != previous) boilerGateUnload();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     if (picked) {
@@ -427,7 +433,7 @@ int main(void)
         unsigned held = keysHeld();
         bool settled = inRoom && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
                        !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive() &&
-                       !playerLadderActive() && !pickupActive() && !statueActive() &&
+                       !boilerGateActive() && !playerLadderActive() && !pickupActive() && !statueActive() &&
                        (medal.phase == MedalHanging || medal.phase == MedalFinished);
         if (showPicker || ((pressed & KEY_START) && settled)) {
             RoomSelection selected;
@@ -452,7 +458,8 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
-                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive());
+                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() &&
+                                            !lockerActive() && !lockerBodyActive() && !boilerGateActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
             } else if (inRoom && lockerBodyActive()) {
@@ -474,6 +481,8 @@ int main(void)
                 }
             } else if (inRoom && roofValveActive()) {
                 roomChanged |= roofValveTick(pressed, playValveSound);
+            } else if (inRoom && boilerGateActive()) {
+                roomChanged |= boilerGateTick(pressed);
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -522,6 +531,7 @@ int main(void)
                     RoomExit exit = playerDestination(pressed & KEY_A);
                     TowerPoint tower = pressed & (KEY_A | KEY_SELECT) ? playerFacingTower() : NoTowerPoint;
                     DrainPoint drain = pressed & (KEY_A | KEY_SELECT) ? playerFacingRoofDrain() : NoDrainPoint;
+                    unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
                     bool plug = (pressed & KEY_SELECT) && roofDrainCanPlug(drain, pickupFlags());
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered())
                         exit = (RoomExit){.room = ClockTower};
@@ -565,6 +575,8 @@ int main(void)
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
+                    } else if (boilerValve) {
+                        roomChanged |= boilerGateStart(boilerValve);
                     } else if ((pressed & KEY_SELECT) && !slotUnlocked() && (pickupFlags() & PictureCardHeld) &&
                                playerFacingSlot()) {
                         if (!slotStart(assetDir)) stop("Missing or invalid cardslot.dat.");
@@ -592,6 +604,7 @@ int main(void)
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
                         point.schoolFlags = roofDrainFlags() | schoolDoorFlags();
+                        if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
@@ -665,6 +678,7 @@ int main(void)
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);
             else if (roofValveActive()) roofValveDrawPrompt(bg);
+            else if (boilerGateActive()) boilerGateDrawPrompt(bg);
             else pickupDrawPrompt(bg);
             updateBoilerHum();
             updateValveWater();

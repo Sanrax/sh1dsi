@@ -9,6 +9,7 @@
 #include "otherworld.h"
 #include "phone.h"
 #include "locker_body.h"
+#include "boiler_gate.h"
 #include "room_picker.h"
 #include "valve.h"
 #include <math.h>
@@ -140,6 +141,9 @@ static const DoorView doorViews[] = {
     {OtherworldEastHall, OtherworldEastLanding, {441856, -8617, 210085, 443442, -2832, 197864}, 0},
     {OtherworldBasementStair, OtherworldEastLanding, {226488, -10240, -78237, 238776, -9120, -77629}, 0},
     {OtherworldEastLanding, OtherworldBasementStair, {442022, -4841, 182931, 451554, 944, 173824}, 0},
+    {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
+    {OtherworldBasementStair, OtherworldBasementStorage, {220953, -7987, -93388, 233625, -3920, -93258}, 0},
+    {OtherworldBasementStair, OtherworldBoilerRoom, {220956, -7987, -70451, 233626, -3920, -70321}, 0},
     {NorthClassroom, OtherworldEastHall, {567327, -10982, 420909, 560623, -4096, 433260}, 431718},
     {NorthClassroom, OtherworldEastHall, {572418, -10944, 393185, 561236, -4096, 387192}, 387481},
     {OtherworldEastHall, NorthClassroom, {448313, -8003, 294502, 425784, -3404, 294247}, 294502},
@@ -310,6 +314,7 @@ static const ChaseRoad chaseRoads[] = {
     [EquipmentRoom] = {-1581, -1566, 1560, 1641, ChaseAlongZ},
     [BasementStair]  = {859, 907, -380, -256, ChaseArea},
     [OtherworldBasementStair] = {859, 907, -380, -256, ChaseArea},
+    [OtherworldBasementStorage] = {112, 528, -512, -96, ChaseArea},
     [BoilerRoom]     = {347, 347, -328, -224, ChaseAlongZ}
 };
 
@@ -339,7 +344,7 @@ static void advanceRoadCamera(void)
         return;
     }
     if (room == MusicRoom || room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom || roomIsRestroom(room) || otherworldIntroActive()) return;
+        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || roomIsRestroom(room) || otherworldIntroActive()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
@@ -983,6 +988,14 @@ bool playerFacingBoiler(void)
     return roomCurrent() == BoilerRoom && facingEdge(84377, -71680, 1536, -1, 0);
 }
 
+unsigned playerFacingBoilerValve(void)
+{
+    if (roomCurrent() != OtherworldBoilerRoom) return 0;
+    // MAP1_S02 points 39 and 40 face west toward the control rings.
+    if (facingEdge(247808, -241254, 1024, -1, 0)) return 1;
+    return facingEdge(247808, -250265, 1024, -1, 0) ? 2 : 0;
+}
+
 bool playerFacingNotebook(void)
 {
     // MAP1_S00 point 89, facing east, triggerParam1 = 4 sixteenths of a metre.
@@ -1134,7 +1147,7 @@ int playerSetCamera(void)
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                     room == OtherworldEastLanding ||
                     room == OtherworldSouthHall || room == OtherworldWestHall ||
-                    room == OtherworldUpperWestHall || room == OtherworldStorage ||
+                    room == OtherworldUpperWestHall || room == OtherworldStorage || room == OtherworldBasementStorage ||
                     room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
     bool equipment = room == EquipmentRoom;
     bool stairwell = room == EastCorridor || room == FirstFloor || room == BasementStair ||
@@ -1158,6 +1171,17 @@ int playerSetCamera(void)
     if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == OtherworldBoilerRoom) {
+        // MAP1_S02 fixes the yaw on either side of the two hinged doors.
+        CameraPose view = {241664, -2304, -245760, 257968, -3920, -245760};
+        if (x < 62*4096) view = (CameraPose){260096, -8192, -245760, 244588, -3920, -245760};
+        if (x < 58*4096) {
+            int eye = limitToRoad(x+14336, 235520, 264192);
+            view = (CameraPose){eye, -8960, -245760, eye-15296, -3072, -245760};
+        }
+        return setCameraPose(&view, origin, originZ);
+    }
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
         return setCameraPose(&locker, origin, originZ);

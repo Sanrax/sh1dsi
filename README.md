@@ -139,6 +139,10 @@ west door to reach the other side of the broken floor. Both upstairs east
 hall double doors unlatch from inside the east hall. Descend to the
 first-floor landing. The north door unlatches from this side, and the
 south flight leads down to the Otherworld basement corridor.
+The corridor connects the storage and boiler rooms. Face either boiler
+valve and press A. Choose a direction with Up or Down, then press A to
+turn it. Choose Stop or press B to leave the controls. The passage clears
+when both hinged doors are open.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left

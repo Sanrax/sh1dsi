@@ -20,6 +20,7 @@ enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
        LowerEastUnlatched = 512 };
 enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
 enum { SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches | LowerEastUnlatched };
+enum { BasementGateOpen = 1024 };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 typedef struct {
