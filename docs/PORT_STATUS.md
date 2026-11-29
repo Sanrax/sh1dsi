@@ -154,6 +154,7 @@ It keeps its own notebook files.
 - BlocksDS 1.24.0 and Wonderful GCC 16.2.0 build a TWL-only ROM (unit
   code 3) with native 256 × 192 top-screen output. The production lower
   LCD stays black.
+- BlocksDS embeds the supplied memory card icon in the launcher banner.
 - The converter verifies the USA 1.1 CUE track before extraction.
   The MODE2/2352 BIN is 616,494,480 bytes with SHA-1
   `34278d31d9b9b12b3b5db5e45bcbe548991ecbc7`.
