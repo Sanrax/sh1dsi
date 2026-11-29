@@ -123,9 +123,10 @@ hall. Across from them, take the northern single door into the west
 classrooms. Follow the aisle south, then use the door near the southwest
 corner to enter the next classroom. Its southernmost east door returns
 to the far side of the broken floor. Cross to the double doors for the
-south hall and follow it to the locker-room door on the south wall. The
-locker sequence and the library route to the classroom-key door are
-still in development.
+south hall and follow it to the locker-room door on the south wall.
+Circle the north end of the locker bank, then face the cat locker from
+the west aisle and press A. A or B advances and closes the close-up.
+The body scene, Library Reserve Key pickup and onward route are pending.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left

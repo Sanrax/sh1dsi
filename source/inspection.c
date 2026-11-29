@@ -593,3 +593,149 @@ void slotDrawPrompt(int bg)
     drawn = slotShown;
     bgShow(bg);
 }
+
+// MAP1_S03 events 11 and 12 share the locker close-up.
+typedef struct {
+    uint32_t offset, bytes;
+    uint16_t rate;
+    uint8_t volume, pan;
+} LockerTone;
+
+static struct {
+    Background scene;
+    Message text;
+    LockerTone sounds[3];
+    uint8_t samples[];
+} *lockerArt;
+
+static unsigned lockerAge, lockerState;
+static int catDoorAngle, lockerChannel = -1;
+
+bool lockerActive(void) { return lockerArt != NULL; }
+int lockerAngle(void) { return catDoorAngle; }
+unsigned lockerFlags(void) { return lockerState; }
+
+void lockerRestore(unsigned flags)
+{
+    lockerState = flags & CatLockerOpened;
+    catDoorAngle = lockerState ? -1792 : 0;
+}
+
+bool lockerStart(const char *dir)
+{
+    char path[64], magic[4];
+    snprintf(path, sizeof path, "%s/locker.dat", dir);
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    uint32_t bytes;
+    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHLI", 4) &&
+              fread(&bytes, sizeof bytes, 1, file) == 1 && bytes && bytes <= 64*1024;
+    if (ok) lockerArt = malloc(sizeof *lockerArt + bytes);
+    ok = ok && lockerArt && playerLoadLockerAnimation(file) &&
+         fread(&lockerArt->scene, sizeof lockerArt->scene, 1, file) == 1 &&
+         readMessage(file, &lockerArt->text) &&
+         fread(lockerArt->sounds, sizeof lockerArt->sounds, 1, file) == 1;
+    for (unsigned i = 0; ok && i < 3; i++) {
+        const LockerTone *tone = &lockerArt->sounds[i];
+        ok = tone->rate && tone->bytes && tone->volume <= 127 && tone->pan <= 127 &&
+             !((tone->offset | tone->bytes) & 3) && tone->offset <= bytes && tone->bytes <= bytes-tone->offset;
+    }
+    ok = ok && fread(lockerArt->samples, 1, bytes, file) == bytes && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if (!ok) {
+        free(lockerArt);
+        lockerArt = NULL;
+        return false;
+    }
+    DC_FlushRange(lockerArt->samples, bytes);
+    lockerAge = 0;
+    return true;
+}
+
+static void playLockerSound(unsigned sound)
+{
+    if (lockerChannel >= 0) soundKill(lockerChannel);
+    const LockerTone *tone = &lockerArt->sounds[sound];
+    lockerChannel = soundPlaySample(lockerArt->samples+tone->offset, SoundFormat_16Bit,
+                                    tone->bytes, tone->rate, tone->volume, tone->pan, false, 0);
+}
+
+bool lockerView(CameraPose *out)
+{
+    if (!lockerActive() || lockerState || lockerAge < 5) return false;
+    *out = (CameraPose){-246415, -11059, 80936, -238100, -163, 71966};
+    return true;
+}
+
+static void finishLocker(bool first)
+{
+    if (first) playerBeginLocker();
+    lockerRestore(CatLockerOpened);
+    if (lockerChannel >= 0) soundKill(lockerChannel);
+    lockerChannel = -1;
+    free(lockerArt);
+    lockerArt = NULL;
+    setBrightness(1, -16);
+}
+
+static void showLockerPicture(bool first)
+{
+    fade(26, true);
+    bgHide(0);
+    uint16_t *screen = openScreen();
+    drawBackground(screen, &lockerArt->scene);
+    if (first) waitFrames(40);
+    bgShow(3);
+    fade(first ? 31 : 26, false);
+    showMessage(screen, &lockerArt->text, 1);
+    fade(24, true);
+    closeScreen();
+}
+
+bool lockerTick(unsigned pressed)
+{
+    if (lockerState) {
+        showLockerPicture(false);
+        finishLocker(false);
+        return true;
+    }
+    // Original USA replay clock in NTSC VBlanks. The held pose reverses
+    // clip 56 at one keyframe per second while the door opens.
+    unsigned age = ++lockerAge;
+    if ((pressed & KEY_START) && age >= 5) {
+        finishLocker(true);
+        return true;
+    }
+    if (age < 5) return playerTick(0, 0, PlayerMove);
+    if (age == 5) playerBeginLocker();
+    if (age < 133) return playerTick(0, 0, PlayerMove);
+
+    if (age < 199) {
+        unsigned frame = age < 139 ? 0 : (age-139)*12*4096/60;
+        unsigned blend = age < 139 ? 4096*(139-age)/6 : 0;
+        playerLockerFrame(false, frame < 11*4096 ? frame : 11*4096, blend);
+        // Small rattles while Harry reaches. Both visible leaves share a hinge.
+        if (age >= 156 && age <= 192)
+            catDoorAngle = age < 168 ? -(int)(age-156)*2 : -(int)(192-age);
+        if (age == 168 || age == 192) playLockerSound(1);
+    } else {
+        unsigned elapsed = age < 205 ? 0 : age-205;
+        unsigned frame = elapsed < 420 ? 7*4096 - elapsed*4096/60 : 0;
+        unsigned blend = age < 205 ? 4096*(205-age)/6 : 0;
+        playerLockerFrame(true, frame, blend);
+        if (age >= 201 && age <= 211)
+            catDoorAngle = age < 203 ? -16 : -(int)(211-age)*4;
+        if (age == 203 || age == 211) playLockerSound(0);
+    }
+    if (age >= 395 && (age & 1)) {
+        int speed = -40960 + (int)((age-395)/2)*544;
+        catDoorAngle += (speed < -8192 ? speed : -8192) >> 12;
+    }
+    if (age == 407) playLockerSound(2);
+    if (age == 577) {
+        showLockerPicture(true);
+        finishLocker(true);
+        return true;
+    }
+    return (age & 1) != 0;
+}

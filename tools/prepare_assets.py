@@ -10,7 +10,7 @@ from harry import card_slot_frames
 from notebook import notebook_data
 from phone import phone_data
 from pickup import prompt_data
-from vab import school_bank
+from vab import convert_tones, school_bank
 from room import school_room
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi/piano.dat"
@@ -114,6 +114,22 @@ def roof_valve_data(disc):
     return b"SHV2" + times + camera + motion + text
 
 
+def locker_inspection_data(disc):
+    # MAP1_S03 states 85 and 86 use clips 55 and 56.
+    source = disc.read("ANIM/HB_M1S03.ANM")
+    motion = source[(1008-676)*156:(1028-676)*156]
+    if len(motion) != 20*156:
+        raise ValueError("incomplete locker inspection animation")
+    # Sfx 1434–1436 use MEP103 program 0, notes 55–57.
+    samples = bytearray()
+    tones = convert_tones(disc.read("SND/MEP103.VAB"),
+                          [(0, 55, 98), (0, 56, 44), (0, 57, 64)], samples)
+    art = background(disc.read("TIM/LOCKER1.TIM"), uv_height=239)
+    text = prompt_data(disc, 43, choices=False, map_bearings=True, rooftop=True)
+    return struct.pack("<4sI", b"SHLI", len(samples)) + motion + art + text + tones + samples
+
+
+
 def prepare(cue):
     with open_disc(cue) as disc:
         overlay = disc.read("VIN/MAP1_S01.BIN")
@@ -168,6 +184,7 @@ def prepare(cue):
         otherworld_upper_north = school_room(disc, 4)
         otherworld_upper_south = school_room(disc, 5)
         otherworld_locker = school_room(disc, 38)
+        locker_inspection = locker_inspection_data(disc)
         west_classroom_south = school_room(disc, 40)
         west_classroom_north = school_room(disc, 41)
         teachers_south = school_room(disc, 6)
@@ -204,6 +221,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("otherworlduppernorth.dat"), otherworld_upper_north)
     write_asset(OUTPUT.with_name("otherworlduppersouth.dat"), otherworld_upper_south)
     write_asset(OUTPUT.with_name("otherworldlocker.dat"), otherworld_locker)
+    write_asset(OUTPUT.with_name("locker.dat"), locker_inspection)
     write_asset(OUTPUT.with_name("westclassroomnorth.dat"), west_classroom_north)
     write_asset(OUTPUT.with_name("westclassroomsouth.dat"), west_classroom_south)
     write_asset(OUTPUT.with_name("otherworldsouth.dat"), otherworld_south)

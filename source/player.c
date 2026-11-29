@@ -41,12 +41,12 @@ _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
 
 static Bone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
-       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise, ValveClip };
-static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436};
-static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames};
+       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise, ValveClip, LockerReach, LockerHold };
+static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436, 436+ValveFrames, 448+ValveFrames};
+static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames, 12, 8};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10};
-static int8_t frames[436+ValveFrames][156];
+static int8_t frames[456+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -478,6 +478,12 @@ bool playerLoadDrainAnimation(FILE *file)
     return fread(frames+firstFrame[DrainKneel], sizeof frames[0], count, file) == count;
 }
 
+bool playerLoadLockerAnimation(FILE *file)
+{
+    unsigned count = frameCount[LockerReach]+frameCount[LockerHold];
+    return fread(frames+firstFrame[LockerReach], sizeof frames[0], count, file) == count;
+}
+
 bool playerLoadValveAnimation(FILE *file)
 {
     return fread(frames+firstFrame[ValveClip], sizeof frames[0], ValveFrames, file) == ValveFrames;
@@ -570,6 +576,20 @@ static void warp(int worldX, int worldZ, int heading)
     speed = 0;
     clip = Idle;
     frameQ12 = blendQ12 = 0;
+}
+
+void playerBeginLocker(void)
+{
+    warp(-243138, 75243, 1024);
+}
+
+void playerLockerFrame(bool hold, unsigned frame, unsigned blend)
+{
+    unsigned next = hold ? LockerHold : LockerReach;
+    if (clip != next) blendFrom = firstFrame[clip] + (frameQ12 >> 12);
+    clip = next;
+    frameQ12 = frame;
+    blendQ12 = blend;
 }
 
 void playerBeginValve(void)
@@ -863,6 +883,11 @@ static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz)
     return abs(along) <= halfWidth * reach;
 }
 
+bool playerFacingLocker(void)
+{
+    return roomCurrent() == OtherworldLockerRoom && facingEdge(-240844, 74956, 1536, 1, 0);
+}
+
 bool playerFacingPhone(void)
 {
     // MAP1_S02 point 91 has an exclusive facing trigger before the door.
@@ -1080,6 +1105,8 @@ int playerSetCamera(void)
     if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
+    CameraPose locker;
+    if (lockerView(&locker)) return setCameraPose(&locker, origin, originZ);
     if (room == OtherworldLockerRoom) {
         // Use the sampled PS1 camera roads on either side of the lockers.
         CameraPose view = {-231680, -1792, 91904, x+sinLerp(yaw*8), -3072, z+cosLerp(yaw*8)};

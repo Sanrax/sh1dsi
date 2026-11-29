@@ -10,7 +10,7 @@ bool playerLoad(FILE *file, unsigned version);
 bool playerReady(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise } PlayerAction;
-typedef struct {
+typedef struct CameraPose {
     int x, y, z, watchX, watchY, watchZ;
 } CameraPose;
 bool playerLoadCourtyardLook(FILE *file);
@@ -43,6 +43,10 @@ void playerWarpForSlot(void);
 void playerSlotFrame(unsigned frame, unsigned blend);
 void playerFinishSlot(void);
 bool playerFacingPhone(void);
+bool playerFacingLocker(void);
+bool playerLoadLockerAnimation(FILE *file);
+void playerBeginLocker(void);
+void playerLockerFrame(bool hold, unsigned frame, unsigned blend);
 bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 void playerFinishPhone(bool skipped);
