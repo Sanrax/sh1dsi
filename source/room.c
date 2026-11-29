@@ -7,6 +7,7 @@
 #include "pickup.h"
 #include "statue.h"
 #include "otherworld.h"
+#include "boiler_return.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -479,7 +480,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (streamed && (!corridor || fread(&layout, sizeof layout, 1, file) != 1 ||
                      layout.room != streamRoom || layout.reserved ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
-                     ((layout.flags & RoomNormals) && (!hasOrigin || !otherworld)) ||
+                     ((layout.flags & RoomNormals) && (!hasOrigin || (!otherworld && room != BoilerRoom))) ||
                      ((layout.flags & RoomLadderAscent) && (!hasOrigin || room != TowerPassage)) ||
                      ((layout.flags & RoomDoorNotice) && (!hasOrigin || room != ClockTower)) ||
                      ((layout.flags & RoomBoilerEvent) && (!hasOrigin || room != BoilerRoom)) ||
@@ -858,15 +859,16 @@ void roomDraw(const Medallion *medal)
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
+    bool boilerReturn = boilerReturnActive();
     int border = statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
                  valve ? roofValveBorder() : descent ? arenaLiftBorder() :
-                 gameplay && !intro && !slot && !stall && !arenaIntro ? 6 : 19;
+                 gameplay && !intro && !slot && !stall && !arenaIntro && !boilerReturn ? 6 : 19;
     glViewport(0, border, 255, 191-border);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     const int distance = intro ? otherworldIntroProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
-                         statueCamera() || slot || stall || arenaIntro || (valve && border > 6) ? 376 :
+                         statueCamera() || slot || stall || arenaIntro || boilerReturn || (valve && border > 6) ? 376 :
                          arena ? 224+(152*arenaCameraBlend() >> 12) : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = 1024; // 0.25 scene units, Q12.

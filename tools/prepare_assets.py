@@ -16,7 +16,7 @@ from vab import convert_tones, school_bank
 from room import school_room
 from shotgun import shotgun_data
 from split_head import split_head_data
-from xa import restroom_stall_audio
+from xa import restroom_stall_audio, stereo_xa
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi/piano.dat"
 
@@ -134,6 +134,17 @@ def locker_inspection_data(disc):
     return struct.pack("<4sI", b"SHLI", len(samples)) + motion + art + text + tones + samples
 
 
+def boiler_return_data(disc):
+    # MAP1_S06 event 4. Message 15 contains only the first voice cue's delay.
+    text = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True,
+                                boiler_return=True)
+                    for n in (16, 17, 28, 29, 30))
+    # XA table entries 69 and 72. Keep the complete voice channels up to EOF.
+    first = stereo_xa(disc.track, 0xa227+1162, 48, 11, 2)
+    second = stereo_xa(disc.track, 0xa227+1555, 42, 12, 3)
+    return b"SHBR" + text + first + second
+
+
 
 def prepare(cue):
     with open_disc(cue) as disc:
@@ -165,6 +176,8 @@ def prepare(cue):
         infirmary = school_room(disc, 9)
         basement = school_room(disc, 3)
         boiler = school_room(disc, 2)
+        restored_boiler = school_room(disc, 2, boiler_return=True)
+        boiler_return = boiler_return_data(disc)
         clock_room = school_room(disc, 20)
         passage = school_room(disc, 22)
         far_tower = school_room(disc, 21)
@@ -233,6 +246,8 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("infirmary.dat"), infirmary)
     write_asset(OUTPUT.with_name("basement.dat"), basement)
     write_asset(OUTPUT.with_name("boiler.dat"), boiler)
+    write_asset(OUTPUT.with_name("restoredboiler.dat"), restored_boiler)
+    write_asset(OUTPUT.with_name("boilerreturn.dat"), boiler_return)
     write_asset(OUTPUT.with_name("clockroom.dat"), clock_room)
     write_asset(OUTPUT.with_name("passage.dat"), passage)
     write_asset(OUTPUT.with_name("fartower.dat"), far_tower)

@@ -7,6 +7,7 @@
 #include "room.h"
 #include "statue.h"
 #include "otherworld.h"
+#include "boiler_return.h"
 #include "phone.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
@@ -366,7 +367,7 @@ static void advanceRoadCamera(void)
     }
     if (room == MusicRoom || room == ClockTower || room == FarClockTower ||
         room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom || room == SplitHeadArena ||
-        roomIsRestroom(room) || otherworldIntroActive()) return;
+        roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
@@ -1293,6 +1294,10 @@ int playerSetCamera(void)
     int origin = roomOffset.x, originZ = roomOffset.z;
     if (otherworldIntroActive()) {
         CameraPose view = otherworldIntroView();
+        return setCameraPose(&view, origin, originZ);
+    }
+    if (boilerReturnActive()) {
+        CameraPose view = boilerReturnView();
         return setCameraPose(&view, origin, originZ);
     }
     if (slotActive()) {

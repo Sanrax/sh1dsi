@@ -481,7 +481,7 @@ def water_atlas(disc, *, gutter=False):
     return pixels, palette
 
 
-def school_room(disc, room=39):
+def school_room(disc, room=39, *, boiler_return=False):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
               40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
@@ -657,6 +657,8 @@ def school_room(disc, room=39):
     decorations = []
     music_decorations = []
     layout = ROOM_LAYOUTS.get(room)
+    if boiler_return:
+        layout |= ROOM_NORMALS
     lit = layout is not None and layout & ROOM_NORMALS
     wide = room in (12, 16) if layout is None else (layout & ROOM_WIDE_VERTICES) != 0
     vertex_scale = 4 if wide else 8
