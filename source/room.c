@@ -87,6 +87,9 @@ static const Door schoolDoors[] = {
     {OtherworldEastHall, SouthClassroom, 449740, 199475, -1, 0, 2304},
     {OtherworldEastHall, OtherworldSouthHall, 436633, 201113, 1, 0, 3584},
     {OtherworldSouthHall, OtherworldEastHall, 612761, 81920, -1, 0, 3584},
+    // MAP1_S02 points 27/28 are on opposite sides of the stair enclosure.
+    {OtherworldEastHall, OtherworldEastLanding, 443187, 194764, 0, 1, 3072},
+    {OtherworldEastLanding, OtherworldEastHall, 443187, 194560, 0, -1, 3072},
     {OtherworldSouthHall, OtherworldReception, 539033, 65536, 0, 1, 2304},
     {OtherworldReception, OtherworldSouthHall, 234291, 87244, 0, -1, 2304},
     {OtherworldReception, OtherworldWestHall, 229376, 79052, 1, 0, 2304},
@@ -181,6 +184,7 @@ const Door *roomDoorArrival(unsigned index)
 
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
 {
+    if (arrival && roomUsesEastLandingDoor(from, arrival->room)) return LowerEastUnlatched;
     if (!arrival || (from != OtherworldUpperEastHall && arrival->room != OtherworldUpperEastHall))
         return 0;
     SchoolRoom other = from == OtherworldUpperEastHall ? arrival->room : from;
@@ -235,6 +239,8 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case OtherworldLobby:
     case OtherworldSideHall:
     case OtherworldEastHall:
+    case OtherworldEastLanding:
+    case OtherworldBasementStair:
     case OtherworldUpperEastHall:
     case OtherworldUpperNorthHall:
     case OtherworldUpperSouthHall:
@@ -431,6 +437,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool rubberBall = room == OtherworldStorage;
     bool otherworld = room == OtherworldCourtyard || room == OtherworldNorthHall || lobby ||
                       room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
+                      room == OtherworldEastLanding || room == OtherworldBasementStair ||
                       room == OtherworldSouthHall || room == OtherworldReception || room == OtherworldWestHall ||
                       rubberBall || roomIsClassroom(room) || roomIsRestroom(room) ||
                       room == OtherworldUpperWestHall || room == OtherworldUpperNorthHall ||
@@ -441,8 +448,9 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
                        room == ClockTower || room == FarClockTower || room == TowerPassage ||
                        otherworld))
         return false;
-    // The two overlays load the same physical restroom geometry.
-    SchoolRoom streamRoom = roomIsRestroom(room) ? OtherworldRestroom : room;
+    // The east landing shares the hall chunk. Both restrooms share one stream.
+    SchoolRoom streamRoom = roomIsRestroom(room) ? OtherworldRestroom :
+                            room == OtherworldEastLanding ? OtherworldEastHall : room;
     struct { uint8_t room, flags; uint16_t reserved; } layout = {0};
     if (streamed && (!corridor || fread(&layout, sizeof layout, 1, file) != 1 ||
                      layout.room != streamRoom || layout.reserved ||

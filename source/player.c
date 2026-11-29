@@ -133,8 +133,12 @@ static const DoorView doorViews[] = {
     {OtherworldUpperSouthHall, OtherworldUpperEastHall, {-44014, -8003, 81920, -66533, -3319, 81690}, 0},
     {OtherworldUpperEastHall, OtherworldUpperNorthHall, {-209126, -8003, 292864, -186604, -3319, 293092}, 0},
     {OtherworldUpperEastHall, OtherworldUpperSouthHall, {-209126, -8003, 201113, -186604, -3319, 201341}, 0},
-    {OtherworldUpperEastHall, OtherworldEastHall, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
-    {OtherworldEastHall, OtherworldUpperEastHall, {441903, -10240, 180089, 451754, -5616, 188747}, 0},
+    {OtherworldUpperEastHall, OtherworldEastLanding, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
+    {OtherworldEastLanding, OtherworldUpperEastHall, {441903, -10240, 180089, 451754, -5616, 188747}, 0},
+    {OtherworldEastLanding, OtherworldEastHall, {445360, -8617, 179794, 442678, -2832, 191896}, 0},
+    {OtherworldEastHall, OtherworldEastLanding, {441856, -8617, 210085, 443442, -2832, 197864}, 0},
+    {OtherworldBasementStair, OtherworldEastLanding, {226488, -10240, -78237, 238776, -9120, -77629}, 0},
+    {OtherworldEastLanding, OtherworldBasementStair, {442022, -4841, 182931, 451554, 944, 173824}, 0},
     {NorthClassroom, OtherworldEastHall, {567327, -10982, 420909, 560623, -4096, 433260}, 431718},
     {NorthClassroom, OtherworldEastHall, {572418, -10944, 393185, 561236, -4096, 387192}, 387481},
     {OtherworldEastHall, NorthClassroom, {448313, -8003, 294502, 425784, -3404, 294247}, 294502},
@@ -304,6 +308,7 @@ static const ChaseRoad chaseRoads[] = {
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
     [EquipmentRoom] = {-1581, -1566, 1560, 1641, ChaseAlongZ},
     [BasementStair]  = {859, 907, -380, -256, ChaseArea},
+    [OtherworldBasementStair] = {859, 907, -380, -256, ChaseArea},
     [BoilerRoom]     = {347, 347, -328, -224, ChaseAlongZ}
 };
 
@@ -337,7 +342,8 @@ static void advanceRoadCamera(void)
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
-    int entryHold = room == BasementStair || room == BoilerRoom ? 3072 : 8192;
+    bool basement = room == BasementStair || room == OtherworldBasementStair;
+    int entryHold = basement || room == BoilerRoom ? 3072 : 8192;
     if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold ||
         (room == EquipmentRoom && x < EquipmentAisleSplit)) followingRoad = true;
     if (!followingRoad) return;
@@ -350,6 +356,7 @@ static void advanceRoadCamera(void)
     if (room == OtherworldLibraryReserve && x < -99*4096 && z >= 572416 && z < 575744)
         road = &reserveWest;
     if (room == BasementStair && x >= 57*4096) road = &basementRamp;
+    if (room == OtherworldEastLanding) road = &eastLowerHall;
     if (room == OtherworldEastHall && z < eastLowerHall.maxZ*256) road = &eastLowerHall;
     static const ChaseRoad upperEastNorth = {-814, -771, 966, 1168, ChaseAlongZ};
     if (room == OtherworldUpperEastHall && z >= upperEastNorth.minZ*256) road = &upperEastNorth;
@@ -758,8 +765,11 @@ static const StairExit stairExits[] = {
     {FirstFloor, BasementStair, 462848, 174489, 6144, 6144, 237568, -77824, 3072, 224047, -85118},
     {BasementStair, FirstFloor, 245760, -77824, 6144, 6144, 454656, 174489, 3072, 442003, 182974},
     // MAP1_S02 point 93 ascends to MAP1_S03. Point 70 descends.
-    {OtherworldEastHall, OtherworldUpperEastHall, 462848, 188006, 6144, 6144, -192512, 174899, 3072, -204155, 184255},
-    {OtherworldUpperEastHall, OtherworldEastHall, -184320, 174899, 6144, 6144, 454656, 188006, 3072, 441903, 180089},
+    {OtherworldEastLanding, OtherworldUpperEastHall, 462848, 188006, 6144, 6144, -192512, 174899, 3072, -204155, 184255},
+    {OtherworldUpperEastHall, OtherworldEastLanding, -184320, 174899, 6144, 6144, 454656, 188006, 3072, 441903, 180089},
+    // MAP1_S02 points 94 and 100 connect the two lower flights.
+    {OtherworldEastLanding, OtherworldBasementStair, 462848, 174489, 6144, 6144, 237568, -77824, 3072, 226488, -78237},
+    {OtherworldBasementStair, OtherworldEastLanding, 245760, -77824, 6144, 6144, 454656, 174489, 3072, 442022, 182931},
     // MAP1_S02 point 95 ascends to MAP1_S03. Point 71 returns below it.
     {OtherworldWestHall, OtherworldUpperWestHall, 229376, 303104, 6144, 6144, -413696, 316620, 1024, -399991, 309222},
     {OtherworldUpperWestHall, OtherworldWestHall, -421888, 316620, 6144, 6144, 237568, 303104, 1024, 250053, 311239},
@@ -1083,11 +1093,13 @@ int playerSetCamera(void)
                     room == SchoolCorridor || room == SouthHall || room == NorthHall ||
                     room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby ||
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
+                    room == OtherworldEastLanding ||
                     room == OtherworldSouthHall || room == OtherworldWestHall ||
                     room == OtherworldUpperWestHall || room == OtherworldStorage ||
                     room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
     bool equipment = room == EquipmentRoom;
-    bool stairwell = room == EastCorridor || room == FirstFloor || room == BasementStair || room == RoofStairs;
+    bool stairwell = room == EastCorridor || room == FirstFloor || room == BasementStair ||
+                     room == OtherworldBasementStair || room == RoofStairs;
     bool boiler = room == BoilerRoom;
     bool infirmary = room == Infirmary;
     bool courtyard = room == Courtyard || room == OtherworldCourtyard || room == SchoolRooftop;
@@ -1213,10 +1225,12 @@ int playerSetCamera(void)
         if (reception) chaseHeight = 38*256;
         if (room == OtherworldLibraryReserve) chaseHeight = 40*256;
         if (room == OtherworldLibrary) chaseHeight = 30*256;
+        if (room == OtherworldBasementStair) chaseHeight = 40*256;
         if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
         int watchHeight = room == SchoolRooftop ? 0 : highEye ? 4096 : reception ? 5120 : 2816;
         if (room == OtherworldEastClassroomSouth || room == OtherworldEastClassroomNorth) watchHeight = 2816;
+        if (room == OtherworldBasementStair) watchHeight = 6400;
         targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
         // The small road limits the camera to 2.5 metres above map origin.
         if (eyeHeight > 5120 && !highEye) eyeHeight = 5120;

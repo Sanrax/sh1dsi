@@ -138,4 +138,6 @@ def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab):
     samples.extend(water)
     # MAP1_S03 key use plays BASE.VAB effect 1335 at half volume.
     tones.extend(convert_tones(base_vab, [(1, 73, 64)], samples))
+    # MAP1_S02 uses sound pair 8 for the downstairs east stair door.
+    tones.extend(convert_tones(otherworld_vab, [(1, 84, 87), (1, 85, 87)], samples))
     return tones + struct.pack("<HH", starts[0], repeat) + samples

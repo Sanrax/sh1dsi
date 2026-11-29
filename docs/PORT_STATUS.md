@@ -24,16 +24,25 @@ passage from the upstairs north hall through the Library Reserve and
 library to the upstairs east hall. The classroom key opens the northern
 east classroom. Its adjoining classroom leads around the broken floor to
 the south landing. Both upstairs east hall double doors unlatch from
-inside the east hall. The east staircase connects both floors from its landings.
+inside the east hall. The east staircase connects both floors and descends
+to the Otherworld basement approach. The downstairs stair enclosure
+unlatches from the landing.
 
 Checkpoint saves restore the infirmary pose, pickups and story flags.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 45 entries cover 44 rooms
-and include a separate spawn at the first-floor east stair landing.
+session and uses the normal room loader. Its 46 entries include the
+first-floor east stair landing and the Otherworld basement approach.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- The downstairs east stair enclosure and basement approach use MAP1_S02
+  door positions and the authored SU01FF stair and floor planes. A focused
+  melonDS 1.1 DSi run over virtual console SD matched the PS1 basement
+  arrival and return poses and floor heights. The basement wall stop
+  differed by one Q12 unit along the direction of travel. The enclosure
+  stayed locked from the hall until opened from inside the landing. The
+  replay crossed both ways afterward. A host test round-tripped the latch flag.
 - In melonDS 1.1 DSi mode over virtual console SD, a focused replay checked
   the classroom locked without the key, then used seeded courtyard-key
   progress and walked through the two rooms. The classroom latch reopened
@@ -77,8 +86,9 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 55 local runtime files. The two east
-  classrooms and their door messages are extracted from the local disc.
+- BlocksDS built the TWL ROM with 56 local runtime files, including the
+  Otherworld basement approach. The stair enclosure uses MAP1_S02
+  sound pair 8 from the updated `piano.dat` bank.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
   mode from the inspector's stair-side landing. Both transition poses
   matched the original PS1 replay. The upstairs broken floor, locker
@@ -136,6 +146,7 @@ frame times and I/O timings remain pending.
 | Otherworld upstairs north hall | 33.37 ms (198 intervals) | 33.33 ms (180 intervals, 15.22–33.44 ms) |
 | Otherworld library arrival | 46.40 ms (32 buffer changes) | 32.59 ms (20 submissions, 16.71–33.44 ms) |
 | Otherworld east classroom arrival | 33.37 ms (44 buffer changes) | 33.42 ms (14 submissions, 16.72–49.97 ms) |
+| Otherworld basement stair arrival | 36.79 ms (39 buffer changes) | 33.43 ms (24 submissions, 33.43–33.45 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -149,8 +160,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port the downstairs east stair-side latch and the basement approach.
-2. Connect the Otherworld school basement and start integrating its encounter.
+1. Connect the Otherworld basement storage and boiler rooms, including
+   the two door controls that open the encounter route.
+2. Port the Split Head encounter and the transition out of the school.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
