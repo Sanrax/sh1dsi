@@ -39,11 +39,10 @@ def card_slot_frames(disc):
     return frames
 
 
-def player_data(disc):
-    model = disc.read("CHARA/HERO.ILM")
+def mesh_geometry(model, classify, palette_count):
     _, models, headers, order = struct.unpack_from("<4I", model, 4)
-    if model[:4] != bytes((48, 6, 0, 1)) or models != 23:
-        raise ValueError("unexpected Harry model")
+    if model[:4] != bytes((48, 6, 0, 1)):
+        raise ValueError("unexpected character model")
     # The PS1 transforms into a shared vertex workspace in modelOrder.
     # Resolve each face before the next mesh overwrites shared vertex slots.
     slots = {}
@@ -51,10 +50,10 @@ def player_data(disc):
     groups = defaultdict(bytearray)
     for index in model[order:order+models]:
         name, meshes, base, _, _, mesh = struct.unpack_from("<8s4BI", model, headers+16*index)
-        if name.rstrip(b"\0") in (b"06LHAND2", b"10RHAND2", b"10RHAND3", b"10RHAND4"):
+        variant = classify(index, name.rstrip(b"\0"))
+        if variant is None:
             continue
         bone = int(name[:2])
-        right_hand = name.rstrip(b"\0") == b"10RHAND"
         for j in range(meshes):
             count, nverts, _, _, prim, xy, z, _, _ = struct.unpack_from("<4B5I", model, mesh+24*j)
             for v in range(nverts):
@@ -64,8 +63,8 @@ def player_data(disc):
             for f in range(count):
                 face = model[prim+20*f:prim+20*f+20]
                 palette = int.from_bytes(face[2:4], "little") >> 6
-                if face[7] or palette >= 15:
-                    raise ValueError("unsupported player material")
+                if face[7] or palette >= palette_count:
+                    raise ValueError("unsupported character material")
                 sides = 3 if face[15] == 255 else 4
                 indices = [slots[i] for i in face[12:12+sides]]
                 if sides == 3:
@@ -79,8 +78,22 @@ def player_data(disc):
                 for corners in polygons:
                     for k in corners:
                         uv = (0, 4, 8, 10)[k]
-                        groups[palette | (128 if right_hand else 0),len(corners)].extend(
+                        groups[palette | variant,len(corners)].extend(
                             struct.pack("<HBB", indices[k], *face[uv:uv+2]))
+    return vertices, groups
+
+
+def player_data(disc):
+    model = disc.read("CHARA/HERO.ILM")
+    if struct.unpack_from("<I", model, 8)[0] != 23:
+        raise ValueError("unexpected Harry model")
+
+    def hand_variant(_, name):
+        if name in (b"06LHAND2", b"10RHAND2", b"10RHAND3", b"10RHAND4"):
+            return None
+        return 128 if name == b"10RHAND" else 0
+
+    vertices, groups = mesh_geometry(model, hand_variant, 15)
 
     # Anim_BonesUpdate and HarryAnim_Idle. Retain the native signed matrix
     # samples and their hierarchy so interpolation stays on the game clock.

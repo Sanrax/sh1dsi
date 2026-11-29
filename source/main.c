@@ -15,6 +15,7 @@
 #include "shotgun_stall.h"
 #include "shotgun.h"
 #include "arena.h"
+#include "split_head.h"
 #include "valve.h"
 
 typedef struct {
@@ -370,7 +371,10 @@ static void changeRoom(RoomExit exit)
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     playerEnterRoom(from, exit);
     if (otherworldIntro) otherworldStartIntro();
-    if (next == SplitHeadArena) arenaEnter(false);
+    if (next == SplitHeadArena) {
+        if (!splitHeadLoad(assetDir)) stop("Missing or invalid splithead.dat.\nRun the asset converter.");
+        arenaEnter(false);
+    }
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
     // one second, including time already spent on disc or card reads.

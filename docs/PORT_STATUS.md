@@ -29,10 +29,11 @@ to the Otherworld basement approach. The downstairs stair enclosure
 unlatches from the landing. The basement corridor connects to the storage
 and boiler rooms. Both boiler valves move the paired doors, and Harry can
 walk through once both are open. The lift beyond the gate takes Harry into
-Split Head's arena for the fire introduction. The storage room contains an
-ampoule and two boxes of shells. The first-floor west hall also connects to the
-men's restroom, where the stall scene reveals the shotgun. Harry can ready
-the shotgun, fire and reload using the shells from storage.
+Split Head's arena for the fire introduction. Split Head circles the wheel,
+blocks Harry's path and performs its closed-head lunge. The storage room
+contains an ampoule and two boxes of shells. The first-floor west hall
+connects to the men's restroom, where the stall scene reveals the shotgun.
+Harry can ready the shotgun, fire and reload using the shells from storage.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
@@ -42,6 +43,16 @@ It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi replay from the arena arrival pose checked
+  Split Head's closed-head model, gait, path around the wheel, contact with
+  Harry, lunge and recovery. The DSi uses the original FAT mesh, skeleton,
+  animation samples and effects from the local dump. The AI ports the
+  initial states with a wheel tangent and measured ground clearance in
+  place of the PS1's randomized geometry probes and animated chest offsets.
+  The arena peaked at 905 polygons and 3,333 vertices in the replay.
+- The PS1 comparison initialized the saved enemy flags and started from
+  the same arena arrival. It confirmed the approach and closed lunge.
+  Damage, the open-jaw attack and boss defeat remain pending.
 - A focused melonDS 1.1 DSi replay over virtual console SD seeded the
   open boiler gate, walked onto the lift and played the full fire
   introduction. The arena arrival matched the PS1 pose. Controls stayed
@@ -135,7 +146,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 62 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 63 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -200,6 +211,7 @@ frame times and I/O timings remain pending.
 | Otherworld boiler arrival | 39.07 ms (38 buffer changes) | 33.42 ms (17 submissions, 16.72–49.97 ms) |
 | Otherworld men's restroom, aim and held fire | 33.367 ms (120 buffer changes) | 33.430 ms (120 submissions, 33.247–33.611 ms) |
 | Split Head arena, control return and wheel approach | 34.896 ms (120 buffer changes) | 33.291 ms (120 submissions, 16.726–33.438 ms) |
+| Split Head arena with active boss | 43.655 ms (120 buffer changes, 33.367–66.733 ms) | 33.279 ms (120 submissions, 16.596–33.581 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -213,8 +225,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port Split Head's model, movement and attack states in MAP1_S05.
-2. Add shotgun hit detection, the boss defeat sequence and the school exit.
+1. Port Split Head's open-jaw attack, damage and shotgun targeting.
+2. Add the boss defeat sequence and the school exit.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
