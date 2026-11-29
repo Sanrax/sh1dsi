@@ -102,12 +102,13 @@ static void continueFire(bool held)
 
 bool shotgunActive(void) { return shotgunPhase != Lowered; }
 
-void shotgunTick(bool aim, bool trigger)
+bool shotgunTick(bool aim, bool trigger)
 {
+    bool fired = false;
     ++shotgunAge;
     switch (shotgunPhase) {
     case Lowered:
-        if (!aim) return;
+        if (!aim) return false;
         // The original aim-start transition tops up the loaded weapon.
         if (magazine < ShotgunCapacity && reserve) {
             unsigned amount = ShotgunCapacity-magazine;
@@ -130,7 +131,10 @@ void shotgunTick(bool aim, bool trigger)
         break;
     case Firing:
         if (shotgunAge == FireAge) {
-            if (!emptyShot) magazine--;
+            if (!emptyShot) {
+                magazine--;
+                fired = true;
+            }
             playEffect(emptyShot ? EmptyClick : Shot);
         }
         if (shotgunAge >= (emptyShot ? 48u : aim && trigger ? 68u : 66u))
@@ -140,6 +144,7 @@ void shotgunTick(bool aim, bool trigger)
         if (shotgunAge == RepeatFireAge) {
             magazine--;
             playEffect(Shot);
+            fired = true;
         }
         if (shotgunAge >= 34) continueFire(aim && trigger);
         break;
@@ -158,6 +163,7 @@ void shotgunTick(bool aim, bool trigger)
         if (shotgunAge >= 24) setPhase(Lowered);
         break;
     }
+    return fired;
 }
 
 ShotgunPose shotgunPose(void)

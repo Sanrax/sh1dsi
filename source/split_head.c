@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Initial states and frame ranges from MAP1_S05 SplitHead_Control and Anim_BonesUpdate.
+// States, hit volumes and frame ranges from MAP1_S05 SplitHead_Control.
 // Copyright (C) 2026 shdecompilations
 #include <math.h>
 #include <nds.h>
@@ -10,34 +10,42 @@
 #include "split_head.h"
 
 enum {
-    Bones = 25, FrameStride = 234, TextureBytes = 8192, FirstPalette = 79, ToneCount = 2,
+    Bones = 25, FrameStride = 234, TextureBytes = 8192, FirstPalette = 79,
     WheelX = 80688, WheelZ = -78240, WheelRadius = 8128,
-    BossRadius = 6963, HarryRadius = 1228, ArenaRadius = 2304
+    BossRadius = 6963, HarryRadius = 1228, ArenaRadius = 2304,
+    ClosedMesh = 64, OpenMesh = 128,
+    Roar = 0, Bite = 14, Lunge = 41, Recoil = 51,
+    FallClosed = 94, FallOpen = 115, Rest = 162, Walk = 172,
+    RoarHealth = 24000, ShotRange = 12*4096
 };
-enum { FootstepTone, LungeTone };
+enum { FootstepTone, LungeTone, RoarTone, BiteTone, DefeatTone, ToneCount };
 typedef struct { int8_t parent, rotation, translation, offset[3]; } Bone;
 typedef struct { int16_t xyz[3]; uint16_t bone; } Vertex;
 typedef struct { uint16_t vertex; uint8_t u, v; } Corner;
 typedef struct { uint8_t palette, sides; uint16_t count; } Batch;
 typedef struct { int16_t r[3][3]; int t[3]; } Matrix;
+typedef struct { int x, y, z; } Point;
 typedef struct { uint32_t offset, bytes; uint16_t rate; uint8_t volume, pan; } Tone;
-typedef enum { Waiting, Circling, Approaching, Lunging, Pausing } BossState;
+typedef enum { Waiting, Circling, Approaching, Lunging, Pausing, Roaring, Biting,
+               Recoiling, Falling, Defeated } BossState;
 _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 && sizeof(Corner) == 4 &&
                sizeof(Batch) == 4 && sizeof(Tone) == 12, "Split Head asset layout");
 
 static Bone bones[Bones];
-static int8_t motion[50][FrameStride];
-static Vertex vertices[224];
-static Corner corners[1172];
-static Batch batches[7];
+static int8_t motion[202][FrameStride];
+static Vertex vertices[294];
+static Corner corners[1550];
+static Batch batches[15];
 static unsigned vertexCount, batchCount;
 static Tone tones[ToneCount];
 // Sound channels read from ARM9 memory even after a diagnostic room jump.
-static uint8_t samples[70000] __attribute__((aligned(4)));
+static uint8_t samples[276024] __attribute__((aligned(4)));
 static BossState bossState;
 static int bossX, bossZ, bossYaw, speed, heading, courseAge;
 static int first, last, bossFrame, blendFrom, blend, pauseAge;
-static bool detouring;
+static int health;
+static uint32_t pelletRng;
+static bool detouring, enraged, wounded;
 
 bool splitHeadLoad(const char *directory)
 {
@@ -47,7 +55,7 @@ bool splitHeadLoad(const char *directory)
     FILE *file = fopen(path, "rb");
     if (!file) return false;
     struct { char magic[4]; uint16_t vertices, batches; uint32_t corners, bytes; } h;
-    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHBH", 4) &&
+    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHB2", 4) &&
                  h.vertices && h.vertices <= sizeof vertices/sizeof vertices[0] &&
                  h.batches && h.batches <= sizeof batches/sizeof batches[0] &&
                  h.corners && h.corners <= sizeof corners/sizeof corners[0] &&
@@ -63,7 +71,9 @@ bool splitHeadLoad(const char *directory)
     unsigned offset = 0;
     for (unsigned i = 0; valid && i < h.batches; i++) {
         Batch *b = &batches[i];
-        valid = fread(b, sizeof *b, 1, file) == 1 && b->palette < 4 && (b->sides == 3 || b->sides == 4) &&
+        valid = fread(b, sizeof *b, 1, file) == 1 &&
+                (b->palette < 4 || (b->palette & ~3) == ClosedMesh || (b->palette & ~3) == OpenMesh) &&
+                (b->sides == 3 || b->sides == 4) &&
                 b->count && !(b->count%b->sides) && b->count <= h.corners-offset &&
                 fread(corners+offset, sizeof corners[0], b->count, file) == b->count;
         if (valid) offset += b->count;
@@ -96,10 +106,14 @@ bool splitHeadLoad(const char *directory)
         bossZ = -53657;
         heading = bossYaw = 2048;
         bossState = Waiting;
-        first = 162; last = 171; bossFrame = 162*4096;
+        first = Rest;
+        last = Rest+9;
+        bossFrame = Rest*4096;
         blend = speed = pauseAge = 0;
         courseAge = 2458;
-        detouring = false;
+        health = 25500;
+        pelletRng = 0;
+        detouring = enraged = wounded = false;
     }
     free(texture);
     return valid;
@@ -111,23 +125,25 @@ static void sound(unsigned id)
     soundPlaySample(samples+t->offset, SoundFormat_16Bit, t->bytes, t->rate, t->volume, t->pan, false, 0);
 }
 
-static int angleTo(int x, int z)
+static int direction(int dx, int dz)
 {
-    return (int)(atan2f(x-bossX,z-bossZ)*(4096.0f/(2*3.141592653589793f))) & 4095;
+    return (int)(atan2f(dx,dz)*(4096.0f/(2*3.141592653589793f))) & 4095;
 }
 
 static int angleDifference(int a, int b) { return ((a-b+2048)&4095)-2048; }
 
-static bool wheelBlocks(int x, int z, int radius)
+static bool wheelBlocks(int fromX, int fromZ, int x, int z, int radius)
 {
-    int dx = (x-bossX)/16, dz = (z-bossZ)/16;
-    int cx = (WheelX-bossX)/16, cz = (WheelZ-bossZ)/16;
+    int dx = (x-fromX)/16, dz = (z-fromZ)/16;
+    int cx = (WheelX-fromX)/16, cz = (WheelZ-fromZ)/16;
     int along = cx*dx + cz*dz;
     int length = dx*dx+dz*dz;
     if (along <= 0 || along >= length) return false;
     int64_t cross = (int64_t)cx*dz-(int64_t)cz*dx;
     return cross*cross < (int64_t)length*radius*radius;
 }
+
+static bool clipLoops(void) { return first == Roar || first >= Rest; }
 
 static void setClip(int start, int end)
 {
@@ -141,7 +157,7 @@ static void setClip(int start, int end)
 static void chooseCourse(int x, int z, int toward)
 {
     const int clearance = (WheelRadius+ArenaRadius+128)/16;
-    detouring = wheelBlocks(x,z,clearance);
+    detouring = wheelBlocks(bossX,bossZ,x,z,clearance);
     if (!detouring) {
         heading = toward;
         return;
@@ -152,7 +168,7 @@ static void chooseCourse(int x, int z, int toward)
     int ahead = dx*dx+dz*dz-clearance*clearance;
     int side = bossX > WheelX+512 ? -1 : 1;
     int tangent = ahead > 0 ? (int)(atan2f(clearance,sqrt32(ahead))*651.89865f) : 1024;
-    heading = (angleTo(WheelX,WheelZ)+side*tangent)&4095;
+    heading = (direction(WheelX-bossX,WheelZ-bossZ)+side*tangent)&4095;
 }
 
 static int follow(int value, int goal, int amount)
@@ -165,85 +181,128 @@ static int follow(int value, int goal, int amount)
 
 void splitHeadTick(int x, int z, int dt)
 {
-    if (!vertexCount || arenaIntroActive()) return;
+    if (!vertexCount || bossState == Defeated) return;
     int dx = (x-bossX)/16, dz = (z-bossZ)/16;
     int distance = sqrt32(dx*dx+dz*dz)*16;
-    int toward = distance ? angleTo(x,z) : bossYaw;
+    int toward = distance ? direction(dx,dz) : bossYaw;
     int facing = abs(angleDifference(toward,bossYaw));
     int rate = 6, turnRate = 341, accel = 3277, targetSpeed = 0;
-    bool exposedPath = !wheelBlocks(x,z,WheelRadius/16);
+    bool exposedPath = !wheelBlocks(bossX,bossZ,x,z,WheelRadius/16);
+    bool strideEnd = !blend && ((bossFrame >> 12) >= 199 || (bossFrame >> 12) <= 174);
+    bool onLastFrame = !blend && bossFrame >= last*4096;
+    int roamingSpeed = enraged ? 9830 : 4915;
     if (bossState == Waiting) {
         bossState = Circling;
-        setClip(172,201);
+        setClip(Walk,Walk+29);
+    }
+    if (health < RoarHealth && !enraged &&
+        (bossState == Pausing || (first == Walk && strideEnd))) {
+        bossState = Roaring;
+        enraged = true;
+        pauseAge = 0;
+        heading = bossYaw;
+        setClip(Roar,Roar+13);
+        sound(RoarTone);
     }
     if (bossState == Circling) {
         courseAge += dt;
-        if (courseAge >= 2458) {
+        if (courseAge >= (enraged ? 1638 : 2458)) {
             chooseCourse(x,z,toward);
             courseAge = 0;
         }
         int courseError = abs(angleDifference(heading,bossYaw));
-        targetSpeed = courseError < 683 ? 4915 : 0;
-        if (!detouring && courseError <= 341 && distance <= 23552) targetSpeed = -4915;
-        if (distance < 26214 && facing < 171 && exposedPath) bossState = Approaching;
+        targetSpeed = courseError < 683 ? roamingSpeed : 0;
+        if (!detouring && courseError <= 341 && distance <= (enraged ? 19661 : 23552))
+            targetSpeed = -roamingSpeed;
+        if (distance < (enraged ? 16384 : 26214) && facing < 171 && exposedPath)
+            bossState = Approaching;
     }
     if (bossState == Approaching) {
         heading = toward;
-        accel = 16384;
+        accel = enraged ? 9830 : 16384;
         if (!exposedPath || facing > 1024) {
             bossState = Circling;
             courseAge = 2458;
-        } else if (distance > 16384) targetSpeed = 9830;
+        } else if (distance > (enraged ? 14336 : 16384)) targetSpeed = 9830;
         else {
-            accel = 65536;
-            // The closed lunge starts between authored strides.
-            if (!blend && ((bossFrame >> 12) >= 199 || (bossFrame >> 12) <= 174)) {
-                bossState = Lunging;
-                setClip(41,50);
-                sound(LungeTone);
+            accel = enraged ? 19661 : 65536;
+            // Both attacks start between authored strides.
+            if (strideEnd) {
+                bossState = enraged ? Biting : Lunging;
+                setClip(enraged ? Bite : Lunge, enraged ? 40 : 50);
+                sound(enraged ? BiteTone : LungeTone);
             }
         }
     }
-    if (bossState == Lunging) {
+    if (bossState == Lunging || bossState == Biting) {
         rate = 12;
         turnRate = 171;
         heading = toward;
-        if (!blend && bossFrame >= 50*4096) {
-            bossState = Pausing;
-            pauseAge = 0;
-            setClip(162,171);
+        if (bossState == Biting) {
+            accel = 4915;
+            targetSpeed = distance >= 11469 ? 2458 : 0;
         }
+        if (onLastFrame && !blend) {
+            pauseAge = 0;
+            bossState = wounded ? Recoiling : Pausing;
+            setClip(wounded ? Recoil : Rest, wounded ? Recoil+9 : Rest+9);
+            wounded = false;
+        }
+    } else if (bossState == Roaring) {
+        rate = 3;
+        pauseAge += dt;
+        if (pauseAge >= 26214) {
+            bossState = Circling;
+            courseAge = 2458;
+            setClip(Walk,Walk+29);
+        }
+    } else if (bossState == Recoiling) {
+        rate = 12;
+        if (onLastFrame) {
+            bossState = Pausing;
+            setClip(Rest,Rest+9);
+        }
+    } else if (bossState == Falling) {
+        accel = 4096;
+        rate = first == FallOpen ? 1 : 2;
+        if (onLastFrame) bossState = Defeated;
     } else if (bossState == Pausing) {
         pauseAge += dt;
         if (pauseAge >= 4096) {
             bossState = Circling;
             courseAge = 2458;
-            setClip(172,201);
+            setClip(Walk,Walk+29);
         }
     }
     bossYaw = follow(bossYaw, bossYaw+angleDifference(heading,bossYaw), turnRate*dt >> 12)&4095;
     speed = follow(speed,targetSpeed,accel*dt >> 12);
     int step = (speed*dt) >> 12;
     collisionMoveActor(&bossX,&bossZ,(sinLerp(bossYaw*8)*step)>>12,(cosLerp(bossYaw*8)*step)>>12,0,ArenaRadius);
-    if (first == 172) {
+    if (first == Walk) {
         rate = abs(speed)*93/(10*4096);
         if (bossState == Approaching && distance <= 16384) rate = 24;
         else if (bossState == Approaching && rate < 12) rate = 12;
         if (speed < 0) rate = -rate;
     }
     if (blend) {
-        int rate = first == 172 ? 4 : first == 41 ? 18 : 8;
-        blend = follow(blend,0,rate*dt);
+        int rate = 8;
+        switch (first) {
+        case Walk: case FallClosed: rate = 4; break;
+        case Lunge: rate = 18; break;
+        case Roar: rate = 2; break;
+        case Recoil: rate = 12; break;
+        }
+        blend = follow(blend,0,first == FallOpen ? dt/2 : rate*dt);
     } else {
         int previous = bossFrame >> 12;
-        bossFrame += rate*dt;
-        if (first != 41) {
+        bossFrame += rate*dt + ((first == Roar || first == FallOpen) ? dt/2 : 0);
+        if (clipLoops()) {
             int length = (last-first+1)*4096;
             if (bossFrame < first*4096) bossFrame += length;
             if (bossFrame >= (last+1)*4096) bossFrame -= length;
         } else if (bossFrame > last*4096) bossFrame = last*4096;
         int key = bossFrame >> 12;
-        if (first == 172 && key != previous && (key == 172 || key == 187)) sound(FootstepTone);
+        if (first == Walk && key != previous && (key == Walk || key == 187)) sound(FootstepTone);
     }
 }
 
@@ -251,7 +310,7 @@ void splitHeadBumpPlayer(int *x, int *z)
 {
     int dx = *x-bossX, dz = *z-bossZ;
     int radius = BossRadius+HarryRadius;
-    if (!vertexCount || abs(dx) >= radius || abs(dz) >= radius) return;
+    if (!vertexCount || !health || abs(dx) >= radius || abs(dz) >= radius) return;
     int distance = sqrt32(dx*dx+dz*dz);
     if (distance >= radius || !distance) return;
     int step = radius-distance;
@@ -263,14 +322,12 @@ static int dot(const int16_t row[3], const int16_t vector[3])
     return (row[0]*vector[0]+row[1]*vector[1]+row[2]*vector[2]) >> 12;
 }
 
-static const int8_t *sample(int key) { return motion[key >= 162 ? key-152 : key-41]; }
-
 static void skeleton(Matrix world[Bones])
 {
     int key = bossFrame >> 12;
-    int next = key < last ? key+1 : first == 41 ? last : first;
-    const int8_t *a = sample(blend ? blendFrom : key);
-    const int8_t *b = sample(blend ? first : next);
+    int next = key < last ? key+1 : clipLoops() ? first : last;
+    const int8_t *a = motion[blend ? blendFrom : key];
+    const int8_t *b = motion[blend ? first : next];
     int mix = blend ? 4096-blend : bossFrame & 4095;
     world[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
     for (unsigned i = 1; i < Bones; i++) {
@@ -289,6 +346,150 @@ static void skeleton(Matrix world[Bones])
             world[i].t[j] = parent->t[j]+dot(parent->r[j],t);
             for (unsigned k = 0; k < 3; k++) world[i].r[j][k] = dot(parent->r[j],columns[k]);
         }
+    }
+}
+
+static Point landmark(const Matrix *m, int c, int s, int16_t x, int16_t y, int16_t z)
+{
+    int16_t offset[] = {x, y, z};
+    int localX = m->t[0] + dot(m->r[0],offset);
+    int localZ = m->t[2] + dot(m->r[2],offset);
+    return (Point){bossX+((c*localX+s*localZ) >> 8),
+                   16*(m->t[1]+dot(m->r[1],offset)),
+                   bossZ+((c*localZ-s*localX) >> 8)};
+}
+
+static Point between(Point a, Point b, int weight)
+{
+    return (Point){a.x+((b.x-a.x)*weight >> 12), a.y+((b.y-a.y)*weight >> 12),
+                   a.z+((b.z-a.z)*weight >> 12)};
+}
+
+static int nearestWeight(Point a, Point b, int x, int z)
+{
+    int dx = (b.x-a.x)/16, dz = (b.z-a.z)/16;
+    int along = ((x-a.x)/16)*dx+((z-a.z)/16)*dz;
+    int length = dx*dx+dz*dz;
+    if (along <= 0) return 0;
+    return along >= length ? 4096 : (int)((int64_t)along*4096/length);
+}
+
+static int distanceSquared(Point a, int x, int z)
+{
+    int dx = (a.x-x)/16, dz = (a.z-z)/16;
+    return dx*dx+dz*dz;
+}
+
+static unsigned randomQ12(void)
+{
+    pelletRng = pelletRng*1664525u+1013904223u;
+    return pelletRng >> 20;
+}
+
+void splitHeadShot(int x, int z, int yaw)
+{
+    if (!vertexCount || !health || arenaIntroActive() ||
+        abs(x-bossX) > ShotRange+BossRadius || abs(z-bossZ) > ShotRange+BossRadius) return;
+
+    Matrix pose[Bones];
+    skeleton(pose);
+    int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
+    // The throat and jaw tips define the opening seen from Harry's position.
+    Point throat = landmark(&pose[2],c,s,0,-69,251);
+    Point left = landmark(&pose[19],c,s,-36,5,113);
+    Point right = landmark(&pose[23],c,s,36,5,113);
+    int view = direction(x-throat.x,z-throat.z);
+    int leftAngle = angleDifference(direction(left.x-throat.x,left.z-throat.z),view);
+    int rightAngle = angleDifference(direction(right.x-throat.x,right.z-throat.z),view);
+    bool vulnerable = leftAngle >= -64 && leftAngle < 1024 && rightAngle <= 64 &&
+                      rightAngle > -1024 && leftAngle-rightAngle >= 114;
+    Point top = throat;
+    Point bottom = landmark(&pose[2],c,s,0,237,166);
+    int radius = 2458;
+    if (vulnerable) {
+        top = between((Point){bossX,throat.y,bossZ},throat,3072);
+        bottom.x = top.x;
+        bottom.z = top.z;
+    } else {
+        Point rear = landmark(&pose[1],c,s,0,-70,-183);
+        // MAP1_S05 places its hit cylinder on the nearest side of the body.
+        Point leftPoint = between(throat,left,nearestWeight(throat,left,x,z));
+        Point rightPoint = between(throat,right,nearestWeight(throat,right,x,z));
+        Point rearPoint = between(throat,rear,nearestWeight(throat,rear,x,z));
+        int leftDistance = distanceSquared(leftPoint,x,z);
+        int rightDistance = distanceSquared(rightPoint,x,z);
+        int rearWeight = nearestWeight(throat,rear,x,z);
+        int rearDistance = distanceSquared(rearPoint,x,z);
+        if (rearDistance < leftDistance && rearDistance < rightDistance) {
+            int weight = rearWeight < 3686 ? rearWeight : 3686;
+            top = between(throat,rear,weight);
+            bottom = between(bottom,landmark(&pose[1],c,s,0,149,-319),weight);
+        } else {
+            bool byLeft = leftDistance <= rightDistance;
+            int weight = nearestWeight(throat,between(left,right,2048),x,z);
+            if (weight > 3481) weight = 3481;
+            Point side = byLeft ? left : right;
+            top = between(throat,side,weight);
+            bottom = between(bottom,landmark(&pose[byLeft ? 19 : 23],c,s,byLeft ? -36 : 36,136,22),weight);
+            radius -= 1024*weight >> 12;
+        }
+    }
+
+    // Start around Harry's hands at the PS1 firing keyframe. Auto-aim
+    // acquires the same cylinder the pellets test.
+    int dx = (top.x-x)/16, dz = (top.z-z)/16;
+    int distance = sqrt32(dx*dx+dz*dz)*16;
+    int angle = direction(dx,dz);
+    bool locked = distance < 40960 && abs(angleDifference(angle,yaw)) <= 569 &&
+                  !wheelBlocks(x,z,top.x,top.z,WheelRadius/16);
+    if (locked) yaw = angle;
+    enum { MuzzleY = -5440, MuzzleAhead = 768, RingStep = 341 };
+    x += (sinLerp(yaw*8)*MuzzleAhead) >> 12;
+    z += (cosLerp(yaw*8)*MuzzleAhead) >> 12;
+    dx = (top.x-x)/16;
+    dz = (top.z-z)/16;
+    int pitch = locked ? direction((top.y+bottom.y)/2-MuzzleY,distance-MuzzleAhead) : 0;
+
+    // The original normal-difficulty shotgun uses twelve rays in a
+    // 15-degree spread, and randomized damage of 87.5 to 112.5 percent.
+    unsigned damageQ12 = 0;
+    for (int pellet = 0; pellet < 12; pellet++) {
+        int offset = (170*randomQ12()) >> 12;
+        int ring = pellet*5*RingStep+((RingStep*((int)randomQ12()-2048)) >> 12);
+        int heading = yaw+((offset*sinLerp(ring*8)) >> 12);
+        int elevation = pitch+((offset*cosLerp(ring*8)) >> 12);
+        int sx = sinLerp(heading*8), sz = cosLerp(heading*8);
+        int center = (dx*sx+dz*sz) >> 8;
+        int lateral = abs((dx*sz-dz*sx) >> 8);
+        if (center <= 0 || lateral >= radius) continue;
+        int halfWidth = sqrt32(radius*radius-lateral*lateral);
+        int along = center-halfWidth;
+        if (along < 0) along = 0;
+        int vertical = sinLerp(elevation*8);
+        int y = MuzzleY+((along*vertical) >> 12);
+        if (y < top.y || y > bottom.y) {
+            if (!vertical) continue;
+            // A ray that missed the cylinder side can enter a cap.
+            int cap = y < top.y ? top.y : bottom.y;
+            along = (cap-MuzzleY)*4096/vertical;
+            if (along < center-halfWidth || along > center+halfWidth || along < 0) continue;
+        }
+        if (along > ShotRange) continue;
+        int hitX = x+((along*sx) >> 12), hitZ = z+((along*sz) >> 12);
+        if (wheelBlocks(x,z,hitX,hitZ,WheelRadius/16)) continue;
+        damageQ12 += 50*(18432-randomQ12())/4;
+    }
+    int damage = damageQ12 >> 12;
+    if (!damage) return;
+    if (vulnerable) damage *= 32;
+    health = follow(health,0,damage);
+    wounded |= vulnerable;
+    if (health == 0) {
+        bool mouthOpen = bossState == Biting;
+        bossState = Falling;
+        heading = bossYaw;
+        setClip(mouthOpen ? FallOpen : FallClosed, mouthOpen ? 131 : 114);
+        sound(DefeatTone);
     }
 }
 
@@ -313,10 +514,17 @@ ARM_CODE void splitHeadDraw(unsigned color)
                      (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT);
     glColor(color);
+    bool open = first == Roar || first == Bite || first == FallOpen ||
+                (first == Recoil && blend) || (first == FallClosed && blend);
+    unsigned hiddenMesh = open ? ClosedMesh : OpenMesh;
     const Corner *c = corners;
     for (unsigned i = 0; i < batchCount; i++) {
         const Batch *b = &batches[i];
-        GFX_PAL_FORMAT = 2*(FirstPalette+b->palette);
+        if (b->palette & hiddenMesh) {
+            c += b->count;
+            continue;
+        }
+        GFX_PAL_FORMAT = 2*(FirstPalette+(b->palette & 3));
         glBegin(b->sides == 3 ? GL_TRIANGLES : GL_QUADS);
         for (unsigned j = 0; j < b->count; j++, c++) {
             const int16_t *p = positions[c->vertex];

@@ -367,7 +367,16 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         boilerGateUnload();
         arenaUnloadLift();
     }
-    if (previous == SplitHeadArena && next != previous) arenaUnload();
+    static Checkpoint priorArenaAmmo;
+    static bool inspectorAmmo;
+    if (previous == SplitHeadArena && next != previous) {
+        arenaUnload();
+        if (inspectorAmmo) {
+            pickupRestoreSupplies(priorArenaAmmo.schoolFlags);
+            shotgunRestore(&priorArenaAmmo);
+            inspectorAmmo = false;
+        }
+    }
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     if (picked) {
@@ -378,6 +387,16 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     if (otherworldIntro) otherworldStartIntro();
     if (next == SplitHeadArena) {
         if (!splitHeadLoad(assetDir)) stop("Missing or invalid splithead.dat.\nRun the asset converter.");
+        if (picked) {
+            if (!inspectorAmmo) {
+                priorArenaAmmo.schoolFlags = pickupSupplyFlags();
+                shotgunSave(&priorArenaAmmo);
+                inspectorAmmo = true;
+            }
+            pickupRestoreSupplies(priorArenaAmmo.schoolFlags | ShotgunTaken);
+            shotgunRestore(&(Checkpoint){.shotgunLoaded = ShotgunCapacity,
+                                         .shotgunReserve = 2*ShotgunCapacity});
+        }
         arenaEnter(picked);
     }
     updateBoilerHum();
@@ -548,7 +567,7 @@ int main(void)
                 if (combat) {
                     if (aim && !shotgunActive() && !shotgunLoad(assetDir))
                         stop("Missing or invalid shotgun.dat.\nRun the asset converter.");
-                    shotgunTick(aim, (pressed | held) & KEY_A);
+                    if (shotgunTick(aim, (pressed | held) & KEY_A)) playerFireShotgun();
                 }
                 if (playerFree) {
                     turn = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);

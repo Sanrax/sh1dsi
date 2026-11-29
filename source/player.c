@@ -598,6 +598,11 @@ bool playerActionDone(PlayerAction action)
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
+void playerFireShotgun(void)
+{
+    if (roomCurrent() == SplitHeadArena) splitHeadShot(x,z,yaw);
+}
+
 bool playerTick(int turn, int walk, PlayerAction action)
 {
     if (!ready) return false;
