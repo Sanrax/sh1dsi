@@ -23,7 +23,7 @@ typedef struct {
 static Corner silverCorners[156*3], drinkCorners[124*3], kitCorners[76*3];
 static Corner chemicalCorners[188*3], goldCorners[156*3];
 static Corner lobbyKitCorners[76*3], lobbyBulletCorners[44*3], cardCorners[4*3];
-static Corner ballCorners[352*3], classroomKeyCorners[248*3];
+static Corner ballCorners[352*3], classroomKeyCorners[248*3], libraryKeyCorners[180*3];
 static const struct {
     int x, z;
     unsigned flag;
@@ -41,6 +41,8 @@ static const struct {
     [RubberBall] = {0, 0, RubberBallHeld, ballCorners, sizeof ballCorners/sizeof(Corner)},
     // MAP1_S02 point 103.
     [ClassroomKey] = {-66355, -211353, 0, classroomKeyCorners, sizeof classroomKeyCorners/sizeof(Corner)},
+    // MAP1_S03 point 82.
+    [LibraryReserveKey] = {-247070, 82862, 0, libraryKeyCorners, sizeof libraryKeyCorners/sizeof(Corner)},
 };
 static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
@@ -217,7 +219,7 @@ bool pickupActive(void)
 
 static bool kneelingPickup(PickupItem item)
 {
-    return item == SilverMedallion || item == ClassroomKey;
+    return item == SilverMedallion || item == ClassroomKey || item == LibraryReserveKey;
 }
 
 static void preparePickup(PickupItem item)
@@ -275,6 +277,8 @@ void pickupStart(void)
         last = LobbyBullets;
     } else if (roomCurrent() == OtherworldCourtyard) {
         first = last = ClassroomKey;
+    } else if (roomCurrent() == OtherworldLockerRoom) {
+        first = last = LibraryReserveKey;
     } else {
         return;
     }
@@ -290,9 +294,9 @@ void pickupStart(void)
 PlayerAction pickupAction(void)
 {
     if (kneelingPickup(activeItem) && (phase == Kneeling || phase == Inspecting))
-        return activeItem == ClassroomKey ? PlayerDrainKneel : PlayerKneel;
+        return activeItem == ClassroomKey || activeItem == LibraryReserveKey ? PlayerDrainKneel : PlayerKneel;
     if (phase == Rising)
-        return activeItem == ClassroomKey ? PlayerDrainRise : PlayerRise;
+        return activeItem == ClassroomKey || activeItem == LibraryReserveKey ? PlayerDrainRise : PlayerRise;
     return PlayerMove;
 }
 
@@ -301,6 +305,8 @@ bool pickupHidden(PickupItem item)
     if (phase == Inspecting && activeItem == item) return true;
     if (item == ClassroomKey)
         return !(roofDrainFlags() & RoofKeyFlushed) || (roofDrainFlags() & ClassroomKeyTaken);
+    if (item == LibraryReserveKey)
+        return !(lockerFlags() & LockerBodyFell) || (lockerFlags() & LibraryReserveKeyTaken);
     return (collected & pickups[item].flag) != 0;
 }
 
@@ -417,6 +423,7 @@ PickupSound pickupTick(unsigned pressed)
                 bool accept = (pressed & KEY_A) && !selected && !(pressed & KEY_B);
                 if (accept) {
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
+                    else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
                     else collected |= pickups[activeItem].flag;
                 }
                 phase = kneelingPickup(activeItem) ? Rising : Inactive;

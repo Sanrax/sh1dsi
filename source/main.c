@@ -10,6 +10,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "locker_body.h"
 #include "room_picker.h"
 #include "valve.h"
 
@@ -313,6 +314,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         westLatchLoaded = true;
     }
     if (previous == TeachersNorth) phoneUnload();
+    if (previous == OtherworldLockerRoom && next != previous) lockerBodyUnload();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     if (picked) {
@@ -388,7 +390,8 @@ int main(void)
         pressed |= keysDown();
         unsigned held = keysHeld();
         bool settled = inRoom && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
-                       !roofDrainActive() && !roofValveActive() && !lockerActive() && !playerLadderActive() && !pickupActive() && !statueActive() &&
+                       !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive() &&
+                       !playerLadderActive() && !pickupActive() && !statueActive() &&
                        (medal.phase == MedalHanging || medal.phase == MedalFinished);
         if (showPicker || ((pressed & KEY_START) && settled)) {
             RoomSelection selected;
@@ -413,9 +416,11 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
-                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() && !lockerActive());
+                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
+            } else if (inRoom && lockerBodyActive()) {
+                roomChanged |= lockerBodyTick();
             } else if (inRoom && lockerActive()) {
                 roomChanged |= lockerTick(pressed);
                 if (!lockerActive()) {
@@ -475,7 +480,7 @@ int main(void)
                     sound = 9;
                 bool canInteract = !wasActive && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
-                if (canInteract && phoneStart()) {
+                if (canInteract && (phoneStart() || lockerBodyStart())) {
                     roomChanged = true;
                 } else if (canInteract) {
                     RoomExit exit = playerDestination(pressed & KEY_A);

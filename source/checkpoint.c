@@ -47,7 +47,9 @@ static bool valid(const Checkpoint *p)
            (!(p->flags & SunPlaced) || (p->flags & GoldHeld)) &&
            (!(p->flags & MoonPlaced) || (p->flags & SilverHeld)) &&
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
-           !(p->roofFlags & ~RoofFlags) && !(p->lockerFlags & ~CatLockerOpened) &&
+           !(p->roofFlags & ~RoofFlags) && !(p->lockerFlags & ~LockerFlags) &&
+           (!(p->lockerFlags & LockerBodyFell) || (p->lockerFlags & CatLockerOpened)) &&
+           (!(p->lockerFlags & LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&
            (!(p->roofFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
            (!(p->roofFlags & (RoofKeyFlushed | ClassroomKeyTaken)) ||
             (p->roofFlags & RoofPuzzleFlags) == RoofPuzzleFlags) &&

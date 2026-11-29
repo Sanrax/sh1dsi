@@ -3,6 +3,8 @@
 #include <limits.h>
 #include <nds.h>
 #include "collision.h"
+#include "checkpoint.h"
+#include "inspection.h"
 
 typedef struct {
     int ax, az, bx, bz;
@@ -298,6 +300,9 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
 {
     int x = *worldX + dx, z = *worldZ + dz;
     int feet = floorHeight >> 4;
+    bool body = roomCurrent() == OtherworldLockerRoom && (lockerFlags() & LockerBodyFell);
+    // DEAD lies across part of the west aisle. Rotate its source offset 90 degrees.
+    static const ObstacleCylinder lockerBody = {-248299, 84746, Radius+1351};
     // The largest walking step is under five centimetres. A second pass
     // resolves adjacent segments when sliding into a corner.
     for (unsigned pass = 0; pass < 2; pass++) {
@@ -306,6 +311,7 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
             contact |= pushFromEdge(&edges[i], &x, &z, feet, i < heightEdgeCount);
         for (unsigned i = 0; i < cylinderCount; i++)
             contact |= pushFromCylinder(&cylinders[i], &x, &z);
+        if (body) contact |= pushFromCylinder(&lockerBody, &x, &z);
         if (!contact) break;
     }
     *worldX = x;

@@ -620,8 +620,13 @@ unsigned lockerFlags(void) { return lockerState; }
 
 void lockerRestore(unsigned flags)
 {
-    lockerState = flags & CatLockerOpened;
+    lockerState = flags & LockerFlags;
     catDoorAngle = lockerState ? -1792 : 0;
+}
+
+void lockerSetFlags(unsigned flags)
+{
+    lockerRestore(lockerState | flags);
 }
 
 bool lockerStart(const char *dir)
@@ -673,7 +678,7 @@ bool lockerView(CameraPose *out)
 static void finishLocker(bool first)
 {
     if (first) playerBeginLocker();
-    lockerRestore(CatLockerOpened);
+    lockerSetFlags(CatLockerOpened);
     if (lockerChannel >= 0) soundKill(lockerChannel);
     lockerChannel = -1;
     free(lockerArt);

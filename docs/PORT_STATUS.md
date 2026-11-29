@@ -18,10 +18,9 @@ Ball. On the roof Harry can inspect the drains, use the ball and turn the
 valve. After the key washes down, Harry can return to the courtyard and
 take the classroom key. The upstairs west hall now leads to the north
 hall and through the two west classrooms around the broken floor to the
-south hall and locker room. Harry can open and reinspect the cat locker.
-The east staircase connects both floors from its landings. The body scene,
-Library Reserve Key pickup and library passage to the classroom-key door
-are pending.
+south hall and locker room. Harry can open and reinspect the cat locker,
+trigger the body scene and recover the Library Reserve Key. The east
+staircase connects both floors from its landings.
 
 Checkpoint saves restore the infirmary pose, pickups and story flags.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
@@ -50,9 +49,17 @@ It keeps its own notebook files.
   replay confirmed that the restroom-side barrier stays closed.
 - The original PS1 locker replay measured 731 VBlanks for inspection,
   360 for the body scene and 208 for key pickup with the recorded
-  inputs. It verified Library Reserve Key item 69 in inventory.
+  inputs. It verified Library Reserve Key item 69 in inventory. The port
+  uses the original camera, door motion, body model and animation. Its
+  body scene runs for 360 simulation ticks. Actor lighting and the drop
+  sequence still need a direct visual comparison with the PS1 release.
+- A focused melonDS 1.1 DSi replay loaded the locker room from virtual
+  console SD with the cat locker already open. Walking triggered the
+  fall and returned control. Declining left the key available and
+  accepting recorded it. A host checkpoint test round-tripped both
+  states and rejected flags with missing prerequisites.
 - BlocksDS built the TWL ROM with 49 local runtime files. The inspection
-  adds `locker.dat` and updates the locker-room stream.
+  uses `locker.dat`. The fall and key use the updated locker-room stream.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
   mode from the inspector's stair-side landing. Both transition poses
   matched the original PS1 replay. The upstairs broken floor, locker
@@ -121,11 +128,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port the body scene and Library Reserve Key pickup from MAP1_S03
-   events 13 and 14. The reference identified DEAD.ILM, DEAD.TIM and
-   DEAD.ANM and captured the camera and keyframe ranges.
-2. Connect the library reserve and library to the classroom-key door,
-   then port the classroom detour and east stair-side latches.
+1. Connect the Library Reserve and library from the upstairs east hall
+   using the original key unlock, doors and collision.
+2. Port the classroom-key detour and east stair-side latches.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
