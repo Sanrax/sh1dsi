@@ -35,7 +35,8 @@ def arena_data(disc):
         raise ValueError("incomplete arena damage animation")
     # SD_Call(4731), XA table entry 635. The stream's EOF is on sector 85.
     death = stereo_xa(disc.track, 0x16f07+5405, 85, 15, 5)
-    return loop_tone(disc, "SND/MAP105.VAB", 43) + reaction + death
+    return (loop_tone(disc, "SND/MAP105.VAB", 43) + reaction + death +
+            loop_tone(disc, "SND/MAP105.VAB", 58))
 
 
 def fire_texture(disc):

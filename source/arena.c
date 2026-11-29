@@ -7,7 +7,7 @@
 #include "player.h"
 
 enum { LiftEnd = 288, LiftPose = 25, Ignition = 106, LightPeak = 721, IntroEnd = 841,
-       DeathBytes = 85*4032 };
+       DeathBytes = 85*4032, VictoryHold = 90, VictoryDrain = 690, VictoryFade = 33 };
 typedef struct {
     uint32_t bytes;
     uint16_t repeat, rate;
@@ -20,10 +20,12 @@ typedef struct {
 } Loop;
 _Static_assert(sizeof(LoopHeader) == 12, "arena loop layout");
 
-static Loop liftSound = {.channel = -1}, fireSound = {.channel = -1};
+static Loop liftSound = {.channel = -1}, fireSound = {.channel = -1}, victorySound = {.channel = -1};
 static uint8_t *deathPcm;
 static int deathChannels[2] = {-1,-1};
 static int liftAge = -1, arenaIntroAge = IntroEnd, propClock, fireClock, viewAge;
+static int victoryAge = -1, victoryBase;
+static bool clearedArena;
 
 static void unload(Loop *loop)
 {
@@ -37,7 +39,7 @@ static bool load(FILE *file, Loop *loop)
 {
     unload(loop);
     LoopHeader *h = &loop->format;
-    if (fread(h, sizeof *h, 1, file) != 1 || h->bytes > 128*1024 || (h->bytes & 3) ||
+    if (fread(h, sizeof *h, 1, file) != 1 || h->bytes > 160*1024 || (h->bytes & 3) ||
         !h->repeat || h->repeat*2u >= h->bytes || (h->repeat & 1) || !h->rate || h->volume > 127)
         return false;
     loop->pcm = malloc(h->bytes);
@@ -65,7 +67,7 @@ bool arenaLoad(FILE *file)
         return false;
     }
     deathPcm = malloc(2*DeathBytes);
-    if (!deathPcm || fread(deathPcm, DeathBytes, 2, file) != 2) {
+    if (!deathPcm || fread(deathPcm, DeathBytes, 2, file) != 2 || !load(file, &victorySound)) {
         arenaUnload();
         return false;
     }
@@ -77,6 +79,7 @@ void arenaUnloadLift(void) { unload(&liftSound); liftAge = -1; }
 void arenaUnload(void)
 {
     unload(&fireSound);
+    unload(&victorySound);
     for (unsigned i = 0; i < 2; i++) {
         if (deathChannels[i] >= 0) soundKill(deathChannels[i]);
         deathChannels[i] = -1;
@@ -84,6 +87,7 @@ void arenaUnload(void)
     free(deathPcm);
     deathPcm = NULL;
     arenaIntroAge = IntroEnd;
+    victoryAge = -1;
 }
 
 void arenaPlayDeath(void)
@@ -141,6 +145,9 @@ void arenaEnter(bool skip)
     play(&fireSound, 0);
 }
 
+bool arenaCleared(void) { return clearedArena; }
+void arenaRestore(bool cleared) { clearedArena = cleared; }
+
 bool arenaIntroActive(void) { return arenaIntroAge < IntroEnd; }
 
 void arenaTick(bool skip)
@@ -159,10 +166,35 @@ void arenaTick(bool skip)
 
 int arenaLight(void)
 {
+    if (victoryAge >= 0) {
+        const int bright = victoryBase+1229;
+        if (victoryAge < VictoryHold) return victoryBase+1229*victoryAge/VictoryHold;
+        int remaining = VictoryHold+VictoryDrain-victoryAge;
+        return remaining > 0 ? bright*remaining/VictoryDrain : 0;
+    }
     if (arenaIntroAge < Ignition) return 0;
     if (arenaIntroAge < LightPeak) return 9216*(arenaIntroAge-Ignition)/(LightPeak-Ignition);
     if (arenaIntroAge < IntroEnd) return 9216 - 3546*(arenaIntroAge-LightPeak)/(IntroEnd-LightPeak);
     return 5670 + (sinLerp(fireClock*83) >> 4);
+}
+
+bool arenaTickVictory(void)
+{
+    if (victoryAge < 0) {
+        victoryBase = arenaLight();
+        victoryAge = 0;
+        playerStopMovement();
+    }
+    arenaTick(false);
+    if (++victoryAge == VictoryHold) play(&victorySound, victorySound.format.volume/5);
+    int light = arenaLight();
+    if (victorySound.channel >= 0)
+        soundSetVolume(victorySound.channel, victorySound.format.volume*light/(5*(victoryBase+1229)));
+    int fade = victoryAge-VictoryHold-VictoryDrain;
+    if (fade > 0) setBrightness(1, -16*fade/VictoryFade);
+    if (fade < VictoryFade) return false;
+    clearedArena = true;
+    return true;
 }
 
 int arenaCameraBlend(void)

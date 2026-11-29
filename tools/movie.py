@@ -1,0 +1,65 @@
+"""Transcode the original STR movie to a DSi bitmap and stereo PCM stream."""
+from array import array
+import ctypes
+from ctypes.util import find_library
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+
+def movie_data(disc, name):
+    ffmpeg = shutil.which("ffmpeg")
+    lz4 = find_library("lz4")
+    if not ffmpeg or not lz4:
+        raise ValueError("movie preparation needs FFmpeg and the LZ4 shared library")
+    compress = ctypes.CDLL(lz4).LZ4_compress_default
+    compress.argtypes = (ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int)
+    compress.restype = ctypes.c_int
+    frame_bytes = 256*166*2
+    packed = ctypes.create_string_buffer(frame_bytes+frame_bytes//255+16)
+    lba, sectors = disc.movies[name]
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp)/"movie.str"
+        disc.track.seek(lba*2352)
+        raw = disc.track.read(sectors*2352)
+        if len(raw) != sectors*2352:
+            raise ValueError("truncated movie sectors")
+        source.write_bytes(raw)
+        args = (ffmpeg, "-nostdin", "-v", "error", "-f", "psxstr", "-i", str(source))
+        try:
+            pcm = subprocess.check_output((*args, "-map", "0:a:0", "-ac", "2", "-ar", "37800",
+                                           "-f", "s16le", "-"))
+            rgb = Path(tmp)/"frames.dat"
+            subprocess.run((*args, "-map", "0:v:0", "-filter_threads", "1",
+                            "-vf", "scale=256:166:flags=area,format=bgr555le",
+                            "-pix_fmt", "bgr555le", "-threads", "1", "-f", "rawvideo", str(rgb)),
+                           check=True)
+        except subprocess.CalledProcessError as error:
+            raise ValueError("FFmpeg failed to decode the STR movie") from error
+        frames, tail = divmod(rgb.stat().st_size, frame_bytes)
+        if not frames or tail or not pcm or len(pcm) % 8:
+            raise ValueError("invalid movie frame or PCM size")
+        samples = array("h")
+        samples.frombytes(pcm)
+        data = bytearray(struct.pack("<4sII", b"SHMV", frames, len(pcm)//2))
+        data.extend(samples[0::2].tobytes())
+        data.extend(samples[1::2].tobytes())
+        with rgb.open("rb") as video:
+            for _ in range(frames):
+                pixels = array("H", video.read(frame_bytes))
+                if len(pixels)*2 != frame_bytes:
+                    raise ValueError("short movie frame")
+                if sys.byteorder == "big":
+                    pixels.byteswap()
+                opaque = array("H", (p | 0x8000 for p in pixels))
+                if sys.byteorder == "big":
+                    opaque.byteswap()
+                size = compress(opaque.tobytes(), packed, frame_bytes, len(packed))
+                if size <= 0:
+                    raise ValueError("LZ4 failed to pack a movie frame")
+                data.extend(struct.pack("<I", size))
+                data.extend(packed.raw[:size])
+    return data

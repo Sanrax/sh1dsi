@@ -2,6 +2,7 @@
 // Adapted from the school pickup events, Event_ItemTake and Gfx_PickupItemAnimate.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "arena.h"
 #include <string.h>
 #include "pickup.h"
 #include "glyph.h"
@@ -150,6 +151,7 @@ bool boilerGlow(void)
 
 unsigned boilerVolume(void)
 {
+    if (arenaCleared()) return 0;
     if (roomCurrent() == BasementStair) return powered ? 25 : 0;
     if (roomCurrent() != BoilerRoom || !(towerFlags() & MoonPlaced)) return 0;
     if (phase == BoilerStarting) {

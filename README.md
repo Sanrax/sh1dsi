@@ -11,9 +11,10 @@ The output is `sh1dsi.nds`. Launch it in TWL mode from a DSi homebrew launcher
 on console SD or from Pico-Launcher on DSpico. Physical boot testing is pending.
 Development measurements and the upstream revision are in [port status](docs/PORT_STATUS.md).
 
-Prepare local runtime data with Python 3.11 or later. Supply the CUE path and
-leave the original BIN next to it. The converter verifies the entire track
-before reading named files from the game's archive.
+Prepare local runtime data with Python 3.11 or later, FFmpeg on your PATH,
+and the LZ4 shared library. Supply the CUE path and leave the original BIN
+next to it. The converter verifies the entire track before reading named
+files from the game's archive.
 
 ```sh
 python3 tools/prepare_assets.py "/path/to/Silent Hill (USA).cue"
@@ -147,9 +148,10 @@ passage clears when both hinged doors are open. Walk through the gate and
 onto the lift to descend into Split Head's arena. Start skips the fire
 introduction after it begins. Body shots make Split Head roar and switch to
 its open-jaw attack. Time shotgun blasts for when the jaws open. This build
-plays the boss collapse. Keep clear of the closing jaws. After a game over,
-press A or B to advance through the loss screens and return to the notebook
-loader. The victory transition from the arena is still in development.
+plays the boss collapse, the arena fade and the original Alessa movie, then
+returns Harry to the normal school boiler room. Start skips the movie.
+Keep clear of the closing jaws. After a game over, press A or B to advance
+through the loss screens and return to the notebook loader.
 
 The men's restroom is down the first-floor west hall, past the women's
 restroom door when heading north from reception. Press A facing the closed
