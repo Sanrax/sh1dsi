@@ -15,8 +15,8 @@ enum { RoofKeySeen = 1, RoofBallPlugged = 2, RoofValveSign = 4, RoofKeyFlushed =
 enum { ClassroomKeyTaken = 16 };
 enum { RoofPuzzleFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
 enum { RoofFlags = RoofPuzzleFlags | ClassroomKeyTaken };
-enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4 };
-enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken };
+enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
+enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;

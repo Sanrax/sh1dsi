@@ -136,7 +136,7 @@ def prepare(cue):
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
         tables = overlay[offset:offset+11] + overlay[offset+12:offset+17]
-        data = (b"SHPH" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
+        data = (b"SHPI" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
                 + background(disc.read("TIM/PIANO2.TIM"))
                 + school_bank(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
@@ -185,6 +185,10 @@ def prepare(cue):
         otherworld_upper_south = school_room(disc, 5)
         otherworld_locker = school_room(disc, 38)
         locker_inspection = locker_inspection_data(disc)
+        library_reserve = school_room(disc, 42)
+        library = school_room(disc, 43)
+        library_lock = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, rooftop=True)
+                                for n in (12, 37))
         west_classroom_south = school_room(disc, 40)
         west_classroom_north = school_room(disc, 41)
         teachers_south = school_room(disc, 6)
@@ -222,6 +226,9 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("otherworlduppersouth.dat"), otherworld_upper_south)
     write_asset(OUTPUT.with_name("otherworldlocker.dat"), otherworld_locker)
     write_asset(OUTPUT.with_name("locker.dat"), locker_inspection)
+    write_asset(OUTPUT.with_name("libraryreserve.dat"), library_reserve)
+    write_asset(OUTPUT.with_name("library.dat"), library)
+    write_asset(OUTPUT.with_name("librarylock.dat"), library_lock)
     write_asset(OUTPUT.with_name("westclassroomnorth.dat"), west_classroom_north)
     write_asset(OUTPUT.with_name("westclassroomsouth.dat"), west_classroom_south)
     write_asset(OUTPUT.with_name("otherworldsouth.dat"), otherworld_south)

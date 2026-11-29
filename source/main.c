@@ -37,7 +37,8 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        PromptMove, PromptCancel, PromptConfirm, InsertMedallion, TowerChime,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
-       RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound, ToneCount };
+       RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
+       UseKeySound, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
@@ -81,6 +82,8 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldUpperNorthHall: name = "otherworlduppernorth"; break;
     case OtherworldUpperSouthHall: name = "otherworlduppersouth"; break;
     case OtherworldLockerRoom: name = "otherworldlocker"; break;
+    case OtherworldLibraryReserve: name = "libraryreserve"; break;
+    case OtherworldLibrary: name = "library"; break;
     case OtherworldSouthHall: name = "otherworldsouth"; break;
     case OtherworldReception: name = "reception"; break;
     case OtherworldWestHall: name = "otherworldwest"; break;
@@ -140,7 +143,7 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEFGH";
+    static const char versions[] = "123456789ABCDEFGHI";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
                  !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
     const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
@@ -148,7 +151,7 @@ static bool loadPiano(void)
     if (valid && version != versions) {
         static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
                                           BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
-                                          DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, ToneCount};
+                                          DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, UseKeySound, ToneCount};
         toneCount = counts[version-versions];
         valid = loadTones(file, toneCount);
     }
@@ -241,6 +244,17 @@ static void updateBoilerHum(void)
     previousVolume = volume;
 }
 
+static void loadLibraryDoor(void)
+{
+    static bool loaded;
+    if (loaded) return;
+    FILE *file = openAsset("librarylock");
+    if (!file) stop("Missing librarylock.dat.\nRun the asset converter.");
+    loaded = libraryDoorLoad(file) && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if (!loaded) stop("Invalid librarylock.dat.");
+}
+
 static void loadWestLatch(void)
 {
     FILE *file = openAsset("westlatch");
@@ -264,6 +278,7 @@ static void changeRoom(RoomExit exit)
                   from == OtherworldReception || next == OtherworldReception ||
                   roomIsRestroom(from) || roomIsRestroom(next) ||
                   roomIsTeachersRoom(from) || roomIsTeachersRoom(next) ||
+                  roomIsLibrary(from) || roomIsLibrary(next) ||
                   from == OtherworldStorage || next == OtherworldStorage ||
                   from == OtherworldLockerRoom || next == OtherworldLockerRoom;
     bool hall = east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
@@ -486,12 +501,18 @@ int main(void)
                     bool plug = (pressed & KEY_SELECT) && roofDrainCanPlug(drain, pickupFlags());
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered())
                         exit = (RoomExit){.room = ClockTower};
-                    SchoolRoom next = exit.room;
+                    SchoolRoom next = exit.room, from = roomCurrent();
+                    bool libraryEntrance = from == OtherworldUpperNorthHall && next == OtherworldLibraryReserve;
+                    bool libraryExit = from == OtherworldLibraryReserve && next == OtherworldUpperNorthHall;
                     if (next == SouthHall && roomCurrent() == FirstFloor && !latchUnlocked()) {
                         if (latchStart()) sound = DoorUnlock;
                     } else if (roomUsesWestLatch(roomCurrent(), next) && !westLatchUnlocked()) {
                         bool unlock = roomCurrent() == OtherworldWestHall;
                         if (westLatchStart(unlock)) sound = unlock ? DoorUnlock : DoorLocked;
+                    } else if ((libraryEntrance || libraryExit) && !(lockerFlags() & LibraryReserveUnlocked)) {
+                        bool unlock = libraryEntrance && (lockerFlags() & LibraryReserveKeyTaken);
+                        loadLibraryDoor();
+                        if (libraryDoorStart(unlock)) sound = unlock ? UseKeySound : DoorLocked;
                     } else if (next != roomCurrent()) {
                         inspectionFade = 0;
                         changeRoom(exit);

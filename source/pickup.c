@@ -48,7 +48,8 @@ static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
 static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, LatchNotice,
               EmptyShelfNotice, EmptyHandNotice, BoilerStopping, BoilerPrompt,
-              BoilerStarting, BoilerNoEffect, BoilerRunning, TowerInsideNotice, LobbyFanNotice, ScatteredCardsNotice, WestLatchNotice, WestLockedNotice } phase;
+              BoilerStarting, BoilerNoEffect, BoilerRunning, TowerInsideNotice, LobbyFanNotice, ScatteredCardsNotice,
+              WestLatchNotice, WestLockedNotice, LibraryUnlockNotice, LibraryLockedNotice } phase;
 static PickupItem activeItem;
 static unsigned ticks, selected, flash, shown;
 static unsigned collected;
@@ -63,6 +64,8 @@ static bool unlocked, powered;
 static Glyph westDoorGlyphs[2][24];
 static uint16_t westDoorCount[2];
 static bool westLatchOpen;
+static Glyph libraryDoorGlyphs[2][32];
+static uint16_t libraryDoorCount[2];
 static Glyph boilerQuestion[48], boilerNoEffect[24], boilerRunning[24];
 static uint16_t boilerCount, boilerLength, boilerNoEffectCount, boilerRunningCount;
 // MAP1_S00 callbacks 18 and 19, measured from switch confirmation.
@@ -180,6 +183,20 @@ bool westLatchStart(bool unlock)
 }
 
 bool westLatchUnlocked(void) { return westLatchOpen; }
+
+bool libraryDoorLoad(FILE *file)
+{
+    return loadNotice(file, libraryDoorGlyphs[0], 32, &libraryDoorCount[0]) &&
+           loadNotice(file, libraryDoorGlyphs[1], 32, &libraryDoorCount[1]);
+}
+
+bool libraryDoorStart(bool unlock)
+{
+    if (!libraryDoorCount[unlock] || pickupActive()) return false;
+    phase = unlock ? LibraryUnlockNotice : LibraryLockedNotice;
+    ticks = shown = 0;
+    return true;
+}
 
 bool pickupLoadEmptyShelf(FILE *file) { return loadNotice(file, emptyShelfGlyphs, 24, &emptyShelfCount); }
 
@@ -328,6 +345,8 @@ PickupSound pickupTick(unsigned pressed)
     case LatchNotice:
     case WestLatchNotice:
     case WestLockedNotice:
+    case LibraryUnlockNotice:
+    case LibraryLockedNotice:
     case EmptyShelfNotice:
     case EmptyHandNotice:
     case BoilerNoEffect:
@@ -337,19 +356,22 @@ PickupSound pickupTick(unsigned pressed)
         // Event_DisplayMapMsgWithSfx delays the first latch glyph by 0.2 s.
         bool latch = phase == LatchNotice;
         bool westDoor = phase == WestLatchNotice || phase == WestLockedNotice;
-        unsigned count = westDoor ? westDoorCount[phase == WestLatchNotice] :
+        bool libraryDoor = phase == LibraryUnlockNotice || phase == LibraryLockedNotice;
+        unsigned count = libraryDoor ? libraryDoorCount[phase == LibraryUnlockNotice] :
+                         westDoor ? westDoorCount[phase == WestLatchNotice] :
                          latch ? latchCount : phase == EmptyHandNotice ? emptyHandCount :
                          phase == BoilerNoEffect ? boilerNoEffectCount :
                          phase == BoilerRunning ? boilerRunningCount :
                          phase == TowerInsideNotice ? towerDoorCount :
                          phase == ScatteredCardsNotice ? scatteredCardsCount : emptyShelfCount;
         bool advance = pressed & (KEY_A | KEY_B);
-        if ((latch || westDoor) && ++ticks < 12) break;
+        if ((latch || westDoor || libraryDoor) && ++ticks < 12) break;
         if (shown < count) {
             shown = advance ? count : shown+1;
         } else if (advance) {
             if (latch) unlocked = true;
             if (phase == WestLatchNotice) westLatchOpen = true;
+            if (phase == LibraryUnlockNotice) lockerSetFlags(LibraryReserveUnlocked);
             phase = Inactive;
         }
         break;
@@ -471,7 +493,7 @@ void pickupDrawItem(void)
     if (scale > 4096) scale = 4096;
     glScalef32(scale, scale, scale);
     unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ||
-                      activeItem == ClassroomKey ? TEXTURE_SIZE_64 :
+                      activeItem == ClassroomKey || activeItem == LibraryReserveKey ? TEXTURE_SIZE_64 :
                       activeItem == LobbyKit || activeItem == LobbyBullets ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
     unsigned cutout = activeItem == ClassroomKey ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
     GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) |
@@ -495,6 +517,8 @@ void pickupDrawPrompt(int bg)
     const Glyph *text = phase == LatchNotice ? latchGlyphs :
                         phase == WestLatchNotice ? westDoorGlyphs[1] :
                         phase == WestLockedNotice ? westDoorGlyphs[0] :
+                        phase == LibraryUnlockNotice ? libraryDoorGlyphs[1] :
+                        phase == LibraryLockedNotice ? libraryDoorGlyphs[0] :
                         phase == EmptyShelfNotice ? emptyShelfGlyphs :
                         phase == EmptyHandNotice ? emptyHandGlyphs : phase == BoilerPrompt ? boilerQuestion :
                         phase == BoilerNoEffect ? boilerNoEffect :

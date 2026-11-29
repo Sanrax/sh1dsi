@@ -124,6 +124,13 @@ static const Door schoolDoors[] = {
     {OtherworldUpperSouthHall, OtherworldUpperWestHall, -121241, 81920, 1, 0, 3584},
     {OtherworldUpperSouthHall, OtherworldLockerRoom, -63897, 75366, 0, 1, 2304},
     {OtherworldLockerRoom, OtherworldUpperSouthHall, -230195, 68812, 0, 1, 2304},
+    // MAP1_S03 points 34/37, 38/55 and 54/47.
+    {OtherworldUpperNorthHall, OtherworldLibraryReserve, -65945, 790937, 0, -1, 2304},
+    {OtherworldLibraryReserve, OtherworldUpperNorthHall, -397312, 560332, 0, 1, 2304},
+    {OtherworldLibraryReserve, OtherworldLibrary, -393216, 580812, -1, 0, 2304},
+    {OtherworldLibrary, OtherworldLibraryReserve, -262144, 584908, 1, 0, 2304},
+    {OtherworldLibrary, OtherworldUpperEastHall, -258048, 564428, 0, 1, 2304},
+    {OtherworldUpperEastHall, OtherworldLibrary, -205619, 299417, 0, -1, 2304},
     // MAP1_S03 points 5 and 6 lead out to the roof.
     {RoofStairs, SchoolRooftop, -231833, -70451, -1, 0, 2304},
     {SchoolRooftop, RoofStairs, -124108, -45056, 1, 0, 2304},
@@ -202,6 +209,8 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case OtherworldUpperNorthHall:
     case OtherworldUpperSouthHall:
     case OtherworldLockerRoom:
+    case OtherworldLibraryReserve:
+    case OtherworldLibrary:
     case OtherworldSouthHall:
     case OtherworldReception:
     case OtherworldWestHall:
@@ -395,7 +404,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
                       room == OtherworldUpperWestHall || room == OtherworldUpperNorthHall ||
                       room == OtherworldUpperSouthHall || room == OtherworldLockerRoom ||
                       room == RoofStairs || room == SchoolRooftop ||
-                      roomIsTeachersRoom(room);
+                      roomIsTeachersRoom(room) || roomIsLibrary(room);
     if (!hasOrigin && (room == BasementStair || room == BoilerRoom ||
                        room == ClockTower || room == FarClockTower || room == TowerPassage ||
                        otherworld))

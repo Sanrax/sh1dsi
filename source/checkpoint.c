@@ -50,6 +50,7 @@ static bool valid(const Checkpoint *p)
            !(p->roofFlags & ~RoofFlags) && !(p->lockerFlags & ~LockerFlags) &&
            (!(p->lockerFlags & LockerBodyFell) || (p->lockerFlags & CatLockerOpened)) &&
            (!(p->lockerFlags & LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&
+           (!(p->lockerFlags & LibraryReserveUnlocked) || (p->lockerFlags & LibraryReserveKeyTaken)) &&
            (!(p->roofFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
            (!(p->roofFlags & (RoofKeyFlushed | ClassroomKeyTaken)) ||
             (p->roofFlags & RoofPuzzleFlags) == RoofPuzzleFlags) &&

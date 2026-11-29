@@ -10,6 +10,8 @@ typedef enum { PickupQuiet, PickupMove, PickupCancel, PickupConfirm,
 bool latchLoad(FILE *file);
 bool westLatchLoad(FILE *file);
 bool westLatchStart(bool unlock);
+bool libraryDoorLoad(FILE *file);
+bool libraryDoorStart(bool unlock);
 bool westLatchUnlocked(void);
 bool towerDoorLoad(FILE *file);
 bool lobbyFanLoad(FILE *file);
