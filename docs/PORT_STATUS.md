@@ -19,17 +19,26 @@ valve. After the key washes down, Harry can return to the courtyard and
 take the classroom key. The upstairs west hall now leads to the north
 hall and through the two west classrooms around the broken floor to the
 south hall and locker room. Harry can open and reinspect the cat locker,
-trigger the body scene and recover the Library Reserve Key. The east
-staircase connects both floors from its landings.
+trigger the body scene and recover the Library Reserve Key. It opens the
+passage from the upstairs north hall through the Library Reserve and
+library to the upstairs east hall. The east staircase connects both
+floors from its landings.
 
 Checkpoint saves restore the infirmary pose, pickups and story flags.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 41 entries cover 40 rooms
+session and uses the normal room loader. Its 43 entries cover 42 rooms
 and include a separate spawn at the first-floor east stair landing.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- The Library Reserve and library use the original MAP1_S03 rooms,
+  camera roads, door coordinates and key message. A focused melonDS 1.1
+  DSi replay over virtual console SD checked the locked door, key pickup
+  and use, and all three arrivals through to the east hall. The library
+  table stopped Harry within 2 mm of the PS1 replay. Peak geometry was
+  685 polygons and 2,612 vertices with zero overflow on that route.
+  The host checkpoint test round-tripped the unlocked-door flag.
 - The cat-locker inspection uses MAP1_S03 player clips 55 and 56, the
   original locker geometry, original VAB sounds, and the LOCKER1 close-up.
   A focused melonDS 1.1 DSi replay over virtual console SD reached the
@@ -58,8 +67,8 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 49 local runtime files. The inspection
-  uses `locker.dat`. The fall and key use the updated locker-room stream.
+- BlocksDS built the TWL ROM with 52 local runtime files, including both
+  library rooms, the door messages and the key sound in `piano.dat`.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
   mode from the inspector's stair-side landing. Both transition poses
   matched the original PS1 replay. The upstairs broken floor, locker
@@ -115,6 +124,7 @@ frame times and I/O timings remain pending.
 | Classroom key prompt and pickup | 50.05 ms during the prompt (110 intervals) | 33.43 ms over the pickup scene (180 intervals) |
 | Otherworld upstairs east stair hall | 33.37 ms (86 intervals) | 33.33 ms (180 intervals, 15.22–33.49 ms) |
 | Otherworld upstairs north hall | 33.37 ms (198 intervals) | 33.33 ms (180 intervals, 15.22–33.44 ms) |
+| Otherworld library arrival | 46.40 ms (32 buffer changes) | 32.59 ms (20 submissions, 16.71–33.44 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -128,9 +138,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Connect the Library Reserve and library from the upstairs east hall
-   using the original key unlock, doors and collision.
-2. Port the classroom-key detour and east stair-side latches.
+1. Port the classroom-key detour from the upstairs east hall.
+2. Connect the east stair-side latches and the route to the school basement.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

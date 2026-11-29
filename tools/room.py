@@ -28,6 +28,8 @@ ROOM_LAYOUTS = {
     38: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     40: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     41: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    42: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    43: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -105,6 +107,7 @@ def collision_edges(ipd, room):
                 4: (-10240, 40960, 25, 4, 26, 0), 5: (-10240, 0, 24, 5, 26, 0),
                 38: (-20480, 0, 27, 5, 27, 0),
                 40: (-40960, 20480, 44, 10, 44, 0), 41: (-40960, 30720, 48, 12, 50, 0),
+                42: (-30720, 30720, 20, 5, 22, 0), 43: (-20480, 30720, 24, 6, 26, 0),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -189,6 +192,9 @@ def collision_edges(ipd, room):
         if room == 5 and (other != 255 or i < 4 or i > 20):
             continue
         if room == 38 and not 4 <= i <= 22:
+            continue
+        # Keep the inner shell, shelving and tables of both library rooms.
+        if room in (42, 43) and i not in (6, 8, 9, 10) and i < 14:
             continue
         # Use the inner shell and the furniture silhouettes on both floors.
         if room == 33 and 24 <= i < 32:
@@ -441,8 +447,8 @@ def water_atlas(disc, *, gutter=False):
 def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
-              40: (252, 2), 41: (252, 3), 4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41) else "SC"
+              40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -482,6 +488,9 @@ def school_room(disc, room=39):
         if room == 38 and name == "SU2FL2":
             regions = ((3, 1, 0, (64, 95, 128, 159)),)
             unused_cutouts = ((3, 1, {11, 12, 13, 14, 15}, (64, 95, 128, 159)),)
+        if room in (42, 43) and name == "SU2FB11":
+            # The lower strip uses a separate cutout index from the doors.
+            regions = ((1, 1, 15, (0, 191, 160, 255)),)
         if room in (23, 24) and name == "SC1FSE2":
             # The tree and window palettes each have their own cutout index.
             regions = ((2, 14, 0, (0, 63, 0, 127)), (4, 15, 0, (64, 159, 0, 63)))

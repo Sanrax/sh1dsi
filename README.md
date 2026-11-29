@@ -128,7 +128,11 @@ Circle the north end of the locker bank, then face the cat locker from
 the west aisle and press A. A or B advances and closes the close-up.
 Walk north along the west aisle to trigger the body scene. After it ends,
 face the key beside the body and press A, then choose Yes to take it.
-The Library Reserve door is the next part of the route to be connected.
+Backtrack through the west classrooms to the upstairs north hall. At the
+easternmost door on the north wall, press A to use the Library Reserve Key.
+Close the message, then press A again to enter. Follow the aisle to the
+east door into the library. The library's south door opens onto the upper
+east hall.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
