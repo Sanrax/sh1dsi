@@ -119,6 +119,20 @@ static const DoorView doorViews[] = {
     {OtherworldUpperEastHall, OtherworldLibrary, {-205619, -8003, 298001, -205391, -3319, 275482}, 0},
     {OtherworldLibraryReserve, OtherworldLibrary, {-411904, -10240, 579072, -398950, -2816, 580812}, 0},
     {OtherworldLibrary, OtherworldUpperEastHall, {-246431, -7680, 571392, -261354, -2816, 568647}, 0},
+    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, {-83623, -10964, 421097, -90632, -2816, 433172}, 431718},
+    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, {-79585, -10914, 394022, -90312, -2816, 386997}, 387481},
+    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, {-198843, -8003, 294502, -221362, -3319, 294272}, 294502},
+    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, {-198843, -8003, 251904, -221362, -3319, 251674}, 251904},
+    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, {-79589, -10913, 230182, -90312, -2816, 223157}, 223641},
+    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, {-83620, -10965, 257259, -90632, -2816, 269332}, 267878},
+    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, {-198843, -8003, 199475, -221362, -3319, 199245}, 199475},
+    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, {-198843, -8003, 242073, -221362, -3319, 241843}, 242073},
+    {OtherworldEastClassroomSouth, OtherworldEastClassroomNorth, {-77438, -10978, 255164, -72750, -2816, 266770}, 0},
+    {OtherworldEastClassroomNorth, OtherworldEastClassroomSouth, {-79569, -10905, 398686, -72384, -2816, 388044}, 0},
+    {OtherworldUpperNorthHall, OtherworldUpperEastHall, {-62444, -8003, 784384, -84957, -3282, 784130}, 0},
+    {OtherworldUpperSouthHall, OtherworldUpperEastHall, {-44014, -8003, 81920, -66533, -3319, 81690}, 0},
+    {OtherworldUpperEastHall, OtherworldUpperNorthHall, {-209126, -8003, 292864, -186604, -3319, 293092}, 0},
+    {OtherworldUpperEastHall, OtherworldUpperSouthHall, {-209126, -8003, 201113, -186604, -3319, 201341}, 0},
     {OtherworldUpperEastHall, OtherworldEastHall, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
     {OtherworldEastHall, OtherworldUpperEastHall, {441903, -10240, 180089, 451754, -5616, 188747}, 0},
     {NorthClassroom, OtherworldEastHall, {567327, -10982, 420909, 560623, -4096, 433260}, 431718},
@@ -283,6 +297,8 @@ static const ChaseRoad chaseRoads[] = {
     [SouthClassroom] = {2212, 2297, 867, 1041, ChaseArea},
     [OtherworldWestClassroomSouth] = {-2272, -2188, 1534, 1708, ChaseArea},
     [OtherworldWestClassroomNorth] = {-2283, -2198, 2158, 2332, ChaseArea},
+    [OtherworldEastClassroomSouth] = {-361, -278, 867, 1041, ChaseArea},
+    [OtherworldEastClassroomNorth] = {-361, -278, 1507, 1681, ChaseArea},
     [EastCorridor]  = {-814, -771,   684, 1168, ChaseAlongZ},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
@@ -1200,6 +1216,7 @@ int playerSetCamera(void)
         if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
         int watchHeight = room == SchoolRooftop ? 0 : highEye ? 4096 : reception ? 5120 : 2816;
+        if (room == OtherworldEastClassroomSouth || room == OtherworldEastClassroomNorth) watchHeight = 2816;
         targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
         // The small road limits the camera to 2.5 metres above map origin.
         if (eyeHeight > 5120 && !highEye) eyeHeight = 5120;

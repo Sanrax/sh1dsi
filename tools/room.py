@@ -30,6 +30,8 @@ ROOM_LAYOUTS = {
     41: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     42: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     43: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    44: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    45: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -108,6 +110,7 @@ def collision_edges(ipd, room):
                 38: (-20480, 0, 27, 5, 27, 0),
                 40: (-40960, 20480, 44, 10, 44, 0), 41: (-40960, 30720, 48, 12, 50, 0),
                 42: (-30720, 30720, 20, 5, 22, 0), 43: (-20480, 30720, 24, 6, 26, 0),
+                44: (-10240, 10240, 40, 10, 42, 0), 45: (-10240, 20480, 40, 9, 40, 0),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -194,7 +197,7 @@ def collision_edges(ipd, room):
         if room == 38 and not 4 <= i <= 22:
             continue
         # Keep the inner shell, shelving and tables of both library rooms.
-        if room in (42, 43) and i not in (6, 8, 9, 10) and i < 14:
+        if room in (42, 43, 44) and i not in (6, 8, 9, 10) and i < 14:
             continue
         # Use the inner shell and the furniture silhouettes on both floors.
         if room == 33 and 24 <= i < 32:
@@ -217,7 +220,7 @@ def collision_edges(ipd, room):
             continue
         # Keep the inside shell and the desks. The outer shell is beyond
         # the usable classrooms. Shared edges 11 and 13 in room 30 lie outside it.
-        if room in (29, 30, 40, 41) and (i < 8 or (room in (30, 41) and i in (11, 13))):
+        if room in (29, 30, 40, 41, 45) and (i < 8 or (room in (30, 41) and i in (11, 13))):
             continue
         # SU0000 shares an outer shell with the stall partition.
         if room == 14 and (i < 4 or 8 <= i <= 11 or i == 19):
@@ -447,8 +450,9 @@ def water_atlas(disc, *, gutter=False):
 def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
-              40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43) else "SC"
+              40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
+              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -521,7 +525,7 @@ def school_room(disc, room=39):
             regions = ((1, 10, 0, (80, 127, 128, 175)),)
         if room == 14 and name == "SU1FWW2":
             regions = ((6, 15, 0, (96, 191, 128, 255)),)
-        if room in (6, 40) and name == "SU2FC11":
+        if room in (6, 40, 44, 45) and name == "SU2FC11":
             # The chain's tile uses index 0 while the door and window use 1.
             regions = ((3, 0, 1, (160, 207, 0, 143)),)
         if room == 18 and name == "SU3FTH":
@@ -549,7 +553,7 @@ def school_room(disc, room=39):
                 for j in range(y*words*2+left//2, y*words*2+right//2+1):
                     pixels[j] ^= mask | mask << 4
             cluts[row] = tuple(cluts[row][j ^ mask] for j in range(16))
-        if room in (6, 7, 29, 40, 41) and name == "SU2FC11":
+        if room in (6, 7, 29, 40, 41, 44, 45) and name == "SU2FC11":
             if {i for i, color in enumerate(cluts[2]) if color == 0} != {0, 15}:
                 raise ValueError("unexpected classroom cutout palette")
             # Both transparent indices share the door tile. Move them to

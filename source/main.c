@@ -84,6 +84,8 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldLockerRoom: name = "otherworldlocker"; break;
     case OtherworldLibraryReserve: name = "libraryreserve"; break;
     case OtherworldLibrary: name = "library"; break;
+    case OtherworldEastClassroomNorth: name = "eastclassroomnorth"; break;
+    case OtherworldEastClassroomSouth: name = "eastclassroomsouth"; break;
     case OtherworldSouthHall: name = "otherworldsouth"; break;
     case OtherworldReception: name = "reception"; break;
     case OtherworldWestHall: name = "otherworldwest"; break;
@@ -244,15 +246,27 @@ static void updateBoilerHum(void)
     previousVolume = volume;
 }
 
-static void loadLibraryDoor(void)
+static void loadSchoolDoor(bool classroom)
 {
-    static bool loaded;
-    if (loaded) return;
-    FILE *file = openAsset("librarylock");
-    if (!file) stop("Missing librarylock.dat.\nRun the asset converter.");
-    loaded = libraryDoorLoad(file) && fgetc(file) == EOF && !ferror(file);
+    static bool loaded[2];
+    if (loaded[classroom]) return;
+    FILE *file = openAsset(classroom ? "eastdoor" : "librarylock");
+    if (!file) stop("Missing school door data.\nRun the asset converter.");
+    loaded[classroom] = schoolDoorLoad(file, classroom) && fgetc(file) == EOF && !ferror(file);
     fclose(file);
-    if (!loaded) stop("Invalid librarylock.dat.");
+    if (!loaded[classroom]) stop("Invalid school door data.");
+}
+
+static int eastDoorNotice(SchoolRoom from, unsigned lock)
+{
+    loadSchoolDoor(true);
+    if (lock == ClassroomDoorUnlocked && from == OtherworldUpperEastHall &&
+        (roofDrainFlags() & ClassroomKeyTaken))
+        return schoolDoorStart(ClassroomKeyMessage, lock) ? UseKeySound : -1;
+    if ((lock == ClassroomExitUnlatched && from == OtherworldEastClassroomNorth) ||
+        ((lock & EastHallLatches) && from == OtherworldUpperEastHall))
+        return schoolDoorStart(DoorUnlatchedMessage, lock) ? DoorUnlock : -1;
+    return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
 }
 
 static void loadWestLatch(void)
@@ -395,7 +409,8 @@ int main(void)
         pickupRestore(point.flags);
         statueRestore(point.flags);
         towerRestore(point.flags);
-        roofDrainRestore(point.roofFlags);
+        roofDrainRestore(point.schoolFlags);
+        schoolDoorRestore(point.schoolFlags);
         lockerRestore(point.lockerFlags);
     }
     bool inRoom = hasRoom;
@@ -502,6 +517,7 @@ int main(void)
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered())
                         exit = (RoomExit){.room = ClockTower};
                     SchoolRoom next = exit.room, from = roomCurrent();
+                    unsigned eastLock = roomEastDoorLock(from, exit.arrival);
                     bool libraryEntrance = from == OtherworldUpperNorthHall && next == OtherworldLibraryReserve;
                     bool libraryExit = from == OtherworldLibraryReserve && next == OtherworldUpperNorthHall;
                     if (next == SouthHall && roomCurrent() == FirstFloor && !latchUnlocked()) {
@@ -511,8 +527,11 @@ int main(void)
                         if (westLatchStart(unlock)) sound = unlock ? DoorUnlock : DoorLocked;
                     } else if ((libraryEntrance || libraryExit) && !(lockerFlags() & LibraryReserveUnlocked)) {
                         bool unlock = libraryEntrance && (lockerFlags() & LibraryReserveKeyTaken);
-                        loadLibraryDoor();
-                        if (libraryDoorStart(unlock)) sound = unlock ? UseKeySound : DoorLocked;
+                        loadSchoolDoor(false);
+                        if (schoolDoorStart(unlock ? LibraryKeyMessage : DoorLockedMessage, 0))
+                            sound = unlock ? UseKeySound : DoorLocked;
+                    } else if (eastLock && !(schoolDoorFlags() & eastLock)) {
+                        sound = eastDoorNotice(from, eastLock);
                     } else if (next != roomCurrent()) {
                         inspectionFade = 0;
                         changeRoom(exit);
@@ -563,7 +582,7 @@ int main(void)
                         debt = step;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
-                        point.roofFlags = roofDrainFlags();
+                        point.schoolFlags = roofDrainFlags() | schoolDoorFlags();
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |

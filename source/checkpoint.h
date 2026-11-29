@@ -15,12 +15,16 @@ enum { RoofKeySeen = 1, RoofBallPlugged = 2, RoofValveSign = 4, RoofKeyFlushed =
 enum { ClassroomKeyTaken = 16 };
 enum { RoofPuzzleFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
 enum { RoofFlags = RoofPuzzleFlags | ClassroomKeyTaken };
+enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
+       UpperEastNorthUnlatched = 128, UpperEastSouthUnlatched = 256 };
+enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
+enum { SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;
-    uint16_t yaw, flags, roofFlags;
+    uint16_t yaw, flags, schoolFlags;
     uint8_t room, lockerFlags;
 } Checkpoint;
 

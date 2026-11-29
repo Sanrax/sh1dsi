@@ -131,6 +131,22 @@ static const Door schoolDoors[] = {
     {OtherworldLibrary, OtherworldLibraryReserve, -262144, 584908, 1, 0, 2304},
     {OtherworldLibrary, OtherworldUpperEastHall, -258048, 564428, 0, 1, 2304},
     {OtherworldUpperEastHall, OtherworldLibrary, -205619, 299417, 0, -1, 2304},
+    // MAP1_S03 points 43–53 are the two east classrooms and their shared door.
+    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, -197427, 199475, -1, 0, 2304},
+    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, -95027, 223641, 1, 0, 2304},
+    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, -197427, 242073, -1, 0, 2304},
+    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, -95027, 267878, 1, 0, 2304},
+    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 251904, -1, 0, 2304},
+    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 387481, 1, 0, 2304},
+    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 294502, -1, 0, 2304},
+    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 431718, 1, 0, 2304},
+    {OtherworldEastClassroomSouth, OtherworldEastClassroomNorth, -72908, 271974, 0, -1, 2304},
+    {OtherworldEastClassroomNorth, OtherworldEastClassroomSouth, -72908, 383385, 0, 1, 2304},
+    // MAP1_S03 points 26/41 and 32/42 latch from the east hall.
+    {OtherworldUpperSouthHall, OtherworldUpperEastHall, -42598, 81920, -1, 0, 3584},
+    {OtherworldUpperEastHall, OtherworldUpperSouthHall, -210534, 201113, 1, 0, 3584},
+    {OtherworldUpperNorthHall, OtherworldUpperEastHall, -61030, 784384, -1, 0, 3584},
+    {OtherworldUpperEastHall, OtherworldUpperNorthHall, -210534, 292864, 1, 0, 3584},
     // MAP1_S03 points 5 and 6 lead out to the roof.
     {RoofStairs, SchoolRooftop, -231833, -70451, -1, 0, 2304},
     {SchoolRooftop, RoofStairs, -124108, -45056, 1, 0, 2304},
@@ -161,6 +177,20 @@ const Door *roomDoorArrival(unsigned index)
 {
     return index < PairedDoorCount ? &schoolDoors[index ^ 1] :
            &restroomDoors[(index-PairedDoorCount+1)%RestroomDoorCount];
+}
+
+unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
+{
+    if (!arrival || (from != OtherworldUpperEastHall && arrival->room != OtherworldUpperEastHall))
+        return 0;
+    SchoolRoom other = from == OtherworldUpperEastHall ? arrival->room : from;
+    if (other == OtherworldUpperNorthHall) return UpperEastNorthUnlatched;
+    if (other == OtherworldUpperSouthHall) return UpperEastSouthUnlatched;
+    if (other == OtherworldEastClassroomNorth) {
+        bool keyDoor = arrival->z == 431718 || arrival->z == 294502;
+        return keyDoor ? ClassroomDoorUnlocked : ClassroomExitUnlatched;
+    }
+    return 0;
 }
 
 SchoolRoom roomCurrent(void) { return current; }
@@ -226,6 +256,8 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case SouthClassroom:
     case OtherworldWestClassroomNorth:
     case OtherworldWestClassroomSouth:
+    case OtherworldEastClassroomNorth:
+    case OtherworldEastClassroomSouth:
     case TowerPassage: break; // These rooms require a stream origin.
     case SouthHall: return (RoomOrigin){140*4096, 20*4096};
     }

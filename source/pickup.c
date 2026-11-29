@@ -49,7 +49,7 @@ static uint16_t fontPalette[16];
 static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, LatchNotice,
               EmptyShelfNotice, EmptyHandNotice, BoilerStopping, BoilerPrompt,
               BoilerStarting, BoilerNoEffect, BoilerRunning, TowerInsideNotice, LobbyFanNotice, ScatteredCardsNotice,
-              WestLatchNotice, WestLockedNotice, LibraryUnlockNotice, LibraryLockedNotice } phase;
+              WestLatchNotice, WestLockedNotice, SchoolDoorNotice } phase;
 static PickupItem activeItem;
 static unsigned ticks, selected, flash, shown;
 static unsigned collected;
@@ -64,8 +64,10 @@ static bool unlocked, powered;
 static Glyph westDoorGlyphs[2][24];
 static uint16_t westDoorCount[2];
 static bool westLatchOpen;
-static Glyph libraryDoorGlyphs[2][32];
-static uint16_t libraryDoorCount[2];
+static Glyph schoolDoorGlyphs[DoorMessageCount][32];
+static uint16_t schoolDoorCount[DoorMessageCount];
+static DoorMessage doorMessage;
+static unsigned pendingDoorFlag, openSchoolDoors;
 static Glyph boilerQuestion[48], boilerNoEffect[24], boilerRunning[24];
 static uint16_t boilerCount, boilerLength, boilerNoEffectCount, boilerRunningCount;
 // MAP1_S00 callbacks 18 and 19, measured from switch confirmation.
@@ -184,19 +186,32 @@ bool westLatchStart(bool unlock)
 
 bool westLatchUnlocked(void) { return westLatchOpen; }
 
-bool libraryDoorLoad(FILE *file)
+static bool loadDoorMessage(FILE *file, DoorMessage message)
 {
-    return loadNotice(file, libraryDoorGlyphs[0], 32, &libraryDoorCount[0]) &&
-           loadNotice(file, libraryDoorGlyphs[1], 32, &libraryDoorCount[1]);
+    return loadNotice(file, schoolDoorGlyphs[message], 32, &schoolDoorCount[message]);
 }
 
-bool libraryDoorStart(bool unlock)
+bool schoolDoorLoad(FILE *file, bool classroom)
 {
-    if (!libraryDoorCount[unlock] || pickupActive()) return false;
-    phase = unlock ? LibraryUnlockNotice : LibraryLockedNotice;
+    if (!loadDoorMessage(file, DoorLockedMessage)) return false;
+    if (classroom)
+        return loadDoorMessage(file, DoorUnlatchedMessage) && loadDoorMessage(file, ClassroomKeyMessage);
+    return loadDoorMessage(file, LibraryKeyMessage);
+}
+
+bool schoolDoorStart(DoorMessage message, unsigned flag)
+{
+    if (!schoolDoorCount[message] || pickupActive()) return false;
+    doorMessage = message;
+    pendingDoorFlag = flag;
+    phase = SchoolDoorNotice;
     ticks = shown = 0;
     return true;
 }
+
+unsigned schoolDoorFlags(void) { return openSchoolDoors; }
+
+void schoolDoorRestore(unsigned flags) { openSchoolDoors = flags & SchoolDoorFlags; }
 
 bool pickupLoadEmptyShelf(FILE *file) { return loadNotice(file, emptyShelfGlyphs, 24, &emptyShelfCount); }
 
@@ -345,8 +360,7 @@ PickupSound pickupTick(unsigned pressed)
     case LatchNotice:
     case WestLatchNotice:
     case WestLockedNotice:
-    case LibraryUnlockNotice:
-    case LibraryLockedNotice:
+    case SchoolDoorNotice:
     case EmptyShelfNotice:
     case EmptyHandNotice:
     case BoilerNoEffect:
@@ -356,8 +370,8 @@ PickupSound pickupTick(unsigned pressed)
         // Event_DisplayMapMsgWithSfx delays the first latch glyph by 0.2 s.
         bool latch = phase == LatchNotice;
         bool westDoor = phase == WestLatchNotice || phase == WestLockedNotice;
-        bool libraryDoor = phase == LibraryUnlockNotice || phase == LibraryLockedNotice;
-        unsigned count = libraryDoor ? libraryDoorCount[phase == LibraryUnlockNotice] :
+        bool schoolDoor = phase == SchoolDoorNotice;
+        unsigned count = schoolDoor ? schoolDoorCount[doorMessage] :
                          westDoor ? westDoorCount[phase == WestLatchNotice] :
                          latch ? latchCount : phase == EmptyHandNotice ? emptyHandCount :
                          phase == BoilerNoEffect ? boilerNoEffectCount :
@@ -365,13 +379,16 @@ PickupSound pickupTick(unsigned pressed)
                          phase == TowerInsideNotice ? towerDoorCount :
                          phase == ScatteredCardsNotice ? scatteredCardsCount : emptyShelfCount;
         bool advance = pressed & (KEY_A | KEY_B);
-        if ((latch || westDoor || libraryDoor) && ++ticks < 12) break;
+        if ((latch || westDoor || schoolDoor) && ++ticks < 12) break;
         if (shown < count) {
             shown = advance ? count : shown+1;
         } else if (advance) {
             if (latch) unlocked = true;
             if (phase == WestLatchNotice) westLatchOpen = true;
-            if (phase == LibraryUnlockNotice) lockerSetFlags(LibraryReserveUnlocked);
+            if (schoolDoor) {
+                if (doorMessage == LibraryKeyMessage) lockerSetFlags(LibraryReserveUnlocked);
+                openSchoolDoors |= pendingDoorFlag;
+            }
             phase = Inactive;
         }
         break;
@@ -517,8 +534,7 @@ void pickupDrawPrompt(int bg)
     const Glyph *text = phase == LatchNotice ? latchGlyphs :
                         phase == WestLatchNotice ? westDoorGlyphs[1] :
                         phase == WestLockedNotice ? westDoorGlyphs[0] :
-                        phase == LibraryUnlockNotice ? libraryDoorGlyphs[1] :
-                        phase == LibraryLockedNotice ? libraryDoorGlyphs[0] :
+                        phase == SchoolDoorNotice ? schoolDoorGlyphs[doorMessage] :
                         phase == EmptyShelfNotice ? emptyShelfGlyphs :
                         phase == EmptyHandNotice ? emptyHandGlyphs : phase == BoilerPrompt ? boilerQuestion :
                         phase == BoilerNoEffect ? boilerNoEffect :

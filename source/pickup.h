@@ -10,8 +10,11 @@ typedef enum { PickupQuiet, PickupMove, PickupCancel, PickupConfirm,
 bool latchLoad(FILE *file);
 bool westLatchLoad(FILE *file);
 bool westLatchStart(bool unlock);
-bool libraryDoorLoad(FILE *file);
-bool libraryDoorStart(bool unlock);
+typedef enum { DoorLockedMessage, DoorUnlatchedMessage, LibraryKeyMessage, ClassroomKeyMessage, DoorMessageCount } DoorMessage;
+bool schoolDoorLoad(FILE *file, bool classroom);
+bool schoolDoorStart(DoorMessage message, unsigned flag);
+unsigned schoolDoorFlags(void);
+void schoolDoorRestore(unsigned flags);
 bool westLatchUnlocked(void);
 bool towerDoorLoad(FILE *file);
 bool lobbyFanLoad(FILE *file);
