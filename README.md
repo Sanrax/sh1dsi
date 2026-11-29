@@ -132,7 +132,11 @@ Backtrack through the west classrooms to the upstairs north hall. At the
 easternmost door on the north wall, press A to use the Library Reserve Key.
 Close the message, then press A again to enter. Follow the aisle to the
 east door into the library. The library's south door opens onto the upper
-east hall.
+east hall. The northern classroom door on the east wall uses the key from
+the courtyard gutter. Press A to use it, close the message, and press A
+again to enter. Take the south door into the next classroom, then use a
+west door to reach the other side of the broken floor. Both upstairs east
+hall double doors unlatch from inside the east hall.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left

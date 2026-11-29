@@ -4,7 +4,8 @@
 #include <stdio.h>
 #include "medallion.h"
 
-typedef enum { OtherworldLibrary = 43, OtherworldLibraryReserve = 42,
+typedef enum { OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
+               OtherworldLibrary = 43, OtherworldLibraryReserve = 42,
                OtherworldWestClassroomNorth = 41, OtherworldWestClassroomSouth = 40,
                MusicRoom = 39, OtherworldLockerRoom = 38, OtherworldUpperEastHall = 37, SchoolRooftop = 36,
                EquipmentRoom = 35, ChemistryLab = 34, UpperNorthHall = 33, SchoolCorridor = 32,
@@ -18,7 +19,8 @@ typedef enum { OtherworldLibrary = 43, OtherworldLibraryReserve = 42,
 static inline bool roomIsClassroom(SchoolRoom room)
 {
     return room == NorthClassroom || room == SouthClassroom ||
-           room == OtherworldWestClassroomNorth || room == OtherworldWestClassroomSouth;
+           room == OtherworldWestClassroomNorth || room == OtherworldWestClassroomSouth ||
+           room == OtherworldEastClassroomNorth || room == OtherworldEastClassroomSouth;
 }
 
 static inline bool roomIsTeachersRoom(SchoolRoom room)
@@ -55,6 +57,7 @@ typedef struct {
 extern const unsigned roomDoorCount;
 const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
+unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival);
 
 SchoolRoom roomCurrent(void);
 bool roomHasNormals(void);
