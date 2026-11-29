@@ -43,6 +43,12 @@ void lightingEnableFlashlight(void)
     enabled = true;
 }
 
+void lightingExtinguishFlashlight(void)
+{
+    enabled = false;
+    beam = 0;
+}
+
 void lightingScreen(bool active, int border)
 {
     static int backdrop = -1, previousBorder = -1;

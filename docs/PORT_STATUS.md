@@ -32,8 +32,9 @@ walk through once both are open. The lift beyond the gate takes Harry into
 Split Head's arena for the fire introduction. Split Head circles the wheel,
 lunges and changes to its open-jaw attack after taking enough damage. The
 shotgun can hit the body, do extra damage through the open jaws and finish
-the fight with the original collapse animation. The arena dims, the Alessa
-movie plays, and Harry regains control in the normal school boiler room.
+the fight with the original collapse animation. The arena dims and plays
+the Alessa movie. Harry wakes in the normal school boiler room for the
+two-shot dialogue scene before control returns.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -49,15 +50,21 @@ It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi replay over virtual console SD beat the
+  seeded Split Head fight and skipped the movie into MAP1_S06. It checked
+  both camera poses, the flashlight reveal, all five subtitle lines and
+  both stereo XA cues. Harry stayed in place during dialogue and could
+  walk afterward. Start during voiced dialogue stopped both voice
+  channels and restored control. The scene lasted about 25 seconds in
+  the emulator, following the PS1 replay's 1,485-VBlank duration. It uses
+  the port's flashlight shading and shows each subtitle at once. The
+  flashlight glow sprite and boiler ambient loop are still pending.
 - A focused melonDS 1.1 DSi run over virtual console SD fired the final
   shotgun shot from a seeded fight, held Harry in place through the
   victory fade and played all 248 frames of the original Alessa movie in
   16.547 seconds with zero dropped frames and both stereo channels active.
-  The movie uses 256 × 166 video centred on the top LCD. Harry returned to
-  the PS1's controllable pose in MAP1_S06 and walked in the normal boiler
-  room. The port uses a linear arena light fade and goes directly from the
-  movie to the playable room. The PS1's in-engine dialogue follows the
-  movie and still needs porting.
+  The movie uses 256 × 166 video centred on the top LCD. The port uses a
+  linear arena light fade.
 - A host checkpoint check read the previous SHC5 format and round-tripped
   the boss clear flag and ammo through SHC6.
 - A focused melonDS 1.1 DSi run over virtual console SD verified lunge
@@ -171,7 +178,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 65 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 67 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -238,6 +245,7 @@ frame times and I/O timings remain pending.
 | Split Head arena, control return and wheel approach | 34.896 ms (120 buffer changes) | 33.291 ms (120 submissions, 16.726–33.438 ms) |
 | Split Head arena with active boss | 43.655 ms (120 buffer changes, 33.367–66.733 ms) | 33.279 ms (120 submissions, 16.596–33.581 ms) |
 | Split Head arena with shotgun drawn | 45.740 ms (120 buffer changes, 16.683–66.733 ms) | 33.430 ms (120 submissions, 33.275–33.586 ms) |
+| Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | Pending |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -251,8 +259,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port the in-engine boiler room dialogue and camera cuts after the movie.
-2. Add the K. Gordon key pickup and church bell at the school entrance.
+1. Add the K. Gordon key pickup and restored boiler ambience.
+2. Add the church bell scene at the school entrance.
 3. Connect the post-boss school exit to the route toward Balkan Church.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

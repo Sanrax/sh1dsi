@@ -18,6 +18,7 @@
 #include "split_head.h"
 #include "game_over.h"
 #include "movie.h"
+#include "boiler_return.h"
 #include "valve.h"
 
 typedef struct {
@@ -116,7 +117,7 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldBoilerRoom: name = "otherworldboiler"; break;
     case SplitHeadArena: name = "splitheadarena"; break;
     case OtherworldMensRestroom: name = "mensrestroom"; break;
-    case BoilerRoom: name = "boiler"; break;
+    case BoilerRoom: name = arenaCleared() ? "restoredboiler" : "boiler"; break;
     default: return NULL;
     }
     FILE *file = openAsset(name);
@@ -500,6 +501,7 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
+                                            !boilerReturnActive() &&
                                             !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() &&
                                             !lockerActive() && !lockerBodyActive() && !boilerGateActive() &&
                                             !shotgunStallActive() && !arenaLiftActive() && roomCurrent() != SplitHeadArena);
@@ -552,11 +554,17 @@ int main(void)
                     bool ok = moviePlay(film);
                     fclose(film);
                     if (!ok) stop("Invalid Alessa movie data.");
-                    enteringRoom = true;
+                    FILE *scene = openAsset("boilerreturn");
+                    if (!scene) stop("Missing boilerreturn.dat.\nRun the asset converter.");
+                    ok = boilerReturnStart(scene);
+                    fclose(scene);
+                    if (!ok) stop("Invalid boiler room dialogue data.");
                     roomChanged = true;
                     previousTime = systemCounterGetTicks();
                     debt = step;
                 }
+            } else if (inRoom && boilerReturnActive()) {
+                roomChanged |= boilerReturnTick(pressed & KEY_START);
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -754,7 +762,7 @@ int main(void)
         }
 
         int border = arenaLiftActive() ? arenaLiftBorder() :
-                     otherworldIntroActive() || slotActive() || shotgunStallActive() ||
+                     otherworldIntroActive() || boilerReturnActive() || slotActive() || shotgunStallActive() ||
                      (roomCurrent() == SplitHeadArena && arenaIntroActive()) ? 19 :
                      roofValveActive() ? roofValveBorder() : phoneBorder();
         lightingScreen(inRoom && roomHasNormals(), border);
@@ -771,6 +779,7 @@ int main(void)
         }
         if (inRoom) {
             if (otherworldIntroActive()) otherworldDrawSubtitle(bg);
+            else if (boilerReturnActive()) boilerReturnDrawSubtitle(bg);
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);
             else if (roofValveActive()) roofValveDrawPrompt(bg);

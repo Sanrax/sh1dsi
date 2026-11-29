@@ -148,8 +148,9 @@ passage clears when both hinged doors are open. Walk through the gate and
 onto the lift to descend into Split Head's arena. Start skips the fire
 introduction after it begins. Body shots make Split Head roar and switch to
 its open-jaw attack. Time shotgun blasts for when the jaws open. This build
-plays the boss collapse, the arena fade and the original Alessa movie, then
-returns Harry to the normal school boiler room. Start skips the movie.
+plays the boss collapse, arena fade, Alessa movie and the dialogue after
+Harry wakes in the boiler room. Start skips the movie and can skip the
+dialogue once the boiler room has faded in.
 Keep clear of the closing jaws. After a game over, press A or B to advance
 through the loss screens and return to the notebook loader.
 

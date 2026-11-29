@@ -6,10 +6,10 @@ from notebook import font_advance
 
 
 def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=False, subtitle=False,
-                otherworld=False, rooftop=False):
-    scene = 3 if rooftop else 2 if subtitle or otherworld else 0 if first_floor else 1
+                otherworld=False, rooftop=False, boiler_return=False):
+    scene = 6 if boiler_return else 3 if rooftop else 2 if subtitle or otherworld else 0 if first_floor else 1
     overlay = disc.read(f"VIN/MAP1_S{scene:02d}.BIN")
-    table = (0x800dd1bc, 0x800dcf5c, 0x800e1854, 0x800e19e0)[scene]
+    table = {0: 0x800dd1bc, 1: 0x800dcf5c, 2: 0x800e1854, 3: 0x800e19e0, 6: 0x800d7494}[scene]
     base = 0x800c9578
 
     def message(number):
@@ -49,7 +49,7 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
     x = row = color = 0
     text = message(number)
     if subtitle:
-        text = re.sub(r"~D|~J[01]\([0-9.]+\)", "", text)
+        text = re.sub(r"~D|~J[012]\([0-9.]+\)", "", text)
     for token in re.findall(r"~[A-Z][0-9]?|[^\s]", text):
         if token == "~N":
             widths.append(x)

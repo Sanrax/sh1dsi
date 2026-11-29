@@ -27,6 +27,7 @@ typedef struct {
 void lightingLoadRoom(bool newMap);
 bool lightingTick(bool toggle);
 void lightingEnableFlashlight(void);
+void lightingExtinguishFlashlight(void);
 void lightingScreen(bool enabled, int border);
 void lightingArena(int brightness);
 unsigned lightingFog(void);
