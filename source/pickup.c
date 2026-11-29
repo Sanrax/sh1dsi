@@ -7,6 +7,7 @@
 #include "glyph.h"
 #include "statue.h"
 #include "shotgun_stall.h"
+#include "shotgun.h"
 
 typedef struct {
     int16_t x, y, z;
@@ -488,7 +489,10 @@ PickupSound pickupTick(unsigned pressed)
                 if (accept) {
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
-                    else if (activeItem >= BasementAmpoule) supplies |= pickups[activeItem].flag;
+                    else if (activeItem >= BasementAmpoule) {
+                        supplies |= pickups[activeItem].flag;
+                        if (activeItem != BasementAmpoule) shotgunCollect(activeItem == RestroomShotgun);
+                    }
                     else collected |= pickups[activeItem].flag;
                 }
                 phase = kneelingPickup(activeItem) ? Rising : Inactive;

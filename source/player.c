@@ -11,6 +11,7 @@
 #include "locker_body.h"
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
+#include "shotgun.h"
 #include "valve.h"
 #include <math.h>
 
@@ -33,6 +34,7 @@ typedef struct {
     uint8_t palette, sides;
     uint16_t count;
 } Batch;
+enum { RightHandBatch = 128 };
 typedef struct {
     int16_t r[3][3];
     int t[3];
@@ -429,7 +431,7 @@ bool playerLoad(FILE *file, unsigned version)
     unsigned next = 0, mostPairs = 0;
     for (unsigned i = 0; i < batchCount; i++) {
         Batch *b = &batches[i];
-        if (fread(b, sizeof *b, 1, file) != 1 || b->palette >= 15 ||
+        if (fread(b, sizeof *b, 1, file) != 1 || (b->palette & ~RightHandBatch) >= 15 ||
             (b->sides != 3 && b->sides != 4) || b->count % b->sides ||
             b->count > 1500-next || fread(corners+next, sizeof(Corner), b->count, file) != b->count)
             return false;
@@ -1332,11 +1334,13 @@ static void skeleton(Matrix world[18])
         b = frames[firstFrame[clip]+(clip == ValveClip ? index : 0)];
         alpha = 4096-blendQ12;
     }
+    ShotgunPose weapon = shotgunPose();
     world[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
     for (int i = 1; i < 18; i++) {
         const Bone *bone = &bones[i];
         const Matrix *parent = &world[(unsigned)bone->parent];
         int16_t columns[3][3], t[3];
+        bool armedUpperBody = i <= 10 && weapon.weight;
         for (unsigned j = 0; j < 3; j++) {
             // Both hips and torso use translation channel zero for this clip.
             t[j] = bone->translation == 0 ? 4*a[j] + (((b[j]-a[j])*alpha) >> 10)
@@ -1344,6 +1348,10 @@ static void skeleton(Matrix world[18])
             for (unsigned k = 0; k < 3; k++) {
                 unsigned n = 3 + 9*bone->rotation + 3*k + j;
                 columns[j][k] = 32*a[n] + (((b[n]-a[n])*alpha) >> 7);
+                if (armedUpperBody) {
+                    int sample = 32*weapon.first[n] + (((weapon.next[n]-weapon.first[n])*weapon.fraction) >> 7);
+                    columns[j][k] += ((sample-columns[j][k])*weapon.weight) >> 12;
+                }
             }
         }
         for (unsigned j = 0; j < 3; j++) {
@@ -1371,6 +1379,17 @@ typedef struct {
     int32_t z;
 } PackedPosition;
 
+static void attachToHand(const Matrix *hand)
+{
+    const int16_t (*r)[3] = hand->r;
+    m4x3 transform = {.m = {
+         r[0][0], -r[1][0], -r[2][0],
+        -r[0][1],  r[1][1],  r[2][1],
+        -r[0][2],  r[1][2],  r[2][2],
+         hand->t[0]*8, -hand->t[1]*8, -hand->t[2]*8
+    }};
+    glMultMatrix4x3(&transform);
+}
 
 ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                          unsigned receiverTexture, unsigned receiverPalette, bool visible)
@@ -1415,9 +1434,14 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
     glRotateYi(-yaw*8);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     const Corner *c = corners;
+    bool armed = shotgunActive();
     for (unsigned i = 0; i < batchCount; i++) {
         const Batch *b = &batches[i];
-        GFX_PAL_FORMAT = 2*(firstPalette + b->palette);
+        if (armed && (b->palette & RightHandBatch)) {
+            c += b->count;
+            continue;
+        }
+        GFX_PAL_FORMAT = 2*(firstPalette + (b->palette & ~RightHandBatch));
         glBegin(b->sides == 3 ? GL_TRIANGLES : GL_QUADS);
         unsigned count = b->count/2;
         for (unsigned j = 0; j < count; j++, c += 2) {
@@ -1448,16 +1472,11 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
     }
     if (receiverTexture) {
         // WorldGfx_HeldItemDraw attaches the receiver to HarryBone_LeftHand.
-        const Matrix *hand = &world[6];
-        const int16_t (*r)[3] = hand->r;
-        m4x3 transform = {.m = {
-             r[0][0], -r[1][0], -r[2][0],
-            -r[0][1],  r[1][1],  r[2][1],
-            -r[0][2],  r[1][2],  r[2][2],
-             hand->t[0]*8, -hand->t[1]*8, -hand->t[2]*8
-        }};
-        glMultMatrix4x3(&transform);
+        attachToHand(&world[6]);
         phoneDrawReceiver(receiverTexture, receiverPalette, fog);
+    } else if (armed) {
+        attachToHand(&world[10]);
+        shotgunDraw(firstPalette, fog);
     }
     glPopMatrix(1);
 }

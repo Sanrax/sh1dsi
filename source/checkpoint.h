@@ -24,13 +24,14 @@ enum { BasementGateOpen = 1024 };
 enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
 enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };
 enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareShellsTaken | ShotgunTaken };
+enum { ShotgunCapacity = 6 };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 typedef struct {
     int32_t x, z;
     uint32_t ticks, saves;
     uint16_t yaw, flags, schoolFlags;
-    uint8_t room, lockerFlags;
+    uint8_t room, lockerFlags, shotgunLoaded, shotgunReserve;
 } Checkpoint;
 
 typedef enum { SlotEmpty, SlotReady, SlotDamaged, SlotUnavailable } SlotState;

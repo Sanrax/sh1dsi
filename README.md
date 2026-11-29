@@ -148,6 +148,8 @@ passage clears when both hinged doors are open.
 The men's restroom is down the first-floor west hall, past the women's
 restroom door when heading north from reception. Press A facing the closed
 stall to open it. Step inside and face the shotgun on the floor to pick it up.
+Hold R to ready the shotgun and press A to fire. Holding A continues firing.
+Pulling the trigger with an empty shotgun reloads it if Harry has spare shells.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
@@ -156,5 +158,5 @@ On a fresh boot, A loads the highlighted checkpoint and B starts at the piano.
 The game keeps up to eleven slots in `/sh1dsi/` on the card containing the game
 data. The notebook remembers the Chemical, the statue, the filled tower
 slots, boiler power, the medallions, medical supplies, the rooftop and
-courtyard key state, and the basement supplies and shotgun. Keep the
-`note*.sav` files when updating the port.
+courtyard key state, basement supplies, and the shotgun's remaining ammo.
+Keep the `note*.sav` files when updating the port.

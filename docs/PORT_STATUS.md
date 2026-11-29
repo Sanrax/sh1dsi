@@ -30,9 +30,10 @@ unlatches from the landing. The basement corridor connects to the storage
 and boiler rooms. Both boiler valves move the paired doors, and Harry can
 walk through once both are open. The storage room contains an ampoule
 and two boxes of shells. The first-floor west hall also connects to the
-men's restroom, where the stall scene reveals the shotgun.
+men's restroom, where the stall scene reveals the shotgun. Harry can ready
+the shotgun, fire and reload using the shells from storage.
 
-Checkpoint saves restore the infirmary pose, pickups and story flags.
+Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
 session and uses the normal room loader. Its 49 entries include the
 men's restroom, first-floor east stair landing and Otherworld basement rooms.
@@ -40,6 +41,20 @@ It keeps its own notebook files.
 
 ## Latest verification
 
+- The production ROM booted in melonDS 1.1 DSi mode over virtual console
+  SD. A focused replay fired six shots, reloaded from reserve, lowered the
+  gun and checked dry fire. The original model, grip and upper-body animation
+  use locally converted assets. Audio correlation against the PS1 replay
+  identified all three samples. Original shot and reload timings guide the
+  60 Hz simulation. R readies the one available weapon until inventory is
+  ported. Enemy hit detection, auto-aim and muzzle flash remain pending.
+- A matched men's restroom replay held the trigger through six shots and a
+  partial reload. The PS1 follow-up shots were 34 VBlanks apart. Emulated
+  DSi frame submission averaged 33.430 ms over the first 120 intervals.
+- Host tests read checkpoint versions SHC1 through SHC4, round-tripped
+  ammo in SHC5 and rejected impossible counts. Cold loads in melonDS
+  restored the original six rounds from a prior-build save and preserved a
+  partially spent magazine from SHC5.
 - In melonDS 1.1 DSi mode over virtual console SD, Harry took the ampoule
   and both boxes of shells. A separate replay checked the men's restroom
   door in both directions, the closed stall collision, the open stall
@@ -50,8 +65,7 @@ It keeps its own notebook files.
 - The PS1 restroom scene reached its final hinge angle of −112.5° after
   523 NTSC VBlanks. The DSi event uses that duration and the original hinge
   rates. The hallway and stall cameras use sampled roads and a simplified
-  pan. The shotgun pickup uses MAP1_S02 animation frames 903–929. Shotgun
-  firing and ammo consumption remain pending.
+  pan. The shotgun pickup uses MAP1_S02 animation frames 903–929.
 - The storage and boiler door arrivals use MAP1_S02 positions and sampled
   PS1 camera poses. The valve replay measured 243–246 VBlanks for left
   turns and 267 for the right turn. The DSi port uses a fixed three-VBlank
@@ -110,7 +124,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 60 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 61 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -172,6 +186,7 @@ frame times and I/O timings remain pending.
 | Otherworld east classroom arrival | 33.37 ms (44 buffer changes) | 33.42 ms (14 submissions, 16.72–49.97 ms) |
 | Otherworld basement stair arrival | 36.79 ms (39 buffer changes) | 33.43 ms (24 submissions, 33.43–33.45 ms) |
 | Otherworld boiler arrival | 39.07 ms (38 buffer changes) | 33.42 ms (17 submissions, 16.72–49.97 ms) |
+| Otherworld men's restroom, aim and held fire | 33.367 ms (120 buffer changes) | 33.430 ms (120 submissions, 33.247–33.611 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -180,13 +195,13 @@ lighting comparisons, with reproduction notes in the diagnostics worktree.
 ## Remaining work
 
 The full game is incomplete. The port starts at the school and still needs the
-opening, linked campaign progression, enemies and combat, remaining cutscenes
+opening, linked campaign progression, enemies and hit detection, remaining cutscenes
 and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port Harry's shotgun aim, fire and reload actions and ammo state.
-2. Port the encounter entry sequence, Split Head and the transition out
+1. Port the descent and the Split Head encounter entry sequence.
+2. Add Split Head's behavior, shotgun hit detection and the transition out
    of the school.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 

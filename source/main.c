@@ -13,6 +13,7 @@
 #include "locker_body.h"
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
+#include "shotgun.h"
 #include "valve.h"
 
 typedef struct {
@@ -430,6 +431,7 @@ int main(void)
         boilerGateRestore(point.schoolFlags & BasementGateOpen);
         shotgunStallRestore(point.schoolFlags & ShotgunStallOpen);
         pickupRestoreSupplies(point.schoolFlags);
+        shotgunRestore(&point);
         lockerRestore(point.lockerFlags);
     }
     bool inRoom = hasRoom;
@@ -514,7 +516,15 @@ int main(void)
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
                 int turn = 0, walk = 0;
                 bool wasActive = pickupActive() || statueActive();
-                if (!wasActive && (medal.phase == MedalHanging || medal.phase == MedalFinished)) {
+                bool playerFree = !wasActive && (medal.phase == MedalHanging || medal.phase == MedalFinished);
+                bool aim = playerFree && (held & KEY_R) && (pickupSupplyFlags() & ShotgunTaken);
+                bool combat = aim || shotgunActive();
+                if (combat) {
+                    if (aim && !shotgunActive() && !shotgunLoad(assetDir))
+                        stop("Missing or invalid shotgun.dat.\nRun the asset converter.");
+                    shotgunTick(aim, (pressed | held) & KEY_A);
+                }
+                if (playerFree) {
                     turn = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
                     walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
                 }
@@ -530,7 +540,7 @@ int main(void)
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
                     sound = 9;
-                bool canInteract = !wasActive && phase == medal.phase &&
+                bool canInteract = !wasActive && !combat && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
                 if (canInteract && (phoneStart() || lockerBodyStart())) {
                     roomChanged = true;
@@ -618,6 +628,7 @@ int main(void)
                         point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags();
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
+                        shotgunSave(&point);
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
