@@ -1,4 +1,4 @@
-"""Convert the courtyard's stereo XA dialogue to planar 16-bit PCM."""
+"""Convert school event XA tracks to planar 16-bit PCM."""
 from array import array
 import struct
 import sys
@@ -46,3 +46,10 @@ def courtyard_voices(disc):
     voices = [stereo_xa(disc.track, 0xa227+start, count, file, channel)
               for start, count, file, channel in lines]
     return struct.pack("<3I", *(len(voice)//2 for voice in voices)) + b"".join(voices)
+
+
+def restroom_stall_audio(disc):
+    # MAP1_S02 event 15 plays USA gSDXATable[56] from XA bank 2.
+    # The table's range includes padding after the EOF on sector 144.
+    audio = stereo_xa(disc.track, 0xa227+3, 144, 10, 3)
+    return struct.pack("<4sI", b"SHRS", len(audio)//2) + audio

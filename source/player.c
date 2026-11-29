@@ -10,6 +10,7 @@
 #include "phone.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
+#include "shotgun_stall.h"
 #include "room_picker.h"
 #include "valve.h"
 #include <math.h>
@@ -43,17 +44,22 @@ _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
 
 static Bone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
-       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise, ValveClip, LockerReach, LockerHold };
-static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436, 436+ValveFrames, 448+ValveFrames};
-static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames, 12, 8};
-static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15};
-static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10};
-static int8_t frames[456+ValveFrames][156];
+       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
+       ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise };
+static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
+                                      436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames};
+static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames, 12, 8, 15, 12};
+static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
+                                    [ShotgunReach] = 15, [ShotgunRise] = 15};
+static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
+                                    [ShotgunReach] = 10, [ShotgunRise] = 10};
+static int8_t frames[483+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
     [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight,
-    [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise
+    [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise,
+    [PlayerShotgunReach] = ShotgunReach, [PlayerShotgunRise] = ShotgunRise
 };
 static int ladderAge = -1;
 static int ladderHeight;
@@ -160,6 +166,7 @@ static const DoorView doorViews[] = {
     {OtherworldReception, OtherworldWestHall, {246138, -9728, 77312, 233955, -5120, 79183}, 0},
     {OtherworldUpperWestHall, OtherworldUpperRestroom, {-407361, -8003, 168755, -384830, -3404, 169008}, 0},
     {OtherworldWestHall, OtherworldRestroom, {243902, -8003, 170393, 266433, -3404, 170646}, 0},
+    {OtherworldWestHall, OtherworldMensRestroom, {243891, -8003, 183500, 266413, -3319, 183728}, 0},
     {TeachersSouth, OtherworldWestHall, {78870, -8601, 401479, 86656, -2816, 390191}, 391577},
     {TeachersSouth, OtherworldWestHall, {77134, -8601, 427665, 86658, -2816, 436794}, 435814},
     {TeachersNorth, OtherworldWestHall, {83627, -8601, 585217, 90800, -2816, 597155}, 0},
@@ -344,7 +351,8 @@ static void advanceRoadCamera(void)
         return;
     }
     if (room == MusicRoom || room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || roomIsRestroom(room) || otherworldIntroActive()) return;
+        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom ||
+        roomIsRestroom(room) || otherworldIntroActive()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
@@ -516,6 +524,12 @@ bool playerLoadDrainAnimation(FILE *file)
 {
     unsigned count = frameCount[DrainKneel]+frameCount[DrainRise];
     return fread(frames+firstFrame[DrainKneel], sizeof frames[0], count, file) == count;
+}
+
+bool playerLoadShotgunAnimation(FILE *file)
+{
+    unsigned count = frameCount[ShotgunReach]+frameCount[ShotgunRise];
+    return fread(frames+firstFrame[ShotgunReach], sizeof frames[0], count, file) == count;
 }
 
 bool playerLoadLockerAnimation(FILE *file)
@@ -996,6 +1010,12 @@ unsigned playerFacingBoilerValve(void)
     return facingEdge(247808, -250265, 1024, -1, 0) ? 2 : 0;
 }
 
+bool playerFacingShotgunStall(void)
+{
+    // MAP1_S02 point 37.
+    return roomCurrent() == OtherworldMensRestroom && facingEdge(75489, 245760, 2048, -1, 0);
+}
+
 bool playerFacingNotebook(void)
 {
     // MAP1_S00 point 89, facing east, triggerParam1 = 4 sixteenths of a metre.
@@ -1172,6 +1192,18 @@ int playerSetCamera(void)
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == OtherworldMensRestroom) {
+        // The straight MAP1_S02 chase rail reverses as Harry crosses it.
+        CameraPose view = {84422, -8192, 245760, 96153, -2816, z+(z-245760)*3/4};
+        if (x < 84422) {
+            int eye = limitToRoad(84422+(84422-x), 84422, 89174);
+            view = (CameraPose){eye, -8192, 245760, eye-20498, -2816, z};
+        }
+        if (x < 75776 && z >= 243712 && z <= 248628)
+            view = (CameraPose){74496, -15104, 243968, 70592, 688, 245920};
+        return setCameraPose(&view, origin, originZ);
+    }
     if (room == OtherworldBoilerRoom) {
         // MAP1_S02 fixes the yaw on either side of the two hinged doors.
         CameraPose view = {241664, -2304, -245760, 257968, -3920, -245760};

@@ -6,6 +6,7 @@
 #include "pickup.h"
 #include "glyph.h"
 #include "statue.h"
+#include "shotgun_stall.h"
 
 typedef struct {
     int16_t x, y, z;
@@ -24,6 +25,7 @@ static Corner silverCorners[156*3], drinkCorners[124*3], kitCorners[76*3];
 static Corner chemicalCorners[188*3], goldCorners[156*3];
 static Corner lobbyKitCorners[76*3], lobbyBulletCorners[44*3], cardCorners[4*3];
 static Corner ballCorners[352*3], classroomKeyCorners[248*3], libraryKeyCorners[180*3];
+static Corner ampouleCorners[126*3], shellCorners[92*3], shotgunCorners[160*3];
 static const struct {
     int x, z;
     unsigned flag;
@@ -43,6 +45,11 @@ static const struct {
     [ClassroomKey] = {-66355, -211353, 0, classroomKeyCorners, sizeof classroomKeyCorners/sizeof(Corner)},
     // MAP1_S03 point 82.
     [LibraryReserveKey] = {-247070, 82862, 0, libraryKeyCorners, sizeof libraryKeyCorners/sizeof(Corner)},
+    // MAP1_S02 points 107–109. Both shell boxes share the inspection model.
+    [BasementAmpoule] = {78028, -238223, BasementAmpouleTaken, ampouleCorners, sizeof ampouleCorners/sizeof(Corner)},
+    [BasementShells] = {78438, -236462, BasementShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
+    [BasementSpareShells] = {78233, -235110, BasementSpareShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
+    [RestroomShotgun] = {73318, 243712, ShotgunTaken, shotgunCorners, sizeof shotgunCorners/sizeof(Corner)},
 };
 static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
@@ -52,7 +59,12 @@ static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, Latch
               WestLatchNotice, WestLockedNotice, SchoolDoorNotice } phase;
 static PickupItem activeItem;
 static unsigned ticks, selected, flash, shown;
-static unsigned collected;
+static unsigned collected, supplies;
+
+static const Model *pickupModel(PickupItem item)
+{
+    return &models[item == BasementSpareShells ? BasementShells : item];
+}
 
 static Glyph latchGlyphs[24], emptyShelfGlyphs[24], emptyHandGlyphs[48], towerDoorGlyphs[24];
 static uint16_t latchCount, emptyShelfCount, emptyHandCount, towerDoorCount;
@@ -244,6 +256,9 @@ void pickupRestore(unsigned flags)
     powered = (flags & BoilerPowered) != 0;
 }
 
+unsigned pickupSupplyFlags(void) { return supplies; }
+void pickupRestoreSupplies(unsigned flags) { supplies = flags & SupplyFlags; }
+
 bool pickupActive(void)
 {
     return phase != Inactive;
@@ -251,7 +266,7 @@ bool pickupActive(void)
 
 static bool kneelingPickup(PickupItem item)
 {
-    return item == SilverMedallion || item == ClassroomKey || item == LibraryReserveKey;
+    return item == SilverMedallion || item == ClassroomKey || item == LibraryReserveKey || item == RestroomShotgun;
 }
 
 static void preparePickup(PickupItem item)
@@ -311,12 +326,17 @@ void pickupStart(void)
         first = last = ClassroomKey;
     } else if (roomCurrent() == OtherworldLockerRoom) {
         first = last = LibraryReserveKey;
+    } else if (roomCurrent() == OtherworldBasementStorage) {
+        first = BasementAmpoule;
+        last = BasementSpareShells;
+    } else if (roomCurrent() == OtherworldMensRestroom && shotgunStallOpened()) {
+        first = last = RestroomShotgun;
     } else {
         return;
     }
     // Check the props in their original event scan order.
     for (PickupItem item = first; item <= last; item++) {
-        if (!models[item].loaded || pickupHidden(item) ||
+        if (!pickupModel(item)->loaded || pickupHidden(item) ||
             !playerFacingPoint(pickups[item].x, pickups[item].z)) continue;
         preparePickup(item);
         break;
@@ -325,6 +345,10 @@ void pickupStart(void)
 
 PlayerAction pickupAction(void)
 {
+    if (activeItem == RestroomShotgun) {
+        if (phase == Kneeling || phase == Inspecting) return PlayerShotgunReach;
+        if (phase == Rising) return PlayerShotgunRise;
+    }
     if (kneelingPickup(activeItem) && (phase == Kneeling || phase == Inspecting))
         return activeItem == ClassroomKey || activeItem == LibraryReserveKey ? PlayerDrainKneel : PlayerKneel;
     if (phase == Rising)
@@ -339,13 +363,14 @@ bool pickupHidden(PickupItem item)
         return !(roofDrainFlags() & RoofKeyFlushed) || (roofDrainFlags() & ClassroomKeyTaken);
     if (item == LibraryReserveKey)
         return !(lockerFlags() & LockerBodyFell) || (lockerFlags() & LibraryReserveKeyTaken);
+    if (item >= BasementAmpoule) return (supplies & pickups[item].flag) != 0;
     return (collected & pickups[item].flag) != 0;
 }
 
 PickupSound pickupTick(unsigned pressed)
 {
     bool silver = activeItem == SilverMedallion;
-    const Model *m = &models[activeItem];
+    const Model *m = pickupModel(activeItem);
     const unsigned promptDelay = silver ? 16 : 21;
     switch (phase) {
     case LobbyFanNotice:
@@ -463,6 +488,7 @@ PickupSound pickupTick(unsigned pressed)
                 if (accept) {
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
+                    else if (activeItem >= BasementAmpoule) supplies |= pickups[activeItem].flag;
                     else collected |= pickups[activeItem].flag;
                 }
                 phase = kneelingPickup(activeItem) ? Rising : Inactive;
@@ -485,7 +511,7 @@ void pickupDrawItem(void)
     bool silver = activeItem == SilverMedallion;
     bool chemical = activeItem == Chemical;
     if (phase != Inspecting || ticks < (silver ? 4u : 3u)) return;
-    const Model *m = &models[activeItem];
+    const Model *m = pickupModel(activeItem);
     // Keep the room's perspective distance for the pickup in its own view.
     // Place its depth interval in front of the gameplay geometry.
     const int depth = 1872*4, near = 1450*4;
@@ -510,7 +536,7 @@ void pickupDrawItem(void)
     if (scale > 4096) scale = 4096;
     glScalef32(scale, scale, scale);
     unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ||
-                      activeItem == ClassroomKey || activeItem == LibraryReserveKey ? TEXTURE_SIZE_64 :
+                      activeItem == ClassroomKey || activeItem == LibraryReserveKey || activeItem == RestroomShotgun ? TEXTURE_SIZE_64 :
                       activeItem == LobbyKit || activeItem == LobbyBullets ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
     unsigned cutout = activeItem == ClassroomKey ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
     GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) |
@@ -541,7 +567,7 @@ void pickupDrawPrompt(int bg)
                         phase == BoilerRunning ? boilerRunning :
                         phase == TowerInsideNotice ? towerDoorGlyphs :
                         phase == LobbyFanNotice ? fanGlyphs[fanPage] :
-                        phase == ScatteredCardsNotice ? scatteredCardsGlyphs : models[activeItem].glyphs;
+                        phase == ScatteredCardsNotice ? scatteredCardsGlyphs : pickupModel(activeItem)->glyphs;
     if (!visible) {
         bgHide(bg);
         lastShown = 0;

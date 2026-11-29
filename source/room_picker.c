@@ -52,7 +52,8 @@ static const RoomChoice rooms[] = {
     {{OtherworldEastClassroomSouth, OtherworldEastClassroomNorth}, "OW 2F east south class"},
     {{OtherworldBasementStair, OtherworldEastLanding}, "OW basement stairs"},
     {{OtherworldBasementStorage, OtherworldBasementStair}, "OW basement storage"},
-    {{OtherworldBoilerRoom, OtherworldBasementStair}, "OW boiler room"}
+    {{OtherworldBoilerRoom, OtherworldBasementStair}, "OW boiler room"},
+    {{OtherworldMensRestroom, OtherworldWestHall}, "OW men's restroom"}
 };
 
 enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };
