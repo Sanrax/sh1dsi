@@ -139,10 +139,15 @@ west door to reach the other side of the broken floor. Both upstairs east
 hall double doors unlatch from inside the east hall. Descend to the
 first-floor landing. The north door unlatches from this side, and the
 south flight leads down to the Otherworld basement corridor.
-The corridor connects the storage and boiler rooms. Face either boiler
-valve and press A. Choose a direction with Up or Down, then press A to
-turn it. Choose Stop or press B to leave the controls. The passage clears
-when both hinged doors are open.
+The corridor connects the storage and boiler rooms. Face the ampoule or a
+box of shotgun shells in storage and press A to inspect and take it. Face
+either boiler valve and press A. Choose a direction with Up or Down, then
+press A to turn it. Choose Stop or press B to leave the controls. The
+passage clears when both hinged doors are open.
+
+The men's restroom is down the first-floor west hall, past the women's
+restroom door when heading north from reception. Press A facing the closed
+stall to open it. Step inside and face the shotgun on the floor to pick it up.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
@@ -150,5 +155,6 @@ or Right changes the confirmation choice. After saving, B returns to the room.
 On a fresh boot, A loads the highlighted checkpoint and B starts at the piano.
 The game keeps up to eleven slots in `/sh1dsi/` on the card containing the game
 data. The notebook remembers the Chemical, the statue, the filled tower
-slots, boiler power, the medallions, medical supplies and the rooftop and
-courtyard key state. Keep the `note*.sav` files when updating the port.
+slots, boiler power, the medallions, medical supplies, the rooftop and
+courtyard key state, and the basement supplies and shotgun. Keep the
+`note*.sav` files when updating the port.

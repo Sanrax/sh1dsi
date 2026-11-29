@@ -13,6 +13,7 @@
 #include "inspection.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
+#include "shotgun_stall.h"
 
 typedef struct {
     uint32_t offset;
@@ -29,7 +30,8 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
        LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
        PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
-       LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf };
+       LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
+       BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -160,7 +162,10 @@ static const Door schoolDoors[] = {
     {OtherworldBasementStair, OtherworldBasementStorage, 219545, -93388, 1, 0, 2304},
     {OtherworldBasementStorage, OtherworldBasementStair, 93388, -236748, -1, 0, 2304},
     {OtherworldBasementStair, OtherworldBoilerRoom, 219545, -70451, 1, 0, 2304},
-    {OtherworldBoilerRoom, OtherworldBasementStair, 258867, -244121, -1, 0, 2304}
+    {OtherworldBoilerRoom, OtherworldBasementStair, 258867, -244121, -1, 0, 2304},
+    // MAP1_S02 points 82 and 11.
+    {OtherworldWestHall, OtherworldMensRestroom, 242483, 183500, 1, 0, 2304},
+    {OtherworldMensRestroom, OtherworldWestHall, 95027, 243302, -1, 0, 2304},
 };
 _Static_assert((sizeof schoolDoors/sizeof schoolDoors[0]) % 2 == 0, "paired room doors");
 enum { PairedDoorCount = sizeof schoolDoors/sizeof schoolDoors[0] };
@@ -249,6 +254,7 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case OtherworldBasementStair:
     case OtherworldBasementStorage:
     case OtherworldBoilerRoom:
+    case OtherworldMensRestroom:
     case OtherworldUpperEastHall:
     case OtherworldUpperNorthHall:
     case OtherworldUpperSouthHall:
@@ -438,7 +444,9 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool water = room == SchoolRooftop && !memcmp(header.magic, "SHM3", 4);
     bool classroomKey = room == OtherworldCourtyard && !memcmp(header.magic, "SHM4", 4);
     bool libraryKey = locker && !memcmp(header.magic, "SHM5", 4);
-    bool hasOrigin = water || classroomKey || libraryKey || !memcmp(header.magic, "SHM2", 4);
+    bool basementItems = room == OtherworldBasementStorage && !memcmp(header.magic, "SHM6", 4);
+    bool shotgun = room == OtherworldMensRestroom && !memcmp(header.magic, "SHM7", 4);
+    bool hasOrigin = water || classroomKey || libraryKey || basementItems || shotgun || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
     bool lobby = room == OtherworldLobby;
     bool pictureCard = room == NorthClassroom;
@@ -447,7 +455,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool otherworld = room == OtherworldCourtyard || room == OtherworldNorthHall || lobby ||
                       room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                       room == OtherworldEastLanding || room == OtherworldBasementStair ||
-                      room == OtherworldBasementStorage || boilerGate ||
+                      room == OtherworldBasementStorage || boilerGate || room == OtherworldMensRestroom ||
                       room == OtherworldSouthHall || room == OtherworldReception || room == OtherworldWestHall ||
                       rubberBall || roomIsClassroom(room) || roomIsRestroom(room) ||
                       room == OtherworldUpperWestHall || room == OtherworldUpperNorthHall ||
@@ -497,7 +505,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" : hasOrigin ? "SHM2" : "SHM1";
+        magic = shotgun ? "SHM7" : basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
+                hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
         if (layout.flags & RoomFloorPlanes)
             floorLayout = layout.flags & RoomGroundPlanes ? CountedGroundPlanes : CountedFloorPlanes;
@@ -524,10 +533,11 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
            WaterTileBytes = 128*128/2, GutterTileBytes = 64*128/2 };
     bool phoneRoom = room == TeachersNorth;
     unsigned itemPages = pour || classroomKey ? 2 :
-                         chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom || water || libraryKey ? 1 : 0;
+                         chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom ||
+                         water || libraryKey || basementItems || shotgun ? 1 : 0;
     unsigned itemBytes = classroomKey ? KeyTileBytes+GutterTileBytes : pour ? KeyTileBytes+SmokeTileBytes :
-                         (chemical || pictureCard || rubberBall || phoneRoom || libraryKey) ? KeyTileBytes :
-                         infirmaryItems ? 64*256/2 : lobby ? SupplyTileBytes : water ? WaterTileBytes : 0;
+                         (chemical || pictureCard || rubberBall || phoneRoom || libraryKey || shotgun) ? KeyTileBytes :
+                         infirmaryItems || basementItems ? 64*256/2 : lobby ? SupplyTileBytes : water ? WaterTileBytes : 0;
     unsigned itemOffset = 128*1024-itemBytes;
     if (header.textureBytes < itemBytes) return false;
     unsigned sceneBytes = header.textureBytes - itemBytes;
@@ -561,11 +571,11 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         bool gutter = classroomKey && i == scenePages+1;
         if (atlas && (p->width != (smoke ? 32 : waterAtlas ? 128 : 64) ||
             p->offset != sceneBytes+((smoke || gutter) ? KeyTileBytes : 0) ||
-            p->palettes != (smoke || lobby ? 2u : infirmaryItems ? 4u : 1u)))
+            p->palettes != (smoke || lobby ? 2u : infirmaryItems ? 4u : basementItems ? 3u : 1u)))
             return false;
         unsigned limit = atlas ? header.textureBytes : sceneBytes;
         unsigned pageBytes = smoke ? SmokeTileBytes : waterAtlas ? WaterTileBytes : gutter ? GutterTileBytes : atlas && lobby ? SupplyTileBytes :
-                             atlas && !infirmaryItems ? KeyTileBytes : p->width*128u;
+                             atlas && !infirmaryItems && !basementItems ? KeyTileBytes : p->width*128u;
         if ((!atlas && p->width != 128 && p->width != 256) || (p->offset & 7) ||
             p->offset > limit || pageBytes > limit-p->offset ||
             p->firstPalette > header.paletteBytes/32 ||
@@ -615,6 +625,12 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         !pickupLoad(file, LibraryReserveKey, itemOffset, pages[scenePages].firstPalette) ||
         !lockerBodyLoad(file))) return false;
     if (boilerGate && !boilerGateLoad(file)) return false;
+    if (basementItems && (!pickupLoad(file, BasementAmpoule, itemOffset, pages[scenePages].firstPalette) ||
+                         !pickupLoad(file, BasementShells, itemOffset, pages[scenePages].firstPalette+1)))
+        return false;
+    if (shotgun && (!playerLoadShotgunAnimation(file) ||
+                    !pickupLoad(file, RestroomShotgun, itemOffset, pages[scenePages].firstPalette)))
+        return false;
     if (room == MusicRoom && header.pages == 4 &&
         (pages[3].width != 256 || pages[3].palettes != 15 || !playerLoad(file, header.magic[3]-'0')))
         return false;
@@ -686,7 +702,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
     if (!geometry && !litGeometry) return false;
     bool roof = room == SchoolRooftop;
-    unsigned maxState = boilerGate ? BoilerSouthLeaf : libraryKey ? LibraryReserveKeyBatch : locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
+    unsigned maxState = shotgun ? RestroomShotgunBatch : basementItems ? BasementSpareShellsBatch : boilerGate ? BoilerSouthLeaf : libraryKey ? LibraryReserveKeyBatch : locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
                         corridor ? StaticBatch : FallenSilverBatch;
     uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
@@ -831,13 +847,14 @@ void roomDraw(const Medallion *medal)
     // Screen_CutsceneCameraStateUpdate masks the 320x240 picture at y=±96.
     // Shrink the frustum with the viewport to keep the original pixel scale.
     bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
+    bool stall = shotgunStallActive();
     int border = statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
-                 valve ? roofValveBorder() : gameplay && !intro && !slot ? 6 : 19;
+                 valve ? roofValveBorder() : gameplay && !intro && !slot && !stall ? 6 : 19;
     glViewport(0, border, 255, 191-border);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     const int distance = intro ? otherworldIntroProjection() : phone ? phoneProjection() :
-                         statueCamera() || slot || (valve && border > 6) ? 376 : gameplay ? 224 :
+                         statueCamera() || slot || stall || (valve && border > 6) ? 376 : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = 1024; // 0.25 scene units, Q12.
     int horizontal = 160 * near / distance;
@@ -885,7 +902,7 @@ void roomDraw(const Medallion *medal)
             receiverPalette = receiver->firstPalette;
         }
         playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette,
-                   !lockerBodyActive());
+                   !lockerBodyActive() && !stall);
     }
     if (lit) {
         if (roofValveHidePlayer()) {
@@ -943,6 +960,11 @@ void roomDraw(const Medallion *medal)
         [LibraryReserveKeyBatch] = !pickupHidden(LibraryReserveKey),
         [BoilerNorthLeaf] = true,
         [BoilerSouthLeaf] = true,
+        [BasementAmpouleBatch] = !pickupHidden(BasementAmpoule),
+        [BasementShellsBatch] = !pickupHidden(BasementShells),
+        [BasementSpareShellsBatch] = !pickupHidden(BasementSpareShells),
+        [ShotgunStallBatch] = true,
+        [RestroomShotgunBatch] = !pickupHidden(RestroomShotgun),
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
@@ -954,8 +976,9 @@ void roomDraw(const Medallion *medal)
             bool turning = b->state == RoofValveBatch && roofValveAngle();
             bool bodyDoor = b->state == LockerBodyDoorBatch;
             bool gateLeaf = b->state == BoilerNorthLeaf || b->state == BoilerSouthLeaf;
+            bool stallDoor = b->state == ShotgunStallBatch;
             int hinge = b->state == LockerLeavesBatch ? lockerAngle() : bodyDoor ? lockerBodyDoorAngle() :
-                        gateLeaf ? (int)boilerGateAngle(b->state-BoilerNorthLeaf) : 0;
+                        gateLeaf ? (int)boilerGateAngle(b->state-BoilerNorthLeaf) : stallDoor ? shotgunStallAngle() : 0;
             if (moving) {
                 // SHR1 stores the hanging model with its Q8 pivot baked in.
                 glPushMatrix();
@@ -971,8 +994,8 @@ void roomDraw(const Medallion *medal)
                 glTranslatef32(-px,-py,-pz);
             } else if (hinge) {
                 // Room-local Q8 pivots from the original world objects.
-                int px = (gateLeaf ? -410 : bodyDoor ? -256 : 304)*8;
-                int pz = (gateLeaf ? (b->state == BoilerNorthLeaf ? -102 : 103) : bodyDoor ? -248 : 507)*8;
+                int px = (gateLeaf ? -410 : stallDoor ? -418 : bodyDoor ? -256 : 304)*8;
+                int pz = (gateLeaf ? (b->state == BoilerNorthLeaf ? -102 : 103) : stallDoor ? 126 : bodyDoor ? -248 : 507)*8;
                 glPushMatrix();
                 glTranslatef32(px, 0, pz);
                 glRotateYi(-hinge*8);

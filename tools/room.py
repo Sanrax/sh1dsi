@@ -7,7 +7,9 @@ from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from boiler import boiler_gate_data
 from phone import receiver_texture
 from locker import locker_body_data
-from pickup import library_reserve_key, classroom_key, chemical_pickup, gold_pickup, lobby_pickups, medical_pickups, picture_card, prompt_data, rubber_ball, silver_pickup
+from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_pickup, library_reserve_key,
+                    lobby_pickups, medical_pickups, picture_card, prompt_data, restroom_shotgun,
+                    rubber_ball, silver_pickup, tim00_tile)
 from vab import statue_sound
 from xa import courtyard_voices
 
@@ -36,6 +38,7 @@ ROOM_LAYOUTS = {
     47: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES | ROOM_NORMALS,
     48: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     49: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    50: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -117,6 +120,7 @@ def collision_edges(ipd, room):
                 44: (-10240, 10240, 40, 10, 42, 0), 45: (-10240, 20480, 40, 9, 40, 0),
                 47: (10240, -10240, 30, 7, 33, 0),
                 48: (0, -20480, 26, 5, 26, 0), 49: (10240, -20480, 38, 9, 44, 0),
+                50: (0, 10240, 28, 4, 28, 0),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -168,6 +172,9 @@ def collision_edges(ipd, room):
         # Boiler corridors are formed by the exposed inner edges. The
         # shutter crossing is controlled by the two valve positions.
         if room == 49 and (i < 4 or i >= 36 or other != 255):
+            continue
+        # Load the walls of SU0001. The stall edge is controlled by event 15.
+        if room == 50 and not (4 <= i < 16 or 20 <= i < 24):
             continue
         # The outer roof perimeter lies beyond the playable shaft walls.
         if room in (20, 21) and i < 4:
@@ -466,9 +473,9 @@ def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
               40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
-              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254),
+              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254), 50: (0, 1),
               3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49) else "SC"
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -545,6 +552,9 @@ def school_room(disc, room=39):
             regions = ((1, 10, 0, (80, 127, 128, 175)),)
         if room == 14 and name == "SU1FWW2":
             regions = ((6, 15, 0, (96, 191, 128, 255)),)
+        if room == 50 and name == "SU1FWM1":
+            unused_cutouts = ((3, 10, {11, 12, 13, 14, 15}, (176, 223, 96, 143)),)
+            regions = ((3, 10, 15, (176, 223, 96, 143)),)
         if room in (6, 40, 44, 45) and name == "SU2FC11":
             # The chain's tile uses index 0 while the door and window use 1.
             regions = ((3, 0, 1, (160, 207, 0, 143)),)
@@ -587,10 +597,14 @@ def school_room(disc, room=39):
                     pixels[x] = indices[value & 15] | indices[value >> 4] << 4
             color = cluts[2]
             cluts[2] = (color[1], 0, *color[2:15], color[1])
-        if (room in (19, 48) and name == "SUBFO2") or (room == 47 and name == "SUBFT1"):
-            row, rect = (1, (208, 255, 0, 95)) if room == 47 else (7, (176, 223, 160, 255))
+        compound_cutouts = {(19, "SUBFO2"): (7, (176, 223, 160, 255)),
+                            (48, "SUBFO2"): (7, (176, 223, 160, 255)),
+                            (47, "SUBFT1"): (1, (208, 255, 0, 95)),
+                            (50, "SU1FWM1"): (4, (176, 223, 144, 191))}
+        if (room, name) in compound_cutouts:
+            row, rect = compound_cutouts[room, name]
             if {i for i, color in enumerate(cluts[row]) if color == 0} != {0, 13}:
-                raise ValueError("unexpected storage or basement cutout palette")
+                raise ValueError(f"unexpected compound cutout palette in {name}")
             remapped_regions[i, row] = (rect,)
             left, right, top, bottom = rect
             indices = (15, *range(1, 13), 15, 14, 0)
@@ -676,6 +690,11 @@ def school_room(disc, room=39):
                     row = int(row == 12)
                     u_offset, v_offset = 192*row, 64*row
                     mat = item_page
+                elif item_page is not None and room == 48:
+                    if (mat, row) not in ((0, 2), (0, 13)):
+                        raise ValueError("unexpected basement supply material")
+                    row, u_offset, v_offset = (0, 0, -128) if row == 2 else (2, 192, 64)
+                    mat = item_page
                 elif item_page is not None:
                     # BG_ETC rows 9/10 occupy CLUTs 2/3 in the atlas.
                     if (mat, row) not in ((0, 0), (0, 1), (1, 9), (1, 10)):
@@ -716,8 +735,13 @@ def school_room(disc, room=39):
                     uv = (0, 4, 8, 10)[corner]
                     u, v = face[uv:uv+2]
                     if item_page is not None:
-                        height = 64 if room == 26 else 32 if v_offset else 128
-                        if not 0 <= u-u_offset < 64 or v >= height:
+                        if room == 48:
+                            start = 128 if row == 0 else 64
+                            valid_v = start <= v < start+64
+                        else:
+                            height = 64 if room == 26 else 32 if v_offset else 128
+                            valid_v = v < height
+                        if not 0 <= u-u_offset < 64 or not valid_v:
                             raise ValueError("common item UV outside atlas")
                     point = vertices[idx]
                     group.extend(struct.pack("<3hBB", *point, u-u_offset, v+v_offset))
@@ -817,6 +841,36 @@ def school_room(disc, room=39):
             x, y, z = (int(v*4096) >> 4 for v in position)
             add_model(name, identity, (x-10240, y, z+20480), state)
 
+    if room == 50:
+        # MAP1_S02's trap door and its original floor pickup.
+        for name, position, yaw, state in ((b"DOOR_HID", (18.37, -0.8, 59.51), 0, 32),
+                                           (b"GUN_HIDE", (17.8643, -0.04, 59.5135), -215.3, 33)):
+            angle = int(yaw*4096/360)*math.tau/4096
+            c, s = round(math.cos(angle)*4096), round(math.sin(angle)*4096)
+            x, y, z = (int(v*4096)>>4 for v in position)
+            add_model(name, (c,0,s,0,4096,0,-s,0,c), (x,y,z-10240), state)
+
+    if room == 48:
+        page = len(page_info)
+        page_info.append((len(pages), 64, len(palettes)//32, 3))
+        keys = []
+        for tile in ((0, 128, 2), (192, 128, 14), (192, 64, 13)):
+            pixels, colors = tim00_tile(disc, *tile)
+            pages.extend(pixels)
+            palettes.extend(colors)
+            keys.append(colors[:2] == bytes(2))
+        pages.extend(bytes(64*64//2))
+        color_keys.append(keys)
+        models.update(model_directory(disc.read("BG/BG_ITEM.PLM")))
+        overlay = disc.read("VIN/MAP1_S02.BIN")
+        for i, name in enumerate((b"AMPULE_N", b"SHELL_NE", b"SHELL_NE")):
+            x,y,z,rx,ry,rz = struct.unpack_from("<3i3h", overlay, 0x800e1eec-0x800c9578+20*i)
+            if rx or rz:
+                raise ValueError("unsupported basement supply rotation")
+            angle = ry*math.tau/4096
+            c, s = round(math.cos(angle)*4096), round(math.sin(angle)*4096)
+            add_model(name, (c,0,s,0,4096,0,-s,0,c), (x>>4,y>>4,(z>>4)+20480), 29+i, item_page=page)
+
     if room == 7:
         # Map_WorldObjectsInit places both parts of the original phone.
         angle = int(-78.3*4096/360)*math.tau/4096
@@ -885,6 +939,21 @@ def school_room(disc, room=39):
         extra = b""
         if room == 49:
             extra = boiler_gate_data(disc)
+        if room == 48:
+            magic = b"SHM6"
+            extra = basement_pickups(disc)
+        if room == 50:
+            source = disc.read("ANIM/HB_M1S02.ANM")
+            motion = b"".join(source[(first-676)*156:(last-675)*156]
+                              for first, last in ((903, 917), (918, 929)))
+            if len(motion) != 27*156:
+                raise ValueError("incomplete shotgun pickup animation")
+            item, pixels, colors = restroom_shotgun(disc)
+            page_info.append((len(pages), 64, len(palettes)//32, 1))
+            pages.extend(pixels)
+            palettes.extend(colors)
+            extra = motion + item
+            magic = b"SHM7"
         if room == 2:
             # MAP1_S00 places the two switch models and the green indicator.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)

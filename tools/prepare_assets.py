@@ -12,6 +12,7 @@ from phone import phone_data
 from pickup import prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
+from xa import restroom_stall_audio
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi/piano.dat"
 
@@ -196,6 +197,8 @@ def prepare(cue):
         otherworld_basement = school_room(disc, 47)
         basement_storage = school_room(disc, 48)
         otherworld_boiler = school_room(disc, 49)
+        mens_restroom = school_room(disc, 50)
+        stall_audio = restroom_stall_audio(disc)
         west_classroom_south = school_room(disc, 40)
         west_classroom_north = school_room(disc, 41)
         teachers_south = school_room(disc, 6)
@@ -242,6 +245,8 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("otherworldbasement.dat"), otherworld_basement)
     write_asset(OUTPUT.with_name("basementstorage.dat"), basement_storage)
     write_asset(OUTPUT.with_name("otherworldboiler.dat"), otherworld_boiler)
+    write_asset(OUTPUT.with_name("mensrestroom.dat"), mens_restroom)
+    write_asset(OUTPUT.with_name("shotgunstall.dat"), stall_audio)
     write_asset(OUTPUT.with_name("westclassroomnorth.dat"), west_classroom_north)
     write_asset(OUTPUT.with_name("westclassroomsouth.dat"), west_classroom_south)
     write_asset(OUTPUT.with_name("otherworldsouth.dat"), otherworld_south)

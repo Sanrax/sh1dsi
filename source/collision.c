@@ -6,6 +6,7 @@
 #include "checkpoint.h"
 #include "inspection.h"
 #include "boiler_gate.h"
+#include "shotgun_stall.h"
 
 typedef struct {
     int ax, az, bx, bz;
@@ -303,8 +304,11 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
     int feet = floorHeight >> 4;
     bool body = roomCurrent() == OtherworldLockerRoom && (lockerFlags() & LockerBodyFell);
     bool gate = roomCurrent() == OtherworldBoilerRoom && !boilerGateOpened();
+    bool stall = roomCurrent() == OtherworldMensRestroom && !shotgunStallOpened();
     // SU01FE Block perimeter. The usable side faces the boiler controls.
     static const Edge shutter = {239728, -247808, 239728, -243712, 0, -4096, -613, -613};
+    // The flagged SU0001 partition edge blocks entry until the stall opens.
+    static const Edge stallDoor = {75504, 243568, 75504, 247904, 0, -4096, -516, -516};
     // DEAD lies across part of the west aisle. Rotate its source offset 90 degrees.
     static const ObstacleCylinder lockerBody = {-248299, 84746, Radius+1351};
     // The largest walking step is under five centimetres. A second pass
@@ -317,6 +321,7 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
             contact |= pushFromCylinder(&cylinders[i], &x, &z);
         if (body) contact |= pushFromCylinder(&lockerBody, &x, &z);
         if (gate) contact |= pushFromEdge(&shutter, &x, &z, feet, true);
+        if (stall) contact |= pushFromEdge(&stallDoor, &x, &z, feet, true);
         if (!contact) break;
     }
     *worldX = x;

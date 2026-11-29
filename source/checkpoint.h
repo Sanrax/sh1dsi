@@ -21,6 +21,9 @@ enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
 enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
 enum { SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches | LowerEastUnlatched };
 enum { BasementGateOpen = 1024 };
+enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
+enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };
+enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareShellsTaken | ShotgunTaken };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 typedef struct {

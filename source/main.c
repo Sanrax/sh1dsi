@@ -12,6 +12,7 @@
 #include "phone.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
+#include "shotgun_stall.h"
 #include "valve.h"
 
 typedef struct {
@@ -108,6 +109,7 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldBasementStair: name = "otherworldbasement"; break;
     case OtherworldBasementStorage: name = "basementstorage"; break;
     case OtherworldBoilerRoom: name = "otherworldboiler"; break;
+    case OtherworldMensRestroom: name = "mensrestroom"; break;
     case BoilerRoom: name = "boiler"; break;
     default: return NULL;
     }
@@ -302,6 +304,7 @@ static void changeRoom(RoomExit exit)
                   roomIsLibrary(from) || roomIsLibrary(next) ||
                   from == OtherworldBasementStorage || next == OtherworldBasementStorage ||
                   from == OtherworldBoilerRoom || next == OtherworldBoilerRoom ||
+                  from == OtherworldMensRestroom || next == OtherworldMensRestroom ||
                   from == OtherworldStorage || next == OtherworldStorage ||
                   from == OtherworldLockerRoom || next == OtherworldLockerRoom;
     bool hall = east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
@@ -425,6 +428,8 @@ int main(void)
         roofDrainRestore(point.schoolFlags);
         schoolDoorRestore(point.schoolFlags);
         boilerGateRestore(point.schoolFlags & BasementGateOpen);
+        shotgunStallRestore(point.schoolFlags & ShotgunStallOpen);
+        pickupRestoreSupplies(point.schoolFlags);
         lockerRestore(point.lockerFlags);
     }
     bool inRoom = hasRoom;
@@ -458,7 +463,8 @@ int main(void)
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
                                             !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() &&
-                                            !lockerActive() && !lockerBodyActive() && !boilerGateActive());
+                                            !lockerActive() && !lockerBodyActive() && !boilerGateActive() &&
+                                            !shotgunStallActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
             } else if (inRoom && lockerBodyActive()) {
@@ -482,6 +488,8 @@ int main(void)
                 roomChanged |= roofValveTick(pressed, playValveSound);
             } else if (inRoom && boilerGateActive()) {
                 roomChanged |= boilerGateTick(pressed);
+            } else if (inRoom && shotgunStallActive()) {
+                roomChanged |= shotgunStallTick();
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -593,6 +601,11 @@ int main(void)
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
+                    } else if ((pressed & KEY_A) && !shotgunStallOpened() && playerFacingShotgunStall()) {
+                        if (!shotgunStallStart(assetDir)) stop("Missing or invalid shotgunstall.dat.\nRun the asset converter.");
+                        roomChanged = true;
+                        previousTime = systemCounterGetTicks();
+                        debt = step;
                     } else if ((pressed & KEY_A) && playerFacingLocker()) {
                         if (!lockerStart(assetDir)) stop("Missing or invalid locker.dat.\nRun the asset converter.");
                         inspectionFade = 0;
@@ -602,8 +615,9 @@ int main(void)
                         debt = step;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
-                        point.schoolFlags = roofDrainFlags() | schoolDoorFlags();
+                        point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags();
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
+                        if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
@@ -658,7 +672,7 @@ int main(void)
             debt -= step;
         }
 
-        int border = otherworldIntroActive() || slotActive() ? 19 :
+        int border = otherworldIntroActive() || slotActive() || shotgunStallActive() ? 19 :
                      roofValveActive() ? roofValveBorder() : phoneBorder();
         lightingScreen(inRoom && roomHasNormals(), border);
         int imageIndex = inRoom ? 2 : piano.checking;

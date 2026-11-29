@@ -28,16 +28,30 @@ inside the east hall. The east staircase connects both floors and descends
 to the Otherworld basement approach. The downstairs stair enclosure
 unlatches from the landing. The basement corridor connects to the storage
 and boiler rooms. Both boiler valves move the paired doors, and Harry can
-walk through once both are open.
+walk through once both are open. The storage room contains an ampoule
+and two boxes of shells. The first-floor west hall also connects to the
+men's restroom, where the stall scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups and story flags.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 48 entries include the
-first-floor east stair landing and the three Otherworld basement rooms.
+session and uses the normal room loader. Its 49 entries include the
+men's restroom, first-floor east stair landing and Otherworld basement rooms.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- In melonDS 1.1 DSi mode over virtual console SD, Harry took the ampoule
+  and both boxes of shells. A separate replay checked the men's restroom
+  door in both directions, the closed stall collision, the open stall
+  crossing, and the shotgun reach, pickup and rise. Re-entry preserved the
+  open stall and collected shotgun. Both hall door arrival poses matched the
+  PS1 replay. A host checkpoint test preserved all four pickup flags and
+  rejected a shotgun saved with the stall closed.
+- The PS1 restroom scene reached its final hinge angle of −112.5° after
+  523 NTSC VBlanks. The DSi event uses that duration and the original hinge
+  rates. The hallway and stall cameras use sampled roads and a simplified
+  pan. The shotgun pickup uses MAP1_S02 animation frames 903–929. Shotgun
+  firing and ammo consumption remain pending.
 - The storage and boiler door arrivals use MAP1_S02 positions and sampled
   PS1 camera poses. The valve replay measured 243–246 VBlanks for left
   turns and 267 for the right turn. The DSi port uses a fixed three-VBlank
@@ -96,9 +110,9 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 58 local runtime files. The boiler
-  stream includes both hinged doors, the valve menu and the two original
-  valve effects. The stair enclosure uses MAP1_S02 sound pair 8.
+- BlocksDS built the TWL ROM with 60 local runtime files. The storage and
+  men's restroom streams load their prop models and inspection art from
+  the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
   mode from the inspector's stair-side landing. Both transition poses
   matched the original PS1 replay. The upstairs broken floor, locker
@@ -171,8 +185,7 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Integrate the basement supplies and shotgun pickup, and port Harry's
-   aim, fire and reload actions from the original game.
+1. Port Harry's shotgun aim, fire and reload actions and ammo state.
 2. Port the encounter entry sequence, Split Head and the transition out
    of the school.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.

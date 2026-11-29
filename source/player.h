@@ -9,7 +9,8 @@
 bool playerLoad(FILE *file, unsigned version);
 bool playerReady(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
-               PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise } PlayerAction;
+               PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
+               PlayerShotgunReach, PlayerShotgunRise } PlayerAction;
 typedef struct CameraPose {
     int x, y, z, watchX, watchY, watchZ;
 } CameraPose;
@@ -57,6 +58,8 @@ bool playerFacingScatteredCards(void);
 TowerPoint playerFacingTower(void);
 DrainPoint playerFacingRoofDrain(void);
 bool playerLoadDrainAnimation(FILE *file);
+bool playerLoadShotgunAnimation(FILE *file);
+bool playerFacingShotgunStall(void);
 bool playerFacingRoofValve(void);
 enum { ValveFrames = 48 };
 bool playerLoadValveAnimation(FILE *file);

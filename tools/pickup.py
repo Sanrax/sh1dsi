@@ -186,3 +186,25 @@ def lobby_pickups(disc):
     bullets = model_corners(disc.read("ITEM/UNQC0.TMD"), (24, 21, 44), (779, 15), 0, -64, u_offset=192)
     return (kit + prompt_data(disc, 5, otherworld=True) +
             bullets + prompt_data(disc, 8, otherworld=True))
+
+
+def tim00_tile(disc, column, first_row, clut):
+    tim = disc.read("ITEM/TIM00.TIM")
+    image = 8 + struct.unpack_from("<I", tim, 8)[0]
+    if struct.unpack_from("<I4H", tim, image) != (32780, 960, 0, 64, 256):
+        raise ValueError("unexpected supply atlas")
+    pixels = b"".join(tim[image+12+y*128+column//2:image+44+y*128+column//2]
+                      for y in range(first_row, first_row+64))
+    return pixels, tim[20+clut*32:20+(clut+1)*32]
+
+
+def basement_pickups(disc):
+    ampoule = model_corners(disc.read("ITEM/UNQ22.TMD"), (65, 66, 126), (139, 15), 128, 128)
+    shells = model_corners(disc.read("ITEM/UNQC2.TMD"), (48, 51, 92), (907, 15), 128, 64, u_offset=192)
+    return (ampoule + prompt_data(disc, 7, map_bearings=True, otherworld=True) +
+            shells + prompt_data(disc, 9, map_bearings=True, otherworld=True))
+
+
+def restroom_shotgun(disc):
+    model = model_corners(disc.read("ITEM/UNQA2.TMD"), (80, 84, 160), (651, 15), 128, 128, u_offset=128)
+    return model + prompt_data(disc, 40, map_bearings=True, otherworld=True), *tim00_tile(disc, 128, 128, 10)
