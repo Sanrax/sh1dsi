@@ -8,6 +8,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "locker_body.h"
 #include "valve.h"
 #include <math.h>
 
@@ -582,6 +583,19 @@ void playerBeginLocker(void)
     warp(-243138, 75243, 1024);
 }
 
+void playerBeginLockerFall(void)
+{
+    int heading = (int)(atan2f(-251494-x, 85196-z)*651.89865f) & 4095;
+    warp(x, z, heading);
+}
+
+bool playerInLockerBodyTrigger(void)
+{
+    // MAP1_S03 point 77 is an oriented one-sided trigger in the exit aisle.
+    return roomCurrent() == OtherworldLockerRoom && abs(x+245760) <= 4096 &&
+           z >= 80691 && z <= 80691+8192;
+}
+
 void playerLockerFrame(bool hold, unsigned frame, unsigned blend)
 {
     unsigned next = hold ? LockerHold : LockerReach;
@@ -1067,8 +1081,18 @@ int playerSetCamera(void)
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     CameraPose locker;
-    if (lockerView(&locker)) return setCameraPose(&locker, origin, originZ);
+    if (lockerView(&locker) || lockerBodyView(&locker))
+        return setCameraPose(&locker, origin, originZ);
     if (room == OtherworldLockerRoom) {
+        // Map_WorldObjectsUpdate takes over the camera in the west aisle.
+        if (x < -235520 && z < 88473 && (lockerFlags() & CatLockerOpened)) {
+            CameraPose view = {-248340, -16957, 71352, -245760, 0, z > 75776 ? z : 75776};
+            if (lockerFlags() & LockerBodyFell) {
+                view = z > 76185 ? (CameraPose){-246865, -1679, z-9216, -244736, -4464, z+6758} :
+                                   (CameraPose){-246374, -13516, 84049, -245678, -3481, 71106};
+            }
+            return setCameraPose(&view, origin, originZ);
+        }
         // Use the sampled PS1 camera roads on either side of the lockers.
         CameraPose view = {-231680, -1792, 91904, x+sinLerp(yaw*8), -3072, z+cosLerp(yaw*8)};
         if (z >= 82688) view = (CameraPose){-229632, -8192, 75776, x-638, -5632, z+10574};
@@ -1249,7 +1273,7 @@ typedef struct {
 
 
 ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
-                         unsigned receiverTexture, unsigned receiverPalette)
+                         unsigned receiverTexture, unsigned receiverPalette, bool visible)
 {
     Matrix world[18];
     static PackedPosition positions[384];
@@ -1265,7 +1289,6 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
         positions[i].z = pz;
     }
 
-    glPushMatrix();
     // PS1 bone coordinates are in Q8. Convert root pose to room-local DS units.
     RoomOrigin origin = roomOrigin();
     int height = onLadder() ? ladderHeight : collisionFloor(x, z).height;
@@ -1285,6 +1308,8 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
             .dx = (s*pitch) >> 12, .dy = sinLerp(170*8), .dz = (c*pitch) >> 12
         };
     }
+    if (!visible) return;
+    glPushMatrix();
     glTranslatef32(((x >> 4)-(origin.x >> 4))*8, -height/2,
                    ((origin.z >> 4)-(z >> 4))*8);
     glRotateYi(-yaw*8);

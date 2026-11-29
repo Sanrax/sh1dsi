@@ -46,6 +46,8 @@ bool playerFacingPhone(void);
 bool playerFacingLocker(void);
 bool playerLoadLockerAnimation(FILE *file);
 void playerBeginLocker(void);
+void playerBeginLockerFall(void);
+bool playerInLockerBodyTrigger(void);
 void playerLockerFrame(bool hold, unsigned frame, unsigned blend);
 bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
@@ -72,6 +74,6 @@ RoomExit playerDestination(bool action);
 void playerEnterRoom(SchoolRoom from, RoomExit exit);
 int playerSetCamera(void);
 void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
-                unsigned receiverTexture, unsigned receiverPalette);
+                unsigned receiverTexture, unsigned receiverPalette, bool visible);
 
 #endif

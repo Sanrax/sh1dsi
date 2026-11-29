@@ -3,7 +3,7 @@
 #include "player.h"
 
 typedef enum { SilverMedallion, HealthDrink, FirstAidKit, Chemical, GoldMedallion,
-               LobbyKit, LobbyBullets, PictureCard, RubberBall, ClassroomKey } PickupItem;
+               LobbyKit, LobbyBullets, PictureCard, RubberBall, ClassroomKey, LibraryReserveKey } PickupItem;
 typedef enum { PickupQuiet, PickupMove, PickupCancel, PickupConfirm,
                PickupBoilerSwitch, PickupBoilerStart } PickupSound;
 

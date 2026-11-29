@@ -10,6 +10,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "locker_body.h"
 #include "valve.h"
 
 typedef struct {
@@ -312,6 +313,7 @@ static void changeRoom(RoomExit exit)
         westLatchLoaded = true;
     }
     if (from == TeachersNorth) phoneUnload();
+    if (from == OtherworldLockerRoom && next != from) lockerBodyUnload();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     playerEnterRoom(from, exit);
@@ -411,9 +413,11 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
-                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() && !lockerActive());
+                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive());
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
+            } else if (inRoom && lockerBodyActive()) {
+                roomChanged |= lockerBodyTick();
             } else if (inRoom && lockerActive()) {
                 roomChanged |= lockerTick(pressed);
                 if (!lockerActive()) {
@@ -473,7 +477,7 @@ int main(void)
                     sound = 9;
                 bool canInteract = !wasActive && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
-                if (canInteract && phoneStart()) {
+                if (canInteract && (phoneStart() || lockerBodyStart())) {
                     roomChanged = true;
                 } else if (canInteract) {
                     RoomExit exit = playerDestination(pressed & KEY_A);

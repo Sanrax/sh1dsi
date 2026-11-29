@@ -11,6 +11,7 @@
 #include "phone.h"
 #include "valve.h"
 #include "inspection.h"
+#include "locker_body.h"
 
 typedef struct {
     uint32_t offset;
@@ -26,7 +27,8 @@ typedef struct {
 enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
        IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
        LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
-       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch };
+       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
+       LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -380,7 +382,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (fread(&header, sizeof header, 1, file) != 1) return false;
     bool water = room == SchoolRooftop && !memcmp(header.magic, "SHM3", 4);
     bool classroomKey = room == OtherworldCourtyard && !memcmp(header.magic, "SHM4", 4);
-    bool hasOrigin = water || classroomKey || !memcmp(header.magic, "SHM2", 4);
+    bool libraryKey = locker && !memcmp(header.magic, "SHM5", 4);
+    bool hasOrigin = water || classroomKey || libraryKey || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
     bool lobby = room == OtherworldLobby;
     bool pictureCard = room == NorthClassroom;
@@ -435,7 +438,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = classroomKey ? "SHM4" : water ? "SHM3" : hasOrigin ? "SHM2" : "SHM1";
+        magic = libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" : hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
         if (layout.flags & RoomFloorPlanes)
             floorLayout = layout.flags & RoomGroundPlanes ? CountedGroundPlanes : CountedFloorPlanes;
@@ -462,9 +465,9 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
            WaterTileBytes = 128*128/2, GutterTileBytes = 64*128/2 };
     bool phoneRoom = room == TeachersNorth;
     unsigned itemPages = pour || classroomKey ? 2 :
-                         chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom || water ? 1 : 0;
+                         chemical || infirmaryItems || lobby || pictureCard || rubberBall || phoneRoom || water || libraryKey ? 1 : 0;
     unsigned itemBytes = classroomKey ? KeyTileBytes+GutterTileBytes : pour ? KeyTileBytes+SmokeTileBytes :
-                         (chemical || pictureCard || rubberBall || phoneRoom) ? KeyTileBytes :
+                         (chemical || pictureCard || rubberBall || phoneRoom || libraryKey) ? KeyTileBytes :
                          infirmaryItems ? 64*256/2 : lobby ? SupplyTileBytes : water ? WaterTileBytes : 0;
     unsigned itemOffset = 128*1024-itemBytes;
     if (header.textureBytes < itemBytes) return false;
@@ -549,11 +552,14 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (classroomKey && (!playerLoadDrainAnimation(file) ||
         !pickupLoad(file, ClassroomKey, itemOffset, pages[scenePages].firstPalette)))
         return false;
+    if (libraryKey && (!playerLoadDrainAnimation(file) ||
+        !pickupLoad(file, LibraryReserveKey, itemOffset, pages[scenePages].firstPalette) ||
+        !lockerBodyLoad(file))) return false;
     if (room == MusicRoom && header.pages == 4 &&
         (pages[3].width != 256 || pages[3].palettes != 15 || !playerLoad(file, header.magic[3]-'0')))
         return false;
 
-    if (header.magic[3] == '5' &&
+    if (room == MusicRoom && header.magic[3] == '5' &&
         (header.textureBytes < 2048 || header.paletteBytes < 32 ||
          !pickupLoad(file, SilverMedallion, header.textureBytes-2048, header.paletteBytes/32-1)))
         return false;
@@ -620,7 +626,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
     if (!geometry && !litGeometry) return false;
     bool roof = room == SchoolRooftop;
-    unsigned maxState = locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
+    unsigned maxState = libraryKey ? LibraryReserveKeyBatch : locker ? LockerContentsBatch : classroomKey ? ClassroomKeyBatch : water ? RoofValveBatch : roof ? RoofBallBatch : rubberBall ? RubberBallBatch : phoneRoom ? PhoneDeskBatch : pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch : boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch : medical ? KitBatch :
                         corridor ? StaticBatch : FallenSilverBatch;
     uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
@@ -629,7 +635,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         if (fread(b, sizeof *b, 1, file) != 1 || b->page >= header.pages ||
             b->state > maxState || b->flags > (streamed || room == Courtyard ? 7 : 3) ||
             b->palette >= pages[b->page].palettes ||
-            ((chemical || pour || phoneRoom || rubberBall || water || classroomKey) && b->page >= scenePages) ||
+            ((chemical || pour || phoneRoom || rubberBall || water || classroomKey || libraryKey) && b->page >= scenePages) ||
             (rubberBall && b->state != StaticBatch && b->state != RubberBallBatch) ||
             (phoneRoom && b->state != StaticBatch && b->state != PhoneDeskBatch) ||
             (roof && b->state != StaticBatch && b->state != RoofBallBatch && b->state != RoofValveBatch) ||
@@ -818,7 +824,8 @@ void roomDraw(const Medallion *medal)
                               (TEXTURE_SIZE_64 << 23) | (GL_RGB16 << 26);
             receiverPalette = receiver->firstPalette;
         }
-        playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette);
+        playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette,
+                   !lockerBodyActive());
     }
     if (lit) {
         if (roofValveHidePlayer()) {
@@ -871,6 +878,9 @@ void roomDraw(const Medallion *medal)
         [ClassroomKeyBatch] = !pickupHidden(ClassroomKey),
         [LockerLeavesBatch] = true,
         [LockerContentsBatch] = lockerAngle() <= -65,
+        [LockerBodyDoorBatch] = true,
+        [LockerBodyContentsBatch] = lockerBodyActive() || (lockerFlags() & LockerBodyFell),
+        [LibraryReserveKeyBatch] = !pickupHidden(LibraryReserveKey),
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
@@ -880,7 +890,8 @@ void roomDraw(const Medallion *medal)
             bool spinning = b->state == LobbyNearFanBatch || b->state == LobbyFarFanBatch;
             bool moving = b->state == HangingSilverBatch && medal->phase >= MedalSwing;
             bool turning = b->state == RoofValveBatch && roofValveAngle();
-            bool openingLocker = b->state == LockerLeavesBatch && lockerAngle();
+            bool bodyDoor = b->state == LockerBodyDoorBatch;
+            int hinge = b->state == LockerLeavesBatch ? lockerAngle() : bodyDoor ? lockerBodyDoorAngle() : 0;
             if (moving) {
                 // SHR1 stores the hanging model with its Q8 pivot baked in.
                 glPushMatrix();
@@ -894,12 +905,12 @@ void roomDraw(const Medallion *medal)
                 glTranslatef32(px,py,pz);
                 glRotateXi(roofValveAngle()*8);
                 glTranslatef32(-px,-py,-pz);
-            } else if (openingLocker) {
-                // MAP1_S03 cat-locker pivot in the SUFE00 room coordinates.
-                const int px = 304*8, pz = 507*8;
+            } else if (hinge) {
+                // MAP1_S03 locker pivots in the SUFE00 room coordinates.
+                int px = (bodyDoor ? -256 : 304)*8, pz = (bodyDoor ? -248 : 507)*8;
                 glPushMatrix();
                 glTranslatef32(px, 0, pz);
-                glRotateYi(-lockerAngle()*8);
+                glRotateYi(-hinge*8);
                 glTranslatef32(-px, 0, -pz);
             } else if (spinning) {
                 // Pivots in Q8 relative to the (100, 140) lobby origin.
@@ -923,7 +934,7 @@ void roomDraw(const Medallion *medal)
             if (lit) {
                 const LitCorner *vertices = lit;
                 for (unsigned j = 0; j < chunkCount; j++) {
-                    if (updated) inView[j] = spinning || turning || openingLocker || chunkVisible(&chunk[j], updated);
+                    if (updated) inView[j] = spinning || turning || hinge || chunkVisible(&chunk[j], updated);
                     if (inView[j]) submitLitGeometry(vertices, chunk[j].words);
                     vertices += chunk[j].words;
                 }
@@ -932,13 +943,14 @@ void roomDraw(const Medallion *medal)
             else
                 submitGeometry(commands, count);
             glEnd();
-            if (moving || spinning || turning || openingLocker) glPopMatrix(1);
+            if (moving || spinning || turning || hinge) glPopMatrix(1);
         }
         if (lit) lit += count;
         else commands += count;
         chunk += chunkCount;
         inView += chunkCount;
     }
+    if (current == OtherworldLockerRoom) lockerBodyDraw(fog);
     statueDrawSmoke();
     pickupDrawItem();
     glFlush(litGeometry ? GL_WBUFFERING : 0);

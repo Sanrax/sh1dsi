@@ -5,7 +5,8 @@ import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from phone import receiver_texture
-from pickup import classroom_key, chemical_pickup, gold_pickup, lobby_pickups, medical_pickups, picture_card, prompt_data, rubber_ball, silver_pickup
+from locker import locker_body_data
+from pickup import library_reserve_key, classroom_key, chemical_pickup, gold_pickup, lobby_pickups, medical_pickups, picture_card, prompt_data, rubber_ball, silver_pickup
 from vab import statue_sound
 from xa import courtyard_voices
 
@@ -762,7 +763,8 @@ def school_room(disc, room=39):
         for name, position, state in ((b"TOBIRA00", (-58.81, -1.4, 18.02), 22),
                                       (b"TOBIRA01", (-58.81, -1.4, 18.02), 22),
                                       (b"HAKO1_HI", (-58.81, -1.4, 18.02), 23),
-                                      (b"TOBIRA2_", (-61.0, -1.05, 20.97), 0)):
+                                      (b"TOBIRA2_", (-61.0, -1.05, 20.97), 24),
+                                      (b"HAKO2_HI", (-61.0, -0.9, 20.97), 25)):
             x, y, z = (int(v*4096) >> 4 for v in position)
             add_model(name, identity, (x + 20480, y, z), state)
 
@@ -870,6 +872,22 @@ def school_room(disc, room=39):
                 palettes.extend(palette)
             extra += motion + key
             magic = b"SHM4"
+        elif room == 38:
+            # WorldObject_Init for the Library Reserve Key after the body falls.
+            yaw, roll = (int(v*4096/360)*math.tau/4096 for v in (53.2, 5.3))
+            c, s, r, t = math.cos(yaw), math.sin(yaw), math.cos(roll), math.sin(roll)
+            rotation = tuple(round(v*4096) for v in (c*r, -c*t, s, t, r, 0, -s*r, s*t, c))
+            x, y, z = (int(v*4096)>>4 for v in (-60.3184, -0.00732422, 20.23))
+            add_model(b"KEY_HIDE", rotation, (x+20480, y, z), 26)
+            motion = disc.read("ANIM/HB_M1S03.ANM")[(903-676)*156:(930-676)*156]
+            if len(motion) != 27*156:
+                raise ValueError("incomplete Library Reserve Key animation")
+            key, pixels, colors = library_reserve_key(disc)
+            page_info.append((len(pages), 64, len(palettes)//32, 1))
+            pages.extend(pixels)
+            palettes.extend(colors)
+            extra = motion + key + locker_body_data(disc)
+            magic = b"SHM5"
         elif room == 29:
             # Map_WorldObjectsInit places the card with a 46.2-degree yaw.
             angle = int(46.2*4096/360)*math.tau/4096

@@ -22,6 +22,7 @@ bool lockerView(struct CameraPose *out);
 int lockerAngle(void);
 unsigned lockerFlags(void);
 void lockerRestore(unsigned flags);
+void lockerSetFlags(unsigned flags);
 
 enum { SlotRevealVBlanks = 24 };
 unsigned slotInspect(const char *dir);

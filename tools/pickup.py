@@ -175,6 +175,12 @@ def classroom_key(disc):
     return model, *key_item_tile(disc, 64, 5, column=64)
 
 
+def library_reserve_key(disc):
+    model = model_corners(disc.read("ITEM/UNQ45.TMD"), (90, 67, 180), (266, 14), 0, 0, u_offset=64)
+    model.extend(prompt_data(disc, 44, map_bearings=True, rooftop=True))
+    return model, *key_item_tile(disc, 0, 4, column=64)
+
+
 def lobby_pickups(disc):
     kit = model_corners(disc.read("ITEM/UNQ20.TMD"), (40, 34, 76), (11, 15), 0, 0)
     bullets = model_corners(disc.read("ITEM/UNQC0.TMD"), (24, 21, 44), (779, 15), 0, -64, u_offset=192)
