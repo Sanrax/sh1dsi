@@ -29,6 +29,7 @@ unsigned slotInspect(const char *dir);
 bool slotStart(const char *dir);
 bool slotActive(void);
 bool slotUnlocked(void);
+void slotReset(void);
 bool slotTick(unsigned pressed, void (*playSound)(bool unlocked));
 void slotDrawPrompt(int bg);
 

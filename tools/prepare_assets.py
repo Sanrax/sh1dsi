@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from disc import open_disc
+from game_over import game_over_data
 from harry import card_slot_frames
 from notebook import notebook_data
 from phone import phone_data
@@ -146,6 +147,7 @@ def prepare(cue):
                               disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                               disc.read("SND/MEP103.VAB")))
         notebook = notebook_data(disc, background)
+        game_over = game_over_data(disc)
         tower = tower_data(disc)
         hand = (b"SHV1" + background(disc.read("TIM/HAND.TIM"), uv_height=239)
                 + prompt_data(disc, 15, choices=False, map_bearings=True))
@@ -212,6 +214,7 @@ def prepare(cue):
         classroom_north = school_room(disc, 29)
         classroom_south = school_room(disc, 30)
     write_asset(OUTPUT.with_name("notebook.dat"), notebook)
+    write_asset(OUTPUT.with_name("gameover.dat"), game_over)
     write_asset(OUTPUT.with_name("tower.dat"), tower)
     write_asset(OUTPUT.with_name("hand.dat"), hand)
     write_asset(OUTPUT, data)

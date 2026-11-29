@@ -6,7 +6,8 @@
 #include "arena.h"
 #include "player.h"
 
-enum { LiftEnd = 288, LiftPose = 25, Ignition = 106, LightPeak = 721, IntroEnd = 841 };
+enum { LiftEnd = 288, LiftPose = 25, Ignition = 106, LightPeak = 721, IntroEnd = 841,
+       DeathBytes = 85*4032 };
 typedef struct {
     uint32_t bytes;
     uint16_t repeat, rate;
@@ -20,6 +21,8 @@ typedef struct {
 _Static_assert(sizeof(LoopHeader) == 12, "arena loop layout");
 
 static Loop liftSound = {.channel = -1}, fireSound = {.channel = -1};
+static uint8_t *deathPcm;
+static int deathChannels[2] = {-1,-1};
 static int liftAge = -1, arenaIntroAge = IntroEnd, propClock, fireClock, viewAge;
 
 static void unload(Loop *loop)
@@ -54,9 +57,41 @@ static void play(Loop *loop, unsigned volume)
 }
 
 bool arenaLoadLift(FILE *file) { return playerLoadBoilerDescent(file) && load(file, &liftSound); }
-bool arenaLoad(FILE *file) { return load(file, &fireSound); }
+bool arenaLoad(FILE *file)
+{
+    arenaUnload();
+    if (!load(file, &fireSound) || !playerLoadArenaDamage(file)) {
+        arenaUnload();
+        return false;
+    }
+    deathPcm = malloc(2*DeathBytes);
+    if (!deathPcm || fread(deathPcm, DeathBytes, 2, file) != 2) {
+        arenaUnload();
+        return false;
+    }
+    DC_FlushRange(deathPcm, 2*DeathBytes);
+    return true;
+}
+
 void arenaUnloadLift(void) { unload(&liftSound); liftAge = -1; }
-void arenaUnload(void) { unload(&fireSound); arenaIntroAge = IntroEnd; }
+void arenaUnload(void)
+{
+    unload(&fireSound);
+    for (unsigned i = 0; i < 2; i++) {
+        if (deathChannels[i] >= 0) soundKill(deathChannels[i]);
+        deathChannels[i] = -1;
+    }
+    free(deathPcm);
+    deathPcm = NULL;
+    arenaIntroAge = IntroEnd;
+}
+
+void arenaPlayDeath(void)
+{
+    for (unsigned i = 0; i < 2; i++)
+        deathChannels[i] = soundPlaySample(deathPcm+i*DeathBytes, SoundFormat_16Bit, DeathBytes,
+                                          37800, 84, 127*i, false, 0);
+}
 bool arenaLiftActive(void) { return liftAge >= 0; }
 
 bool arenaStartLift(void)

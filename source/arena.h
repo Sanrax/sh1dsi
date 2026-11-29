@@ -16,6 +16,7 @@ int arenaLiftBrightness(void);
 int arenaLiftProjection(void);
 int arenaLiftBorder(void);
 void arenaEnter(bool skip);
+void arenaPlayDeath(void);
 bool arenaIntroActive(void);
 void arenaTick(bool skip);
 int arenaLight(void);

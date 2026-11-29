@@ -32,9 +32,11 @@ walk through once both are open. The lift beyond the gate takes Harry into
 Split Head's arena for the fire introduction. Split Head circles the wheel,
 lunges and changes to its open-jaw attack after taking enough damage. The
 shotgun can hit the body, do extra damage through the open jaws and finish
-the fight with the original collapse animation. The storage room contains
-an ampoule and two boxes of shells. The first-floor west hall connects to
-the men's restroom, where the stall scene reveals the shotgun.
+the fight with the original collapse animation. Split Head can also hurt
+Harry and end the attempt with its bite. Game over returns to the notebook
+loader. The storage room contains an ampoule and two boxes of shells.
+The first-floor west hall connects to the men's restroom, where the stall
+scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
@@ -45,6 +47,14 @@ It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi run over virtual console SD verified lunge
+  damage and stagger, the fatal jaw closure, the game-over and tip screens
+  and reloading an infirmary checkpoint. It used the original reaction
+  frames and bite sounds from the verified USA 1.1 dump. The PS1 replay
+  entered the instant-death animation at the jaw closure. The DSi uses
+  the same bone landmarks and active keyframes with simplified contact
+  resolution. The game-over flow resumes through the port's notebook
+  loader and cycles through the original tips.
 - A focused melonDS 1.1 DSi replay over virtual console SD checked that a
   shot blocked by the wheel spent a shell without damaging Split Head.
   Body hits triggered the roar. Two timed shots into the open jaws killed
@@ -54,9 +64,8 @@ It keeps its own notebook files.
   an open-jaw hit of 19,008 at the side of the arena. The DSi replay
   measured body hits of 599–610 and jaw hits of 19,040 and 19,360 before
   clamping to remaining health. The port approximates Harry's aim and
-  muzzle position and uses a wheel tangent for boss navigation. Harry's
-  hit reactions, damage, game over and the victory transition remain
-  pending.
+  muzzle position and uses a wheel tangent for boss navigation. The
+  victory transition remains pending.
 - A focused melonDS 1.1 DSi replay over virtual console SD seeded the
   open boiler gate, walked onto the lift and played the full fire
   introduction. The arena arrival matched the PS1 pose. Controls stayed
@@ -150,7 +159,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 63 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 64 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -230,8 +239,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Add Harry's lunge damage, fatal bite and game over.
-2. Port the victory fade and Alessa scene into MAP1_S06.
+1. Port the arena victory fade and MAP1_S06 arrival.
+2. Play the Alessa scene and restore control in the boiler room.
 3. Connect the K. Gordon key, church bell and post-boss school exit.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

@@ -495,6 +495,7 @@ unsigned slotInspect(const char *dir)
 }
 
 bool slotUnlocked(void) { return cardDoorOpen; }
+void slotReset(void) { slotSeen = cardDoorOpen = false; }
 bool slotActive(void) { return slotPhase != SlotInactive; }
 
 bool slotStart(const char *dir)

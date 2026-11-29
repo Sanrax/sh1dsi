@@ -5,7 +5,7 @@ import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from boiler import boiler_gate_data
-from arena import fire_texture, lift_data, arena_sound
+from arena import fire_texture, lift_data, arena_data
 from phone import receiver_texture
 from locker import locker_body_data
 from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_pickup, library_reserve_key,
@@ -962,7 +962,7 @@ def school_room(disc, room=39):
             page_info.append((len(pages), 128, len(palettes)//32, 1))
             pages.extend(pixels)
             palettes.extend(colors)
-            extra = arena_sound(disc)
+            extra = arena_data(disc)
         if room == 48:
             magic = b"SHM6"
             extra = basement_pickups(disc)
