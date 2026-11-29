@@ -54,6 +54,7 @@ def player_data(disc):
         if name.rstrip(b"\0") in (b"06LHAND2", b"10RHAND2", b"10RHAND3", b"10RHAND4"):
             continue
         bone = int(name[:2])
+        right_hand = name.rstrip(b"\0") == b"10RHAND"
         for j in range(meshes):
             count, nverts, _, _, prim, xy, z, _, _ = struct.unpack_from("<4B5I", model, mesh+24*j)
             for v in range(nverts):
@@ -78,7 +79,8 @@ def player_data(disc):
                 for corners in polygons:
                     for k in corners:
                         uv = (0, 4, 8, 10)[k]
-                        groups[palette,len(corners)].extend(struct.pack("<HBB", indices[k], *face[uv:uv+2]))
+                        groups[palette | (128 if right_hand else 0),len(corners)].extend(
+                            struct.pack("<HBB", indices[k], *face[uv:uv+2]))
 
     # Anim_BonesUpdate and HarryAnim_Idle. Retain the native signed matrix
     # samples and their hierarchy so interpolation stays on the game clock.

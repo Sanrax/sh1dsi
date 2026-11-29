@@ -13,10 +13,10 @@ typedef struct {
     uint16_t yaw;
     uint8_t room, eventFlags;
     uint16_t flags, schoolFlags;
-    uint32_t checksum;
+    uint32_t ammo, checksum;
 } Record;
-_Static_assert(sizeof(Record) == 36 && offsetof(Record, flags) == 28 &&
-               offsetof(Record, checksum) == 32, "checkpoint layout");
+_Static_assert(sizeof(Record) == 40 && offsetof(Record, flags) == 28 &&
+               offsetof(Record, ammo) == 32, "checkpoint layout");
 
 static uint32_t checksum(const Record *r, size_t length)
 {
@@ -27,18 +27,26 @@ static uint32_t checksum(const Record *r, size_t length)
     return hash;
 }
 
+static unsigned shellSupply(unsigned flags)
+{
+    return ShotgunCapacity*(!!(flags & BasementShellsTaken)+!!(flags & BasementSpareShellsTaken));
+}
+
 static Checkpoint decode(const Record *r)
 {
     char version = r->magic[3];
     unsigned flags = version == '1' ? r->eventFlags : r->flags;
+    unsigned school = version >= '3' ? r->schoolFlags : 0;
     return (Checkpoint){.x = r->x, .z = r->z, .ticks = r->ticks, .saves = r->saves,
-                        .yaw = r->yaw, .room = r->room, .flags = flags,
-                        .schoolFlags = version >= '3' ? r->schoolFlags : 0,
-                        .lockerFlags = version == '4' ? r->eventFlags : 0};
+                        .yaw = r->yaw, .room = r->room, .flags = flags, .schoolFlags = school,
+                        .lockerFlags = version >= '4' ? r->eventFlags : 0,
+                        .shotgunLoaded = version >= '5' ? r->ammo & 255 : (school & ShotgunTaken ? ShotgunCapacity : 0),
+                        .shotgunReserve = version >= '5' ? (r->ammo >> 8) & 255 : shellSupply(school)};
 }
 
 static bool valid(const Checkpoint *p)
 {
+    unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
     return p->room == Infirmary && p->yaw < 4096 && p->saves &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
            (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&
@@ -48,6 +56,7 @@ static bool valid(const Checkpoint *p)
            (!(p->flags & MoonPlaced) || (p->flags & SilverHeld)) &&
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
            !(p->lockerFlags & ~LockerFlags) &&
+           p->shotgunLoaded <= initialAmmo && p->shotgunReserve <= shellSupply(p->schoolFlags) &&
            (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
            (!(p->lockerFlags & LockerBodyFell) || (p->lockerFlags & CatLockerOpened)) &&
            (!(p->lockerFlags & LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&
@@ -61,15 +70,19 @@ static bool valid(const Checkpoint *p)
 
 static bool validRecord(const Record *r, size_t size)
 {
-    if (size == offsetof(Record, checksum) && !memcmp(r->magic, "SHC1", 4)) {
+    if (size < offsetof(Record, ammo) || memcmp(r->magic, "SHC", 3)) return false;
+    char version = r->magic[3];
+    if (version == '1' && size == offsetof(Record, ammo)) {
         // SHC1 stored an 8-bit flag byte and its checksum at offset 28.
         uint32_t oldChecksum;
         memcpy(&oldChecksum, (const uint8_t *)r+offsetof(Record, flags), sizeof oldChecksum);
         if ((r->eventFlags & HandOpened) || oldChecksum != checksum(r, offsetof(Record, flags)))
             return false;
-    } else if (size != sizeof *r || memcmp(r->magic, "SHC", 3) ||
-               (r->magic[3] != '4' &&
-                (r->eventFlags || (r->magic[3] != '3' && (r->magic[3] != '2' || r->schoolFlags)))) ||
+    } else if (version >= '2' && version <= '4' && size == offsetof(Record, checksum)) {
+        if ((version == '2' && r->schoolFlags) || (version < '4' && r->eventFlags) ||
+            r->ammo != checksum(r, offsetof(Record, ammo)))
+            return false;
+    } else if (version != '5' || size != sizeof *r || r->ammo >> 16 ||
                r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
     }
@@ -133,12 +146,12 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    char version = point->lockerFlags ? '4' : point->schoolFlags ? '3' : '2';
-    Record r = {.magic = {'S','H','C',version},
+    Record r = {.magic = {'S','H','C','5'},
                 .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
                 .yaw = point->yaw, .room = point->room, .eventFlags = point->lockerFlags,
-                .flags = point->flags, .schoolFlags = point->schoolFlags};
+                .flags = point->flags, .schoolFlags = point->schoolFlags,
+                .ammo = point->shotgunLoaded | ((uint32_t)point->shotgunReserve << 8)};
     r.checksum = checksum(&r, offsetof(Record, checksum));
     unsigned target = state == SlotEmpty ? 0 : 1-copy;
     FILE *file = openCopy(dir, slot, target, "wb");
