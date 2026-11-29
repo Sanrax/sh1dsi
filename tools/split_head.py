@@ -2,7 +2,7 @@
 import struct
 
 from harry import mesh_geometry
-from vab import convert_tones
+from vab import convert_tones, decode_vag, sample_data, tone_rate, tone_row
 
 
 def split_head_data(disc):
@@ -37,10 +37,19 @@ def split_head_data(disc):
     samples = bytearray()
     # MAP1_S05 effects 1472, 1471, 1477, 1475 and 1479 in the ambient bank.
     # The footstep uses the rate measured in the PS1 replay.
-    tones = convert_tones(disc.read("SND/MAP105.VAB"),
+    bank = disc.read("SND/MAP105.VAB")
+    tones = convert_tones(bank,
                           ((0, 38, 64), (0, 36, 64), (0, 42, 64),
                            (0, 40, 64), (0, 44, 64)), samples)
-    data = bytearray(struct.pack("<4sHHII", b"SHB2", len(vertices), len(groups),
+    # 1473 is a looping SPU sample. Play the authored lead and loop once on a bite.
+    tone = tone_row(bank, 0, 37)
+    raw = sample_data(bank, struct.unpack_from("<H", bank, tone+22)[0])
+    bite = decode_vag(raw, looping=True)
+    tones += struct.pack("<IIHBB", len(samples), len(bite), tone_rate(bank,tone,37),
+                         bank[tone+2]*bank[33]//127, bank[tone+3])
+    samples.extend(bite)
+    tones += convert_tones(disc.read("1ST/BASE.VAB"), ((1, 58, 16),), samples)
+    data = bytearray(struct.pack("<4sHHII", b"SHB3", len(vertices), len(groups),
                                  sum(len(g)//4 for g in groups.values()), len(samples)))
     data.extend(anm[20:20+6*bones])
     data.extend(motion)

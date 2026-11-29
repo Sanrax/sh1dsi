@@ -147,8 +147,9 @@ passage clears when both hinged doors are open. Walk through the gate and
 onto the lift to descend into Split Head's arena. Start skips the fire
 introduction after it begins. Body shots make Split Head roar and switch to
 its open-jaw attack. Time shotgun blasts for when the jaws open. This build
-plays the boss collapse. Harry's damage and the exit from the arena are
-still in development.
+plays the boss collapse. Keep clear of the closing jaws. After a game over,
+press A or B to advance through the loss screens and return to the notebook
+loader. The victory transition from the arena is still in development.
 
 The men's restroom is down the first-floor west hall, past the women's
 restroom door when heading north from reception. Press A facing the closed

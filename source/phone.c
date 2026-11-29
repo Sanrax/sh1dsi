@@ -47,6 +47,7 @@ static bool phoneCompleted;
 static Checkpoint launch;
 
 bool phoneComplete(void) { return phoneCompleted; }
+void phoneReset(void) { phoneCompleted = false; }
 bool phoneActive(void) { return phoneAge >= 0; }
 
 bool phoneLoad(const char *directory)

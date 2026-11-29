@@ -48,15 +48,23 @@ _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
 static Bone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
-       ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent };
+       ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
+       ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
-                                      436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames};
-static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames, 12, 8, 15, 12, 57};
+                                      436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
+                                      540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
+                                      606+ValveFrames, 619+ValveFrames};
+static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
+                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
-                                    [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20};
+                                    [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
+                                    [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
+                                    [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
-                                    [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10};
-static int8_t frames[540+ValveFrames][156];
+                                    [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
+                                    [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
+                                    [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10};
+static int8_t frames[632+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -77,6 +85,7 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
+static int harryHealth = 409600, hurtVelocity, hurtDirection;
 static int speed;
 static unsigned roomVersion;
 static bool ready, halfFrame;
@@ -602,6 +611,23 @@ void playerFireShotgun(void)
     if (roomCurrent() == SplitHeadArena) splitHeadShot(x,z,yaw);
 }
 
+bool playerLoadArenaDamage(FILE *file)
+{
+    unsigned count = sizeof frames/sizeof frames[0] - firstFrame[ArenaDeath];
+    return fread(frames+firstFrame[ArenaDeath], sizeof frames[0], count, file) == count;
+}
+
+bool playerArenaLocked(void)
+{
+    return roomCurrent() == SplitHeadArena && clip >= ArenaDeath;
+}
+
+bool playerGameOverReady(void)
+{
+    return playerArenaLocked() && harryHealth <= 0 &&
+           frameQ12 == (frameCount[clip]-1)*4096;
+}
+
 bool playerTick(int turn, int walk, PlayerAction action)
 {
     if (!ready) return false;
@@ -610,11 +636,37 @@ bool playerTick(int turn, int walk, PlayerAction action)
     tickFraction += 33366 * 4096;
     int dt = tickFraction / 1000000;
     tickFraction %= 1000000;
-    unsigned next = action == PlayerMove ?
-        locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, dt) : scripted[action];
+    unsigned next = clip;
+    bool hurt = playerArenaLocked() && frameQ12 < (frameCount[clip]-1)*4096;
+    if (hurt && hurtVelocity) {
+        int step = (hurtVelocity*dt) >> 12;
+        int direction = hurtDirection*8;
+        collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
+        hurtVelocity = hurtVelocity*3/4;
+    } else if (!hurt && harryHealth > 0) {
+        next = action == PlayerMove ?
+            locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, dt) : scripted[action];
+    }
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
         splitHeadTick(x, z, dt);
-        splitHeadBumpPlayer(&x, &z);
+        if (harryHealth > 0) {
+            SplitHeadContact contact = splitHeadContact(&x,&z);
+            harryHealth -= contact.damage;
+            if (contact.fatal || harryHealth <= 0) {
+                harryHealth = 0;
+                next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
+                hurtVelocity = speed = 0;
+                shotgunInterrupt();
+                if (contact.fatal) arenaPlayDeath();
+            } else if (contact.stagger && !hurt) {
+                static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
+                next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
+                hurtDirection = contact.pushYaw;
+                hurtVelocity = 4096;
+                speed = 0;
+                shotgunInterrupt();
+            }
+        }
     }
     advanceRoadCamera();
     if (next != clip) {
@@ -824,6 +876,8 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     if (to == SplitHeadArena) {
         // MAP1_S02 overlay exit, MAP1_S05 arrival point 18.
         warp(80773, -94617, 0);
+        harryHealth = 409600;
+        hurtVelocity = 0;
         return;
     }
     if (to == OtherworldCourtyard && from == FarClockTower) {
@@ -1122,6 +1176,16 @@ void playerRestorePose(const Checkpoint *point)
     warp(point->x, point->z, point->yaw);
     infirmaryRoad = 0;
     updateInfirmaryCamera();
+}
+
+void playerStartSchool(const Checkpoint *point)
+{
+    doorView = NULL;
+    doorRail = followingRoad = false;
+    harryHealth = 409600;
+    hurtVelocity = 0;
+    if (point) playerRestorePose(point);
+    else warp(-409605,81765,1024);
 }
 
 bool playerFacingPoint(int worldX, int worldZ)

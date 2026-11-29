@@ -2,6 +2,7 @@
 import struct
 
 from vab import decode_vag, sample_data, tone_rate, tone_row
+from xa import stereo_xa
 
 
 def loop_tone(disc, bank, note):
@@ -25,8 +26,16 @@ def lift_data(disc):
     return frames + loop_tone(disc, "SND/MEP102.VAB", 36)
 
 
-def arena_sound(disc):
-    return loop_tone(disc, "SND/MAP105.VAB", 43)
+def arena_data(disc):
+    source = disc.read("ANIM/HB_M1S05.ANM")
+    # MAP1_S05 clips 40–45. Clips 40 and 41 share the same death pose data.
+    clips = ((689, 724), (729, 743), (748, 762), (769, 781), (788, 800))
+    reaction = b"".join(source[(a-676)*156:(b+1-676)*156] for a,b in clips)
+    if len(reaction) != 92*156:
+        raise ValueError("incomplete arena damage animation")
+    # SD_Call(4731), XA table entry 635. The stream's EOF is on sector 85.
+    death = stereo_xa(disc.track, 0x16f07+5405, 85, 15, 5)
+    return loop_tone(disc, "SND/MAP105.VAB", 43) + reaction + death
 
 
 def fire_texture(disc):

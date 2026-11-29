@@ -101,6 +101,7 @@ static void continueFire(bool held)
 }
 
 bool shotgunActive(void) { return shotgunPhase != Lowered; }
+void shotgunInterrupt(void) { setPhase(Lowered); }
 
 bool shotgunTick(bool aim, bool trigger)
 {

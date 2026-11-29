@@ -5,7 +5,11 @@
 
 bool splitHeadLoad(const char *directory);
 void splitHeadTick(int playerX, int playerZ, int dt);
-void splitHeadBumpPlayer(int *x, int *z);
+typedef struct {
+    int damage, pushYaw;
+    bool stagger, fatal;
+} SplitHeadContact;
+SplitHeadContact splitHeadContact(int *x, int *z);
 void splitHeadShot(int x, int z, int yaw);
 void splitHeadDraw(unsigned color);
 

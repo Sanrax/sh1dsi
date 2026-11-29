@@ -16,6 +16,7 @@
 #include "shotgun.h"
 #include "arena.h"
 #include "split_head.h"
+#include "game_over.h"
 #include "valve.h"
 
 typedef struct {
@@ -383,6 +384,48 @@ static void changeRoom(RoomExit exit)
     if (door) playTone(closing);
 }
 
+static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
+{
+    *piano = (Piano){0};
+    *medal = (Medallion){0};
+    *point = (Checkpoint){0};
+    FILE *roomFile = openRoom(MusicRoom);
+    if (!roomFile) return false;
+    NotebookResult boot = notebookMenu(assetDir, true, point);
+    if (boot == NotebookMissingArt) {
+        fclose(roomFile);
+        stop("Missing notebook.dat");
+    }
+    bool saved = boot == NotebookLoaded;
+    bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom);
+    fclose(roomFile);
+    if (!ok) stop("Invalid music room data");
+    if (saved) {
+        FILE *file = openRoom(Infirmary);
+        if (!file) stop("Missing infirmary.dat");
+        ok = roomLoad(file, Infirmary);
+        fclose(file);
+        if (!ok) stop("Invalid infirmary data");
+        piano->solved = (point->flags & PianoSolved) != 0;
+        medal->phase = piano->solved ? MedalFinished : MedalHanging;
+    }
+    playerStartSchool(saved ? point : NULL);
+    pickupRestore(point->flags);
+    statueRestore(point->flags);
+    towerRestore(point->flags);
+    roofDrainRestore(point->schoolFlags);
+    schoolDoorRestore(point->schoolFlags);
+    boilerGateRestore(point->schoolFlags & BasementGateOpen);
+    shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
+    pickupRestoreSupplies(point->schoolFlags);
+    shotgunRestore(point);
+    lockerRestore(point->lockerFlags);
+    phoneReset();
+    slotReset();
+    lightingLoadRoom(true);
+    return true;
+}
+
 int main(void)
 {
     lcdMainOnTop();
@@ -395,8 +438,6 @@ int main(void)
 
     videoSetMode(MODE_5_3D);
     glInit();
-    FILE *roomFile = openRoom(MusicRoom);
-    bool hasRoom = roomFile != NULL;
     bgHide(0);
     vramSetBankA(VRAM_A_MAIN_BG);
     vramSetBankB(VRAM_B_MAIN_SPRITE);
@@ -415,36 +456,7 @@ int main(void)
     Piano piano = {0};
     Medallion medal = {0};
     Checkpoint point = {0};
-    NotebookResult boot = hasRoom ? notebookMenu(assetDir, true, &point) : NotebookClosed;
-    if (boot == NotebookMissingArt) {
-        fclose(roomFile);
-        stop("Missing notebook.dat");
-    }
-    if (roomFile) {
-        bool ok = boot == NotebookLoaded ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom);
-        fclose(roomFile);
-        if (!ok) stop("Invalid music room data");
-    }
-    if (boot == NotebookLoaded) {
-        FILE *savedRoom = openRoom(Infirmary);
-        if (!savedRoom) stop("Missing infirmary.dat");
-        bool ok = roomLoad(savedRoom, Infirmary);
-        fclose(savedRoom);
-        if (!ok) stop("Invalid infirmary data");
-        playerRestorePose(&point);
-        piano.solved = (point.flags & PianoSolved) != 0;
-        medal.phase = piano.solved ? MedalFinished : MedalHanging;
-        pickupRestore(point.flags);
-        statueRestore(point.flags);
-        towerRestore(point.flags);
-        roofDrainRestore(point.schoolFlags);
-        schoolDoorRestore(point.schoolFlags);
-        boilerGateRestore(point.schoolFlags & BasementGateOpen);
-        shotgunStallRestore(point.schoolFlags & ShotgunStallOpen);
-        pickupRestoreSupplies(point.schoolFlags);
-        shotgunRestore(&point);
-        lockerRestore(point.lockerFlags);
-    }
+    bool hasRoom = startSchool(&piano, &medal, &point);
     bool inRoom = hasRoom;
     int previousImage = -1;
     bool enteringRoom = false;
@@ -456,6 +468,16 @@ int main(void)
     const uint32_t step = systemCounterUsecsToTicks(stepUs);
     for (;;) {
         swiWaitForVBlank();
+        if (playerGameOverReady()) {
+            arenaUnload();
+            if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
+            inRoom = hasRoom = startSchool(&piano, &medal, &point);
+            previousImage = -1;
+            inspectionFade = 0;
+            previousTime = systemCounterGetTicks();
+            debt = pressed = 0;
+            continue;
+        }
         if (enteringRoom) {
             setBrightness(1, 0);
             enteringRoom = false;
@@ -542,7 +564,7 @@ int main(void)
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
                 int turn = 0, walk = 0;
                 bool wasActive = pickupActive() || statueActive();
-                bool playerFree = !wasActive && (medal.phase == MedalHanging || medal.phase == MedalFinished);
+                bool playerFree = !wasActive && !playerArenaLocked() && (medal.phase == MedalHanging || medal.phase == MedalFinished);
                 bool aim = playerFree && (held & KEY_R) && (pickupSupplyFlags() & ShotgunTaken);
                 bool combat = aim || shotgunActive();
                 if (combat) {
@@ -566,7 +588,7 @@ int main(void)
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
                     sound = 9;
-                bool canInteract = !wasActive && !combat && phase == medal.phase &&
+                bool canInteract = !wasActive && !combat && !playerArenaLocked() && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
                 if (canInteract && playerOnBoilerLift()) {
                     if (!arenaStartLift()) stop("Update the boiler room with the asset converter.");

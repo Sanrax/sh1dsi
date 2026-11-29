@@ -15,10 +15,10 @@ enum {
     BossRadius = 6963, HarryRadius = 1228, ArenaRadius = 2304,
     ClosedMesh = 64, OpenMesh = 128,
     Roar = 0, Bite = 14, Lunge = 41, Recoil = 51,
-    FallClosed = 94, FallOpen = 115, Rest = 162, Walk = 172,
+    HoldBite = 34, FallClosed = 94, FallOpen = 115, Rest = 162, Walk = 172,
     RoarHealth = 24000, ShotRange = 12*4096
 };
-enum { FootstepTone, LungeTone, RoarTone, BiteTone, DefeatTone, ToneCount };
+enum { FootstepTone, LungeTone, RoarTone, BiteTone, DefeatTone, BiteContactTone, HurtTone, ToneCount };
 typedef struct { int8_t parent, rotation, translation, offset[3]; } Bone;
 typedef struct { int16_t xyz[3]; uint16_t bone; } Vertex;
 typedef struct { uint16_t vertex; uint8_t u, v; } Corner;
@@ -27,7 +27,7 @@ typedef struct { int16_t r[3][3]; int t[3]; } Matrix;
 typedef struct { int x, y, z; } Point;
 typedef struct { uint32_t offset, bytes; uint16_t rate; uint8_t volume, pan; } Tone;
 typedef enum { Waiting, Circling, Approaching, Lunging, Pausing, Roaring, Biting,
-               Recoiling, Falling, Defeated } BossState;
+               Recoiling, Falling, Defeated, Seizing } BossState;
 _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 && sizeof(Corner) == 4 &&
                sizeof(Batch) == 4 && sizeof(Tone) == 12, "Split Head asset layout");
 
@@ -39,13 +39,15 @@ static Batch batches[15];
 static unsigned vertexCount, batchCount;
 static Tone tones[ToneCount];
 // Sound channels read from ARM9 memory even after a diagnostic room jump.
-static uint8_t samples[276024] __attribute__((aligned(4)));
+static uint8_t samples[369824] __attribute__((aligned(4)));
 static BossState bossState;
 static int bossX, bossZ, bossYaw, speed, heading, courseAge;
 static int first, last, bossFrame, blendFrom, blend, pauseAge;
 static int health;
 static uint32_t pelletRng;
 static bool detouring, enraged, wounded;
+static Matrix pose[Bones];
+static bool poseDirty, hurtSound;
 
 bool splitHeadLoad(const char *directory)
 {
@@ -55,7 +57,7 @@ bool splitHeadLoad(const char *directory)
     FILE *file = fopen(path, "rb");
     if (!file) return false;
     struct { char magic[4]; uint16_t vertices, batches; uint32_t corners, bytes; } h;
-    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHB2", 4) &&
+    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHB3", 4) &&
                  h.vertices && h.vertices <= sizeof vertices/sizeof vertices[0] &&
                  h.batches && h.batches <= sizeof batches/sizeof batches[0] &&
                  h.corners && h.corners <= sizeof corners/sizeof corners[0] &&
@@ -114,6 +116,8 @@ bool splitHeadLoad(const char *directory)
         health = 25500;
         pelletRng = 0;
         detouring = enraged = wounded = false;
+        poseDirty = true;
+        hurtSound = false;
     }
     free(texture);
     return valid;
@@ -143,7 +147,7 @@ static bool wheelBlocks(int fromX, int fromZ, int x, int z, int radius)
     return cross*cross < (int64_t)length*radius*radius;
 }
 
-static bool clipLoops(void) { return first == Roar || first >= Rest; }
+static bool clipLoops(void) { return first == Roar || first == HoldBite || first >= Rest; }
 
 static void setClip(int start, int end)
 {
@@ -152,6 +156,7 @@ static void setClip(int start, int end)
     last = end;
     bossFrame = start*4096;
     blend = 4096;
+    poseDirty = true;
 }
 
 static void chooseCourse(int x, int z, int toward)
@@ -212,7 +217,8 @@ void splitHeadTick(int x, int z, int dt)
         }
         int courseError = abs(angleDifference(heading,bossYaw));
         targetSpeed = courseError < 683 ? roamingSpeed : 0;
-        if (!detouring && courseError <= 341 && distance <= (enraged ? 19661 : 23552))
+        if (!detouring && courseError <= 341 && distance <= (enraged ? 19661 : 23552) &&
+            (!enraged || facing > 43))
             targetSpeed = -roamingSpeed;
         if (distance < (enraged ? 16384 : 26214) && facing < 171 && exposedPath)
             bossState = Approaching;
@@ -262,6 +268,9 @@ void splitHeadTick(int x, int z, int dt)
             bossState = Pausing;
             setClip(Rest,Rest+9);
         }
+    } else if (bossState == Seizing) {
+        rate = 2;
+        accel = 4915;
     } else if (bossState == Falling) {
         accel = 4096;
         rate = first == FallOpen ? 1 : 2;
@@ -289,7 +298,7 @@ void splitHeadTick(int x, int z, int dt)
         switch (first) {
         case Walk: case FallClosed: rate = 4; break;
         case Lunge: rate = 18; break;
-        case Roar: rate = 2; break;
+        case Roar: case HoldBite: rate = 2; break;
         case Recoil: rate = 12; break;
         }
         blend = follow(blend,0,first == FallOpen ? dt/2 : rate*dt);
@@ -304,17 +313,7 @@ void splitHeadTick(int x, int z, int dt)
         int key = bossFrame >> 12;
         if (first == Walk && key != previous && (key == Walk || key == 187)) sound(FootstepTone);
     }
-}
-
-void splitHeadBumpPlayer(int *x, int *z)
-{
-    int dx = *x-bossX, dz = *z-bossZ;
-    int radius = BossRadius+HarryRadius;
-    if (!vertexCount || !health || abs(dx) >= radius || abs(dz) >= radius) return;
-    int distance = sqrt32(dx*dx+dz*dz);
-    if (distance >= radius || !distance) return;
-    int step = radius-distance;
-    collisionMove(x,z,dx*step/distance,dz*step/distance,0);
+    poseDirty = true;
 }
 
 static int dot(const int16_t row[3], const int16_t vector[3])
@@ -322,17 +321,19 @@ static int dot(const int16_t row[3], const int16_t vector[3])
     return (row[0]*vector[0]+row[1]*vector[1]+row[2]*vector[2]) >> 12;
 }
 
-static void skeleton(Matrix world[Bones])
+static const Matrix *skeleton(void)
 {
+    if (!poseDirty) return pose;
+    poseDirty = false;
     int key = bossFrame >> 12;
     int next = key < last ? key+1 : clipLoops() ? first : last;
     const int8_t *a = motion[blend ? blendFrom : key];
     const int8_t *b = motion[blend ? first : next];
     int mix = blend ? 4096-blend : bossFrame & 4095;
-    world[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
+    pose[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
     for (unsigned i = 1; i < Bones; i++) {
         const Bone *bone = &bones[i];
-        const Matrix *parent = &world[(unsigned)bone->parent];
+        const Matrix *parent = &pose[(unsigned)bone->parent];
         int16_t columns[3][3], t[3];
         for (unsigned j = 0; j < 3; j++) {
             int pos = 3*bone->translation + (int)j;
@@ -343,10 +344,11 @@ static void skeleton(Matrix world[Bones])
             }
         }
         for (unsigned j = 0; j < 3; j++) {
-            world[i].t[j] = parent->t[j]+dot(parent->r[j],t);
-            for (unsigned k = 0; k < 3; k++) world[i].r[j][k] = dot(parent->r[j],columns[k]);
+            pose[i].t[j] = parent->t[j]+dot(parent->r[j],t);
+            for (unsigned k = 0; k < 3; k++) pose[i].r[j][k] = dot(parent->r[j],columns[k]);
         }
     }
+    return pose;
 }
 
 static Point landmark(const Matrix *m, int c, int s, int16_t x, int16_t y, int16_t z)
@@ -380,6 +382,109 @@ static int distanceSquared(Point a, int x, int z)
     return dx*dx+dz*dz;
 }
 
+static bool mouthExposed(Point throat, Point left, Point right, int x, int z)
+{
+    int view = direction(x-throat.x,z-throat.z);
+    int leftAngle = angleDifference(direction(left.x-throat.x,left.z-throat.z),view);
+    int rightAngle = angleDifference(direction(right.x-throat.x,right.z-throat.z),view);
+    return leftAngle >= -64 && leftAngle < 1024 && rightAngle <= 64 &&
+           rightAngle > -1024 && leftAngle-rightAngle >= 114;
+}
+
+SplitHeadContact splitHeadContact(int *x, int *z)
+{
+    SplitHeadContact hit = {0};
+    if (!health || bossState == Seizing || abs(*x-bossX) >= 20480 || abs(*z-bossZ) >= 20480) {
+        hurtSound = false;
+        return hit;
+    }
+
+    const Matrix *rig = skeleton();
+    int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
+    Point left = landmark(&rig[19],c,s,-36,5,113);
+    Point right = landmark(&rig[23],c,s,36,5,113);
+    Point edge[] = {
+        between(landmark(&rig[17],c,s,31,30,93), landmark(&rig[21],c,s,-31,30,93),2048),
+        left,
+        landmark(&rig[19],c,s,69,65,69),
+        landmark(&rig[2],c,s,169,83,327),
+        landmark(&rig[3],c,s,209,190,-114),
+        landmark(&rig[7],c,s,-209,190,-114),
+        landmark(&rig[2],c,s,-169,83,327),
+        landmark(&rig[23],c,s,-69,65,69),
+        right,
+    };
+    bool exposed = bossState == Biting && !blend &&
+                   mouthExposed(landmark(&rig[2],c,s,0,-69,251),left,right,*x,*z);
+    if (exposed && bossFrame >= 31*4096 && bossFrame < 37*4096 &&
+        distanceSquared((Point){bossX,0,bossZ},*x,*z) < 844*844) {
+        int radius = HarryRadius/16;
+        if (bossFrame < 33*4096) radius = (radius*(bossFrame-31*4096)) >> 13;
+        Point a = between(edge[0],left,nearestWeight(edge[0],left,*x,*z));
+        Point b = between(edge[0],right,nearestWeight(edge[0],right,*x,*z));
+        if (distanceSquared(a,*x,*z) < radius*radius && distanceSquared(b,*x,*z) < radius*radius) {
+            bossState = Seizing;
+            heading = bossYaw;
+            setClip(HoldBite,36);
+            sound(BiteContactTone);
+            hit.fatal = true;
+            return hit;
+        }
+    }
+    unsigned firstEdge = exposed ? 0 : 2;
+    if (!exposed) edge[8] = between(left,right,2048);
+    bool inside = false;
+    unsigned closest = firstEdge;
+    int best = INT32_MAX;
+    Point point = {0};
+    for (unsigned i = firstEdge, j = 8; i < 9; j = i++) {
+        Point a = edge[j], b = edge[i];
+        int dx = (b.x-a.x)/16, dz = (b.z-a.z)/16;
+        int px = (*x-a.x)/16, pz = (*z-a.z)/16;
+        int cross = dx*pz-dz*px;
+        if ((a.z > *z) != (b.z > *z) && (cross > 0) == (b.z > a.z)) inside = !inside;
+        Point nearest = between(a,b,nearestWeight(a,b,*x,*z));
+        int square = distanceSquared(nearest,*x,*z);
+        if (square < best) {
+            best = square;
+            point = nearest;
+            closest = j;
+        }
+    }
+    int depth = sqrt32(best)*16;
+    if (!inside && depth >= HarryRadius) {
+        hurtSound = false;
+        return hit;
+    }
+    int dx = *x-point.x, dz = *z-point.z;
+    if (!depth) {
+        // Fall back to the outward normal when Harry is exactly on the edge.
+        Point a = edge[closest], b = edge[closest == 8 ? firstEdge : closest+1];
+        dx = b.z-a.z;
+        dz = a.x-b.x;
+        depth = (int)sqrt32(distanceSquared(a,b.x,b.z))*16;
+        if (!depth) return hit;
+        inside = false;
+    }
+    int correction = inside ? -HarryRadius-depth : HarryRadius-depth;
+    int pushX = dx*correction/depth, pushZ = dz*correction/depth;
+    collisionMove(x,z,pushX,pushZ,0);
+
+    if (bossState == Biting && bossFrame < 34*4096 && (closest < 2 || closest > 6))
+        return hit;
+    int pressureX = abs(pushX) > 32 ? follow(0,(abs(pushX)-32)/16,96) : 0;
+    int pressureZ = abs(pushZ) > 32 ? follow(0,(abs(pushZ)-32)/16,96) : 0;
+    int force = sqrt32(pressureX*pressureX*pressureX*pressureX + pressureZ*pressureZ*pressureZ*pressureZ);
+    hit.damage = force*(force > 84 ? 4 : 64);
+    hit.stagger = force > 55;
+    if (hit.stagger) {
+        hit.pushYaw = direction(pushX,pushZ);
+        if (!hurtSound) sound(HurtTone);
+        hurtSound = true;
+    } else hurtSound = false;
+    return hit;
+}
+
 static unsigned randomQ12(void)
 {
     pelletRng = pelletRng*1664525u+1013904223u;
@@ -391,18 +496,13 @@ void splitHeadShot(int x, int z, int yaw)
     if (!vertexCount || !health || arenaIntroActive() ||
         abs(x-bossX) > ShotRange+BossRadius || abs(z-bossZ) > ShotRange+BossRadius) return;
 
-    Matrix pose[Bones];
-    skeleton(pose);
+    const Matrix *pose = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
     // The throat and jaw tips define the opening seen from Harry's position.
     Point throat = landmark(&pose[2],c,s,0,-69,251);
     Point left = landmark(&pose[19],c,s,-36,5,113);
     Point right = landmark(&pose[23],c,s,36,5,113);
-    int view = direction(x-throat.x,z-throat.z);
-    int leftAngle = angleDifference(direction(left.x-throat.x,left.z-throat.z),view);
-    int rightAngle = angleDifference(direction(right.x-throat.x,right.z-throat.z),view);
-    bool vulnerable = leftAngle >= -64 && leftAngle < 1024 && rightAngle <= 64 &&
-                      rightAngle > -1024 && leftAngle-rightAngle >= 114;
+    bool vulnerable = mouthExposed(throat,left,right,x,z);
     Point top = throat;
     Point bottom = landmark(&pose[2],c,s,0,237,166);
     int radius = 2458;
@@ -496,9 +596,8 @@ void splitHeadShot(int x, int z, int yaw)
 ARM_CODE void splitHeadDraw(unsigned color)
 {
     if (!vertexCount) return;
-    Matrix world[Bones];
+    const Matrix *world = skeleton();
     static int16_t positions[sizeof vertices/sizeof vertices[0]][3];
-    skeleton(world);
     for (unsigned i = 0; i < vertexCount; i++) {
         const Vertex *v = &vertices[i];
         const Matrix *m = &world[v->bone];
@@ -514,7 +613,7 @@ ARM_CODE void splitHeadDraw(unsigned color)
                      (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT);
     glColor(color);
-    bool open = first == Roar || first == Bite || first == FallOpen ||
+    bool open = first == Roar || first == Bite || first == HoldBite || first == FallOpen ||
                 (first == Recoil && blend) || (first == FallClosed && blend);
     unsigned hiddenMesh = open ? ClosedMesh : OpenMesh;
     const Corner *c = corners;
