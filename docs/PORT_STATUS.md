@@ -37,6 +37,8 @@ It keeps its own notebook files.
   locker, opened it, dismissed the close-up and reinspected it. The
   first scene reached its close-up transition at VBlank 577, matching
   the PS1 replay. The early rattles and fades are approximated.
+  A targeted replay verified that the lighting mask is rebuilt after
+  the close-up and both six-pixel borders return to black.
 - The checkpoint test read versions 2 and 3, round-tripped the locker
   state in version 4 and rejected an unknown locker flag.
 - The Otherworld west classrooms, north and south halls and locker room
