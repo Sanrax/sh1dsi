@@ -39,13 +39,13 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
        RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
-       UseKeySound, ToneCount };
+       UseKeySound, LandingDoorOpen, LandingDoorClose, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
 };
 static Tone tones[ToneCount];
-static uint8_t samples[544 * 1024] __attribute__((aligned(32)));
+static uint8_t samples[576 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
@@ -78,7 +78,8 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldNorthHall: name = "otherworldnorth"; break;
     case OtherworldLobby: name = "otherworldlobby"; break;
     case OtherworldSideHall: name = "otherworldside"; break;
-    case OtherworldEastHall: name = "otherworldeast"; break;
+    case OtherworldEastHall:
+    case OtherworldEastLanding: name = "otherworldeast"; break;
     case OtherworldUpperEastHall: name = "otherworlduppereast"; break;
     case OtherworldUpperNorthHall: name = "otherworlduppernorth"; break;
     case OtherworldUpperSouthHall: name = "otherworlduppersouth"; break;
@@ -104,6 +105,7 @@ static FILE *openRoom(SchoolRoom room)
     case OtherworldWestClassroomSouth: name = "westclassroomsouth"; break;
     case TowerPassage: name = "passage"; break;
     case BasementStair: name = "basement"; break;
+    case OtherworldBasementStair: name = "otherworldbasement"; break;
     case BoilerRoom: name = "boiler"; break;
     default: return NULL;
     }
@@ -146,7 +148,7 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEFGHI";
+    static const char versions[] = "123456789ABCDEFGHIJ";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
                  !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
     const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
@@ -154,7 +156,8 @@ static bool loadPiano(void)
     if (valid && version != versions) {
         static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
                                           BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
-                                          DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, UseKeySound, ToneCount};
+                                          DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, UseKeySound,
+                                          LandingDoorOpen, ToneCount};
         toneCount = counts[version-versions];
         valid = loadTones(file, toneCount);
     }
@@ -265,6 +268,7 @@ static int eastDoorNotice(SchoolRoom from, unsigned lock)
         (roofDrainFlags() & ClassroomKeyTaken))
         return schoolDoorStart(ClassroomKeyMessage, lock) ? UseKeySound : -1;
     if ((lock == ClassroomExitUnlatched && from == OtherworldEastClassroomNorth) ||
+        (lock == LowerEastUnlatched && from == OtherworldEastLanding) ||
         ((lock & EastHallLatches) && from == OtherworldUpperEastHall))
         return schoolDoorStart(DoorUnlatchedMessage, lock) ? DoorUnlock : -1;
     return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
@@ -307,6 +311,9 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     if (towerDoor) {
         opening = TowerOpening;
         closing = -1;
+    } else if (roomUsesEastLandingDoor(from, next) && toneCount > LandingDoorClose) {
+        opening = LandingDoorOpen;
+        closing = LandingDoorClose;
     } else if (boilerDoor) {
         opening = BoilerDoorOpen;
         closing = BoilerDoorClose;

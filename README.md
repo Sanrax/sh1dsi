@@ -136,7 +136,9 @@ east hall. The northern classroom door on the east wall uses the key from
 the courtyard gutter. Press A to use it, close the message, and press A
 again to enter. Take the south door into the next classroom, then use a
 west door to reach the other side of the broken floor. Both upstairs east
-hall double doors unlatch from inside the east hall.
+hall double doors unlatch from inside the east hall. Descend to the
+first-floor landing. The north door unlatches from this side, and the
+south flight leads down to the Otherworld basement corridor.
 
 Face the notebook on the eastern desk and press A. A or B advances the first
 visit’s message. Choose a slot with Up or Down, press A, then confirm. Left

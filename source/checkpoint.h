@@ -16,9 +16,10 @@ enum { ClassroomKeyTaken = 16 };
 enum { RoofPuzzleFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
 enum { RoofFlags = RoofPuzzleFlags | ClassroomKeyTaken };
 enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
-       UpperEastNorthUnlatched = 128, UpperEastSouthUnlatched = 256 };
+       UpperEastNorthUnlatched = 128, UpperEastSouthUnlatched = 256,
+       LowerEastUnlatched = 512 };
 enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
-enum { SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches };
+enum { SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches | LowerEastUnlatched };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 typedef struct {

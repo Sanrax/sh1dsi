@@ -27,8 +27,8 @@ static const RoomChoice rooms[] = {
     {{OtherworldSideHall, OtherworldNorthHall}, "OW side hall"},
     {{OtherworldStorage, OtherworldNorthHall}, "OW storage room"},
     {{OtherworldEastHall, OtherworldSideHall}, "OW 1F east hall"},
-    {{OtherworldEastHall, OtherworldUpperEastHall}, "OW 1F east stair landing"},
-    {{OtherworldUpperEastHall, OtherworldEastHall}, "OW 2F east stair hall"},
+    {{OtherworldEastLanding, OtherworldUpperEastHall}, "OW 1F east stair landing"},
+    {{OtherworldUpperEastHall, OtherworldEastLanding}, "OW 2F east stair hall"},
     {{NorthClassroom, OtherworldEastHall}, "OW north classroom"},
     {{SouthClassroom, NorthClassroom}, "OW south classroom"},
     {{OtherworldSouthHall, OtherworldEastHall}, "OW 1F south hall"},
@@ -49,7 +49,8 @@ static const RoomChoice rooms[] = {
     {{OtherworldLibraryReserve, OtherworldUpperNorthHall}, "OW Library Reserve"},
     {{OtherworldLibrary, OtherworldLibraryReserve}, "OW library"},
     {{OtherworldEastClassroomNorth, OtherworldUpperEastHall}, "OW 2F east north class"},
-    {{OtherworldEastClassroomSouth, OtherworldEastClassroomNorth}, "OW 2F east south class"}
+    {{OtherworldEastClassroomSouth, OtherworldEastClassroomNorth}, "OW 2F east south class"},
+    {{OtherworldBasementStair, OtherworldEastLanding}, "OW basement stairs"}
 };
 
 enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };

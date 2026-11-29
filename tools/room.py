@@ -32,6 +32,7 @@ ROOM_LAYOUTS = {
     43: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     44: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     45: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
+    47: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES | ROOM_NORMALS,
     6: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     7: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     8: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -111,6 +112,7 @@ def collision_edges(ipd, room):
                 40: (-40960, 20480, 44, 10, 44, 0), 41: (-40960, 30720, 48, 12, 50, 0),
                 42: (-30720, 30720, 20, 5, 22, 0), 43: (-20480, 30720, 24, 6, 26, 0),
                 44: (-10240, 10240, 40, 10, 42, 0), 45: (-10240, 20480, 40, 9, 40, 0),
+                47: (10240, -10240, 30, 7, 33, 0),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -153,6 +155,9 @@ def collision_edges(ipd, room):
         if room == 2 and other != 255:
             continue
         if room == 3 and (i == 0 or floor == 3 or other != 255):
+            continue
+        # SU01FF has a descending flight and a corridor around its low end.
+        if room == 47 and not (i < 4 or 11 <= i <= 15 or 22 <= i <= 24 or i >= 29):
             continue
         # The outer roof perimeter lies beyond the playable shaft walls.
         if room in (20, 21) and i < 4:
@@ -280,7 +285,7 @@ def collision_edges(ipd, room):
 
     floors = bytearray()
     floor_planes = {17: range(1, 8), 18: (0, 1, 2), 10: (2, 3, 4, 5), 11: (3,), 3: (0, 1), 22: range(3, 8), 31: (11, 12), 23: (*range(37, 41), *range(50, 60)),
-                    24: (15, 16, 17, 18, 28, 29), 25: (1,), 26: (2,), 28: range(1, 8), 37: (1, 2, 3, 4)}[room]
+                    24: (15, 16, 17, 18, 28, 29), 25: (1,), 26: (2,), 28: range(1, 8), 37: (1, 2, 3, 4), 47: (1, 2)}[room]
     floor_count = 0
     for plane in floor_planes:
         edges = []
@@ -451,8 +456,8 @@ def school_room(disc, room=39):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
               40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
-              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45) else "SC"
+              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
+    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -495,6 +500,10 @@ def school_room(disc, room=39):
         if room in (42, 43) and name == "SU2FB11":
             # The lower strip uses a separate cutout index from the doors.
             regions = ((1, 1, 15, (0, 191, 160, 255)),)
+        if room == 47 and name == "SUBFT2":
+            # The stair grate and wall trim use separate cutout indices.
+            regions = ((4, 13, 15, ((48, 95, 96, 191), (96, 143, 0, 191))),
+                       (6, 10, 15, (144, 207, 128, 255)))
         if room in (23, 24) and name == "SC1FSE2":
             # The tree and window palettes each have their own cutout index.
             regions = ((2, 14, 0, (0, 63, 0, 127)), (4, 15, 0, (64, 159, 0, 63)))
@@ -541,24 +550,25 @@ def school_room(disc, room=39):
                 stop = y*words*2 + right//2 + 1
                 if any((b & 15) in unused or b >> 4 in unused for b in pixels[start:stop]):
                     raise ValueError("padded palette index appears in a cutout tile")
-            remapped_regions[i, row] = rect
+            remapped_regions[i, row] = (rect,)
             cluts[row] = tuple(1 if j in unused else color for j, color in enumerate(cluts[row]))
         for row, key, target, rect in regions:
             if {j for j, value in enumerate(cluts[row]) if not value} != {key}:
                 raise ValueError("unexpected cutout palette")
-            remapped_regions[i, row] = rect
-            left, right, top, bottom = rect
+            rects = rect if isinstance(rect[0], tuple) else (rect,)
+            remapped_regions[i, row] = rects
             mask = key ^ target
-            for y in range(top, bottom+1):
-                for j in range(y*words*2+left//2, y*words*2+right//2+1):
-                    pixels[j] ^= mask | mask << 4
+            for left, right, top, bottom in rects:
+                for y in range(top, bottom+1):
+                    for j in range(y*words*2+left//2, y*words*2+right//2+1):
+                        pixels[j] ^= mask | mask << 4
             cluts[row] = tuple(cluts[row][j ^ mask] for j in range(16))
         if room in (6, 7, 29, 40, 41, 44, 45) and name == "SU2FC11":
             if {i for i, color in enumerate(cluts[2]) if color == 0} != {0, 15}:
                 raise ValueError("unexpected classroom cutout palette")
             # Both transparent indices share the door tile. Move them to
             # index 1, already used by the page's other cutout palette.
-            remapped_regions[i, 2] = (208, 255, 0, 127)
+            remapped_regions[i, 2] = ((208, 255, 0, 127),)
             indices = (1, 0, *range(2, 15), 1)
             for y in range(128):
                 for x in range(y*128+104, y*128+128):
@@ -566,24 +576,26 @@ def school_room(disc, room=39):
                     pixels[x] = indices[value & 15] | indices[value >> 4] << 4
             color = cluts[2]
             cluts[2] = (color[1], 0, *color[2:15], color[1])
-        if room == 19 and name == "SUBFO2":
-            if {i for i, color in enumerate(cluts[7]) if color == 0} != {0, 13}:
-                raise ValueError("unexpected storage cutout palette")
-            remapped_regions[i, 7] = (176, 223, 160, 255)
+        if (room, name) in ((19, "SUBFO2"), (47, "SUBFT1")):
+            row, rect = (7, (176, 223, 160, 255)) if room == 19 else (1, (208, 255, 0, 95))
+            if {i for i, color in enumerate(cluts[row]) if color == 0} != {0, 13}:
+                raise ValueError("unexpected storage or basement cutout palette")
+            remapped_regions[i, row] = (rect,)
+            left, right, top, bottom = rect
             indices = (15, *range(1, 13), 15, 14, 0)
-            for y in range(160, 256):
-                for x in range(y*128+88, y*128+112):
-                    value = pixels[x]
-                    pixels[x] = indices[value & 15] | indices[value >> 4] << 4
-            color = cluts[7]
-            cluts[7] = (color[15], *color[1:13], color[15], color[14], 0)
+            for y in range(top, bottom+1):
+                for j in range(y*words*2+left//2, y*words*2+right//2+1):
+                    value = pixels[j]
+                    pixels[j] = indices[value & 15] | indices[value >> 4] << 4
+            color = cluts[row]
+            cluts[row] = (color[15], *color[1:13], color[15], color[14], 0)
         if room == 36 and name == "SU3F11":
             # This railing tile has four transparent palette entries.
             keys = {10, 13, 14, 15}
             palette = cluts[0]
             if {j for j, color in enumerate(palette) if not color} != keys:
                 raise ValueError("unexpected roof railing cutout palette")
-            remapped_regions[i, 0] = (0, 63, 0, 79)
+            remapped_regions[i, 0] = ((0, 63, 0, 79),)
             indices = tuple(15 if j in keys else j for j in range(16))
             for y in range(80):
                 for j in range(y*128, y*128+32):
@@ -665,13 +677,15 @@ def school_room(disc, room=39):
                     raise ValueError(f"invalid material {mat} or CLUT {row} on {name!r}")
                 if remapped_regions:
                     us, vs = zip(*(face[i:i+2] for i in (0, 4, 8, 10)))
-                    for (page, clut), (left, right, top, bottom) in remapped_regions.items():
+                    for (page, clut), rects in remapped_regions.items():
                         if page != mat:
                             continue
                         if row == clut:
-                            valid = left <= min(us) <= max(us) <= right and top <= min(vs) <= max(vs) <= bottom
+                            valid = any(left <= min(us) <= max(us) <= right and top <= min(vs) <= max(vs) <= bottom
+                                        for left, right, top, bottom in rects)
                         else:
-                            valid = max(us) < left or min(us) > right or max(vs) < top or min(vs) > bottom
+                            valid = all(max(us) < left or min(us) > right or max(vs) < top or min(vs) > bottom
+                                        for left, right, top, bottom in rects)
                         if not valid:
                             raise ValueError("texture region overlaps a different palette")
                 # The PS1 blends textured pixels only when the CLUT entry
