@@ -151,12 +151,13 @@ bool collisionLoad(FILE *file, SchoolRoom room, EdgeLayout edgeLayout, FloorLayo
         e->az += origin.z;
         e->bz += origin.z;
     }
-    if (room == ChemistryLab) {
-        cylinderCount = sizeof cylinders/sizeof cylinders[0];
+    if (room == ChemistryLab || room == SplitHeadArena) {
+        cylinderCount = room == SplitHeadArena ? 1 : sizeof cylinders/sizeof cylinders[0];
+        int maxRadius = room == SplitHeadArena ? 512 : 255;
         for (unsigned i = 0; i < cylinderCount; i++) {
             int16_t in[3];
             if (fread(in, sizeof in, 1, file) != 1 || abs(in[0]) > 5120 || abs(in[1]) > 5120 ||
-                in[2] <= 0 || in[2] >= 256) return false;
+                in[2] <= 0 || in[2] > maxRadius) return false;
             cylinders[i] = (ObstacleCylinder){origin.x+16*in[0], origin.z+16*in[1], Radius+16*in[2]};
         }
     }

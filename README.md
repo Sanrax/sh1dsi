@@ -143,7 +143,9 @@ The corridor connects the storage and boiler rooms. Face the ampoule or a
 box of shotgun shells in storage and press A to inspect and take it. Face
 either boiler valve and press A. Choose a direction with Up or Down, then
 press A to turn it. Choose Stop or press B to leave the controls. The
-passage clears when both hinged doors are open.
+passage clears when both hinged doors are open. Walk through the gate and
+onto the lift to descend into Split Head's arena. Start skips the fire
+introduction after it begins. The fight is still in development.
 
 The men's restroom is down the first-floor west hall, past the women's
 restroom door when heading north from reception. Press A facing the closed

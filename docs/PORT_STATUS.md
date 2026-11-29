@@ -28,19 +28,30 @@ inside the east hall. The east staircase connects both floors and descends
 to the Otherworld basement approach. The downstairs stair enclosure
 unlatches from the landing. The basement corridor connects to the storage
 and boiler rooms. Both boiler valves move the paired doors, and Harry can
-walk through once both are open. The storage room contains an ampoule
-and two boxes of shells. The first-floor west hall also connects to the
+walk through once both are open. The lift beyond the gate takes Harry into
+Split Head's arena for the fire introduction. The storage room contains an
+ampoule and two boxes of shells. The first-floor west hall also connects to the
 men's restroom, where the stall scene reveals the shotgun. Harry can ready
 the shotgun, fire and reload using the shells from storage.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 49 entries include the
-men's restroom, first-floor east stair landing and Otherworld basement rooms.
+session and uses the normal room loader. Its 50 entries include Split Head's
+arena, the men's restroom and the Otherworld basement rooms.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi replay over virtual console SD seeded the
+  open boiler gate, walked onto the lift and played the full fire
+  introduction. The arena arrival matched the PS1 pose. Controls stayed
+  locked during the introduction and returned afterward. Contact with
+  the central wheel was within 0.02 m of the PS1 replay.
+- The descent uses Harry's original animation and the arena uses SU00FF
+  geometry, rotating props and the original fire texture. The two events
+  follow the sampled 288- and 841-VBlank durations. The DSi uses a reduced
+  particle count, alpha blending, simplified point lighting and an eased
+  camera handoff. The room loader adds its usual one-second load window.
 - The production ROM booted in melonDS 1.1 DSi mode over virtual console
   SD. A focused replay fired six shots, reloaded from reserve, lowered the
   gun and checked dry fire. The original model, grip and upper-body animation
@@ -124,7 +135,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 61 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 62 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -188,6 +199,7 @@ frame times and I/O timings remain pending.
 | Otherworld basement stair arrival | 36.79 ms (39 buffer changes) | 33.43 ms (24 submissions, 33.43–33.45 ms) |
 | Otherworld boiler arrival | 39.07 ms (38 buffer changes) | 33.42 ms (17 submissions, 16.72–49.97 ms) |
 | Otherworld men's restroom, aim and held fire | 33.367 ms (120 buffer changes) | 33.430 ms (120 submissions, 33.247–33.611 ms) |
+| Split Head arena, control return and wheel approach | 34.896 ms (120 buffer changes) | 33.291 ms (120 submissions, 16.726–33.438 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -201,9 +213,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port the descent and the Split Head encounter entry sequence.
-2. Add Split Head's behavior, shotgun hit detection and the transition out
-   of the school.
+1. Port Split Head's model, movement and attack states in MAP1_S05.
+2. Add shotgun hit detection, the boss defeat sequence and the school exit.
 3. Measure boot, frame pacing and checkpoint I/O on physical console SD and DSpico.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

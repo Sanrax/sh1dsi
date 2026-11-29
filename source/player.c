@@ -12,6 +12,7 @@
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "shotgun.h"
+#include "arena.h"
 #include "room_picker.h"
 #include "valve.h"
 #include <math.h>
@@ -47,21 +48,22 @@ _Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
 static Bone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
-       ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise };
+       ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
-                                      436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames};
-static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames, 12, 8, 15, 12};
+                                      436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames};
+static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12, ValveFrames, 12, 8, 15, 12, 57};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
-                                    [ShotgunReach] = 15, [ShotgunRise] = 15};
+                                    [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
-                                    [ShotgunReach] = 10, [ShotgunRise] = 10};
-static int8_t frames[483+ValveFrames][156];
+                                    [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10};
+static int8_t frames[540+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
     [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight,
     [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise,
-    [PlayerShotgunReach] = ShotgunReach, [PlayerShotgunRise] = ShotgunRise
+    [PlayerShotgunReach] = ShotgunReach, [PlayerShotgunRise] = ShotgunRise,
+    [PlayerBoilerDescent] = BoilerDescent
 };
 static int ladderAge = -1;
 static int ladderHeight;
@@ -353,7 +355,7 @@ static void advanceRoadCamera(void)
         return;
     }
     if (room == MusicRoom || room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom ||
+        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom || room == SplitHeadArena ||
         roomIsRestroom(room) || otherworldIntroActive()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
@@ -532,6 +534,12 @@ bool playerLoadShotgunAnimation(FILE *file)
 {
     unsigned count = frameCount[ShotgunReach]+frameCount[ShotgunRise];
     return fread(frames+firstFrame[ShotgunReach], sizeof frames[0], count, file) == count;
+}
+
+bool playerLoadBoilerDescent(FILE *file)
+{
+    unsigned count = frameCount[BoilerDescent];
+    return fread(frames+firstFrame[BoilerDescent], sizeof frames[0], count, file) == count;
 }
 
 bool playerLoadLockerAnimation(FILE *file)
@@ -804,6 +812,11 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
 {
     doorView = NULL;
     SchoolRoom to = roomCurrent();
+    if (to == SplitHeadArena) {
+        // MAP1_S02 overlay exit, MAP1_S05 arrival point 18.
+        warp(80773, -94617, 0);
+        return;
+    }
     if (to == OtherworldCourtyard && from == FarClockTower) {
         warp(-54556, -278859, 3584);
         return;
@@ -885,6 +898,9 @@ bool playerSelectRoom(SchoolRoom from)
     switch (room) {
     case MusicRoom:
         warp(-409605, 81765, 1024);
+        return true;
+    case SplitHeadArena:
+        playerEnterRoom(from, (RoomExit){.room = room});
         return true;
     case TowerPassage:
         northPassageRoad = false;
@@ -1016,6 +1032,13 @@ bool playerFacingShotgunStall(void)
 {
     // MAP1_S02 point 37.
     return roomCurrent() == OtherworldMensRestroom && facingEdge(75489, 245760, 2048, -1, 0);
+}
+
+bool playerOnBoilerLift(void)
+{
+    // MAP1_S02 point 41 spans six quarter-metres on each side.
+    return roomCurrent() == OtherworldBoilerRoom && boilerGateOpened() &&
+           abs(x-222003) <= 6144 && abs(z+245760) <= 6144;
 }
 
 bool playerFacingNotebook(void)
@@ -1195,6 +1218,17 @@ int playerSetCamera(void)
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == SplitHeadArena) {
+        CameraPose view = {80773, -21299, -113049, 80773, -13516, -98304};
+        if (!arenaIntroActive()) {
+            int blend = arenaCameraBlend();
+            int eyeZ = limitToRoad(z-7936-(9322*blend >> 12), -114688, -71270);
+            view = (CameraPose){x-1465+(1436*blend >> 12), -9630-(10938*blend >> 12), eyeZ,
+                                x+1511-(1511*blend >> 12), -6400-(1549*blend >> 12),
+                                z+12279-(8183*blend >> 12)};
+        }
+        return setCameraPose(&view, origin, originZ);
+    }
     if (room == OtherworldMensRestroom) {
         // The straight MAP1_S02 chase rail reverses as Harry crosses it.
         CameraPose view = {84422, -8192, 245760, 96153, -2816, z+(z-245760)*3/4};
@@ -1449,7 +1483,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
 
     // PS1 bone coordinates are in Q8. Convert root pose to room-local DS units.
     RoomOrigin origin = roomOrigin();
-    int height = onLadder() ? ladderHeight : collisionFloor(x, z).height;
+    int height = onLadder() ? ladderHeight : collisionFloor(x, z).height + arenaLiftDepth();
     if (lamp) {
         // Game_FlashlightAttribsSet attaches the light origin to the torso
         // and aims it from Harry's root heading, pitched down 15 degrees.
