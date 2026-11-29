@@ -611,6 +611,8 @@ void playerFireShotgun(void)
     if (roomCurrent() == SplitHeadArena) splitHeadShot(x,z,yaw);
 }
 
+void playerStopMovement(void) { speed = hurtVelocity = 0; }
+
 bool playerLoadArenaDamage(FILE *file)
 {
     unsigned count = sizeof frames/sizeof frames[0] - firstFrame[ArenaDeath];
@@ -873,6 +875,17 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
 {
     doorView = NULL;
     SchoolRoom to = roomCurrent();
+    if (from == SplitHeadArena && to == BoilerRoom) {
+        static const CameraPose wake = {90561, -21187, -83756, 87859, -4864, -66600};
+        warp(87859, -62504, 2048);
+        entryX = x;
+        entryZ = z;
+        followingRoad = doorRail = false;
+        doorView = &wake;
+        roadEyeX = wake.x;
+        roadEyeZ = wake.z;
+        return;
+    }
     if (to == SplitHeadArena) {
         // MAP1_S02 overlay exit, MAP1_S05 arrival point 18.
         warp(80773, -94617, 0);
@@ -1039,7 +1052,7 @@ bool playerFacingTowerExit(void)
 bool playerFacingBoiler(void)
 {
     // MAP1_S00 point 30 faces west across a six-sixteenths-of-a-metre edge.
-    return roomCurrent() == BoilerRoom && facingEdge(84377, -71680, 1536, -1, 0);
+    return roomCurrent() == BoilerRoom && !arenaCleared() && facingEdge(84377, -71680, 1536, -1, 0);
 }
 
 unsigned playerFacingBoilerValve(void)

@@ -49,6 +49,8 @@ static bool detouring, enraged, wounded;
 static Matrix pose[Bones];
 static bool poseDirty, hurtSound;
 
+bool splitHeadKilled(void) { return vertexCount && health == 0; }
+
 bool splitHeadLoad(const char *directory)
 {
     char path[64];

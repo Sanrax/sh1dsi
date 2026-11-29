@@ -9,6 +9,7 @@ from disc import open_disc
 from game_over import game_over_data
 from harry import card_slot_frames
 from notebook import notebook_data
+from movie import movie_data
 from phone import phone_data
 from pickup import prompt_data
 from vab import convert_tones, school_bank
@@ -203,6 +204,7 @@ def prepare(cue):
         otherworld_boiler = school_room(disc, 49)
         split_head_arena = school_room(disc, 51)
         split_head = split_head_data(disc)
+        alessa = movie_data(disc, "M4_02490")
         mens_restroom = school_room(disc, 50)
         stall_audio = restroom_stall_audio(disc)
         shotgun = shotgun_data(disc)
@@ -255,6 +257,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("otherworldboiler.dat"), otherworld_boiler)
     write_asset(OUTPUT.with_name("splitheadarena.dat"), split_head_arena)
     write_asset(OUTPUT.with_name("splithead.dat"), split_head)
+    write_asset(OUTPUT.with_name("alessa.dat"), alessa)
     write_asset(OUTPUT.with_name("mensrestroom.dat"), mens_restroom)
     write_asset(OUTPUT.with_name("shotgunstall.dat"), stall_audio)
     write_asset(OUTPUT.with_name("shotgun.dat"), shotgun)

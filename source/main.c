@@ -17,6 +17,7 @@
 #include "arena.h"
 #include "split_head.h"
 #include "game_over.h"
+#include "movie.h"
 #include "valve.h"
 
 typedef struct {
@@ -317,7 +318,8 @@ static void changeRoom(RoomExit exit)
     bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
     bool slotDoor = roomUsesCardDoor(from, next);
     bool roofDoor = from == SchoolRooftop || next == SchoolRooftop;
-    bool door = !exit.stairs && next != TowerPassage && from != TowerPassage && next != SplitHeadArena;
+    bool door = !exit.stairs && next != TowerPassage && from != TowerPassage &&
+                next != SplitHeadArena && from != SplitHeadArena;
     bool boilerDoor = toneCount > BoilerDoorClose && (next == BoilerRoom || from == BoilerRoom);
     int opening = hall ? HallOpen : DoorOpen, closing = hall ? HallClose : DoorClose;
     if (towerDoor) {
@@ -419,6 +421,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
     shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(point->schoolFlags);
     shotgunRestore(point);
+    arenaRestore(point->splitHeadCleared);
     lockerRestore(point->lockerFlags);
     phoneReset();
     slotReset();
@@ -539,6 +542,21 @@ int main(void)
             } else if (inRoom && roomCurrent() == SplitHeadArena && arenaIntroActive()) {
                 arenaTick(pressed & KEY_START);
                 roomChanged |= playerTick(0, 0, PlayerMove);
+            } else if (inRoom && roomCurrent() == SplitHeadArena && splitHeadKilled()) {
+                shotgunInterrupt();
+                roomChanged |= playerTick(0, 0, PlayerMove);
+                if (arenaTickVictory()) {
+                    changeRoom((RoomExit){.room = BoilerRoom});
+                    FILE *film = openAsset("alessa");
+                    if (!film) stop("Missing alessa.dat.\nRun the asset converter.");
+                    bool ok = moviePlay(film);
+                    fclose(film);
+                    if (!ok) stop("Invalid Alessa movie data.");
+                    enteringRoom = true;
+                    roomChanged = true;
+                    previousTime = systemCounterGetTicks();
+                    debt = step;
+                }
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -601,7 +619,7 @@ int main(void)
                     DrainPoint drain = pressed & (KEY_A | KEY_SELECT) ? playerFacingRoofDrain() : NoDrainPoint;
                     unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
                     bool plug = (pressed & KEY_SELECT) && roofDrainCanPlug(drain, pickupFlags());
-                    if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered())
+                    if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower};
                     SchoolRoom next = exit.room, from = roomCurrent();
                     unsigned eastLock = roomEastDoorLock(from, exit.arrival);
@@ -680,6 +698,7 @@ int main(void)
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);
+                        point.splitHeadCleared = arenaCleared();
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |

@@ -67,16 +67,19 @@ class GameDisc:
         files = root_files(track)
         exe = read_sectors(track, *files["SLUS_007.07"])
         self.files = {}
+        self.movies = {}
         dirs = "1ST ANIM BG CHARA ITEM MISC SND TEST TIM VIN XA".split()
         types = "TIM VAB BIN DMS ANM PLM IPD ILM TMD DAT KDT CMP TXT UU1 UU2 XA".split()
         first_lba = struct.unpack_from("<I", exe, 0xB91C)[0] & 0x7ffff
         for meta, lo, hi in struct.iter_unpack("<III", exe[0xB91C:0xB91C + 2074 * 12]):
             directory = dirs[lo & 15]
-            if directory == "XA":
-                continue
             chars = ((lo >> 4) & 0xffffff) | ((hi & 0xffffff) << 24)
             name = "".join(chr(32 + ((chars >> bit) & 63)) for bit in range(0, 48, 6)).strip()
             lba = files["SILENT."][0] + (meta & 0x7ffff) - first_lba
+            if directory == "XA":
+                if name.startswith("M"):
+                    self.movies[name] = (lba, (meta >> 19) * 10)
+                continue
             self.files[f"{directory}/{name}.{types[(hi >> 24) & 15]}"] = (lba, (meta >> 19) * 256)
 
     def read(self, name):

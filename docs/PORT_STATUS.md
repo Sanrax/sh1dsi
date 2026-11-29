@@ -32,9 +32,11 @@ walk through once both are open. The lift beyond the gate takes Harry into
 Split Head's arena for the fire introduction. Split Head circles the wheel,
 lunges and changes to its open-jaw attack after taking enough damage. The
 shotgun can hit the body, do extra damage through the open jaws and finish
-the fight with the original collapse animation. Split Head can also hurt
-Harry and end the attempt with its bite. Game over returns to the notebook
-loader. The storage room contains an ampoule and two boxes of shells.
+the fight with the original collapse animation. The arena dims, the Alessa
+movie plays, and Harry regains control in the normal school boiler room.
+Split Head can also hurt Harry and end the attempt with its bite. Game over
+returns to the notebook loader. The storage room contains an ampoule and
+two boxes of shells.
 The first-floor west hall connects to the men's restroom, where the stall
 scene reveals the shotgun.
 
@@ -47,6 +49,17 @@ It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi run over virtual console SD fired the final
+  shotgun shot from a seeded fight, held Harry in place through the
+  victory fade and played all 248 frames of the original Alessa movie in
+  16.547 seconds with zero dropped frames and both stereo channels active.
+  The movie uses 256 × 166 video centred on the top LCD. Harry returned to
+  the PS1's controllable pose in MAP1_S06 and walked in the normal boiler
+  room. The port uses a linear arena light fade and goes directly from the
+  movie to the playable room. The PS1's in-engine dialogue follows the
+  movie and still needs porting.
+- A host checkpoint check read the previous SHC5 format and round-tripped
+  the boss clear flag and ammo through SHC6.
 - A focused melonDS 1.1 DSi run over virtual console SD verified lunge
   damage and stagger, the fatal jaw closure, the game-over and tip screens
   and reloading an infirmary checkpoint. It used the original reaction
@@ -64,8 +77,7 @@ It keeps its own notebook files.
   an open-jaw hit of 19,008 at the side of the arena. The DSi replay
   measured body hits of 599–610 and jaw hits of 19,040 and 19,360 before
   clamping to remaining health. The port approximates Harry's aim and
-  muzzle position and uses a wheel tangent for boss navigation. The
-  victory transition remains pending.
+  muzzle position and uses a wheel tangent for boss navigation.
 - A focused melonDS 1.1 DSi replay over virtual console SD seeded the
   open boiler gate, walked onto the lift and played the full fire
   introduction. The arena arrival matched the PS1 pose. Controls stayed
@@ -159,7 +171,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 64 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 65 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -239,9 +251,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port the arena victory fade and MAP1_S06 arrival.
-2. Play the Alessa scene and restore control in the boiler room.
-3. Connect the K. Gordon key, church bell and post-boss school exit.
+1. Port the in-engine boiler room dialogue and camera cuts after the movie.
+2. Add the K. Gordon key pickup and church bell at the school entrance.
+3. Connect the post-boss school exit to the route toward Balkan Church.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

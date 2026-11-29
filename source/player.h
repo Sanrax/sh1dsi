@@ -24,6 +24,7 @@ bool playerGameOverReady(void);
 bool playerLoadArenaDamage(FILE *file);
 void playerStartSchool(const Checkpoint *point);
 bool playerStopped(void);
+void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);
 bool playerFacingPoint(int worldX, int worldZ);
 void playerWarpForMedal(void);

@@ -11,6 +11,7 @@ typedef struct {
 } SplitHeadContact;
 SplitHeadContact splitHeadContact(int *x, int *z);
 void splitHeadShot(int x, int z, int yaw);
+bool splitHeadKilled(void);
 void splitHeadDraw(unsigned color);
 
 #endif
