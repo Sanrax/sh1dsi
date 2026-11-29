@@ -973,6 +973,10 @@ bool playerSelectRoom(SchoolRoom from)
     ladderAge = -1;
     followingRoad = doorRail = false;
     doorView = NULL;
+    if (room == BoilerRoom && from == SplitHeadArena) {
+        playerEnterRoom(from, (RoomExit){.room = room});
+        return true;
+    }
     switch (room) {
     case MusicRoom:
         warp(-409605, 81765, 1024);

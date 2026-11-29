@@ -5,11 +5,11 @@ import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from boiler import boiler_gate_data
-from arena import fire_texture, lift_data, arena_data
+from arena import fire_texture, lift_data, arena_data, loop_tone
 from phone import receiver_texture
 from locker import locker_body_data
-from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_pickup, library_reserve_key,
-                    lobby_pickups, medical_pickups, picture_card, prompt_data, restroom_shotgun,
+from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_pickup, gordon_key,
+                    library_reserve_key, lobby_pickups, medical_pickups, picture_card, prompt_data, restroom_shotgun,
                     rubber_ball, silver_pickup, tim00_tile)
 from vab import statue_sound
 from xa import courtyard_voices
@@ -658,7 +658,7 @@ def school_room(disc, room=39, *, boiler_return=False):
     music_decorations = []
     layout = ROOM_LAYOUTS.get(room)
     if boiler_return:
-        layout |= ROOM_NORMALS
+        layout = ROOM_NORMALS
     lit = layout is not None and layout & ROOM_NORMALS
     wide = room in (12, 16) if layout is None else (layout & ROOM_WIDE_VERTICES) != 0
     vertex_scale = 4 if wide else 8
@@ -980,7 +980,27 @@ def school_room(disc, room=39, *, boiler_return=False):
             palettes.extend(colors)
             extra = motion + item
             magic = b"SHM7"
-        if room == 2:
+        if boiler_return:
+            # MAP1_S06 keeps the red switch housing and puts KEY_HIDE on the floor.
+            chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
+            identity = (4096,0,0,0,4096,0,0,0,4096)
+            angle = int(-37.45*4096/360)*math.tau/4096
+            c, s = round(math.cos(angle)*4096), round(math.sin(angle)*4096)
+            for name, coords, rotation, batch in (
+                    (b"REDX_HID", (20.4568, -0.8345, -17.97), identity, 0),
+                    (b"KEY_HIDE", (20.9021, -0.002, -17.26), (c,0,s,0,4096,0,-s,0,c), 37)):
+                x, y, z = (int(v*4096)>>4 for v in coords)
+                add_model(name, rotation, (x-chunk_x,y,z-chunk_z), batch)
+            motion = disc.read("ANIM/HB_M1S06.ANM")[2*156:29*156]
+            if len(motion) != 27*156:
+                raise ValueError("incomplete K. Gordon key animation")
+            item, pixels, colors = gordon_key(disc)
+            page_info.append((len(pages), 64, len(palettes)//32, 1))
+            pages.extend(pixels)
+            palettes.extend(colors)
+            extra = motion + item + loop_tone(disc, "SND/MAP106.VAB", 65)
+            magic = b"SHM9"
+        elif room == 2:
             # MAP1_S00 places the two switch models and the green indicator.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
             identity = (4096,0,0,0,4096,0,0,0,4096)

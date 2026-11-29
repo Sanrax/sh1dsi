@@ -4,10 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "boiler_return.h"
+#include "collision.h"
 #include "glyph.h"
 #include "lighting.h"
 
-enum { Reveal = 121, SecondShot = 612, FlashlightOn = 675, ReturnEnd = 1485 };
+enum { Reveal = 121, StartAmbience = 346, SecondShot = 612, FlashlightOn = 675, ReturnEnd = 1485 };
 static const struct {
     int begin, end;
 } subtitles[] = {{251, 344}, {437, 610}, {738, 954}, {954, 1140}, {1140, 1356}};
@@ -27,6 +28,62 @@ static struct {
 static int returnAge = -1, displayed = -1;
 static uint8_t *voiceSamples;
 static int channels[] = {-1, -1};
+static struct {
+    uint32_t bytes;
+    uint16_t repeat, rate;
+    uint8_t volume, reserved[3];
+} ambience;
+_Static_assert(sizeof ambience == 12, "boiler sound layout");
+static uint8_t *hum;
+static int humChannel = -1;
+static unsigned humVolume;
+
+void boilerAmbienceUnload(void)
+{
+    if (humChannel >= 0) soundKill(humChannel);
+    humChannel = -1;
+    free(hum);
+    hum = NULL;
+}
+
+bool boilerAmbienceLoad(FILE *file)
+{
+    // Returning from the stairs keeps the same sample and playback position.
+    if (hum) return fseek(file, sizeof ambience+ambience.bytes, SEEK_CUR) == 0;
+    if (fread(&ambience, sizeof ambience, 1, file) != 1 ||
+        !ambience.bytes || ambience.bytes > 64*1024 || (ambience.bytes & 3) ||
+        !ambience.repeat || (ambience.repeat & 1) || 2u*ambience.repeat >= ambience.bytes ||
+        !ambience.rate || ambience.volume > 127) return false;
+    hum = malloc(ambience.bytes);
+    if (!hum || fread(hum, ambience.bytes, 1, file) != 1) {
+        boilerAmbienceUnload();
+        return false;
+    }
+    DC_FlushRange(hum, ambience.bytes);
+    return true;
+}
+
+void boilerAmbienceUpdate(void)
+{
+    if (!hum || (returnAge >= 0 && returnAge < StartAmbience)) return;
+    // MAP1_S06 ramps to 0.15 attenuation before the second voice cue.
+    int attenuation = 614;
+    if (roomCurrent() == BasementStair) {
+        Checkpoint pose;
+        playerSavePose(&pose);
+        attenuation = 1024 - collisionFloor(pose.x, pose.z).height/5;
+    } else if (returnAge >= StartAmbience && returnAge < StartAmbience+90) {
+        attenuation = 614*(returnAge-StartAmbience)/90;
+    }
+    unsigned volume = ambience.volume*(255-(attenuation >> 4))/255;
+    if (humChannel < 0) {
+        humChannel = soundPlaySample(hum, SoundFormat_16Bit, ambience.bytes-2u*ambience.repeat,
+                                     ambience.rate, volume, 64, true, ambience.repeat/2);
+    } else if (volume != humVolume) {
+        soundSetVolume(humChannel, volume);
+    }
+    humVolume = volume;
+}
 
 bool boilerReturnStart(FILE *file)
 {

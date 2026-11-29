@@ -27,7 +27,7 @@ static Corner silverCorners[156*3], drinkCorners[124*3], kitCorners[76*3];
 static Corner chemicalCorners[188*3], goldCorners[156*3];
 static Corner lobbyKitCorners[76*3], lobbyBulletCorners[44*3], cardCorners[4*3];
 static Corner ballCorners[352*3], classroomKeyCorners[248*3], libraryKeyCorners[180*3];
-static Corner ampouleCorners[126*3], shellCorners[92*3], shotgunCorners[160*3];
+static Corner ampouleCorners[126*3], shellCorners[92*3], shotgunCorners[160*3], gordonKeyCorners[212*3];
 static const struct {
     int x, z;
     unsigned flag;
@@ -52,6 +52,8 @@ static const struct {
     [BasementShells] = {78438, -236462, BasementShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
     [BasementSpareShells] = {78233, -235110, BasementSpareShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
     [RestroomShotgun] = {73318, 243712, ShotgunTaken, shotgunCorners, sizeof shotgunCorners/sizeof(Corner)},
+    // MAP1_S06 point 10.
+    [GordonKey] = {85606, -70696, 0, gordonKeyCorners, sizeof gordonKeyCorners/sizeof(Corner)},
 };
 static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
@@ -62,6 +64,7 @@ static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, Latch
 static PickupItem activeItem;
 static unsigned ticks, selected, flash, shown;
 static unsigned collected, supplies;
+static bool gordonKeyTaken;
 
 static const Model *pickupModel(PickupItem item)
 {
@@ -265,15 +268,22 @@ void pickupRestore(unsigned flags)
 
 unsigned pickupSupplyFlags(void) { return supplies; }
 void pickupRestoreSupplies(unsigned flags) { supplies = flags & SupplyFlags; }
+bool pickupGordonKeyTaken(void) { return gordonKeyTaken; }
+void pickupRestoreGordonKey(bool taken) { gordonKeyTaken = taken; }
 
 bool pickupActive(void)
 {
     return phase != Inactive;
 }
 
+static bool kneelingKey(PickupItem item)
+{
+    return item == ClassroomKey || item == LibraryReserveKey || item == GordonKey;
+}
+
 static bool kneelingPickup(PickupItem item)
 {
-    return item == SilverMedallion || item == ClassroomKey || item == LibraryReserveKey || item == RestroomShotgun;
+    return item == SilverMedallion || item == RestroomShotgun || kneelingKey(item);
 }
 
 static void preparePickup(PickupItem item)
@@ -338,6 +348,8 @@ void pickupStart(void)
         last = BasementSpareShells;
     } else if (roomCurrent() == OtherworldMensRestroom && shotgunStallOpened()) {
         first = last = RestroomShotgun;
+    } else if (roomCurrent() == BoilerRoom) {
+        first = last = GordonKey;
     } else {
         return;
     }
@@ -357,9 +369,9 @@ PlayerAction pickupAction(void)
         if (phase == Rising) return PlayerShotgunRise;
     }
     if (kneelingPickup(activeItem) && (phase == Kneeling || phase == Inspecting))
-        return activeItem == ClassroomKey || activeItem == LibraryReserveKey ? PlayerDrainKneel : PlayerKneel;
+        return kneelingKey(activeItem) ? PlayerDrainKneel : PlayerKneel;
     if (phase == Rising)
-        return activeItem == ClassroomKey || activeItem == LibraryReserveKey ? PlayerDrainRise : PlayerRise;
+        return kneelingKey(activeItem) ? PlayerDrainRise : PlayerRise;
     return PlayerMove;
 }
 
@@ -370,6 +382,8 @@ bool pickupHidden(PickupItem item)
         return !(roofDrainFlags() & RoofKeyFlushed) || (roofDrainFlags() & ClassroomKeyTaken);
     if (item == LibraryReserveKey)
         return !(lockerFlags() & LockerBodyFell) || (lockerFlags() & LibraryReserveKeyTaken);
+    if (item == GordonKey)
+        return !arenaCleared() || gordonKeyTaken;
     if (item >= BasementAmpoule) return (supplies & pickups[item].flag) != 0;
     return (collected & pickups[item].flag) != 0;
 }
@@ -495,6 +509,7 @@ PickupSound pickupTick(unsigned pressed)
                 if (accept) {
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
+                    else if (activeItem == GordonKey) gordonKeyTaken = true;
                     else if (activeItem >= BasementAmpoule) {
                         supplies |= pickups[activeItem].flag;
                         if (activeItem != BasementAmpoule) shotgunCollect(activeItem == RestroomShotgun);

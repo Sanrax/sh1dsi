@@ -151,6 +151,8 @@ its open-jaw attack. Time shotgun blasts for when the jaws open. This build
 plays the boss collapse, arena fade, Alessa movie and the dialogue after
 Harry wakes in the boiler room. Start skips the movie and can skip the
 dialogue once the boiler room has faded in.
+After the dialogue, face the key on the boiler-room floor and press A.
+Choose Yes to take the K. Gordon key. The key is saved with the notebook.
 Keep clear of the closing jaws. After a game over, press A or B to advance
 through the loss screens and return to the notebook loader.
 

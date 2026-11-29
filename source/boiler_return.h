@@ -9,5 +9,8 @@ bool boilerReturnActive(void);
 bool boilerReturnTick(bool skip);
 CameraPose boilerReturnView(void);
 void boilerReturnDrawSubtitle(int bg);
+bool boilerAmbienceLoad(FILE *file);
+void boilerAmbienceUnload(void);
+void boilerAmbienceUpdate(void);
 
 #endif

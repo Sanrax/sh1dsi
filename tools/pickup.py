@@ -181,6 +181,12 @@ def library_reserve_key(disc):
     return model, *key_item_tile(disc, 0, 4, column=64)
 
 
+def gordon_key(disc):
+    model = model_corners(disc.read("ITEM/UNQ47.TMD"), (106, 145, 212), (394, 14), 128, 128, u_offset=64)
+    model.extend(prompt_data(disc, 18, map_bearings=True, boiler_return=True))
+    return model, *key_item_tile(disc, 128, 6, column=64)
+
+
 def lobby_pickups(disc):
     kit = model_corners(disc.read("ITEM/UNQ20.TMD"), (40, 34, 76), (11, 15), 0, 0)
     bullets = model_corners(disc.read("ITEM/UNQC0.TMD"), (24, 21, 44), (779, 15), 0, -64, u_offset=192)

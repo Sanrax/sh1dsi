@@ -382,6 +382,8 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
             inspectorAmmo = false;
         }
     }
+    if (!arenaCleared() || (next != BoilerRoom && next != BasementStair)) boilerAmbienceUnload();
+    if (next == BasementStair && arenaCleared()) lightingExtinguishFlashlight();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     if (picked) {
@@ -414,6 +416,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
 
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool loadCheckpoint)
 {
+    boilerAmbienceUnload();
     *piano = (Piano){0};
     *medal = (Medallion){0};
     *point = (Checkpoint){0};
@@ -448,6 +451,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
     pickupRestoreSupplies(point->schoolFlags);
     shotgunRestore(point);
     arenaRestore(point->splitHeadCleared);
+    pickupRestoreGordonKey(point->gordonKeyTaken);
     lockerRestore(point->lockerFlags);
     phoneReset();
     slotReset();
@@ -530,6 +534,12 @@ int main(void)
             RoomSelection selected;
             if (roomPicker(roomCurrent(), &selected)) {
                 inspectionFade = 0;
+                if (selected.room == BoilerRoom) {
+                    bool restored = selected.from == SplitHeadArena;
+                    arenaRestore(restored);
+                    pickupRestoreGordonKey(false);
+                    if (restored) lightingEnableFlashlight();
+                }
                 changeRoom((RoomExit){.room = selected.room}, selected.from, true);
                 enteringRoom = true;
                 previousImage = -1;
@@ -755,6 +765,7 @@ int main(void)
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);
                         point.splitHeadCleared = arenaCleared();
+                        point.gordonKeyTaken = pickupGordonKeyTaken();
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
@@ -834,6 +845,7 @@ int main(void)
             else if (boilerGateActive()) boilerGateDrawPrompt(bg);
             else pickupDrawPrompt(bg);
             updateBoilerHum();
+            boilerAmbienceUpdate();
             updateValveWater();
         }
         previousImage = imageIndex;
