@@ -25,6 +25,7 @@ ROOM_LADDER_ASCENT = 64
 ROOM_NORMALS = 128
 
 ROOM_LAYOUTS = {
+    52: ROOM_WIDE_VERTICES,
     2: ROOM_BOILER_EVENT,
     3: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES,
     4: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -123,7 +124,7 @@ def collision_edges(ipd, room):
                 47: (10240, -10240, 30, 7, 33, 0),
                 48: (0, -20480, 26, 5, 26, 0), 49: (10240, -20480, 38, 9, 44, 0),
                 50: (0, 10240, 28, 4, 28, 0),
-                51: (0, -10240, 12, 2, 12, 1),
+                51: (0, -10240, 12, 2, 12, 1), 52: (20480, 0, 40, 4, 40, 1),
                 39: (-30720, 0, 51, 8, 51, 0), 32: (-10240, 0, 60, 10, 60, 0),
                 31: (-20480, 10240, 69, 15, 71, 0), 12: (20480, 10240, 80, 21, 85, 0),
                 13: (30720, 0, 80, 12, 80, 0), 11: (30720, 0, 33, 7, 35, 0), 9: (10240, 30720, 45, 11, 49, 0), 8: (10240, 0, 34, 6, 34, 0),
@@ -275,6 +276,10 @@ def collision_edges(ipd, room):
             continue
         if room == 8 and i < 8:
             continue
+        # The normal lobby has an outer shell, an interior wall loop,
+        # and both benches. The interior loop also closes the door leaves.
+        if room == 52 and i < 8:
+            continue
         if other != 255:
             raise ValueError("unexpected shared collision edge")
         ax, ay, az = struct.unpack_from("<3h", collision, vert+6*a)
@@ -308,6 +313,12 @@ def collision_edges(ipd, room):
         flags, px, py, pz, radius = struct.unpack_from("<H4h", collision, cylinder_offset)
         if (flags, py, radius) != (12, -128, 508):
             raise ValueError("unexpected arena cylinder")
+        output += struct.pack("<3h", px-5120, pz-5120, radius)
+    if room == 52:
+        cylinder_offset, = struct.unpack_from("<I", collision, 0x18)
+        flags, px, py, pz, radius = struct.unpack_from("<H4h", collision, cylinder_offset)
+        if (flags, py, radius) != (8, -110, 57):
+            raise ValueError("unexpected lobby cylinder")
         output += struct.pack("<3h", px-5120, pz-5120, radius)
     if layout is None or not layout & ROOM_FLOOR_PLANES:
         return output
@@ -486,7 +497,8 @@ def school_room(disc, room=39, *, boiler_return=False):
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
               40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
               4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254), 50: (0, 1), 51: (0, 255),
-              3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254)}[room]
+              3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254),
+              52: (2, 0)}[room]
     prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50, 51) else "SC"
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
@@ -1090,6 +1102,12 @@ def school_room(disc, room=39, *, boiler_return=False):
             )
         elif room == 9:
             extra = medical_pickups(disc)
+        elif room == 13:
+            # MAP1_S00 and MAP1_S06 place the directory on the corridor desk.
+            angle = int(162.6*4096/360)*math.tau/4096
+            c, s = round(math.cos(angle)*4096), round(math.sin(angle)*4096)
+            x, y, z = (int(v*4096)>>4 for v in (133.294, -0.8614, 19.04))
+            add_model(b"PICT00_H", (c,0,s,0,4096,0,-s,0,c), (x-30720,y,z))
         elif room == 12:
             extra = prompt_data(disc, 13, first_floor=True, choices=False)
         elif room == 34:

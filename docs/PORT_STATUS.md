@@ -39,6 +39,10 @@ Harry can take the K. Gordon key from the boiler-room floor. The church bell
 starts during the dialogue and carries into the basement stairs. Climbing
 to the first floor plays the bell scene and marks Balkan Church on the
 Old Town map. Notebook saves preserve both milestones.
+The restored stair landing connects through the south hall to the normal
+school lobby. The teacher directory records K. Gordon's address when Harry
+has the key, and each front exit unlatches independently. The route
+currently reaches the school side of the front doors.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -47,13 +51,23 @@ scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 52 entries include Split Head's
-arena with a shotgun and two spare boxes, the restored boiler room with the
-key available for inspection, and the first-floor church-bell scene.
+session and uses the normal room loader. Its 53 entries include Split Head's
+arena with a shotgun and two spare boxes, the restored boiler room, the
+first-floor church-bell scene, and the normal school lobby.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi replay over virtual console SD walked from the
+  restored stair landing, unlatched the south hall and lobby, read the
+  directory, and unlatched both front exits. The original arrival poses
+  in the south hall and lobby matched the PS1 trace. Walking into the
+  closed front doors stopped at Z = 16.741 m. The return through the
+  lobby entrance kept the flags, and the bell loop played throughout.
+- The PS1 replay confirmed the four separate latches and the directory
+  event. SHC9 round-tripped the latches and address clue and read SHC8
+  with those flags clear. The upper lobby windows currently show a black
+  backdrop where the PS1 shows exterior fog.
 - A focused melonDS 1.1 DSi replay climbed from the basement over virtual
   console SD and checked both subtitle pages, the map pan, the church
   circle fade, and return to control. The same bell channel played
@@ -209,7 +223,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 68 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 70 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -278,6 +292,7 @@ frame times and I/O timings remain pending.
 | Split Head arena with shotgun drawn | 45.740 ms (120 buffer changes, 16.683–66.733 ms) | 33.430 ms (120 submissions, 33.275–33.586 ms) |
 | Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | 33.414 ms (first 120 submissions, 31.502–33.434 ms) |
 | Church-bell scene, stair landing | 33.367 ms (first 88 intervals) | 33.429 ms (first 88 submissions, 33.323–33.436 ms) |
+| Restored school lobby | 44.489 ms (60 buffer changes, 33.367–50.050 ms) | 33.426 ms (60 submissions, 16.723–49.890 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -291,8 +306,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Connect the first floor to the restored school lobby and its exit doors.
-2. Load the Old Town street outside the school and connect the exit both ways.
+1. Stream the Old Town street and school frontage with outdoor collision and fog.
+2. Connect both school exits to MAP2_S00 and port its departure event.
 3. Link the route through the K. Gordon house toward Balkan Church.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

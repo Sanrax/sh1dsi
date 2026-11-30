@@ -13,6 +13,7 @@ unsigned towerPlace(const char *dir, TowerPoint point, void (*playSound)(bool ch
 unsigned towerFlags(void);
 void towerRestore(unsigned flags);
 unsigned handInspect(const char *dir);
+unsigned teacherDirectoryInspect(const char *dir, bool hasKey);
 
 enum { LockerRevealVBlanks = 26 };
 bool lockerActive(void);

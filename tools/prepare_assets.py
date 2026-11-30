@@ -87,6 +87,20 @@ def card_slot_data(disc):
     return struct.pack("<4sI", b"SHR1", 8+len(motion)) + motion + images + text
 
 
+def teacher_directory_data(disc):
+    image = background(disc.read("TIM/RSCBOOK.TIM"), uv_height=239)
+    # MAP1_S06's 7/16 modulation uses 128 as neutral on the PS1.
+    palette = (sum(((color >> shift & 31)*7//8) << shift for shift in (0, 5, 10))
+               for color, in struct.iter_unpack("<H", image[:512]))
+    image = struct.pack("<256H", *palette) + image[512:]
+    offsets = []
+    pages = bytearray()
+    for n in (24, 25, 26):
+        offsets.append(16+len(image)+len(pages))
+        pages.extend(prompt_data(disc, n, choices=False, map_bearings=True, boiler_return=True))
+    return struct.pack("<4s3I", b"SHTD", *offsets) + image + pages
+
+
 def roof_drain_data(disc):
     # MAP1_S03 events 7 and 15 use animation states 59 and 60.
     source = disc.read("ANIM/HB_M1S03.ANM")
@@ -169,6 +183,8 @@ def prepare(cue):
         east = school_room(disc, 31)
         first_floor = school_room(disc, 12)
         south = school_room(disc, 13)
+        school_lobby = school_room(disc, 52)
+        directory = teacher_directory_data(disc)
         north = school_room(disc, 16)
         upper_north = school_room(disc, 33)
         laboratory = school_room(disc, 34)
@@ -240,6 +256,8 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("east.dat"), east)
     write_asset(OUTPUT.with_name("firstfloor.dat"), first_floor)
     write_asset(OUTPUT.with_name("south.dat"), south)
+    write_asset(OUTPUT.with_name("schoollobby.dat"), school_lobby)
+    write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
     write_asset(OUTPUT.with_name("north.dat"), north)
     write_asset(OUTPUT.with_name("uppernorth.dat"), upper_north)
     write_asset(OUTPUT.with_name("laboratory.dat"), laboratory)

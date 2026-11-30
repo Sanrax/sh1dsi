@@ -101,6 +101,8 @@ typedef struct {
 } DoorView;
 // Measured views at the door and stair arrivals.
 static const DoorView doorViews[] = {
+    {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
+    {SouthHall, SchoolLobby, {573440, -7987, 78336, 573196, -3533, 100801}, 0},
     {Courtyard, SouthHall, {-80691, -10451, -280786, -80899, -6046, -258222}, 0},
     {Courtyard, NorthHall, {-80691, -10451, -216468, -80449, -5852, -238997}, 0},
     {NorthHall, Courtyard, {546816, -8003, 772695, 546561, -3404, 795226}, 0},
@@ -312,6 +314,7 @@ static const ChaseRoad chaseRoads[] = {
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [OtherworldCourtyard] = {-436, -196, -1096, -848, ChaseArea},
     [OtherworldLobby] = {1572, 1572, 2188, 2272, ChaseAlongZ},
+    [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [OtherworldStorage] = {1598, 1598, 1560, 1672, ChaseAlongZ},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
@@ -1000,6 +1003,7 @@ RoomExit playerDestination(bool action)
     for (unsigned i = 0; i < roomDoorCount; i++) {
         const Door *d = roomDoor(i);
         if (d->room != room) continue;
+        if (d->other == SchoolLobby && !arenaCleared()) continue;
         if (roomUsesCardDoor(room, d->other) && !slotUnlocked()) continue;
         if (facingEdge(d->x, d->z, d->halfWidth, -d->nx, -d->nz))
             return (RoomExit){.room = d->other, .arrival = roomDoorArrival(i)};
@@ -1094,6 +1098,20 @@ bool playerFacingNotebook(void)
 {
     // MAP1_S00 point 89, facing east, triggerParam1 = 4 sixteenths of a metre.
     return roomCurrent() == Infirmary && facingEdge(252723, 575897, 1024, 1, 0);
+}
+
+bool playerFacingTeacherDirectory(void)
+{
+    return roomCurrent() == SouthHall && facingEdge(548454, 75776, 1024, 0, -1);
+}
+
+unsigned playerFacingSchoolExit(void)
+{
+    if (roomCurrent() != SchoolLobby || !arenaCleared()) return 0;
+    // MAP1_S06 points 1 and 2 are separate latches on the front doors.
+    if (facingEdge(405913, 67174, 2048, 0, -1)) return SchoolExitWestLatch;
+    if (facingEdge(413286, 67174, 2048, 0, -1)) return SchoolExitEastLatch;
+    return 0;
 }
 
 bool playerFacingChemical(void)
@@ -1247,7 +1265,7 @@ int playerSetCamera(void)
     bool reception = room == OtherworldReception;
     bool corridor = classroom || reception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
                     room == SchoolCorridor || room == SouthHall || room == NorthHall ||
-                    room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby ||
+                    room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby || room == SchoolLobby ||
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                     room == OtherworldEastLanding ||
                     room == OtherworldSouthHall || room == OtherworldWestHall ||
@@ -1424,11 +1442,13 @@ int playerSetCamera(void)
         if (room == OtherworldLibraryReserve) chaseHeight = 40*256;
         if (room == OtherworldLibrary) chaseHeight = 30*256;
         if (room == OtherworldBasementStair) chaseHeight = 40*256;
+        if (room == SchoolLobby) chaseHeight = 48*256;
         if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
         int watchHeight = room == SchoolRooftop ? 0 : highEye ? 4096 : reception ? 5120 : 2816;
         if (room == OtherworldEastClassroomSouth || room == OtherworldEastClassroomNorth) watchHeight = 2816;
         if (room == OtherworldBasementStair) watchHeight = 6400;
+        if (room == SchoolLobby) watchHeight = -2048;
         targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
         // The small road limits the camera to 2.5 metres above map origin.
         if (eyeHeight > 5120 && !highEye) eyeHeight = 5120;

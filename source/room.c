@@ -65,6 +65,9 @@ static const Door schoolDoors[] = {
     {EastCorridor, SchoolCorridor, -210534, 201113, 1, 0, 3584},
     {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584},
     {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584},
+    // MAP1_S06 points 14 and 19. Unlock from the south hall.
+    {SouthHall, SchoolLobby, 573440, 75366, 0, 1, 4864},
+    {SchoolLobby, SouthHall, 409600, 95027, 0, -1, 4864},
     {SouthHall, Infirmary, 591462, 75366, 0, 1, 2304},
     {Infirmary, SouthHall, 233472, 589004, 0, -1, 2304},
     {EastCorridor, UpperNorthHall, -210534, 292864, 1, 0, 3584},
@@ -248,6 +251,7 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case NorthHall: return (RoomOrigin){140*4096, 180*4096};
     case BasementStair:
     case BoilerRoom:
+    case SchoolLobby:
     case ClockTower:
     case FarClockTower:
     case OtherworldCourtyard:
@@ -473,7 +477,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
                       room == OtherworldUpperSouthHall || room == OtherworldLockerRoom ||
                       room == RoofStairs || room == SchoolRooftop ||
                       roomIsTeachersRoom(room) || roomIsLibrary(room);
-    if (!hasOrigin && (room == BasementStair || room == BoilerRoom ||
+    if (!hasOrigin && (room == BasementStair || room == BoilerRoom || room == SchoolLobby ||
                        room == ClockTower || room == FarClockTower || room == TowerPassage ||
                        otherworld))
         return false;
@@ -903,7 +907,7 @@ void roomDraw(const Medallion *medal)
 
     glEnable(GL_TEXTURE_2D | GL_BLEND);
     lightingArena(arena ? arenaLight() : -1);
-    bool entrance = current == FirstFloor && arenaCleared();
+    bool entrance = arenaCleared() && (current == FirstFloor || current == SouthHall || current == SchoolLobby);
     unsigned fog = litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
     if (!litGeometry && !entrance) glDisable(GL_FOG);
     glClearColor(0, 0, 0, 31);
