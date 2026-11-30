@@ -343,9 +343,34 @@ static const ChaseRoad chaseRoads[] = {
     [BoilerRoom]     = {347, 347, -328, -224, ChaseAlongZ}
 };
 
+static bool nearSchoolDoors(void)
+{
+    return x < -262*4096 && z >= -190*4096 && z < -170*4096;
+}
+
 static void advanceRoadCamera(void)
 {
     SchoolRoom room = roomCurrent();
+    if (room == SchoolStreet) {
+        if (nearSchoolDoors()) {
+            roadEyeX = x-11766;
+            roadEyeZ = z+2972;
+            return;
+        }
+        // Midwich and Bradbury's wide roads feed into the narrow
+        // north-south alley. These bounds are from MAP2_S00's camera roads.
+        int angle = (yaw+2048-136)*8;
+        int eyeX = x+4*sinLerp(angle), eyeZ = z+4*cosLerp(angle);
+        if (x > -186*4096 && z >= -212*4096 && z < -148*4096)
+            eyeX = limitToRoad(eyeX, -754432, -736544);
+        else if (x < -249*4096 && z > -208*4096)
+            eyeX = limitToRoad(eyeX, -1050624, -1036288);
+        else if (z < -204*4096)
+            eyeZ = limitToRoad(eyeZ, -208*4096, -192*4096);
+        roadEyeX += (eyeX-roadEyeX)/6;
+        roadEyeZ += (eyeZ-roadEyeZ)/6;
+        return;
+    }
     if (room == Infirmary) {
         updateInfirmaryCamera();
         return;
@@ -1298,6 +1323,19 @@ int playerSetCamera(void)
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == SchoolStreet && !nearSchoolDoors()) {
+        if (x > -185*4096 && z >= -603341 && z < -589414) {
+            // The gate at the east end of the alley has its own event roads.
+            static const CameraPose gate[] = {
+                {-712192, -4352, -598016, -728576, -4352, -598016},
+                {-731904, -7936, -596992, -716016, -3968, -596992}
+            };
+            return setCameraPose(&gate[x >= -176*4096], origin, originZ);
+        }
+        CameraPose view = {roadEyeX, ground-11141, roadEyeZ,
+                           x+sinLerp(yaw*8), ground-2048, z+cosLerp(yaw*8)};
+        return setCameraPose(&view, origin, originZ);
+    }
     if (room == SchoolStreet) {
         // MAP2_S00 holds on the doors, then crosses the walkway before
         // tracking behind Harry. Heights follow the original ramp planes.
