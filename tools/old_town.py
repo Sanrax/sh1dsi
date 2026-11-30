@@ -1,13 +1,23 @@
-"""Extract the MAP2_S00 sector around the front of Midwich."""
+"""Convert overlapping MAP2_S00 street sectors for the DSi renderer."""
 from collections import defaultdict
+from itertools import combinations
 from math import isqrt
 import struct
 
 from room import ROOM_EDGE_HEIGHTS, model_directory
 
-ORIGIN = (-280 * 256, -180 * 256)
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
+QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
+# Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
+SCHOOL_ROUTE = (
+    ((-8, -5), (-7, -5)),
+    ((-7, -6), (-7, -5)),
+    ((-7, -6), (-6, -6)),
+    ((-6, -6), (-5, -6)),
+    ((-5, -6), (-5, -5)),
+    ((-5, -5), (-5, -4)),
+)
 
 
 def plane_height(plane, x, z):
@@ -15,17 +25,17 @@ def plane_height(plane, x, z):
     return y + ((sx * (x-rx)) >> 12) + ((sz * (z-rz)) >> 12)
 
 
-def chunk_collision(ipd, edges, cylinders):
+def chunk_collision(ipd, edges, cylinders, origin):
     data = memoryview(ipd)[0x54:]
     x, z, nv, ns, ne, nc, vp, sp, ep, cp, size, w, h, ap, _, _, hp, up = struct.unpack_from(
         "<ii4B4IH2BI2H2I", data
     )
-    if (size, w, h, z) != (512, 20, 20, -200*256) or x not in (-320*256, -280*256):
+    if (size, w, h) != (512, 20, 20):
         raise ValueError("unexpected Old Town collision grid")
     vertices = [struct.unpack_from("<3h", data, vp+6*i) for i in range(nv)]
     planes = [struct.unpack_from("<3hH2h", data, sp+12*i) for i in range(ns)]
     splits = []
-    ox, oz = x-ORIGIN[0], z-ORIGIN[1]
+    ox, oz = x-origin[0], z-origin[1]
     for i in range(ne):
         tx, tz, length, a, b, left, right = struct.unpack_from("<HHh4B", data, ep+10*i)
         if tx >> 14 or tz >> 14 or not (left < ns and (right < ns or right == 255)):
@@ -46,7 +56,7 @@ def chunk_collision(ipd, edges, cylinders):
             edges.append((ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by))
     for i in range(nc):
         flags, px, _, pz, radius = struct.unpack_from("<H4h", data, cp+10*i)
-        if flags not in (1, 8) or radius <= 0:
+        if flags not in (1, 6, 8) or radius <= 0:
             raise ValueError("unexpected Old Town obstacle")
         cylinders.append((px+ox, pz+oz, radius))
 
@@ -80,7 +90,7 @@ def chunk_collision(ipd, edges, cylinders):
             candidates.update(entry[2] for entry in cache.values())
             ground = (i for i in candidates if i != 255 and not planes[i][3] & 0xe0)
             samples.append(min(ground, key=lambda i: (plane_height(planes[i], px, pz), i), default=255))
-    return planes, samples
+    return (ox, oz), planes, samples
 
 
 def append_model(groups, model, materials, palettes, pose, offset):
@@ -103,8 +113,6 @@ def append_model(groups, model, materials, palettes, pose, offset):
             else:
                 page = materials[material]
                 clut = palettes[page][row]
-                if 0 in clut and clut[0] != 0:
-                    raise ValueError("unexpected Old Town texture key")
                 flags = (2 if 0 in clut else 0) | (face[7] >> 7 if any(c & 0x8000 for c in clut) else 0)
             quad = []
             for corner in (0, 1, 3, 2):
@@ -116,8 +124,55 @@ def append_model(groups, model, materials, palettes, pose, offset):
             groups[page, row, flags].append(quad)
 
 
-def school_street(disc):
-    pages, cluts, textures, names = [], [], [], {}
+def packed_geometry(groups, pages, rows):
+    """Prepack the same DS vertex commands used by the indoor room loader."""
+    batches, chunks, commands = bytearray(), bytearray(), bytearray()
+    for (page, row, flags), quads in sorted(groups.items(), key=lambda item: (item[0][2] & 1, item[0])):
+        def tile(quad):
+            x = sum(vertex[0] for vertex in quad)//8192
+            z = sum(vertex[2] for vertex in quad)//8192
+            return z, x
+
+        batches.extend(struct.pack("<4BI", 0, pages[page], rows[page, row], flags, len(quads)))
+        ordered = sorted(quads, key=tile)
+        for start in range(0, len(ordered), QUADS_PER_BLOCK):
+            vertices = [vertex for quad in ordered[start:start+QUADS_PER_BLOCK] for vertex in quad]
+            words = []
+            previous = None
+            for i in range(0, len(vertices), 2):
+                pair = 0x00220022  # TEXCOORD before each vertex.
+                where = len(words)
+                words.append(pair)
+                for shift, vertex in zip((8, 24), vertices[i:i+2]):
+                    x, y, z, u, v = vertex
+                    words.append((v << 20) | (u << 4))
+                    if previous and z == previous[2]:
+                        opcode, coord = 0x25, (x & 65535) | ((y & 65535) << 16)
+                    elif previous and y == previous[1]:
+                        opcode, coord = 0x26, (x & 65535) | ((z & 65535) << 16)
+                    elif previous and x == previous[0]:
+                        opcode, coord = 0x27, (y & 65535) | ((z & 65535) << 16)
+                    else:
+                        opcode, coord = 0x23, z & 0xffffffff
+                        words.append((x & 65535) | ((y & 65535) << 16))
+                    words.append(coord)
+                    pair |= opcode << shift
+                    previous = vertex
+                words[where] = pair
+            axes = list(zip(*vertices))[:3]
+            chunks.extend(struct.pack("<6hH", *(min(a) for a in axes), *(max(a) for a in axes), len(words)))
+            commands.extend(struct.pack(f"<{len(words)}I", *words))
+    return struct.pack("<II", len(chunks)//14, len(commands)//4) + batches + chunks + commands
+
+
+def street_sector(disc, coordinates, external, external_models):
+    cluts, textures, names = [], [], {}
+    ax, az = coordinates[0]
+    bx, bz = coordinates[1]
+    if (bx-ax, bz-az) not in ((1, 0), (0, 1)):
+        raise ValueError("Old Town sectors require two adjacent chunks")
+    width, depth = (bx-ax+1)*CHUNK_SIZE, (bz-az+1)*CHUNK_SIZE
+    origin = (ax*CHUNK_SIZE + width//2, az*CHUNK_SIZE + depth//2)
     groups = defaultdict(list)
     edges, cylinders, floors = [], [], []
 
@@ -131,27 +186,23 @@ def school_street(disc):
                 size, _, _, words, height = struct.unpack_from("<I4H", tim, 8+length)
                 if (magic, flags, colors, height) != (16, 8, 16, 256) or words not in (32, 64):
                     raise ValueError(f"unexpected Old Town texture layout for {name}")
-                names[name] = len(pages)
-                pages.append((sum(map(len, textures)), words*4, sum(map(len, cluts)), rows))
+                names[name] = len(textures)
                 cluts.append(list(struct.iter_unpack("<16H", tim[20:20+32*rows])))
                 textures.append(tim[20+length:8+length+size])
             yield names[name]
 
-    external = disc.read("BG/THR_GLB.PLM")
-    external_models = model_directory(external)
-    # Load both local material lists first so bank C fills before bank D.
     chunks = []
-    for cx in (0xf8, 0xf9):
-        data = disc.read(f"BG/THR{cx:02X}FB.IPD")
-        if data[:4] != bytes((20, 0, cx, 0xfb)):
+    for cx, cz in coordinates:
+        data = disc.read(f"BG/THR{cx&255:02X}{cz&255:02X}.IPD")
+        if data[:4] != bytes((20, 0, cx&255, cz&255)):
             raise ValueError("unexpected Old Town chunk")
         lm, = struct.unpack_from("<I", data, 4)
         chunks.append((data, model_directory(data[lm:]), tuple(materials(data[lm:]))))
     external_materials = tuple(materials(external))
     for data, local, local_materials in chunks:
         x, z = struct.unpack_from("<ii", data, 0x54)
-        offset = (x-ORIGIN[0], 0, z-ORIGIN[1])
-        floors.append(chunk_collision(data, edges, cylinders))
+        offset = (x-origin[0], 0, z-origin[1])
+        floors.append(chunk_collision(data, edges, cylinders, origin))
         infos, buffers = struct.unpack_from("<II", data, 20)
         for i in range(data[9]):
             buf = buffers+24*i
@@ -163,45 +214,72 @@ def school_street(disc):
                 models, mats = (external_models, external_materials) if data[info] else (local, local_materials)
                 append_model(groups, models[name], mats, cluts, pose, offset)
 
-    # The surrounding chunks are outside this initial sector.
-    for ax, az, bx, bz, tx, tz in ((-40, -20, -40, 20, 0, -4096),
-                                   (40, 20, 40, -20, 0, 4096),
-                                   (-40, 20, 40, 20, -4096, 0),
-                                   (40, -20, -40, -20, 4096, 0)):
-        edges.append((ax*256, az*256, bx*256, bz*256, tx, tz, -8192, -8192))
-    geometry = bytearray()
-    for (page, row, flags), quads in sorted(groups.items(), key=lambda item: (item[0][2] & 1, item[0])):
-        # Adjacent faces share the runtime frustum test.
-        def tile(quad):
-            x = sum(vertex[0] for vertex in quad)//8192
-            z = sum(vertex[2] for vertex in quad)//8192
-            return z, x
+    # Keep the collision perimeter until an overlapping sector is loaded.
+    dx, dz = width//2, depth//2
+    for ax, az, bx, bz, tx, tz in ((-dx, -dz, -dx, dz, 0, -4096),
+                                   (dx, dz, dx, -dz, 0, 4096),
+                                   (-dx, dz, dx, dz, -4096, 0),
+                                   (dx, -dz, -dx, -dz, 4096, 0)):
+        edges.append((ax, az, bx, bz, tx, tz, -8192, -8192))
 
-        geometry.extend(struct.pack("<4BI", 0, page, row, flags, len(quads)))
-        for quad in sorted(quads, key=tile):
-            for vertex in quad:
-                geometry.extend(struct.pack("<3h2B", *vertex))
+    used = defaultdict(set)
+    for page, row, _ in groups:
+        used[page].add(row)
+    # Harry occupies part of slot 0. Fill it with whole pages and map the
+    # remaining pages into the dedicated slot 1 bank.
+    capacity0, capacity1 = 80*1024, 128*1024
+    slot0 = next((p for k in range(len(used), 0, -1) for p in combinations(sorted(used), k)
+                  if sum(len(textures[i]) for i in p) <= capacity0 and
+                  sum(len(textures[i]) for i in used if i not in p) <= capacity1), None)
+    if not slot0:
+        raise ValueError(f"Old Town texture pages exceed VRAM at {coordinates}")
+    order = (*slot0, *(i for i in sorted(used) if i not in slot0))
+    page_map, row_map = {}, {}
+    pages, texture, palette = [], bytearray(), bytearray()
+    for page, original in enumerate(order):
+        pixels = textures[original]
+        rows = sorted(used[original])
+        keys = {i for row in rows for i, color in enumerate(cluts[original][row]) if color == 0}
+        if len(keys) > 1:
+            raise ValueError(f"incompatible Old Town cutout indices at {coordinates}")
+        key = next(iter(keys), 0)
+        if key:
+            mask = key | key << 4
+            pixels = bytes(value ^ mask for value in pixels)
+        page_map[original] = page
+        pages.append((len(texture), len(pixels)//128, len(palette)//32, len(rows)))
+        texture.extend(pixels)
+        for index, row in enumerate(rows):
+            row_map[original, row] = index
+            palette.extend(struct.pack("<16H", *(cluts[original][row][i ^ key] for i in range(16))))
+    if len(palette) > 64*32:
+        raise ValueError(f"Old Town scenery palettes overlap Harry at {coordinates}")
 
-    # THR0003F appears in the global model list but none of this sector's
-    # instances use it. Keep it out of texture VRAM and Harry's CLUT range.
-    if any(page == len(pages)-1 for page, _, _ in groups):
-        raise ValueError("unexpected Old Town global texture")
-    pages.pop()
-    cluts.pop()
-    textures.pop()
-    palette = b"".join(struct.pack("<16H", *p) for rows in cluts for p in rows)
-    textures = b"".join(textures)
-    result = bytearray(struct.pack("<4sHHII", b"SHMB", len(pages), len(groups), len(textures), len(palette)))
-    result.extend(struct.pack("<BBHii", 53, ROOM_EDGE_HEIGHTS, 3, *ORIGIN))
+    geometry = packed_geometry(groups, page_map, row_map)
+    result = bytearray(struct.pack("<4sHHII", b"SHMD", len(pages), len(groups), len(texture), len(palette)))
+    result.extend(struct.pack("<BBHii", 53, ROOM_EDGE_HEIGHTS, len(slot0), *origin))
     result.extend(b"".join(struct.pack("<IHHI", *p) for p in pages))
-    result.extend(textures)
+    result.extend(texture)
     result.extend(palette)
     result.extend(struct.pack("<H", len(edges)))
     result.extend(b"".join(struct.pack("<8h", *edge) for edge in edges))
     result.extend(struct.pack("<H", len(cylinders)))
     result.extend(b"".join(struct.pack("<3h", *cyl) for cyl in cylinders))
-    for planes, samples in floors:
-        result.extend(struct.pack("<H", len(planes)))
+    for offset, planes, samples in floors:
+        result.extend(struct.pack("<2hH", *offset, len(planes)))
         result.extend(b"".join(struct.pack("<5h", rx, y, rz, sx, sz) for rx, y, rz, _, sx, sz in planes))
         result.extend(samples)
-    return result + geometry
+    bounds = (origin[0]-dx, origin[1]-dz, origin[0]+dx, origin[1]+dz)
+    return bounds, result + geometry
+
+
+def school_street(disc):
+    external = disc.read("BG/THR_GLB.PLM")
+    models = model_directory(external)
+    sectors = [street_sector(disc, pair, external, models) for pair in SCHOOL_ROUTE]
+    result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
+    offset = len(result) + len(sectors)*24
+    for bounds, data in sectors:
+        result.extend(struct.pack("<4i2I", *(16*v for v in bounds), offset, len(data)))
+        offset += len(data)
+    return result + b"".join(data for _, data in sectors)

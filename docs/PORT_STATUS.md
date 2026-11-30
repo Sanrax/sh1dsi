@@ -42,9 +42,10 @@ Old Town map. Notebook saves preserve both milestones.
 The restored stair landing connects through the south hall to the normal
 school lobby. The teacher directory records K. Gordon's address when Harry
 has the key. Each front door unlatches independently and leads to the
-first two Old Town chunks. Harry can cross the school grounds to the East
-Midwich Street approach and return through an unlatched door. The church
-bell continues outside.
+school grounds in Old Town. Harry can walk south on Midwich Street, follow
+Bradbury Street east and turn north up the alley to the gate toward
+K. Gordon’s house. This route spans six overlapping sectors and also
+supports returning to the school. The church bell continues outside.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -53,13 +54,23 @@ scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 54 entries include Split Head's
+session and uses the normal room loader. Its 55 entries include Split Head's
 arena with a shotgun and two spare boxes, the restored boiler room, the
-first-floor church-bell scene, the school lobby, and the Old Town school grounds.
+first-floor church-bell scene, the school lobby, the Old Town school grounds, and the Gordon alley.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A melonDS 1.1 DSi replay over virtual console SD walked from the west
+  school door to the Gordon alley gate through five sector switches. The
+  final build also verified all five switches and a reverse switch with
+  seeded approach poses. A sector prefetches up to 8 KiB per update and
+  submits commands packed by the asset converter. Activation took
+  15.75–28.18 ms in melonDS. The gate remains closed in this milestone.
+- The PS1 replay supplied the two fixed alley gate cameras. The wider
+  street uses a chase approximation based on the original camera bounds.
+  The route uses original collision planes and models. Snowfall, outdoor
+  enemy encounters and sectors beyond the route remain pending.
 - In melonDS 1.1 DSi mode over virtual console SD, a focused replay went
   through the west door, crossed the ramp and chunk seam, then returned
   to the original west lobby pose. A separate replay opened the east
@@ -322,9 +333,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Stream the neighboring Old Town chunks along the route to K. Gordon’s house.
-2. Connect the house entrance and the route to Balkan Church.
-3. Add the original outdoor snowfall and refine camera roads along the route.
+1. Connect the alley gate and K. Gordon’s house, including the key event.
+2. Extend the route from the house to Balkan Church.
+3. Add the original snowfall and outdoor enemy encounters.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

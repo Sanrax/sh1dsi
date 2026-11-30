@@ -48,7 +48,7 @@ static struct {
     uint16_t pages, batches;
     uint32_t textureBytes, paletteBytes;
 } header;
-static Page pages[6], skin;
+static Page pages[7], skin;
 enum { RoomEdgeHeights = 1, RoomFloorPlanes = 2, RoomWideVertices = 4, RoomGroundPlanes = 8, RoomBoilerEvent = 16, RoomDoorNotice = 32, RoomLadderAscent = 64, RoomNormals = 128 };
 static SchoolRoom current = MusicRoom;
 static RoomOrigin currentOrigin = {-100*4096, 20*4096};
@@ -301,12 +301,13 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
 }
 
 enum { MaxBatches = 128, MaxRoomVertices = 11000, ChunkQuads = 32 };
-enum { MaxStreetVertices = 20000, StreetChunkQuads = 16 };
+enum { MaxStreetVertices = 24000, StreetChunkQuads = 16 };
 enum { MaxChunks = MaxStreetVertices/(4*StreetChunkQuads) + MaxBatches };
 typedef struct {
     int16_t bounds[6]; // Minimum XYZ, then maximum XYZ.
     uint16_t words;
 } GeometryChunk;
+_Static_assert(sizeof(GeometryChunk) == 14, "packed sector chunk layout");
 
 typedef struct {
     int64_t offset;
@@ -328,13 +329,21 @@ static bool roofWater, courtyardGutter;
 
 bool roomHasNormals(void) { return litGeometry != NULL; }
 
-static bool upload(FILE *file, void *vram, unsigned size)
+static bool upload(RoomInput *input, void *vram, unsigned size)
 {
+    if (!size) return true;
+    if (input->next) {
+        if ((size_t)(input->end-input->next) < size || ((uintptr_t)input->next & 3)) return false;
+        DC_FlushRange(input->next, size);
+        dmaCopy(input->next, vram, size);
+        input->next += size;
+        return true;
+    }
     // FAT reads may use byte stores. Stage before writing to halfword-only VRAM.
     uint32_t buf[512];
     for (unsigned pos = 0; pos < size;) {
         unsigned n = size-pos < sizeof buf ? size-pos : sizeof buf;
-        if (fread(buf, 1, n, file) != n)
+        if (roomRead(buf, 1, n, input) != n)
             return false;
         memcpy((uint8_t *)vram + pos, buf, n);
         pos += n;
@@ -365,12 +374,12 @@ static unsigned packPosition(uint32_t **out, const Vertex *v, const Vertex *prev
     return command;
 }
 
-static uint32_t *loadGeometry(FILE *file, uint32_t *out, unsigned quads, GeometryChunk **chunk, unsigned block)
+static uint32_t *loadGeometry(RoomInput *input, uint32_t *out, unsigned quads, GeometryChunk **chunk)
 {
     Vertex vertices[4*ChunkQuads];
     while (quads) {
-        unsigned count = quads < block ? quads : block;
-        if (fread(vertices, sizeof(Vertex)*4, count, file) != count) return NULL;
+        unsigned count = quads < ChunkQuads ? quads : ChunkQuads;
+        if (roomRead(vertices, sizeof(Vertex)*4, count, input) != count) return NULL;
         GeometryChunk *part = (*chunk)++;
         part->bounds[0] = part->bounds[3] = vertices[0].x;
         part->bounds[1] = part->bounds[4] = vertices[0].y;
@@ -405,9 +414,9 @@ static uint32_t *loadGeometry(FILE *file, uint32_t *out, unsigned quads, Geometr
     return out;
 }
 
-static bool loadLitGeometry(FILE *file, LitCorner *vertices, unsigned count, GeometryChunk **chunk)
+static bool loadLitGeometry(RoomInput *input, LitCorner *vertices, unsigned count, GeometryChunk **chunk)
 {
-    if (fread(vertices, sizeof *vertices, count, file) != count) return false;
+    if (roomRead(vertices, sizeof *vertices, count, input) != count) return false;
     for (unsigned i = 0; i < count; i++)
         if (vertices[i].point >= lightCount) return false;
     for (unsigned i = 0; i < count;) {
@@ -432,6 +441,48 @@ static bool loadLitGeometry(FILE *file, LitCorner *vertices, unsigned count, Geo
     return true;
 }
 
+static bool loadStreetGeometry(RoomInput *input, long bytes)
+{
+    struct { uint32_t chunks, words; } count;
+    if (bytes < (long)sizeof count || roomRead(&count, sizeof count, 1, input) != 1 ||
+        !count.chunks || count.chunks > MaxChunks ||
+        !count.words || count.words > 7*MaxStreetVertices/2 ||
+        (size_t)bytes != sizeof count + header.batches*sizeof(Batch) +
+                        count.chunks*sizeof(GeometryChunk) + count.words*sizeof(uint32_t) ||
+        roomRead(batches, sizeof(Batch), header.batches, input) != header.batches ||
+        roomRead(chunks, sizeof(GeometryChunk), count.chunks, input) != count.chunks)
+        return false;
+    unsigned part = 0, words = 0, quads = 0;
+    for (unsigned i = 0; i < header.batches; i++) {
+        const Batch *b = &batches[i];
+        if (b->state != StaticBatch || b->page >= header.pages ||
+            b->palette >= pages[b->page].palettes || b->flags > 7 ||
+            !b->quads || b->quads > MaxStreetVertices/4-quads)
+            return false;
+        quads += b->quads;
+        unsigned parts = (b->quads+StreetChunkQuads-1)/StreetChunkQuads;
+        if (parts > count.chunks-part) return false;
+        unsigned begin = words;
+        for (unsigned n = b->quads; n; ) {
+            unsigned q = n < StreetChunkQuads ? n : StreetChunkQuads;
+            unsigned w = chunks[part++].words;
+            if (w < 10*q+1 || w > 14*q || w > count.words-words)
+                return false;
+            words += w;
+            n -= q;
+        }
+        batchWords[i] = words-begin;
+    }
+    if (part != count.chunks || words != count.words) return false;
+    size_t size = words*sizeof *geometry;
+    uint32_t *commands = realloc(geometry, size);
+    if (!commands) return false;
+    geometry = commands;
+    if (roomRead(geometry, sizeof *geometry, words, input) != words) return false;
+    DC_FlushRange(geometry, size);
+    return true;
+}
+
 static long roomFileSize(FILE *file, long position)
 {
     // An end seek discards read-ahead and can restart FAT reads mid-sector.
@@ -444,8 +495,9 @@ static long roomFileSize(FILE *file, long position)
     return fseek(file, position, SEEK_SET) ? -1 : size;
 }
 
-static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
+static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd, const uint8_t *memory)
 {
+    RoomInput input = {file, memory, memory ? memory+sectionEnd : NULL};
     bool corridor = room != MusicRoom;
     bool locker = room == OtherworldLockerRoom;
     const char *magic = "SHC1";
@@ -457,7 +509,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (room == ChemistryLab) magic = "SHL1";
     if (room == EquipmentRoom) magic = "SHQ1";
     if (room == Infirmary) magic = "SHI1";
-    if (fread(&header, sizeof header, 1, file) != 1) return false;
+    if (roomRead(&header, sizeof header, 1, &input) != 1) return false;
     bool water = room == SchoolRooftop && !memcmp(header.magic, "SHM3", 4);
     bool classroomKey = room == OtherworldCourtyard && !memcmp(header.magic, "SHM4", 4);
     bool libraryKey = locker && !memcmp(header.magic, "SHM5", 4);
@@ -493,8 +545,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     SchoolRoom streamRoom = roomIsRestroom(room) ? OtherworldRestroom :
                             room == OtherworldEastLanding ? OtherworldEastHall : room;
     struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
-    if (streamed && (!corridor || fread(&layout, sizeof layout, 1, file) != 1 ||
-                     layout.room != streamRoom || layout.pageSplit != (street ? 3 : 0) ||
+    if (streamed && (!corridor || roomRead(&layout, sizeof layout, 1, &input) != 1 ||
+                     layout.room != streamRoom || (street ? !layout.pageSplit : layout.pageSplit != 0) ||
                      (street && layout.flags != RoomEdgeHeights) ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
                      ((layout.flags & RoomNormals) && (!hasOrigin || (!otherworld && !restoredBoiler))) ||
@@ -509,7 +561,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         int32_t q8[2];
         // Allow room for signed Q12 translations and local wall coordinates.
         const int limit = INT32_MAX/32;
-        if (fread(q8, sizeof q8, 1, file) != 1 ||
+        if (roomRead(q8, sizeof q8, 1, &input) != 1 ||
             q8[0] < -limit || q8[0] > limit || q8[1] < -limit || q8[1] > limit)
             return false;
         origin = (RoomOrigin){16*q8[0], 16*q8[1]};
@@ -530,7 +582,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = street ? "SHMB" : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
+        magic = street ? "SHMD" : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
                 basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
                 hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
@@ -588,7 +640,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         header.batches > MaxBatches || !header.batches ||
         header.textureBytes > (street ? 256u : 128u)*1024 || (header.textureBytes & 7) ||
         header.paletteBytes > 64*1024 || (header.paletteBytes & 31) ||
-        fread(pages, sizeof(Page), header.pages, file) != header.pages)
+        roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
     unsigned bankSplit = street ? pages[layout.pageSplit].offset : sceneBytes;
     if (street && (bankSplit > skin.offset || bankSplit > sceneBytes ||
@@ -619,10 +671,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (textureStart && fseek(file, textureStart, SEEK_CUR)) return false;
     vramSetBankC(VRAM_C_LCD);
     vramSetBankE(VRAM_E_LCD);
-    if (!upload(file, (uint8_t *)VRAM_C + textureStart, bankSplit-textureStart)) return false;
+    if (!upload(&input, (uint8_t *)VRAM_C + textureStart, bankSplit-textureStart)) return false;
     if (street) {
         vramSetBankD(VRAM_D_LCD);
-        if (!upload(file, VRAM_D, sceneBytes-bankSplit)) return false;
+        if (!upload(&input, VRAM_D, sceneBytes-bankSplit)) return false;
         for (unsigned i = layout.pageSplit; i < header.pages; i++)
             pages[i].offset += 128*1024-bankSplit;
         vramSetBankD(VRAM_D_TEXTURE_SLOT1);
@@ -630,10 +682,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (itemPages) {
         // Keep Harry and his silver pickup resident in texture bank C.
         if (skin.offset + 256*256/2 + 2048 > itemOffset ||
-            !upload(file, (uint8_t *)VRAM_C + itemOffset, itemBytes)) return false;
+            !upload(&input, (uint8_t *)VRAM_C + itemOffset, itemBytes)) return false;
         for (unsigned i = scenePages; i < header.pages; i++) pages[i].offset += itemOffset-sceneBytes;
     }
-    if (!upload(file, VRAM_E, header.paletteBytes)) return false;
+    if (!upload(&input, VRAM_E, header.paletteBytes)) return false;
     if (room == MusicRoom && header.pages == 4) {
         // Keep actor CLUTs above the largest streamed scenery palette.
         // The music room file also has item data directly after its skin.
@@ -650,7 +702,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     courtyardGutter = classroomKey;
     gutterFrame = 0;
     if ((corridor || header.magic[3] >= '4') &&
-        !collisionLoad(file, room, edgeLayout, floorLayout, origin)) return false;
+        !collisionLoad(&input, room, edgeLayout, floorLayout, origin)) return false;
     if (latchText && !latchLoad(file)) return false;
     if (boiler && !boilerLoad(file)) return false;
     if ((layout.flags & RoomDoorNotice) && !towerDoorLoad(file)) return false;
@@ -711,26 +763,35 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         lightColors = NULL;
     }
     if (lit) {
-        if (fread(&lightCount, sizeof lightCount, 1, file) != 1 ||
+        if (roomRead(&lightCount, sizeof lightCount, 1, &input) != 1 ||
             !lightCount || lightCount > MaxRoomVertices)
             return false;
         lightPoints = malloc(lightCount*sizeof *lightPoints);
         lightColors = malloc(lightCount*sizeof *lightColors);
         if (!lightPoints || !lightColors ||
-            fread(lightPoints, sizeof *lightPoints, lightCount, file) != lightCount)
+            roomRead(lightPoints, sizeof *lightPoints, lightCount, &input) != lightCount)
             return false;
         for (unsigned i = 0; i < lightCount; i++)
             if (lightPoints[i].reserved) return false;
     }
 
     // Derive the command buffer size from the validated on-card vertex count.
-    long start = ftell(file);
+    long start = memory ? input.next-memory : ftell(file);
     if (start < 0) return false;
-    long endOfFile = roomFileSize(file, start);
+    long endOfFile = sectionEnd ? sectionEnd : roomFileSize(file, start);
+    if (street) {
+        if (!loadStreetGeometry(&input, endOfFile-start)) return false;
+        free(litGeometry);
+        litGeometry = NULL;
+        visibilityValid = wideGeometry = handPresent = handPuzzle = false;
+        currentOrigin = origin;
+        current = room;
+        return true;
+    }
     long batchHeaders = header.batches * sizeof(Batch);
     if (endOfFile < start || endOfFile-start < batchHeaders) return false;
     long bytes = endOfFile - start - batchHeaders;
-    unsigned maxVerts = street ? MaxStreetVertices : streamed || room == Courtyard ? MaxRoomVertices :
+    unsigned maxVerts = streamed || room == Courtyard ? MaxRoomVertices :
                         room == MusicRoom || room == SchoolCorridor ? 6144 : 8192;
     size_t stride = lit ? sizeof(LitCorner) : sizeof(Vertex);
     if (bytes <= 0 || bytes > maxVerts*(long)stride || bytes % (4*stride))
@@ -752,7 +813,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     GeometryChunk *chunk = chunks;
     for (unsigned i = 0; i < header.batches; i++) {
         Batch *b = &batches[i];
-        if (fread(b, sizeof *b, 1, file) != 1 || b->page >= header.pages ||
+        if (roomRead(b, sizeof *b, 1, &input) != 1 || b->page >= header.pages ||
             b->state > maxState || b->flags > (streamed || room == Courtyard ? 7 : 3) ||
             b->palette >= pages[b->page].palettes ||
             ((chemical || pour || phoneRoom || rubberBall || water || classroomKey || libraryKey) && b->page >= scenePages) ||
@@ -765,10 +826,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
             b->quads > (total-pos)/4)
             return false;
         if (lit) {
-            if (!loadLitGeometry(file, litGeometry+pos, 4*b->quads, &chunk)) return false;
+            if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, &chunk)) return false;
             batchWords[i] = 4*b->quads;
         } else {
-            uint32_t *next = loadGeometry(file, end, b->quads, &chunk, street ? StreetChunkQuads : ChunkQuads);
+            uint32_t *next = loadGeometry(&input, end, b->quads, &chunk);
             if (!next) return false;
             batchWords[i] = next-end;
             end = next;
@@ -794,14 +855,106 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     return true;
 }
 
+typedef struct {
+    int minX, minZ, maxX, maxZ; // Q12 playable rectangle.
+    uint32_t offset, size;
+} StreetSection;
+enum { MaxStreetSections = 16 };
+static StreetSection streetSections[MaxStreetSections];
+static unsigned streetCount, streetActive, streetPending;
+static uint8_t *streetBuffer;
+static unsigned streetRead;
+
+void roomStreetRelease(void)
+{
+    free(streetBuffer);
+    streetBuffer = NULL;
+    streetCount = streetRead = 0;
+    streetPending = MaxStreetSections;
+}
+
 bool roomLoad(FILE *file, SchoolRoom room)
 {
-    return loadRoom(file, room, true);
+    if (room != SchoolStreet) return loadRoom(file, room, true, 0, NULL);
+    roomStreetRelease();
+    struct { char magic[4]; uint32_t count; } list;
+    if (fread(&list, sizeof list, 1, file) != 1 || memcmp(list.magic, "SHST", 4) ||
+        !list.count || list.count > MaxStreetSections ||
+        fread(streetSections, sizeof *streetSections, list.count, file) != list.count)
+        return false;
+    long start = ftell(file);
+    if (start < 0) return false;
+    long end = roomFileSize(file, start);
+    if (end < start) return false;
+    uint32_t offset = start;
+    for (unsigned i = 0; i < list.count; i++) {
+        const StreetSection *s = &streetSections[i];
+        int64_t width = (int64_t)s->maxX-s->minX, depth = (int64_t)s->maxZ-s->minZ;
+        bool shape = (width == 80*4096 && depth == 40*4096) || (width == 40*4096 && depth == 80*4096);
+        if (s->offset != offset || !s->size || s->size > 512*1024u ||
+            s->size > (uint32_t)end-offset || !shape ||
+            s->minX < -1024*4096 || s->minZ < -1024*4096 ||
+            s->maxX > 1024*4096 || s->maxZ > 1024*4096)
+            return false;
+        offset += s->size;
+    }
+    if (offset != (uint32_t)end) return false;
+    streetCount = list.count;
+    streetActive = 0;
+    return loadRoom(file, room, true, start+streetSections[0].size, NULL);
+}
+
+static int streetMargin(const StreetSection *section, int x, int z)
+{
+    // A negative margin places the actor outside this sector.
+    int west = x-section->minX, east = section->maxX-x;
+    int south = z-section->minZ, north = section->maxZ-z;
+    int spanX = west < east ? west : east;
+    int spanZ = south < north ? south : north;
+    return spanX < spanZ ? spanX : spanZ;
+}
+
+int roomStreetUpdate(FILE *file, int x, int z)
+{
+    unsigned next = MaxStreetSections;
+    int margin = -1;
+    for (unsigned i = 0; i < streetCount; i++) {
+        if (i == streetActive) continue;
+        int distance = streetMargin(&streetSections[i], x, z);
+        if (distance > margin) {
+            next = i;
+            margin = distance;
+        }
+    }
+    if (next == MaxStreetSections) return 0;
+    int activeMargin = streetMargin(&streetSections[streetActive], x, z);
+    if (margin+8*4096 < activeMargin) return 0;
+    const StreetSection *target = &streetSections[next];
+    if (next != streetPending) {
+        uint8_t *buffer = realloc(streetBuffer, target->size);
+        if (!buffer) return -1;
+        streetBuffer = buffer;
+        if (fseek(file, target->offset, SEEK_SET)) return -1;
+        streetRead = 0;
+        streetPending = next;
+    }
+    // Prefetch in small reads while both sectors cover Harry.
+    unsigned n = target->size-streetRead;
+    if (n) {
+        if (n > 8192) n = 8192;
+        if (fread(streetBuffer+streetRead, 1, n, file) != n) return -1;
+        streetRead += n;
+    }
+    int threshold = activeMargin < 2*4096 ? 0 : 4*4096;
+    if (streetRead != target->size || margin <= activeMargin+threshold) return 0;
+    if (!loadRoom(NULL, SchoolStreet, true, target->size, streetBuffer)) return -1;
+    streetActive = next;
+    return 1;
 }
 
 bool roomLoadShared(FILE *file)
 {
-    return loadRoom(file, MusicRoom, false);
+    return loadRoom(file, MusicRoom, false, 0, NULL);
 }
 
 static bool updateRoomFrustum(ClipPlane planes[6], int scale)

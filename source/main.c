@@ -59,6 +59,7 @@ static unsigned toneCount;
 static unsigned schoolDirectoryFlags;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
+static FILE *streetFile;
 
 static FILE *openAsset(const char *name)
 {
@@ -384,7 +385,12 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     bgHide(0);
     swiWaitForVBlank();
     bool ok = roomLoad(file, next);
-    fclose(file);
+    if (streetFile) fclose(streetFile);
+    streetFile = next == SchoolStreet ? file : NULL;
+    if (!streetFile) {
+        fclose(file);
+        if (previous == SchoolStreet) roomStreetRelease();
+    }
     if (!ok) {
         setBrightness(1, 0);
         stop("Invalid school room data.");
@@ -413,6 +419,15 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     if (picked) {
         if (!playerSelectRoom(from)) stop("Room inspector entry is missing.");
+        if (next == SchoolStreet && from == SchoolStreet) {
+            // This picker entry starts beyond the school frontage.
+            Checkpoint pose;
+            playerSavePose(&pose);
+            int changed = 0;
+            for (unsigned i = 0; i < 64 && !changed; i++)
+                changed = roomStreetUpdate(streetFile, pose.x, pose.z);
+            if (changed != 1) stop("Invalid Old Town alley data.");
+        }
     } else {
         playerEnterRoom(from, exit);
     }
@@ -455,6 +470,11 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool loadCheckpoint)
 {
     churchBellUnloadAudio();
+    if (streetFile) {
+        fclose(streetFile);
+        streetFile = NULL;
+        roomStreetRelease();
+    }
     *piano = (Piano){0};
     *medal = (Medallion){0};
     *point = (Checkpoint){0};
@@ -902,6 +922,16 @@ int main(void)
             debt -= step;
         }
 
+        if (streetFile) {
+            Checkpoint pose;
+            playerSavePose(&pose);
+            int changed = roomStreetUpdate(streetFile, pose.x, pose.z);
+            if (changed < 0) stop("Invalid Old Town sector data.");
+            if (changed) {
+                previousTime = systemCounterGetTicks();
+                roomChanged = true;
+            }
+        }
         int border = arenaLiftActive() ? arenaLiftBorder() :
                      otherworldIntroActive() || boilerReturnActive() || churchBellActive() || slotActive() || shotgunStallActive() ||
                      (roomCurrent() == SplitHeadArena && arenaIntroActive()) ? 19 :

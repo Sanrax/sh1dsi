@@ -2,6 +2,8 @@
 #define SH1_ROOM_H
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdint.h>
+#include <string.h>
 #include "medallion.h"
 
 typedef enum { SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
@@ -74,8 +76,25 @@ bool roomHasHand(void);
 bool roomCanDissolveHand(void);
 typedef struct { int x, z; } RoomOrigin; // Q12 world coordinates.
 RoomOrigin roomOrigin(void);
+typedef struct {
+    FILE *file;
+    const uint8_t *next, *end; // A prefetched sector uses the same decoder.
+} RoomInput;
+
+static inline size_t roomRead(void *out, size_t size, size_t count, RoomInput *input)
+{
+    if (!input->next) return fread(out, size, count, input->file);
+    if (count > (size_t)(input->end-input->next)/size) return 0;
+    size_t bytes = size*count;
+    memcpy(out, input->next, bytes);
+    input->next += bytes;
+    return count;
+}
+
 bool roomLoad(FILE *file, SchoolRoom room);
 bool roomLoadShared(FILE *file);
+int roomStreetUpdate(FILE *file, int x, int z);
+void roomStreetRelease(void);
 void roomDraw(const Medallion *medal);
 
 #endif
