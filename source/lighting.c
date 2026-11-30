@@ -126,6 +126,19 @@ unsigned lightingFog(void)
 
 void lightingArena(int brightness) { arenaLight = brightness; }
 
+unsigned lightingEntranceFog(void)
+{
+    glFogColor(10, 9, 12, 31);
+    glFogShift(8);
+    glFogOffset(0);
+    for (unsigned i = 0; i < 32; i++)
+        glFogDensity(i, i < 2 ? 0 : i < 12 ? (i-2)*13 : 127);
+    glEnable(GL_FOG);
+    // Invalidate the Otherworld fog table if a lit room is loaded later.
+    previousBeam = -1;
+    return POLY_FOG;
+}
+
 static uint16_t fireColor(int level)
 {
     if (level > 31) level = 31;

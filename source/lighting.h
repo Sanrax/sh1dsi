@@ -31,6 +31,7 @@ void lightingExtinguishFlashlight(void);
 void lightingScreen(bool enabled, int border);
 void lightingArena(int brightness);
 unsigned lightingFog(void);
+unsigned lightingEntranceFog(void);
 uint16_t lightingActorColor(void);
 void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                    const Flashlight *lamp, unsigned positionShift);

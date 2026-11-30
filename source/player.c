@@ -8,6 +8,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "boiler_return.h"
+#include "church_bell.h"
 #include "phone.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
@@ -366,7 +367,7 @@ static void advanceRoadCamera(void)
     }
     if (room == MusicRoom || room == ClockTower || room == FarClockTower ||
         room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom || room == SplitHeadArena ||
-        roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive()) return;
+        roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
@@ -704,6 +705,18 @@ static void warp(int worldX, int worldZ, int heading)
     speed = 0;
     clip = Idle;
     frameQ12 = blendQ12 = 0;
+}
+
+void playerEnterChurchBell(void)
+{
+    static const CameraPose entrance = {445356, -8617, 183370, 451208, -3928, 163733};
+    warp(447283, 176947, 1864);
+    entryX = x;
+    entryZ = z;
+    followingRoad = doorRail = false;
+    doorView = &entrance;
+    roadEyeX = entrance.x;
+    roadEyeZ = entrance.z;
 }
 
 void playerBeginLocker(void)
@@ -1256,6 +1269,10 @@ int playerSetCamera(void)
     }
     if (boilerReturnActive()) {
         CameraPose view = boilerReturnView();
+        return setCameraPose(&view, origin, originZ);
+    }
+    if (churchBellActive()) {
+        static const CameraPose view = {436551, -14827, 185262, 447242, -5611, 176947};
         return setCameraPose(&view, origin, originZ);
     }
     if (slotActive()) {

@@ -17,6 +17,7 @@ typedef struct CameraPose {
 bool playerLoadCourtyardLook(FILE *file);
 void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(bool skipped);
+void playerEnterChurchBell(void);
 bool playerTick(int turn, int walk, PlayerAction action);
 void playerFireShotgun(void);
 bool playerArenaLocked(void);

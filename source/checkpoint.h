@@ -32,7 +32,7 @@ typedef struct {
     uint32_t ticks, saves;
     uint16_t yaw, flags, schoolFlags;
     uint8_t room, lockerFlags, shotgunLoaded, shotgunReserve;
-    bool splitHeadCleared, gordonKeyTaken;
+    bool splitHeadCleared, gordonKeyTaken, churchMarked;
 } Checkpoint;
 
 typedef enum { SlotEmpty, SlotReady, SlotDamaged, SlotUnavailable } SlotState;

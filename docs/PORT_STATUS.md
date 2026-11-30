@@ -35,9 +35,10 @@ shotgun can hit the body, do extra damage through the open jaws and finish
 the fight with the original collapse animation. The arena dims and plays
 the Alessa movie. Harry wakes in the normal school boiler room for the
 two-shot dialogue scene before control returns.
-Harry can take the K. Gordon key from the boiler-room floor. The original
-boiler ambience starts during the dialogue and carries into the basement
-stairs. Notebook saves preserve the key.
+Harry can take the K. Gordon key from the boiler-room floor. The church bell
+starts during the dialogue and carries into the basement stairs. Climbing
+to the first floor plays the bell scene and marks Balkan Church on the
+Old Town map. Notebook saves preserve both milestones.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -46,13 +47,25 @@ scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 51 entries include Split Head's
-arena with a shotgun and two spare boxes, the Otherworld basement rooms,
-and the restored boiler room with the key available for inspection.
+session and uses the normal room loader. Its 52 entries include Split Head's
+arena with a shotgun and two spare boxes, the restored boiler room with the
+key available for inspection, and the first-floor church-bell scene.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A focused melonDS 1.1 DSi replay climbed from the basement over virtual
+  console SD and checked both subtitle pages, the map pan, the church
+  circle fade, and return to control. The same bell channel played
+  through the stair transition and the map. Start completed the event
+  during either the hall dialogue or map. Loading a marked SHC8 save
+  did not replay the scene on ascent. A host check round-tripped the
+  marker and read SHC7 with the marker absent.
+- The PS1 replay measured 999 VBlanks from event start to control
+  return. The port follows that timing with original map art and a
+  hardware-scrolled bitmap. It uses a DSi fog ramp, a fixed stereo pan
+  for the entrance shot, and whole subtitle pages. The map spans the
+  native viewport with continuous tile edges.
 - A focused melonDS 1.1 DSi replay over virtual console SD walked from
   the wake pose to the key, declined, accepted on retry and returned
   from the basement stairs with the key held. A cold load from a
@@ -63,9 +76,9 @@ It keeps its own notebook files.
   attempt returned control after 255 VBlanks and added item 71. The port
   uses the original floor and inspection models, map text, and kneel and
   rise clips. Its chase camera uses a different angle at the pickup.
-- The restored boiler loop uses the original MAP106 VAB sample and
-  volume ramp. Stairway volume follows Harry's elevation. The port mixes
-  it at center and stops it at the upstairs landing.
+- PCM correlation against the PS1 capture identified the restored boiler
+  loop as the church bell from MAP106 VAB. Stairway volume follows Harry's
+  elevation, then the same loop carries into first-floor gameplay.
 - A host checkpoint check round-tripped the key in SHC7, rejected a key
   flag without the boss clear flag, and read SHC6 with the key absent.
 - A focused melonDS 1.1 DSi replay over virtual console SD beat the
@@ -196,7 +209,7 @@ It keeps its own notebook files.
   fall and returned control. Declining left the key available and
   accepting recorded it. A host checkpoint test round-tripped both
   states and rejected flags with missing prerequisites.
-- BlocksDS built the TWL ROM with 67 local runtime files. The storage and
+- BlocksDS built the TWL ROM with 68 local runtime files. The storage and
   men's restroom streams load their prop models and inspection art from
   the verified USA 1.1 dump. The stall sound uses the original XA track.
 - The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
@@ -264,6 +277,7 @@ frame times and I/O timings remain pending.
 | Split Head arena with active boss | 43.655 ms (120 buffer changes, 33.367–66.733 ms) | 33.279 ms (120 submissions, 16.596–33.581 ms) |
 | Split Head arena with shotgun drawn | 45.740 ms (120 buffer changes, 16.683–66.733 ms) | 33.430 ms (120 submissions, 33.275–33.586 ms) |
 | Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | 33.414 ms (first 120 submissions, 31.502–33.434 ms) |
+| Church-bell scene, stair landing | 33.367 ms (first 88 intervals) | 33.429 ms (first 88 submissions, 33.323–33.436 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -277,8 +291,8 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Add the church bell scene at the school entrance.
-2. Connect the post-boss school exit to the Old Town street route.
+1. Connect the first floor to the restored school lobby and its exit doors.
+2. Load the Old Town street outside the school and connect the exit both ways.
 3. Link the route through the K. Gordon house toward Balkan Church.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

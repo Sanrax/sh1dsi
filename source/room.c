@@ -8,6 +8,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "boiler_return.h"
+#include "church_bell.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -452,7 +453,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool basementItems = room == OtherworldBasementStorage && !memcmp(header.magic, "SHM6", 4);
     bool shotgun = room == OtherworldMensRestroom && !memcmp(header.magic, "SHM7", 4);
     bool lift = room == OtherworldBoilerRoom && !memcmp(header.magic, "SHM8", 4);
-    bool restoredBoiler = room == BoilerRoom && !memcmp(header.magic, "SHM9", 4);
+    bool restoredBoiler = room == BoilerRoom && !memcmp(header.magic, "SHMA", 4);
     if (room == BoilerRoom && arenaCleared() != restoredBoiler) return false;
     bool hasOrigin = water || classroomKey || libraryKey || basementItems || shotgun || lift ||
                      restoredBoiler || !memcmp(header.magic, "SHM2", 4);
@@ -516,7 +517,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = restoredBoiler ? "SHM9" : lift ? "SHM8" : shotgun ? "SHM7" :
+        magic = restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
                 basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
                 hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
@@ -637,8 +638,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         !pickupLoad(file, LibraryReserveKey, itemOffset, pages[scenePages].firstPalette) ||
         !lockerBodyLoad(file))) return false;
     if (restoredBoiler && (!playerLoadDrainAnimation(file) ||
-        !pickupLoad(file, GordonKey, itemOffset, pages[scenePages].firstPalette) ||
-        !boilerAmbienceLoad(file))) return false;
+        !pickupLoad(file, GordonKey, itemOffset, pages[scenePages].firstPalette))) return false;
     if (boilerGate && !boilerGateLoad(file)) return false;
     if (lift && !arenaLoadLift(file)) return false;
     if (arena && (header.pages != 4 || !arenaLoad(file))) return false;
@@ -869,16 +869,16 @@ void roomDraw(const Medallion *medal)
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
-    bool boilerReturn = boilerReturnActive();
+    bool schoolEvent = boilerReturnActive() || churchBellActive();
     int border = statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
                  valve ? roofValveBorder() : descent ? arenaLiftBorder() :
-                 gameplay && !intro && !slot && !stall && !arenaIntro && !boilerReturn ? 6 : 19;
+                 gameplay && !intro && !slot && !stall && !arenaIntro && !schoolEvent ? 6 : 19;
     glViewport(0, border, 255, 191-border);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     const int distance = intro ? otherworldIntroProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
-                         statueCamera() || slot || stall || arenaIntro || boilerReturn || (valve && border > 6) ? 376 :
+                         statueCamera() || slot || stall || arenaIntro || schoolEvent || (valve && border > 6) ? 376 :
                          arena ? 224+(152*arenaCameraBlend() >> 12) : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = 1024; // 0.25 scene units, Q12.
@@ -903,12 +903,16 @@ void roomDraw(const Medallion *medal)
 
     glEnable(GL_TEXTURE_2D | GL_BLEND);
     lightingArena(arena ? arenaLight() : -1);
-    unsigned fog = litGeometry ? lightingFog() : 0;
-    if (!litGeometry) glDisable(GL_FOG);
+    bool entrance = current == FirstFloor && arenaCleared();
+    unsigned fog = litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
+    if (!litGeometry && !entrance) glDisable(GL_FOG);
     glClearColor(0, 0, 0, 31);
     glClearPolyID(63);
     glClearDepth(0x7fff);
-    glColor(litGeometry ? lightingActorColor() : RGB15(31,31,31));
+    // The restored stair landing uses MAP1_S06's directional preset 2.
+    // Retain its ambient tint on the static stream.
+    uint16_t color = entrance ? RGB15(17,19,20) : RGB15(31,31,31);
+    glColor(litGeometry ? lightingActorColor() : color);
     Flashlight lamp = {0};
     const LitCorner *lit = litGeometry;
     const uint32_t *commands = geometry;
@@ -1088,5 +1092,5 @@ void roomDraw(const Medallion *medal)
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog);
     statueDrawSmoke();
     pickupDrawItem();
-    glFlush(litGeometry ? GL_WBUFFERING : 0);
+    glFlush(litGeometry || entrance ? GL_WBUFFERING : 0);
 }
