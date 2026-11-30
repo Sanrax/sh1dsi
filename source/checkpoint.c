@@ -57,7 +57,10 @@ static bool valid(const Checkpoint *p)
     bool atGordon = p->room == GordonHouse && p->splitHeadCleared &&
                     p->x >= 114*4096 && p->x <= 117*4096 &&
                     p->z >= 297*4096 && p->z <= 300*4096;
-    return (atInfirmary || atGordon) && p->yaw < 4096 && p->saves &&
+    bool atChurch = p->room == BalkanChurch && (p->schoolFlags & ChurchFilmSeen) &&
+                    p->x >= 17*4096 && p->x <= 20*4096 &&
+                    p->z >= 13*4096 && p->z <= 15*4096;
+    return (atInfirmary || atGordon || atChurch) && p->yaw < 4096 && p->saves &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
            (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&
            (!(p->flags & HandOpened) || (p->flags & ChemicalTaken)) &&
@@ -95,8 +98,8 @@ static bool validRecord(const Record *r, size_t size)
         if ((version == '2' && r->schoolFlags) || (version < '4' && r->eventFlags) ||
             r->ammo != checksum(r, offsetof(Record, ammo)))
             return false;
-    } else if (version < '5' || (version > '9' && version != 'A') || size != sizeof *r ||
-               r->ammo >> (version == 'A' ? 25 : version == '9' ? 24 : 16+version-'5') ||
+    } else if (version < '5' || (version > '9' && (version < 'A' || version > 'B')) || size != sizeof *r ||
+               r->ammo >> (version >= 'A' ? 25+version-'A' : version == '9' ? 24 : 16+version-'5') ||
                r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
     }
@@ -160,7 +163,7 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    Record r = {.magic = {'S','H','C','A'},
+    Record r = {.magic = {'S','H','C','B'},
                 .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
                 .yaw = point->yaw, .room = point->room, .eventFlags = point->lockerFlags,

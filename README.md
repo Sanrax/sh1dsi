@@ -159,7 +159,12 @@ that the church has been marked.
 From the stair landing, unlatch the south-hall door and press A again to
 pass through. Examine the directory on the hall desk with the K. Gordon
 key to record the address. The next double door leads to the school lobby.
-Each front exit has its own latch. The current build reaches these doors.
+Each front exit has its own latch. Outside, follow Midwich Street south,
+then Bradbury Street east and the alley north to Gordon's gate. Use his
+key at the back door. From the house's east exit, follow Levin Street
+south to Bradbury, then Bachman Road north to Bloch Street. Balkan Church
+is east along Bloch Street. Press A at the doors. The first visit plays the
+entrance movie, then Harry can use the red save pad just inside.
 Keep clear of the closing jaws. After a game over, press A or B to advance
 through the loss screens and return to the notebook loader.
 

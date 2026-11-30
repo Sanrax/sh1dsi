@@ -12,10 +12,10 @@ typedef struct {
     int ax, az, bx, bz;
     int16_t tx, tz, ay, by;
 } Edge;
-static Edge edges[240]; // Exterior boundaries and obstacles, plus door planes.
+static Edge edges[272]; // Exterior boundaries and obstacles, plus door planes.
 static unsigned edgeCount, heightEdgeCount;
 typedef struct { int x, z, radius; } ObstacleCylinder;
-static ObstacleCylinder cylinders[48];
+static ObstacleCylinder cylinders[56];
 static unsigned cylinderCount;
 typedef struct { int16_t x, z; } FloorCorner;
 typedef struct { int16_t refX, height, refZ, slopeX, slopeZ; } FloorEquation;
@@ -136,7 +136,7 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
-    bool street = roomIsOldTown(room);
+    bool street = roomUsesSector(room);
     bool hallSeam = room == OtherworldEastHall || room == OtherworldWestHall ||
                     room == OtherworldEastLanding || room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
     int maxZ = street ? 42*4096 : room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
@@ -229,7 +229,7 @@ static bool floorContains(const FloorPlane *plane, int x, int z)
 Floor collisionFloor(int x, int z)
 {
     SchoolRoom room = roomCurrent();
-    if (roomIsOldTown(room)) {
+    if (roomUsesSector(room)) {
         RoomOrigin origin = roomOrigin();
         int sectorX = (x-origin.x) >> 4, sectorZ = (z-origin.z) >> 4;
         for (unsigned i = 0; i < streetFloorCount; i++) {

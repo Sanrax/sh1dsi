@@ -47,24 +47,39 @@ Bradbury Street east and turn north up the alley. The gate leads to
 K. Gordon’s yard. Harry can use the boiler-room key at the back door, save
 at the original red pad, and exit onto the east-side street. Both house
 doors and the alley gate work in both directions after unlocking. The
-school closes after the key is spent. The outdoor route spans seven
-overlapping sectors.
+school closes after the key is spent. From Gordon's east door, Harry can
+follow Bradbury Street, Bachman Road and Bloch Street to Balkan Church.
+The outdoor route spans 16 overlapping sectors. The church entrance plays
+the original movie with audio on the first visit. Harry can walk the nave,
+use the red save pad and return to Bloch Street.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
 The first-floor west hall connects to the men's restroom, where the stall
 scene reveals the shotgun.
 
-Checkpoint saves restore Harry’s infirmary or Gordon house pose, pickups,
-story flags and ammo.
+Checkpoint saves restore Harry’s infirmary, Gordon house or Balkan Church
+pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 57 entries include Split Head's
+session and uses the normal room loader. Its 58 entries include Split Head's
 arena with a shotgun and two spare boxes, the restored boiler room, the
-first-floor church-bell scene, the school lobby, Old Town school grounds, and Gordon’s yard and house.
+first-floor church-bell scene, the school lobby, Old Town school grounds,
+Gordon's yard and house, and Balkan Church.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A melonDS 1.1 DSi replay walked from Gordon's east door to Balkan Church
+  over virtual console SD, streaming eight sector changes. Both church
+  door arrivals matched the PS1 trace. The movie presented all 208 frames
+  in 13.87 seconds with zero drops and played once across two entries.
+  The replay walked the aisle and opened the save pad. The production ROM
+  wrote and cold-loaded an SHCB church checkpoint over virtual DLDI.
+  A host test verified compatibility with older SHCA saves.
+- The church uses the original geometry and collision data with
+  approximate camera roads and lighter fog than the PS1 reference.
+  The two-chunk street sectors can clip scenery outside the connected
+  route. Dahlia's in-game scene and the two church pickups are pending.
 - A melonDS 1.1 DSi replay over virtual DLDI checked the alley gate’s
   collision, the keyless lock, the key notice, both directions through
   all three doors, and the post-key school message. The six arrival poses
@@ -339,6 +354,7 @@ frame times and I/O timings remain pending.
 | Restored school lobby | 44.489 ms (60 buffer changes, 33.367–50.050 ms) | 33.426 ms (60 submissions, 16.723–49.890 ms) |
 | Midwich school grounds, arrival and ramp | 38.650 ms (120 buffer changes, 33.367–50.050 ms) | 33.291 ms (120 submissions, 16.704–33.908 ms) |
 | Gordon yard | 33.367 ms (95 buffer changes) | 33.377 ms (90 submissions over virtual console SD) |
+| Balkan Church after the entrance scene | 36.965 ms (102 intervals, 33.367–50.050 ms) | 33.239 ms (90 submissions over virtual console SD) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -352,8 +368,8 @@ and audio, and the remaining save points. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Extend the east-side street route to Balkan Church and connect the entrance.
-2. Port the church dialogue, Flauros and Drawbridge Key.
+1. Port Dahlia's church dialogue and the Flauros and Drawbridge Key pickups.
+2. Connect Bloch Street to the drawbridge control room.
 3. Add the original outdoor snowfall, music layers and enemy encounters.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
