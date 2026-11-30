@@ -1,7 +1,7 @@
 """Convert overlapping MAP2_S00 street sectors for the DSi renderer."""
 from collections import defaultdict
 from itertools import combinations
-from math import isqrt
+from math import cos, isqrt, radians, sin
 import struct
 
 from room import ROOM_EDGE_HEIGHTS, model_directory
@@ -17,6 +17,7 @@ SCHOOL_ROUTE = (
     ((-6, -6), (-5, -6)),
     ((-5, -6), (-5, -5)),
     ((-5, -5), (-5, -4)),
+    ((-5, -4), (-4, -4)),
 )
 
 
@@ -165,31 +166,99 @@ def packed_geometry(groups, pages, rows):
     return struct.pack("<II", len(chunks)//14, len(commands)//4) + batches + chunks + commands
 
 
-def street_sector(disc, coordinates, external, external_models):
+def normalize_cutouts(groups, textures, cluts):
+    # The DS uses index zero for cutouts. Reindex a page with its common
+    # key, and copy tiles with other keys to a small separate page.
+    base_keys = defaultdict(lambda: defaultdict(int))
+    for (page, row, flags), quads in groups.items():
+        if flags & 2:
+            keys = [i for i, color in enumerate(cluts[page][row]) if color == 0]
+            if len(keys) == 1:
+                base_keys[page][keys[0]] += len(quads)
+    keys = {page: max(counts, key=counts.get) for page, counts in base_keys.items()}
+    atlas_page = len(textures)
+    tiles = defaultdict(list)
+    remapped = defaultdict(list)
+    atlas_rows, atlas_cluts = {}, []
+    for (page, row, flags), quads in groups.items():
+        palette = cluts[page][row]
+        clear = [i for i, color in enumerate(palette) if color == 0]
+        if not flags & 2 or clear == [keys.get(page, 0)]:
+            remapped[page, row, flags].extend(quads)
+            continue
+        key = clear[0]
+        if (page, row) not in atlas_rows:
+            atlas_rows[page, row] = len(atlas_cluts)
+            atlas_cluts.append(tuple(palette[i ^ key] for i in range(16)))
+        for quad in quads:
+            u, v = zip(*(vertex[3:] for vertex in quad))
+            rect = min(u), min(v), max(u), max(v)
+            tiles[page, row, rect].append((flags, quad))
+
+    if tiles:
+        stride = 64
+        atlas = bytearray(stride*256)
+        x = y = shelf = 0
+        for page, row, rect in sorted(tiles, key=lambda key: key[2][1]-key[2][3]):
+            left, top, right, bottom = rect
+            width, height = right-left+1, bottom-top+1
+            if x+width > 2*stride:
+                x, y, shelf = 0, y+shelf, 0
+            if width > 2*stride or y+height > 256:
+                raise ValueError("Old Town cutout atlas exceeds 128 by 256")
+            source_stride = len(textures[page])//256
+            clear = [i for i, color in enumerate(cluts[page][row]) if color == 0]
+            key = clear[0]
+            for dy in range(height):
+                for dx in range(width):
+                    u, v = left+dx, top+dy
+                    source = textures[page][v*source_stride+u//2] >> (u % 2 * 4) & 15
+                    index = 0 if source in clear else source ^ key if source in (0, key) else source
+                    at, shift = (y+dy)*stride+(x+dx)//2, (x+dx) % 2 * 4
+                    atlas[at] |= index << shift
+            for flags, quad in tiles[page, row, rect]:
+                remapped[atlas_page, atlas_rows[page, row], flags].append(
+                    [(px, py, pz, x+u-left, y+v-top) for px, py, pz, u, v in quad])
+            x += width
+            shelf = max(shelf, height)
+        textures.append(atlas)
+        cluts.append(atlas_cluts)
+    for page, key in keys.items():
+        if key:
+            mask = key | key << 4
+            textures[page] = bytes(value ^ mask for value in textures[page])
+            cluts[page] = [tuple(colors[i ^ key] for i in range(16)) for colors in cluts[page]]
+    return remapped
+
+
+def street_sector(disc, room, coordinates, external, external_models):
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
-    bx, bz = coordinates[1]
-    if (bx-ax, bz-az) not in ((1, 0), (0, 1)):
-        raise ValueError("Old Town sectors require two adjacent chunks")
+    bx, bz = coordinates[-1]
+    if (bx-ax, bz-az) not in ((0, 0), (1, 0), (0, 1)):
+        raise ValueError("Old Town sectors require one chunk or two adjacent chunks")
     width, depth = (bx-ax+1)*CHUNK_SIZE, (bz-az+1)*CHUNK_SIZE
     origin = (ax*CHUNK_SIZE + width//2, az*CHUNK_SIZE + depth//2)
     groups = defaultdict(list)
     edges, cylinders, floors = [], [], []
 
+    def material_page(path):
+        if path not in names:
+            tim = disc.read(path)
+            magic, flags, length, _, _, colors, rows = struct.unpack_from("<III4H", tim)
+            size, _, _, words, height = struct.unpack_from("<I4H", tim, 8+length)
+            if (magic, flags, colors, height) != (16, 8, 16, 256) or words not in (32, 64):
+                raise ValueError(f"unexpected Old Town texture layout for {path}")
+            names[path] = len(textures)
+            cluts.append(list(struct.iter_unpack("<16H", tim[20:20+32*rows])))
+            textures.append(tim[20+length:8+length+size])
+        return names[path]
+
     def materials(model_data):
         start, = struct.unpack_from("<I", model_data, 4)
         for i in range(model_data[3]):
             name = model_data[start+24*i:start+24*i+8].rstrip(b"\0").decode("ascii")
-            if name not in names:
-                tim = disc.read(f"BG/{name}.TIM")
-                magic, flags, length, _, _, colors, rows = struct.unpack_from("<III4H", tim)
-                size, _, _, words, height = struct.unpack_from("<I4H", tim, 8+length)
-                if (magic, flags, colors, height) != (16, 8, 16, 256) or words not in (32, 64):
-                    raise ValueError(f"unexpected Old Town texture layout for {name}")
-                names[name] = len(textures)
-                cluts.append(list(struct.iter_unpack("<16H", tim[20:20+32*rows])))
-                textures.append(tim[20+length:8+length+size])
-            yield names[name]
+            yield material_page(f"BG/{name}.TIM")
 
     chunks = []
     for cx, cz in coordinates:
@@ -214,6 +283,16 @@ def street_sector(disc, coordinates, external, external_models):
                 models, mats = (external_models, external_materials) if data[info] else (local, local_materials)
                 append_model(groups, models[name], mats, cluts, pose, offset)
 
+    if room == 55:
+        # Map_WorldObjectsInit puts the original save pad on the telephone table.
+        pad = model_directory(disc.read("BG/BG_ITEM.PLM"))[b"PAD_NEAR"]
+        atlas = material_page("TIM/BG_ETC.TIM")
+        angle = radians(84.56)
+        c, s = round(4096*cos(angle)), round(4096*sin(angle))
+        x, y, z = (int(p*256) for p in (116.3013, -0.905, 299.1139))
+        append_model(groups, pad, (0, atlas), cluts, (c, 0, s, 0, 4096, 0, -s, 0, c, x, y, z),
+                     (-origin[0], 0, -origin[1]))
+
     # Keep the collision perimeter until an overlapping sector is loaded.
     dx, dz = width//2, depth//2
     for ax, az, bx, bz, tx, tz in ((-dx, -dz, -dx, dz, 0, -4096),
@@ -222,6 +301,7 @@ def street_sector(disc, coordinates, external, external_models):
                                    (dx, -dz, -dx, -dz, 4096, 0)):
         edges.append((ax, az, bx, bz, tx, tz, -8192, -8192))
 
+    groups = normalize_cutouts(groups, textures, cluts)
     used = defaultdict(set)
     for page, row, _ in groups:
         used[page].add(row)
@@ -239,25 +319,18 @@ def street_sector(disc, coordinates, external, external_models):
     for page, original in enumerate(order):
         pixels = textures[original]
         rows = sorted(used[original])
-        keys = {i for row in rows for i, color in enumerate(cluts[original][row]) if color == 0}
-        if len(keys) > 1:
-            raise ValueError(f"incompatible Old Town cutout indices at {coordinates}")
-        key = next(iter(keys), 0)
-        if key:
-            mask = key | key << 4
-            pixels = bytes(value ^ mask for value in pixels)
         page_map[original] = page
         pages.append((len(texture), len(pixels)//128, len(palette)//32, len(rows)))
         texture.extend(pixels)
         for index, row in enumerate(rows):
             row_map[original, row] = index
-            palette.extend(struct.pack("<16H", *(cluts[original][row][i ^ key] for i in range(16))))
+            palette.extend(struct.pack("<16H", *cluts[original][row]))
     if len(palette) > 64*32:
         raise ValueError(f"Old Town scenery palettes overlap Harry at {coordinates}")
 
     geometry = packed_geometry(groups, page_map, row_map)
-    result = bytearray(struct.pack("<4sHHII", b"SHMD", len(pages), len(groups), len(texture), len(palette)))
-    result.extend(struct.pack("<BBHii", 53, ROOM_EDGE_HEIGHTS, len(slot0), *origin))
+    result = bytearray(struct.pack("<4sHHII", b"SHME", len(pages), len(groups), len(texture), len(palette)))
+    result.extend(struct.pack("<BBHii", room, ROOM_EDGE_HEIGHTS, len(slot0), *origin))
     result.extend(b"".join(struct.pack("<IHHI", *p) for p in pages))
     result.extend(texture)
     result.extend(palette)
@@ -265,6 +338,7 @@ def street_sector(disc, coordinates, external, external_models):
     result.extend(b"".join(struct.pack("<8h", *edge) for edge in edges))
     result.extend(struct.pack("<H", len(cylinders)))
     result.extend(b"".join(struct.pack("<3h", *cyl) for cyl in cylinders))
+    result.extend(struct.pack("<H", len(floors)))
     for offset, planes, samples in floors:
         result.extend(struct.pack("<2hH", *offset, len(planes)))
         result.extend(b"".join(struct.pack("<5h", rx, y, rz, sx, sz) for rx, y, rz, _, sx, sz in planes))
@@ -273,13 +347,25 @@ def street_sector(disc, coordinates, external, external_models):
     return bounds, result + geometry
 
 
-def school_street(disc):
+def old_town(disc, room, coordinates):
     external = disc.read("BG/THR_GLB.PLM")
     models = model_directory(external)
-    sectors = [street_sector(disc, pair, external, models) for pair in SCHOOL_ROUTE]
+    sectors = [street_sector(disc, room, tiles, external, models) for tiles in coordinates]
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:
         result.extend(struct.pack("<4i2I", *(16*v for v in bounds), offset, len(data)))
         offset += len(data)
     return result + b"".join(data for _, data in sectors)
+
+
+def school_street(disc):
+    return old_town(disc, 53, SCHOOL_ROUTE)
+
+
+def gordon_yard(disc):
+    return old_town(disc, 54, (((1, 9),),))
+
+
+def gordon_house(disc):
+    return old_town(disc, 55, (((2, 7), (3, 7)),))

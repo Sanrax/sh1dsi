@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "notebook.h"
+#include "room.h"
 
 typedef struct {
     char magic[4], intro[128];
@@ -134,7 +135,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
     int bg = bgInitHidden(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bg, 0);
     uint16_t *screen = bgGetGfxPtr(bg);
-    if (!loading && !(point->flags & NotebookRead)) {
+    if (!loading && point->room == Infirmary && !(point->flags & NotebookRead)) {
         dmaFillHalfWords(0, screen, 256*192*2);
         bgShow(bg);
         showIntro(a, screen);
@@ -153,7 +154,9 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
             for (unsigned i = top; i < n && i < top+5; i++) {
                 unsigned id = entries[i];
                 char line[32];
-                if (states[id] == SlotReady) snprintf(line, sizeof line, "%u  Infirmary", id+1);
+                if (states[id] == SlotReady)
+                    snprintf(line, sizeof line, "%u  %s", id+1,
+                             slots[id].room == GordonHouse ? "Gordon house" : "Infirmary");
                 else snprintf(line, sizeof line, "%s", states[id] == SlotEmpty ? "New save" :
                               states[id] == SlotDamaged ? "Damaged data" : "Card unavailable");
                 text(a, screen, line, 26, 53+20*(i-top), i == cursor);

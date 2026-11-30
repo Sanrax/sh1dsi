@@ -139,9 +139,9 @@ unsigned lightingEntranceFog(void)
     return POLY_FOG;
 }
 
-unsigned lightingStreetFog(void)
+unsigned lightingStreetFog(bool house)
 {
-    glFogColor(13, 12, 14, 31);
+    glFogColor(house ? 11 : 13, house ? 10 : 12, house ? 12 : 14, 31);
     glFogShift(8);
     glFogOffset(0);
     for (unsigned i = 0; i < 32; i++)

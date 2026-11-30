@@ -20,11 +20,12 @@ enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
        LowerEastUnlatched = 512 };
 enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
 enum { RestoredEastLatch = 1u<<16, RestoredLobbyLatch = 1u<<17,
-       SchoolExitWestLatch = 1u<<18, SchoolExitEastLatch = 1u<<19, GordonAddressMarked = 1u<<20 };
+       SchoolExitWestLatch = 1u<<18, SchoolExitEastLatch = 1u<<19, GordonAddressMarked = 1u<<20,
+       GordonDoorUnlocked = 1u<<21 };
 enum { RestoredDoorFlags = RestoredEastLatch | RestoredLobbyLatch | SchoolExitWestLatch | SchoolExitEastLatch,
-       RestoredSchoolFlags = RestoredDoorFlags | GordonAddressMarked,
+       RestoredSchoolFlags = RestoredDoorFlags | GordonAddressMarked | GordonDoorUnlocked,
        SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches |
-                         LowerEastUnlatched | RestoredDoorFlags };
+                         LowerEastUnlatched | RestoredDoorFlags | GordonDoorUnlocked };
 enum { BasementGateOpen = 1024 };
 enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
 enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };

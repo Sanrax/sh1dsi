@@ -48,13 +48,13 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
        RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
-       UseKeySound, LandingDoorOpen, LandingDoorClose, ToneCount };
+       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
 };
 static Tone tones[ToneCount];
-static uint8_t samples[576 * 1024] __attribute__((aligned(32)));
+static uint8_t samples[608 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
 static unsigned schoolDirectoryFlags;
 static uint16_t humLoop, waterLoop;
@@ -79,6 +79,8 @@ static FILE *openRoom(SchoolRoom room)
     case SouthHall: name = "south"; break;
     case SchoolLobby: name = "schoollobby"; break;
     case SchoolStreet: name = "schoolstreet"; break;
+    case GordonYard: name = "gordonyard"; break;
+    case GordonHouse: name = "gordonhouse"; break;
     case NorthHall: name = "north"; break;
     case UpperNorthHall: name = "uppernorth"; break;
     case ChemistryLab: name = "laboratory"; break;
@@ -165,7 +167,7 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEFGHIJ";
+    static const char versions[] = "123456789ABCDEFGHIJK";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
                  !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
     const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
@@ -174,7 +176,7 @@ static bool loadPiano(void)
         static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
                                           BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
                                           DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, UseKeySound,
-                                          LandingDoorOpen, ToneCount};
+                                          LandingDoorOpen, AlleyGateOpen, ToneCount};
         toneCount = counts[version-versions];
         valid = loadTones(file, toneCount);
     }
@@ -295,15 +297,36 @@ static unsigned restoredSchoolLatch(SchoolRoom from, RoomExit exit)
 {
     if (!arenaCleared()) return 0;
     SchoolRoom to = exit.room;
-    if (exit.arrival && to == SchoolStreet)
+    if (exit.arrival && from == SchoolLobby && to == SchoolStreet)
         return exit.arrival->z < -737280 ? SchoolExitWestLatch : SchoolExitEastLatch;
-    if (exit.arrival && from == SchoolStreet)
+    if (exit.arrival && from == SchoolStreet && to == SchoolLobby)
         return exit.arrival->x < 409600 ? SchoolExitWestLatch : SchoolExitEastLatch;
     if ((from == FirstFloor && to == SouthHall) || (from == SouthHall && to == FirstFloor))
         return RestoredEastLatch;
     if ((from == SouthHall && to == SchoolLobby) || (from == SchoolLobby && to == SouthHall))
         return RestoredLobbyLatch;
     return 0;
+}
+
+static void loadGordonDoor(void)
+{
+    static bool loaded;
+    if (loaded) return;
+    FILE *file = openAsset("gordondoor");
+    if (!file) stop("Missing Gordon door data.\nRun the asset converter.");
+    loaded = gordonDoorLoad(file) && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    if (!loaded) stop("Invalid Gordon door data.");
+}
+
+static int gordonDoorNotice(void)
+{
+    if (pickupGordonKeyTaken()) {
+        loadGordonDoor();
+        return schoolDoorStart(GordonKeyMessage, GordonDoorUnlocked) ? UseKeySound : -1;
+    }
+    loadSchoolDoor(true);
+    return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
 }
 
 static int unlatchSchoolDoor(unsigned flag)
@@ -354,7 +377,12 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
                 next != SplitHeadArena && from != SplitHeadArena;
     bool boilerDoor = toneCount > BoilerDoorClose && (next == BoilerRoom || from == BoilerRoom);
     int opening = hall ? HallOpen : DoorOpen, closing = hall ? HallClose : DoorClose;
-    if (towerDoor) {
+    bool alleyGate = (from == SchoolStreet && next == GordonYard) ||
+                     (from == GordonYard && next == SchoolStreet);
+    if (alleyGate && toneCount > AlleyGateClose) {
+        opening = AlleyGateOpen;
+        closing = AlleyGateClose;
+    } else if (towerDoor) {
         opening = TowerOpening;
         closing = -1;
     } else if (roomUsesEastLandingDoor(from, next) && toneCount > LandingDoorClose) {
@@ -384,7 +412,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     setBrightness(1, -16);
     bgHide(0);
     swiWaitForVBlank();
-    bool ok = roomLoad(file, next);
+    bool ok = roomLoad(file, next, exit.arrival);
     if (streetFile) fclose(streetFile);
     streetFile = next == SchoolStreet ? file : NULL;
     if (!streetFile) {
@@ -462,8 +490,9 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
     // one second, including time already spent on disc or card reads.
-    while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
-        swiWaitForVBlank();
+    if (!roomIsOldTown(from) || !roomIsOldTown(next))
+        while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
+            swiWaitForVBlank();
     if (door) playTone(closing);
 }
 
@@ -486,15 +515,15 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
         stop("Missing notebook.dat");
     }
     bool saved = boot == NotebookLoaded;
-    bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom);
+    bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, NULL);
     fclose(roomFile);
     if (!ok) stop("Invalid music room data");
     if (saved) {
-        FILE *file = openRoom(Infirmary);
-        if (!file) stop("Missing infirmary.dat");
-        ok = roomLoad(file, Infirmary);
+        FILE *file = openRoom(point->room);
+        if (!file) stop("Missing saved room data.");
+        ok = roomLoad(file, point->room, NULL);
         fclose(file);
-        if (!ok) stop("Invalid infirmary data");
+        if (!ok) stop("Invalid saved room data.");
         piano->solved = (point->flags & PianoSolved) != 0;
         medal->phase = piano->solved ? MedalFinished : MedalHanging;
     }
@@ -602,7 +631,7 @@ int main(void)
                     if (restored) lightingEnableFlashlight();
                     else {
                         churchBellRestore(false);
-                        schoolDoorRestore(schoolDoorFlags() & ~RestoredDoorFlags);
+                        schoolDoorRestore(schoolDoorFlags() & ~(RestoredDoorFlags | GordonDoorUnlocked));
                     }
                 } else if (selected.room == SchoolLobby) {
                     arenaRestore(true);
@@ -612,6 +641,13 @@ int main(void)
                     arenaRestore(true);
                     churchBellRestore(true);
                     schoolDoorRestore(schoolDoorFlags() | SchoolExitWestLatch);
+                } else if (selected.room == GordonYard || selected.room == GordonHouse) {
+                    arenaRestore(true);
+                    churchBellRestore(true);
+                    pickupRestoreGordonKey(true);
+                    unsigned flags = schoolDoorFlags() & ~GordonDoorUnlocked;
+                    if (selected.room == GordonHouse) flags |= GordonDoorUnlocked;
+                    schoolDoorRestore(flags);
                 } else if (selected.room == FirstFloor && selected.from == BasementStair) {
                     arenaRestore(true);
                     churchBellRestore(false);
@@ -763,19 +799,34 @@ int main(void)
                 } else if (canInteract && (phoneStart() || lockerBodyStart())) {
                     roomChanged = true;
                 } else if (canInteract) {
-                    RoomExit exit = playerDestination(pressed & KEY_A);
+                    SchoolRoom from = roomCurrent();
+                    bool tryKey = (pressed & KEY_SELECT) && from == GordonYard &&
+                                  pickupGordonKeyTaken() && !(schoolDoorFlags() & GordonDoorUnlocked);
+                    RoomExit exit = playerDestination((pressed & KEY_A) || tryKey);
+                    if (tryKey && !(pressed & KEY_A) && exit.room != GordonHouse)
+                        exit = (RoomExit){.room = from};
                     TowerPoint tower = pressed & (KEY_A | KEY_SELECT) ? playerFacingTower() : NoTowerPoint;
                     DrainPoint drain = pressed & (KEY_A | KEY_SELECT) ? playerFacingRoofDrain() : NoDrainPoint;
                     unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
                     bool plug = (pressed & KEY_SELECT) && roofDrainCanPlug(drain, pickupFlags());
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower};
-                    SchoolRoom next = exit.room, from = roomCurrent();
+                    if (from == GordonHouse && exit.room == GordonYard &&
+                        !(schoolDoorFlags() & GordonDoorUnlocked))
+                        exit = (RoomExit){.room = from};
+                    SchoolRoom next = exit.room;
                     unsigned restored = restoredSchoolLatch(from, exit);
                     unsigned eastLock = roomEastDoorLock(from, exit.arrival);
                     bool libraryEntrance = from == OtherworldUpperNorthHall && next == OtherworldLibraryReserve;
                     bool libraryExit = from == OtherworldLibraryReserve && next == OtherworldUpperNorthHall;
-                    if (restored && !(schoolDoorFlags() & restored)) {
+                    if (from == SchoolStreet && next == SchoolLobby &&
+                        (schoolDoorFlags() & GordonDoorUnlocked)) {
+                        loadGordonDoor();
+                        schoolDoorStart(SchoolFinishedMessage, 0);
+                    } else if (from == GordonYard && next == GordonHouse &&
+                               !(schoolDoorFlags() & GordonDoorUnlocked)) {
+                        sound = gordonDoorNotice();
+                    } else if (restored && !(schoolDoorFlags() & restored)) {
                         if ((restored == RestoredEastLatch && from == FirstFloor) ||
                             (restored == RestoredLobbyLatch && from == SouthHall) || next == SchoolStreet)
                             sound = unlatchSchoolDoor(restored);

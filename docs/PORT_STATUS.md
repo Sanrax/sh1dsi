@@ -43,30 +43,48 @@ The restored stair landing connects through the south hall to the normal
 school lobby. The teacher directory records K. Gordon's address when Harry
 has the key. Each front door unlatches independently and leads to the
 school grounds in Old Town. Harry can walk south on Midwich Street, follow
-Bradbury Street east and turn north up the alley to the gate toward
-K. Gordon’s house. This route spans six overlapping sectors and also
-supports returning to the school. The church bell continues outside.
+Bradbury Street east and turn north up the alley. The gate leads to
+K. Gordon’s yard. Harry can use the boiler-room key at the back door, save
+at the original red pad, and exit onto the east-side street. Both house
+doors and the alley gate work in both directions after unlocking. The
+school closes after the key is spent. The outdoor route spans seven
+overlapping sectors.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
 The first-floor west hall connects to the men's restroom, where the stall
 scene reveals the shotgun.
 
-Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
+Checkpoint saves restore Harry’s infirmary or Gordon house pose, pickups,
+story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 55 entries include Split Head's
+session and uses the normal room loader. Its 57 entries include Split Head's
 arena with a shotgun and two spare boxes, the restored boiler room, the
-first-floor church-bell scene, the school lobby, the Old Town school grounds, and the Gordon alley.
+first-floor church-bell scene, the school lobby, Old Town school grounds, and Gordon’s yard and house.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- A melonDS 1.1 DSi replay over virtual DLDI checked the alley gate’s
+  collision, the keyless lock, the key notice, both directions through
+  all three doors, and the post-key school message. The six arrival poses
+  matched the PS1 trace. The gate uses the original MAP200 VAB effects.
+  A save at Gordon’s red pad cold-loaded the house, pose and unlocked state.
+  The console-SD replay verified the same route and loaded that checkpoint.
+- The new SHCA checkpoint version preserves SHC9 reads. A host test
+  verified round-trip state, pose bounds and the key prerequisite.
+  On melonDS virtual console SD, writing stalls at `fclose`. A standalone
+  BlocksDS DSi program reproduced the same stall with a 40-byte file on
+  48 MiB FAT and 256 MiB FAT32 images. Physical SD writes still need testing.
+- The house uses the original model stream, save pad and fog tint with
+  camera poses sampled at the doors and approximated between them.
+  Town music layers and house supply pickups are pending.
 - A melonDS 1.1 DSi replay over virtual console SD walked from the west
   school door to the Gordon alley gate through five sector switches. The
   final build also verified all five switches and a reverse switch with
   seeded approach poses. A sector prefetches up to 8 KiB per update and
   submits commands packed by the asset converter. Activation took
-  15.75–28.18 ms in melonDS. The gate remains closed in this milestone.
+  15.75–28.18 ms in melonDS.
 - The PS1 replay supplied the two fixed alley gate cameras. The wider
   street uses a chase approximation based on the original camera bounds.
   The route uses original collision planes and models. Snowfall, outdoor
@@ -320,6 +338,7 @@ frame times and I/O timings remain pending.
 | Church-bell scene, stair landing | 33.367 ms (first 88 intervals) | 33.429 ms (first 88 submissions, 33.323–33.436 ms) |
 | Restored school lobby | 44.489 ms (60 buffer changes, 33.367–50.050 ms) | 33.426 ms (60 submissions, 16.723–49.890 ms) |
 | Midwich school grounds, arrival and ramp | 38.650 ms (120 buffer changes, 33.367–50.050 ms) | 33.291 ms (120 submissions, 16.704–33.908 ms) |
+| Gordon yard | 33.367 ms (95 buffer changes) | 33.377 ms (90 submissions over virtual console SD) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -329,13 +348,13 @@ lighting comparisons, with reproduction notes in the diagnostics worktree.
 
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes
-and audio, and save points beyond the infirmary. School lighting and collision
+and audio, and the remaining save points. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Connect the alley gate and K. Gordon’s house, including the key event.
-2. Extend the route from the house to Balkan Church.
-3. Add the original snowfall and outdoor enemy encounters.
+1. Extend the east-side street route to Balkan Church and connect the entrance.
+2. Port the church dialogue, Flauros and Drawbridge Key.
+3. Add the original outdoor snowfall, music layers and enemy encounters.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
