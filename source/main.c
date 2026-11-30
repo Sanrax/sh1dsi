@@ -56,6 +56,7 @@ static Tone tones[ToneCount];
 static uint8_t samples[608 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
 static unsigned schoolDirectoryFlags;
+static bool churchFilmSeen;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
 static FILE *streetFile;
@@ -80,6 +81,7 @@ static FILE *openRoom(SchoolRoom room)
     case SchoolStreet: name = "schoolstreet"; break;
     case GordonYard: name = "gordonyard"; break;
     case GordonHouse: name = "gordonhouse"; break;
+    case BalkanChurch: name = "balkanchurch"; break;
     case NorthHall: name = "north"; break;
     case UpperNorthHall: name = "uppernorth"; break;
     case ChemistryLab: name = "laboratory"; break;
@@ -363,7 +365,8 @@ static void changeRoom(RoomExit exit)
                   from == OtherworldMensRestroom || next == OtherworldMensRestroom ||
                   from == OtherworldStorage || next == OtherworldStorage ||
                   from == OtherworldLockerRoom || next == OtherworldLockerRoom;
-    bool hall = east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
+    bool churchDoor = from == BalkanChurch || next == BalkanChurch;
+    bool hall = churchDoor || east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
                 (from == FirstFloor && next == SouthHall) || (from == SouthHall && next == FirstFloor) ||
                 from == SchoolLobby || next == SchoolLobby;
     bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
@@ -460,6 +463,14 @@ static void changeRoom(RoomExit exit)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (door) playTone(closing);
+    if (next == BalkanChurch && !churchFilmSeen) {
+        FILE *film = openAsset("churchfilm");
+        if (!film) stop("Missing churchfilm.dat.\nRun the asset converter.");
+        bool valid = moviePlay(film);
+        fclose(film);
+        if (!valid) stop("Invalid Balkan Church movie data.");
+        churchFilmSeen = true;
+    }
 }
 
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
@@ -500,6 +511,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
     roofDrainRestore(point->schoolFlags);
     schoolDoorRestore(point->schoolFlags);
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
+    churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
     boilerGateRestore(point->schoolFlags & BasementGateOpen);
     shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(point->schoolFlags);
@@ -827,6 +839,7 @@ int main(void)
                         playerSavePose(&point);
                         point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags() |
                                             schoolDirectoryFlags;
+                        if (churchFilmSeen) point.schoolFlags |= ChurchFilmSeen;
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);

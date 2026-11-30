@@ -361,8 +361,14 @@ static void advanceRoadCamera(void)
         // north-south alley. These bounds are from MAP2_S00's camera roads.
         int angle = (yaw+2048-136)*8;
         int eyeX = x+4*sinLerp(angle), eyeZ = z+4*cosLerp(angle);
-        if (x > -186*4096 && z >= -212*4096 && z < -148*4096)
+        if (x > -186*4096 && x < -170*4096 && z >= -212*4096 && z < -148*4096)
             eyeX = limitToRoad(eyeX, -754432, -736544);
+        else if (x >= -142*4096 && x < -126*4096 && z > -200*4096 && z < -150*4096)
+            eyeX = limitToRoad(eyeX, -563200, -546816);
+        else if (x >= -70*4096 && x < -56*4096 && z > -204*4096 && z < -93*4096)
+            eyeX = limitToRoad(eyeX, -66*4096, -60*4096);
+        else if (x >= -75*4096 && z >= -92*4096 && z < -80*4096)
+            eyeZ = limitToRoad(eyeZ, -88*4096, -80*4096);
         else if (x < -249*4096 && z > -208*4096)
             eyeX = limitToRoad(eyeX, -1050624, -1036288);
         else if (z < -204*4096)
@@ -371,7 +377,7 @@ static void advanceRoadCamera(void)
         roadEyeZ += (eyeZ-roadEyeZ)/6;
         return;
     }
-    if (room == GordonYard || room == GordonHouse) return;
+    if (room == GordonYard || room == GordonHouse || room == BalkanChurch) return;
     if (room == Infirmary) {
         updateInfirmaryCamera();
         return;
@@ -1132,12 +1138,15 @@ bool playerOnBoilerLift(void)
 
 bool playerFacingNotebook(void)
 {
-    // MAP1_S00 point 89, facing east, triggerParam1 = 4 sixteenths of a metre.
+    // MAP2_S01 point 10 approaches the pad from the foyer.
+    if (roomCurrent() == BalkanChurch)
+        return facingEdge(75120, 57180, 1024, 0, 1);
     if (roomCurrent() == GordonHouse) {
         // MAP2_S00 points 109/110 approach the same save pad from two sides.
         return facingEdge(475136, 1225113, 1280, 1, 0) ||
                facingEdge(476364, 1223680, 1024, 0, 1);
     }
+    // MAP1_S00 point 89 faces east.
     return roomCurrent() == Infirmary && facingEdge(252723, 575897, 1024, 1, 0);
 }
 
@@ -1335,6 +1344,17 @@ int playerSetCamera(void)
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == BalkanChurch) {
+        // The shallow entry road gives way to the fixed central aisle.
+        if (z < 15*4096) {
+            CameraPose entrance = {71424, -18432, 62464, x-3317, -5280, z+4160};
+            return setCameraPose(&entrance, origin, originZ);
+        }
+        int eyeZ = limitToRoad(z-9830, 55296, 97894);
+        if (z >= 21*4096) eyeZ = limitToRoad(z-8192, 77824, 96256);
+        CameraPose aisle = {81920, -6656, eyeZ, x, -2048, z+8192};
+        return setCameraPose(&aisle, origin, originZ);
+    }
     if (room == GordonYard) {
         bool house = x >= 60*4096+2048;
         CameraPose view = house ? (CameraPose){239616, -10240, 1555200, x+2048, ground-2816, z} :
@@ -1357,7 +1377,7 @@ int playerSetCamera(void)
             static const CameraPose exit = {-559104, -13113, -609555, -581654, -2464, -610015};
             return setCameraPose(&exit, origin, originZ);
         }
-        if (x > -185*4096 && z >= -603341 && z < -589414) {
+        if (x > -185*4096 && x < -170*4096 && z >= -603341 && z < -589414) {
             // The gate at the east end of the alley has its own event roads.
             static const CameraPose gate[] = {
                 {-712192, -4352, -598016, -728576, -4352, -598016},

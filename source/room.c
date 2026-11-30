@@ -80,6 +80,9 @@ static const Door schoolDoors[] = {
     {GordonHouse, GordonYard, 458342, 1214464, 1, 0, 2048},
     {GordonHouse, SchoolStreet, 522240, 1216512, -1, 0, 2048},
     {SchoolStreet, GordonHouse, -584908, -609894, 1, 0, 2048},
+    // MAP2_S00 points 105/106 and MAP2_S01 points 5/7.
+    {SchoolStreet, BalkanChurch, 147456, -380313, 0, 1, 4096},
+    {BalkanChurch, SchoolStreet, 81797, 49930, 0, 1, 4352},
     {SouthHall, Infirmary, 591462, 75366, 0, 1, 2304},
     {Infirmary, SouthHall, 233472, 589004, 0, -1, 2304},
     {EastCorridor, UpperNorthHall, -210534, 292864, 1, 0, 3584},
@@ -267,6 +270,7 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case SchoolStreet:
     case GordonYard:
     case GordonHouse:
+    case BalkanChurch:
     case ClockTower:
     case FarClockTower:
     case OtherworldCourtyard:
@@ -527,7 +531,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     bool lift = room == OtherworldBoilerRoom && !memcmp(header.magic, "SHM8", 4);
     bool restoredBoiler = room == BoilerRoom && !memcmp(header.magic, "SHMA", 4);
     if (room == BoilerRoom && arenaCleared() != restoredBoiler) return false;
-    bool street = roomIsOldTown(room);
+    bool street = roomUsesSector(room);
     bool hasOrigin = street || water || classroomKey || libraryKey || basementItems || shotgun || lift ||
                      restoredBoiler || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
@@ -886,7 +890,7 @@ static int streetMargin(const StreetSection *section, int x, int z);
 
 bool roomLoad(FILE *file, SchoolRoom room, const Door *arrival)
 {
-    if (!roomIsOldTown(room)) return loadRoom(file, room, true, 0, NULL);
+    if (!roomUsesSector(room)) return loadRoom(file, room, true, 0, NULL);
     roomStreetRelease();
     struct { char magic[4]; uint32_t count; } list;
     if (fread(&list, sizeof list, 1, file) != 1 || memcmp(list.magic, "SHST", 4) ||
@@ -1072,7 +1076,7 @@ void roomDraw(const Medallion *medal)
     bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
-    bool street = roomIsOldTown(current);
+    bool street = roomUsesSector(current);
     bool house = current == GordonHouse;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = boilerReturnActive() || churchBellActive();
