@@ -73,6 +73,13 @@ static const Door schoolDoors[] = {
     {SchoolStreet, SchoolLobby, -1175552, -740556, 1, 0, 2048},
     {SchoolLobby, SchoolStreet, 413286, 67174, 0, 1, 2048},
     {SchoolStreet, SchoolLobby, -1175552, -734003, 1, 0, 2048},
+    // MAP2_S00 points 37–42 connect the alley, yard, house and east street.
+    {SchoolStreet, GordonYard, -704512, -597606, -1, 0, 1792},
+    {GordonYard, SchoolStreet, 229376, 1564672, 1, 0, 1792},
+    {GordonYard, GordonHouse, 267059, 1546240, -1, 0, 2048},
+    {GordonHouse, GordonYard, 458342, 1214464, 1, 0, 2048},
+    {GordonHouse, SchoolStreet, 522240, 1216512, -1, 0, 2048},
+    {SchoolStreet, GordonHouse, -584908, -609894, 1, 0, 2048},
     {SouthHall, Infirmary, 591462, 75366, 0, 1, 2304},
     {Infirmary, SouthHall, 233472, 589004, 0, -1, 2304},
     {EastCorridor, UpperNorthHall, -210534, 292864, 1, 0, 3584},
@@ -258,6 +265,8 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case BoilerRoom:
     case SchoolLobby:
     case SchoolStreet:
+    case GordonYard:
+    case GordonHouse:
     case ClockTower:
     case FarClockTower:
     case OtherworldCourtyard:
@@ -518,7 +527,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     bool lift = room == OtherworldBoilerRoom && !memcmp(header.magic, "SHM8", 4);
     bool restoredBoiler = room == BoilerRoom && !memcmp(header.magic, "SHMA", 4);
     if (room == BoilerRoom && arenaCleared() != restoredBoiler) return false;
-    bool street = room == SchoolStreet;
+    bool street = roomIsOldTown(room);
     bool hasOrigin = street || water || classroomKey || libraryKey || basementItems || shotgun || lift ||
                      restoredBoiler || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
@@ -582,7 +591,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = street ? "SHMD" : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
+        magic = street ? "SHME" : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
                 basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
                 hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
@@ -873,9 +882,11 @@ void roomStreetRelease(void)
     streetPending = MaxStreetSections;
 }
 
-bool roomLoad(FILE *file, SchoolRoom room)
+static int streetMargin(const StreetSection *section, int x, int z);
+
+bool roomLoad(FILE *file, SchoolRoom room, const Door *arrival)
 {
-    if (room != SchoolStreet) return loadRoom(file, room, true, 0, NULL);
+    if (!roomIsOldTown(room)) return loadRoom(file, room, true, 0, NULL);
     roomStreetRelease();
     struct { char magic[4]; uint32_t count; } list;
     if (fread(&list, sizeof list, 1, file) != 1 || memcmp(list.magic, "SHST", 4) ||
@@ -890,7 +901,8 @@ bool roomLoad(FILE *file, SchoolRoom room)
     for (unsigned i = 0; i < list.count; i++) {
         const StreetSection *s = &streetSections[i];
         int64_t width = (int64_t)s->maxX-s->minX, depth = (int64_t)s->maxZ-s->minZ;
-        bool shape = (width == 80*4096 && depth == 40*4096) || (width == 40*4096 && depth == 80*4096);
+        bool shape = (width == 40*4096 && (depth == 40*4096 || depth == 80*4096)) ||
+                     (width == 80*4096 && depth == 40*4096);
         if (s->offset != offset || !s->size || s->size > 512*1024u ||
             s->size > (uint32_t)end-offset || !shape ||
             s->minX < -1024*4096 || s->minZ < -1024*4096 ||
@@ -901,7 +913,20 @@ bool roomLoad(FILE *file, SchoolRoom room)
     if (offset != (uint32_t)end) return false;
     streetCount = list.count;
     streetActive = 0;
-    return loadRoom(file, room, true, start+streetSections[0].size, NULL);
+    if (arrival) {
+        int best = -1;
+        for (unsigned i = 0; i < streetCount; i++) {
+            int margin = streetMargin(&streetSections[i], arrival->x, arrival->z);
+            if (margin > best) {
+                streetActive = i;
+                best = margin;
+            }
+        }
+        if (best < 0) return false;
+    }
+    const StreetSection *first = &streetSections[streetActive];
+    if (first->offset != (uint32_t)start && fseek(file, first->offset, SEEK_SET)) return false;
+    return loadRoom(file, room, true, first->offset+first->size, NULL);
 }
 
 static int streetMargin(const StreetSection *section, int x, int z)
@@ -947,7 +972,7 @@ int roomStreetUpdate(FILE *file, int x, int z)
     }
     int threshold = activeMargin < 2*4096 ? 0 : 4*4096;
     if (streetRead != target->size || margin <= activeMargin+threshold) return 0;
-    if (!loadRoom(NULL, SchoolStreet, true, target->size, streetBuffer)) return -1;
+    if (!loadRoom(NULL, current, true, target->size, streetBuffer)) return -1;
     streetActive = next;
     return 1;
 }
@@ -1047,7 +1072,8 @@ void roomDraw(const Medallion *medal)
     bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
-    bool street = current == SchoolStreet;
+    bool street = roomIsOldTown(current);
+    bool house = current == GordonHouse;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = boilerReturnActive() || churchBellActive();
     int border = street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
@@ -1084,15 +1110,15 @@ void roomDraw(const Medallion *medal)
     glEnable(GL_TEXTURE_2D | GL_BLEND);
     lightingArena(arena ? arenaLight() : -1);
     bool entrance = arenaCleared() && (current == FirstFloor || current == SouthHall || current == SchoolLobby);
-    unsigned fog = street ? lightingStreetFog() : litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
+    unsigned fog = street ? lightingStreetFog(house) : litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
     if (!fog) glDisable(GL_FOG);
-    if (street) glClearColor(13, 12, 14, 31);
+    if (street) glClearColor(house ? 11 : 13, house ? 10 : 12, house ? 12 : 14, 31);
     else glClearColor(0, 0, 0, 31);
     glClearPolyID(63);
     glClearDepth(0x7fff);
     // The restored stair landing uses MAP1_S06's directional preset 2.
     // Retain its ambient tint on the static stream.
-    uint16_t color = entrance ? RGB15(17,19,20) : RGB15(31,31,31);
+    uint16_t color = entrance ? RGB15(17,19,20) : house ? RGB15(18,21,24) : RGB15(31,31,31);
     glColor(litGeometry ? lightingActorColor() : color);
     Flashlight lamp = {0};
     const LitCorner *lit = litGeometry;

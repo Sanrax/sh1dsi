@@ -371,6 +371,7 @@ static void advanceRoadCamera(void)
         roadEyeZ += (eyeZ-roadEyeZ)/6;
         return;
     }
+    if (room == GordonYard || room == GordonHouse) return;
     if (room == Infirmary) {
         updateInfirmaryCamera();
         return;
@@ -954,7 +955,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         return;
     }
     const Door *d = exit.arrival;
-    if (d && from == SchoolStreet) {
+    if (d && from == SchoolStreet && to == SchoolLobby) {
         warp(d->x, 68403, 0);
         return;
     }
@@ -979,6 +980,12 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     if (!d) return;
     int heading = d->nx ? (d->nx > 0 ? 1024 : 3072) : (d->nz > 0 ? 0 : 2048);
     warp(d->x + 1638*d->nx, d->z + 1638*d->nz, heading);
+    if (roomIsOldTown(to)) {
+        roadEyeX = x-3*sinLerp(heading*8);
+        roadEyeZ = z-3*cosLerp(heading*8);
+        doorRail = followingRoad = false;
+        return;
+    }
     entryX = x;
     entryZ = z;
     followingRoad = false;
@@ -1126,6 +1133,11 @@ bool playerOnBoilerLift(void)
 bool playerFacingNotebook(void)
 {
     // MAP1_S00 point 89, facing east, triggerParam1 = 4 sixteenths of a metre.
+    if (roomCurrent() == GordonHouse) {
+        // MAP2_S00 points 109/110 approach the same save pad from two sides.
+        return facingEdge(475136, 1225113, 1280, 1, 0) ||
+               facingEdge(476364, 1223680, 1024, 0, 1);
+    }
     return roomCurrent() == Infirmary && facingEdge(252723, 575897, 1024, 1, 0);
 }
 
@@ -1323,7 +1335,28 @@ int playerSetCamera(void)
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == GordonYard) {
+        bool house = x >= 60*4096+2048;
+        CameraPose view = house ? (CameraPose){239616, -10240, 1555200, x+2048, ground-2816, z} :
+                                  (CameraPose){257536, -10496, 1548544, x+8708, ground-2816, z+930};
+        return setCameraPose(&view, origin, originZ);
+    }
+    if (room == GordonHouse) {
+        // MAP2_S00's fixed east door, long hall and save-table roads.
+        if (x >= 514048) {
+            static const CameraPose exit = {514816, -17408, 1215488, 517632, -1728, 1219296};
+            return setCameraPose(&exit, origin, originZ);
+        }
+        CameraPose view = x < 473088 ? (CameraPose){479232, -10240, 1219584, x+4096, -2816, z} :
+                          x < 491520 ? (CameraPose){475520, -7168, 1233152, x, -2867, z} :
+                          (CameraPose){x-12288, -8602, 1216921, x+4096, -2867, z};
+        return setCameraPose(&view, origin, originZ);
+    }
     if (room == SchoolStreet && !nearSchoolDoors()) {
+        if (x > -596000 && x < -579584 && abs(z+609894) < 10240) {
+            static const CameraPose exit = {-559104, -13113, -609555, -581654, -2464, -610015};
+            return setCameraPose(&exit, origin, originZ);
+        }
         if (x > -185*4096 && z >= -603341 && z < -589414) {
             // The gate at the east end of the alley has its own event roads.
             static const CameraPose gate[] = {

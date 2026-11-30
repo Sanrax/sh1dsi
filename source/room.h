@@ -6,7 +6,7 @@
 #include <string.h>
 #include "medallion.h"
 
-typedef enum { SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
+typedef enum { GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
                OtherworldLibrary = 43, OtherworldLibraryReserve = 42,
@@ -19,6 +19,11 @@ typedef enum { SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, Otherwo
                FirstFloor = 12, OtherworldSouthHall = 11, SouthHall = 13, NorthHall = 16, OtherworldWestHall = 10, OtherworldReception = 8, Infirmary = 9,
                OtherworldRestroom = 14, OtherworldUpperRestroom = 15, OtherworldUpperWestHall = 17, RoofStairs = 18, OtherworldStorage = 19,
                TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } SchoolRoom;
+
+static inline bool roomIsOldTown(SchoolRoom room)
+{
+    return room == SchoolStreet || room == GordonYard || room == GordonHouse;
+}
 
 static inline bool roomIsClassroom(SchoolRoom room)
 {
@@ -91,7 +96,7 @@ static inline size_t roomRead(void *out, size_t size, size_t count, RoomInput *i
     return count;
 }
 
-bool roomLoad(FILE *file, SchoolRoom room);
+bool roomLoad(FILE *file, SchoolRoom room, const Door *arrival);
 bool roomLoadShared(FILE *file);
 int roomStreetUpdate(FILE *file, int x, int z);
 void roomStreetRelease(void);

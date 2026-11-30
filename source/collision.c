@@ -36,6 +36,7 @@ static struct {
     FloorEquation planes[StreetPlanes];
     uint8_t cells[StreetCells*StreetCells];
 } streetFloor[2];
+static unsigned streetFloorCount;
 enum { Radius = 1228 }; // Harry's 0.3-metre outer cylinder, Q12.
 
 static int crossEdge(FloorCorner a, FloorCorner b, int x, int z)
@@ -135,7 +136,7 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
-    bool street = room == SchoolStreet;
+    bool street = roomIsOldTown(room);
     bool hallSeam = room == OtherworldEastHall || room == OtherworldWestHall ||
                     room == OtherworldEastLanding || room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
     int maxZ = street ? 42*4096 : room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
@@ -177,7 +178,12 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
         }
     }
     if (street) {
-        for (unsigned i = 0; i < 2; i++) {
+        uint16_t floors;
+        if (roomRead(&floors, sizeof floors, 1, input) != 1 ||
+            !floors || floors > sizeof streetFloor/sizeof streetFloor[0])
+            return false;
+        streetFloorCount = floors;
+        for (unsigned i = 0; i < streetFloorCount; i++) {
             struct { int16_t x, z; uint16_t n; } floor;
             if (roomRead(&floor, sizeof floor, 1, input) != 1 ||
                 abs(floor.x) > StreetChunkQ8 || abs(floor.z) > StreetChunkQ8 ||
@@ -223,10 +229,10 @@ static bool floorContains(const FloorPlane *plane, int x, int z)
 Floor collisionFloor(int x, int z)
 {
     SchoolRoom room = roomCurrent();
-    if (room == SchoolStreet) {
+    if (roomIsOldTown(room)) {
         RoomOrigin origin = roomOrigin();
         int sectorX = (x-origin.x) >> 4, sectorZ = (z-origin.z) >> 4;
-        for (unsigned i = 0; i < 2; i++) {
+        for (unsigned i = 0; i < streetFloorCount; i++) {
             int localX = sectorX-streetFloor[i].x, localZ = sectorZ-streetFloor[i].z;
             if ((unsigned)localX >= StreetChunkQ8 || (unsigned)localZ >= StreetChunkQ8) continue;
             unsigned index = streetFloor[i].cells[(localZ >> 6)*StreetCells + (localX >> 6)];

@@ -51,7 +51,13 @@ static Checkpoint decode(const Record *r)
 static bool valid(const Checkpoint *p)
 {
     unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
-    return p->room == Infirmary && p->yaw < 4096 && p->saves &&
+    bool atInfirmary = p->room == Infirmary &&
+                       p->x >= 52*4096 && p->x <= 66*4096 &&
+                       p->z >= 133*4096 && p->z <= 147*4096;
+    bool atGordon = p->room == GordonHouse && p->splitHeadCleared &&
+                    p->x >= 114*4096 && p->x <= 117*4096 &&
+                    p->z >= 297*4096 && p->z <= 300*4096;
+    return (atInfirmary || atGordon) && p->yaw < 4096 && p->saves &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
            (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&
            (!(p->flags & HandOpened) || (p->flags & ChemicalTaken)) &&
@@ -62,7 +68,7 @@ static bool valid(const Checkpoint *p)
            (!(p->gordonKeyTaken || p->churchMarked) || p->splitHeadCleared) &&
            !(p->schoolFlags & ~(UINT16_MAX | RestoredSchoolFlags)) &&
            (!(p->schoolFlags & RestoredSchoolFlags) || p->splitHeadCleared) &&
-           (!(p->schoolFlags & GordonAddressMarked) || p->gordonKeyTaken) &&
+           (!(p->schoolFlags & (GordonAddressMarked | GordonDoorUnlocked)) || p->gordonKeyTaken) &&
            !(p->lockerFlags & ~LockerFlags) &&
            p->shotgunLoaded <= initialAmmo && p->shotgunReserve <= shellSupply(p->schoolFlags) &&
            (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
@@ -72,8 +78,7 @@ static bool valid(const Checkpoint *p)
            (!(p->schoolFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
            (!(p->schoolFlags & ClassroomDoorUnlocked) || (p->schoolFlags & ClassroomKeyTaken)) &&
            (!(p->schoolFlags & (RoofKeyFlushed | ClassroomKeyTaken)) ||
-            (p->schoolFlags & RoofPuzzleFlags) == RoofPuzzleFlags) &&
-           p->x >= 52*4096 && p->x <= 66*4096 && p->z >= 133*4096 && p->z <= 147*4096;
+            (p->schoolFlags & RoofPuzzleFlags) == RoofPuzzleFlags);
 }
 
 static bool validRecord(const Record *r, size_t size)
@@ -90,8 +95,8 @@ static bool validRecord(const Record *r, size_t size)
         if ((version == '2' && r->schoolFlags) || (version < '4' && r->eventFlags) ||
             r->ammo != checksum(r, offsetof(Record, ammo)))
             return false;
-    } else if (version < '5' || version > '9' || size != sizeof *r ||
-               r->ammo >> (version == '9' ? 24 : 16+version-'5') ||
+    } else if (version < '5' || (version > '9' && version != 'A') || size != sizeof *r ||
+               r->ammo >> (version == 'A' ? 25 : version == '9' ? 24 : 16+version-'5') ||
                r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
     }
@@ -155,7 +160,7 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    Record r = {.magic = {'S','H','C','9'},
+    Record r = {.magic = {'S','H','C','A'},
                 .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
                 .yaw = point->yaw, .room = point->room, .eventFlags = point->lockerFlags,

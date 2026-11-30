@@ -81,7 +81,7 @@ static bool unlocked, powered;
 static Glyph westDoorGlyphs[2][24];
 static uint16_t westDoorCount[2];
 static bool westLatchOpen;
-static Glyph schoolDoorGlyphs[DoorMessageCount][32];
+static Glyph schoolDoorGlyphs[DoorMessageCount][48];
 static uint16_t schoolDoorCount[DoorMessageCount];
 static DoorMessage doorMessage;
 static unsigned pendingDoorFlag, openSchoolDoors;
@@ -206,7 +206,7 @@ bool westLatchUnlocked(void) { return westLatchOpen; }
 
 static bool loadDoorMessage(FILE *file, DoorMessage message)
 {
-    return loadNotice(file, schoolDoorGlyphs[message], 32, &schoolDoorCount[message]);
+    return loadNotice(file, schoolDoorGlyphs[message], 48, &schoolDoorCount[message]);
 }
 
 bool schoolDoorLoad(FILE *file, bool classroom)
@@ -215,6 +215,11 @@ bool schoolDoorLoad(FILE *file, bool classroom)
     if (classroom)
         return loadDoorMessage(file, DoorUnlatchedMessage) && loadDoorMessage(file, ClassroomKeyMessage);
     return loadDoorMessage(file, LibraryKeyMessage);
+}
+
+bool gordonDoorLoad(FILE *file)
+{
+    return loadDoorMessage(file, GordonKeyMessage) && loadDoorMessage(file, SchoolFinishedMessage);
 }
 
 bool schoolDoorStart(DoorMessage message, unsigned flag)

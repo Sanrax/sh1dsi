@@ -15,7 +15,7 @@ from phone import phone_data
 from pickup import prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
-from old_town import school_street
+from old_town import school_street, gordon_yard, gordon_house
 from shotgun import shotgun_data
 from split_head import split_head_data
 from xa import restroom_stall_audio, stereo_xa
@@ -168,12 +168,12 @@ def prepare(cue):
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
         tables = overlay[offset:offset+11] + overlay[offset+12:offset+17]
-        data = (b"SHPJ" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
+        data = (b"SHPK" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
                 + background(disc.read("TIM/PIANO2.TIM"))
                 + school_bank(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                               disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
-                              disc.read("SND/MEP103.VAB")))
+                              disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB")))
         notebook = notebook_data(disc, background)
         game_over = game_over_data(disc)
         tower = tower_data(disc)
@@ -186,6 +186,10 @@ def prepare(cue):
         south = school_room(disc, 13)
         school_lobby = school_room(disc, 52)
         street = school_street(disc)
+        yard = gordon_yard(disc)
+        house = gordon_house(disc)
+        gordon_door = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, old_town=True)
+                               for n in (39, 41))
         directory = teacher_directory_data(disc)
         north = school_room(disc, 16)
         upper_north = school_room(disc, 33)
@@ -260,6 +264,9 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("south.dat"), south)
     write_asset(OUTPUT.with_name("schoollobby.dat"), school_lobby)
     write_asset(OUTPUT.with_name("schoolstreet.dat"), street)
+    write_asset(OUTPUT.with_name("gordonyard.dat"), yard)
+    write_asset(OUTPUT.with_name("gordonhouse.dat"), house)
+    write_asset(OUTPUT.with_name("gordondoor.dat"), gordon_door)
     write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
     write_asset(OUTPUT.with_name("north.dat"), north)
     write_asset(OUTPUT.with_name("uppernorth.dat"), upper_north)
