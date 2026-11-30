@@ -156,6 +156,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
                 char line[32];
                 if (states[id] == SlotReady)
                     snprintf(line, sizeof line, "%u  %s", id+1,
+                             slots[id].room == BridgeControl ? "Orridge Bridge" :
                              slots[id].room == BalkanChurch ? "Balkan Church" :
                              slots[id].room == GordonHouse ? "Gordon house" : "Infirmary");
                 else snprintf(line, sizeof line, "%s", states[id] == SlotEmpty ? "New save" :

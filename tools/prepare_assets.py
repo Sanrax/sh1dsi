@@ -15,8 +15,9 @@ from phone import phone_data
 from pickup import church_pickups, prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
-from old_town import balkan_church, gordon_house, gordon_yard, school_street
+from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
+from drawbridge import drawbridge_data
 from shotgun import shotgun_data
 from split_head import split_head_data
 from xa import restroom_stall_audio, stereo_xa
@@ -194,6 +195,8 @@ def prepare(cue):
         church_scene = dahlia_data(disc)
         church_voices = dahlia_voices(disc)
         church_items = church_pickups(disc)
+        bridge = bridge_control(disc)
+        panel = drawbridge_data(disc)
         gordon_door = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, old_town=True)
                                for n in (39, 41))
         directory = teacher_directory_data(disc)
@@ -277,6 +280,8 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("dahlia.dat"), church_scene)
     write_asset(OUTPUT.with_name("dahliavoices.dat"), church_voices)
     write_asset(OUTPUT.with_name("churchitems.dat"), church_items)
+    write_asset(OUTPUT.with_name("bridgecontrol.dat"), bridge)
+    write_asset(OUTPUT.with_name("bridgepanel.dat"), panel)
     write_asset(OUTPUT.with_name("gordondoor.dat"), gordon_door)
     write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
     write_asset(OUTPUT.with_name("north.dat"), north)

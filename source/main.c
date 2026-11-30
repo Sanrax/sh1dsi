@@ -21,6 +21,7 @@
 #include "boiler_return.h"
 #include "church_bell.h"
 #include "dahlia.h"
+#include "drawbridge.h"
 #include "valve.h"
 
 typedef struct {
@@ -84,6 +85,7 @@ static FILE *openRoom(SchoolRoom room)
     case GordonYard: name = "gordonyard"; break;
     case GordonHouse: name = "gordonhouse"; break;
     case BalkanChurch: name = "balkanchurch"; break;
+    case BridgeControl: name = "bridgecontrol"; break;
     case NorthHall: name = "north"; break;
     case UpperNorthHall: name = "uppernorth"; break;
     case ChemistryLab: name = "laboratory"; break;
@@ -228,6 +230,14 @@ static void loadChurchItems(void)
     bool valid = file && pickupLoadChurchItems(file);
     if (file) fclose(file);
     if (!valid) stop("Missing or invalid church item data.\nRun the asset converter.");
+}
+
+static void loadDrawbridge(void)
+{
+    FILE *file = openAsset("bridgepanel");
+    bool valid = file && drawbridgeLoad(file);
+    if (file) fclose(file);
+    if (!valid) stop("Missing or invalid bridge panel data.\nRun the asset converter.");
 }
 
 static void playTowerSound(bool chime)
@@ -431,6 +441,7 @@ static void changeRoom(RoomExit exit)
     }
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
+    if (from == BridgeControl) drawbridgeUnload();
     if (door) playTone(opening);
     uint32_t start = systemCounterGetTicks();
     // Let the last geometry submission retire before remapping texture VRAM.
@@ -499,6 +510,7 @@ static void changeRoom(RoomExit exit)
         churchFilmSeen = true;
     }
     if (next == BalkanChurch && !churchSceneSeen) startDahlia();
+    if (next == BridgeControl) loadDrawbridge();
 }
 
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
@@ -542,6 +554,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
     churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
     churchSceneSeen = (point->schoolFlags & DahliaSeen) != 0;
     pickupRestoreChurch(point->schoolFlags);
+    drawbridgeRestore(point->schoolFlags);
     boilerGateRestore(point->schoolFlags & BasementGateOpen);
     shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(point->schoolFlags);
@@ -557,6 +570,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point)
         loadChurchItems();
         if (!churchSceneSeen) startDahlia();
     }
+    if (saved && point->room == BridgeControl) loadDrawbridge();
     return true;
 }
 
@@ -712,6 +726,10 @@ int main(void)
                     setBrightness(1, -16);
                     bgHide(bg);
                 }
+            } else if (inRoom && drawbridgeActive()) {
+                drawbridgeTick(pressed);
+                playerTick(0, 0, PlayerMove);
+                roomChanged = true;
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -880,13 +898,17 @@ int main(void)
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
+                    } else if ((pressed & (KEY_A | KEY_SELECT)) && playerFacingDrawbridge()) {
+                        if (pressed & KEY_A) drawbridgeStart(false);
+                        else if (pickupChurchFlags() & DrawbridgeKeyTaken) drawbridgeStart(true);
+                        roomChanged = true;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
                         point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags() |
                                             schoolDirectoryFlags;
                         if (churchFilmSeen) point.schoolFlags |= ChurchFilmSeen;
                         if (churchSceneSeen) point.schoolFlags |= DahliaSeen;
-                        point.schoolFlags |= pickupChurchFlags();
+                        point.schoolFlags |= pickupChurchFlags() | drawbridgeFlags();
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);
@@ -977,6 +999,7 @@ int main(void)
             if (otherworldIntroActive()) otherworldDrawSubtitle(bg);
             else if (boilerReturnActive()) boilerReturnDrawSubtitle(bg);
             else if (dahliaActive()) dahliaDrawSubtitle(bg);
+            else if (drawbridgeActive()) drawbridgeDrawPrompt(bg);
             else if (churchBellActive()) churchBellDraw(bg);
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);

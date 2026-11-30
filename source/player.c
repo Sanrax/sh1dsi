@@ -382,7 +382,7 @@ static void advanceRoadCamera(void)
         roadEyeZ += (eyeZ-roadEyeZ)/6;
         return;
     }
-    if (room == GordonYard || room == GordonHouse || room == BalkanChurch) return;
+    if (room == GordonYard || room == GordonHouse || room == BalkanChurch || room == BridgeControl) return;
     if (room == Infirmary) {
         updateInfirmaryCamera();
         return;
@@ -1161,6 +1161,8 @@ bool playerOnBoilerLift(void)
 
 bool playerFacingNotebook(void)
 {
+    if (roomCurrent() == BridgeControl)
+        return facingEdge(-180838, 1414758, 1024, 0, -1);
     // MAP2_S01 point 10 approaches the pad from the foyer.
     if (roomCurrent() == BalkanChurch)
         return facingEdge(75120, 57180, 1024, 0, 1);
@@ -1182,6 +1184,11 @@ bool playerFacingChurchItems(void)
 {
     // MAP2_S01 point 1 uses a north-facing half-metre ray at the altar.
     return roomCurrent() == BalkanChurch && facingEdge(81305, 97894, 1024, 0, 1);
+}
+
+bool playerFacingDrawbridge(void)
+{
+    return roomCurrent() == BridgeControl && facingEdge(-171212, 1417216, 2048, 1, 0);
 }
 
 bool playerFacingChemical(void)
@@ -1377,6 +1384,13 @@ int playerSetCamera(void)
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == BridgeControl) {
+        // Keep the camera on the interior side of the original control-room road.
+        int eyeX = limitToRoad(x-6755, -191600, -179810);
+        int eyeZ = limitToRoad(z-2014, 1413700, 1420500);
+        CameraPose view = {eyeX, -22009, eyeZ, eyeX+13696, -13593, eyeZ+3072};
+        return setCameraPose(&view, origin, originZ);
+    }
     if (room == BalkanChurch) {
         int across = abs(x-81920), along = abs(z-97894);
         if (chancelView) chancelView = across <= 4916 && along <= 4097;

@@ -60,7 +60,10 @@ static bool valid(const Checkpoint *p)
     bool atChurch = p->room == BalkanChurch && (p->schoolFlags & ChurchFilmSeen) &&
                     p->x >= 17*4096 && p->x <= 20*4096 &&
                     p->z >= 13*4096 && p->z <= 15*4096;
-    return (atInfirmary || atGordon || atChurch) && p->yaw < 4096 && p->saves &&
+    bool atBridge = p->room == BridgeControl && p->splitHeadCleared &&
+                    p->x >= -46*4096 && p->x <= -42*4096 &&
+                    p->z >= 345*4096 && p->z <= 347*4096;
+    return (atInfirmary || atGordon || atChurch || atBridge) && p->yaw < 4096 && p->saves &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
            (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&
            (!(p->flags & HandOpened) || (p->flags & ChemicalTaken)) &&
@@ -74,6 +77,8 @@ static bool valid(const Checkpoint *p)
            (!(p->schoolFlags & (GordonAddressMarked | GordonDoorUnlocked)) || p->gordonKeyTaken) &&
            (!(p->schoolFlags & DahliaSeen) || (p->schoolFlags & ChurchFilmSeen)) &&
            (!(p->schoolFlags & (FlaurosTaken | DrawbridgeKeyTaken)) || (p->schoolFlags & DahliaSeen)) &&
+           (!(p->schoolFlags & DrawbridgePowered) || (p->schoolFlags & DrawbridgeKeyTaken)) &&
+           (!(p->schoolFlags & DrawbridgeLowered) || (p->schoolFlags & DrawbridgePowered)) &&
            !(p->lockerFlags & ~LockerFlags) &&
            p->shotgunLoaded <= initialAmmo && p->shotgunReserve <= shellSupply(p->schoolFlags) &&
            (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
@@ -100,8 +105,8 @@ static bool validRecord(const Record *r, size_t size)
         if ((version == '2' && r->schoolFlags) || (version < '4' && r->eventFlags) ||
             r->ammo != checksum(r, offsetof(Record, ammo)))
             return false;
-    } else if (version < '5' || (version > '9' && (version < 'A' || version > 'C')) || size != sizeof *r ||
-               r->ammo >> (version == 'C' ? 29 : version >= 'A' ? 25+version-'A' : version == '9' ? 24 : 16+version-'5') ||
+    } else if (version < '5' || (version > '9' && (version < 'A' || version > 'D')) || size != sizeof *r ||
+               r->ammo >> (version >= 'C' ? 29+2*(version-'C') : version >= 'A' ? 25+version-'A' : version == '9' ? 24 : 16+version-'5') ||
                r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
     }
@@ -165,7 +170,7 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    Record r = {.magic = {'S','H','C','C'},
+    Record r = {.magic = {'S','H','C','D'},
                 .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
                 .yaw = point->yaw, .room = point->room, .eventFlags = point->lockerFlags,

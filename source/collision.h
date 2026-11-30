@@ -5,7 +5,7 @@
 
 typedef enum { NoFloorData, LegacyWalkways, LegacyCourtyardFloors, CountedFloorPlanes,
                CountedGroundPlanes } FloorLayout;
-typedef enum { LegacyEdges, ExpandedEdges, CountedEdges, HeightEdges } EdgeLayout;
+typedef enum { LegacyEdges, ExpandedEdges, CountedEdges, HeightEdges, HeightEdgesAndCylinders } EdgeLayout;
 bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, FloorLayout floorLayout,
                    RoomOrigin origin);
 typedef struct { int height, slopeX, slopeZ; } Floor;
