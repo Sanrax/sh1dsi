@@ -64,12 +64,21 @@ bool churchBellLoadAudio(FILE *file)
 void churchBellUpdateAudio(void)
 {
     if (!bellSamples) return;
+    static unsigned lobbyAge;
     SchoolRoom room = roomCurrent();
-    int attenuation = room == FirstFloor ? 1843 : boilerReturnBellAttenuation();
+    bool onFirstFloor = room == FirstFloor || room == SouthHall || room == SchoolLobby;
+    int attenuation = onFirstFloor ? 1843 : boilerReturnBellAttenuation();
     if (room == BasementStair) {
         Checkpoint pose;
         playerSavePose(&pose);
         attenuation = 1024 - collisionFloor(pose.x, pose.z).height/5;
+    }
+    if (room == SchoolLobby) {
+        // MAP1_S06 begins reducing attenuation in chunk (2,0).
+        if (lobbyAge < 135) lobbyAge++;
+        attenuation = 1843*(135-lobbyAge)/135;
+    } else {
+        lobbyAge = 0;
     }
     if (attenuation >= 4080) return;
     int volume = bell.volume*(255-(attenuation >> 4))/255;

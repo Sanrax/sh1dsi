@@ -38,6 +38,8 @@ bool playerLadderTick(bool skip, SchoolRoom *arrival);
 enum { LadderRevealVBlanks = 46 };
 bool playerFacingPiano(void);
 bool playerFacingNotebook(void);
+bool playerFacingTeacherDirectory(void);
+unsigned playerFacingSchoolExit(void);
 bool playerFacingBoiler(void);
 unsigned playerFacingBoilerValve(void);
 bool playerOnBoilerLift(void);

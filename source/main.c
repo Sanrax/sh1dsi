@@ -56,6 +56,7 @@ static const int pickupSounds[] = {
 static Tone tones[ToneCount];
 static uint8_t samples[576 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
+static unsigned schoolDirectoryFlags;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
 
@@ -75,6 +76,7 @@ static FILE *openRoom(SchoolRoom room)
     case EastCorridor: name = "east"; break;
     case FirstFloor: name = "firstfloor"; break;
     case SouthHall: name = "south"; break;
+    case SchoolLobby: name = "schoollobby"; break;
     case NorthHall: name = "north"; break;
     case UpperNorthHall: name = "uppernorth"; break;
     case ChemistryLab: name = "laboratory"; break;
@@ -287,6 +289,22 @@ static int eastDoorNotice(SchoolRoom from, unsigned lock)
     return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
 }
 
+static unsigned restoredSchoolLatch(SchoolRoom from, SchoolRoom to)
+{
+    if (!arenaCleared()) return 0;
+    if ((from == FirstFloor && to == SouthHall) || (from == SouthHall && to == FirstFloor))
+        return RestoredEastLatch;
+    if ((from == SouthHall && to == SchoolLobby) || (from == SchoolLobby && to == SouthHall))
+        return RestoredLobbyLatch;
+    return 0;
+}
+
+static int unlatchSchoolDoor(unsigned flag)
+{
+    loadSchoolDoor(true);
+    return schoolDoorStart(DoorUnlatchedMessage, flag) ? DoorUnlock : -1;
+}
+
 static void loadWestLatch(void)
 {
     FILE *file = openAsset("westlatch");
@@ -320,7 +338,8 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
                   from == OtherworldStorage || next == OtherworldStorage ||
                   from == OtherworldLockerRoom || next == OtherworldLockerRoom;
     bool hall = east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
-                (from == FirstFloor && next == SouthHall) || (from == SouthHall && next == FirstFloor);
+                (from == FirstFloor && next == SouthHall) || (from == SouthHall && next == FirstFloor) ||
+                from == SchoolLobby || next == SchoolLobby;
     bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
     bool slotDoor = roomUsesCardDoor(from, next);
     bool roofDoor = from == SchoolRooftop || next == SchoolRooftop;
@@ -391,7 +410,8 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     } else {
         playerEnterRoom(from, exit);
     }
-    if (arenaCleared() && (next == BoilerRoom || next == BasementStair || next == FirstFloor)) {
+    if (arenaCleared() && (next == BoilerRoom || next == BasementStair || next == FirstFloor ||
+                          next == SouthHall || next == SchoolLobby)) {
         bool scene = from == BasementStair && next == FirstFloor && !churchBellMarked();
         if (scene || !churchBellHasAudio()) {
             FILE *bell = openAsset("churchbell");
@@ -458,6 +478,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
     towerRestore(point->flags);
     roofDrainRestore(point->schoolFlags);
     schoolDoorRestore(point->schoolFlags);
+    schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     boilerGateRestore(point->schoolFlags & BasementGateOpen);
     shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(point->schoolFlags);
@@ -551,8 +572,16 @@ int main(void)
                     bool restored = selected.from == SplitHeadArena;
                     arenaRestore(restored);
                     pickupRestoreGordonKey(false);
+                    schoolDirectoryFlags = 0;
                     if (restored) lightingEnableFlashlight();
-                    else churchBellRestore(false);
+                    else {
+                        churchBellRestore(false);
+                        schoolDoorRestore(schoolDoorFlags() & ~RestoredDoorFlags);
+                    }
+                } else if (selected.room == SchoolLobby) {
+                    arenaRestore(true);
+                    unsigned flags = schoolDoorFlags() & ~(SchoolExitWestLatch | SchoolExitEastLatch);
+                    schoolDoorRestore(flags | RestoredLobbyLatch);
                 } else if (selected.room == FirstFloor && selected.from == BasementStair) {
                     arenaRestore(true);
                     churchBellRestore(false);
@@ -712,10 +741,18 @@ int main(void)
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower};
                     SchoolRoom next = exit.room, from = roomCurrent();
+                    unsigned restored = restoredSchoolLatch(from, next);
+                    unsigned front = pressed & KEY_A ? playerFacingSchoolExit() : 0;
                     unsigned eastLock = roomEastDoorLock(from, exit.arrival);
                     bool libraryEntrance = from == OtherworldUpperNorthHall && next == OtherworldLibraryReserve;
                     bool libraryExit = from == OtherworldLibraryReserve && next == OtherworldUpperNorthHall;
-                    if (next == SouthHall && roomCurrent() == FirstFloor && !latchUnlocked()) {
+                    if (restored && !(schoolDoorFlags() & restored)) {
+                        if ((restored == RestoredEastLatch && from == FirstFloor) ||
+                            (restored == RestoredLobbyLatch && from == SouthHall))
+                            sound = unlatchSchoolDoor(restored);
+                    } else if (front && !(schoolDoorFlags() & front)) {
+                        sound = unlatchSchoolDoor(front);
+                    } else if (!arenaCleared() && next == SouthHall && from == FirstFloor && !latchUnlocked()) {
                         if (latchStart()) sound = DoorUnlock;
                     } else if (roomUsesWestLatch(roomCurrent(), next) && !westLatchUnlocked()) {
                         bool unlock = roomCurrent() == OtherworldWestHall;
@@ -782,9 +819,18 @@ int main(void)
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
+                    } else if ((pressed & KEY_A) && playerFacingTeacherDirectory()) {
+                        bool hasKey = pickupGordonKeyTaken();
+                        inspectionFadeLength = inspectionFade = teacherDirectoryInspect(assetDir, hasKey);
+                        if (!inspectionFade) stop("Missing or invalid teacherdirectory.dat.");
+                        if (hasKey) schoolDirectoryFlags |= GordonAddressMarked;
+                        roomChanged = true;
+                        previousTime = systemCounterGetTicks();
+                        debt = step;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         playerSavePose(&point);
-                        point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags();
+                        point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags() |
+                                            schoolDirectoryFlags;
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);

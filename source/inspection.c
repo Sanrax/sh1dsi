@@ -18,7 +18,7 @@ typedef struct {
 
 typedef struct {
     uint16_t count, length, palette[16];
-    Glyph glyphs[48];
+    Glyph glyphs[64];
 } Message;
 _Static_assert(offsetof(Message, glyphs) == 36, "inspection message layout");
 
@@ -322,6 +322,40 @@ unsigned handInspect(const char *dir)
     if (ok) inspect(art, false, 57, 43);
     free(art);
     return ok ? 33 : 0;
+}
+
+unsigned teacherDirectoryInspect(const char *dir, bool hasKey)
+{
+    char path[64];
+    snprintf(path, sizeof path, "%s/teacherdirectory.dat", dir);
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    struct { char magic[4]; uint32_t messages[3]; } header;
+    Art *art = malloc(sizeof *art);
+    unsigned first = sizeof header+sizeof(Background);
+    bool ok = art && fread(&header, sizeof header, 1, file) == 1 &&
+              !memcmp(header.magic, "SHTD", 4) &&
+              fread(&art->scene, sizeof art->scene, 1, file) == 1 &&
+              readMessageAt(file, header.messages[hasKey], first, &art->inscription) &&
+              (!hasKey || readMessageAt(file, header.messages[2], first, &art->lock));
+    fclose(file);
+    if (ok) {
+        uint16_t *screen = openScreen();
+        fade(29, true);
+        bgHide(0);
+        drawBackground(screen, &art->scene);
+        bgShow(3);
+        fade(29, false);
+        showMessage(screen, &art->inscription, 1);
+        if (hasKey) {
+            drawBackground(screen, &art->scene);
+            showMessage(screen, &art->lock, 1);
+        }
+        fade(29, true);
+        closeScreen();
+    }
+    free(art);
+    return ok ? 29 : 0;
 }
 
 static struct {

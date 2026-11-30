@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include "medallion.h"
 
-typedef enum { SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
+typedef enum { SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
                OtherworldLibrary = 43, OtherworldLibraryReserve = 42,

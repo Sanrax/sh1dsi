@@ -156,6 +156,10 @@ Choose Yes to take the K. Gordon key. The key is saved with the notebook.
 Climb out of the basement to hear the church bell and see Balkan Church
 marked on the Old Town map. Start skips the scene. The notebook remembers
 that the church has been marked.
+From the stair landing, unlatch the south-hall door and press A again to
+pass through. Examine the directory on the hall desk with the K. Gordon
+key to record the address. The next double door leads to the school lobby.
+Each front exit has its own latch. The current build reaches these doors.
 Keep clear of the closing jaws. After a game over, press A or B to advance
 through the loss screens and return to the notebook loader.
 

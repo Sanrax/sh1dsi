@@ -151,8 +151,8 @@ bool collisionLoad(FILE *file, SchoolRoom room, EdgeLayout edgeLayout, FloorLayo
         e->az += origin.z;
         e->bz += origin.z;
     }
-    if (room == ChemistryLab || room == SplitHeadArena) {
-        cylinderCount = room == SplitHeadArena ? 1 : sizeof cylinders/sizeof cylinders[0];
+    if (room == ChemistryLab || room == SplitHeadArena || room == SchoolLobby) {
+        cylinderCount = room == ChemistryLab ? sizeof cylinders/sizeof cylinders[0] : 1;
         int maxRadius = room == SplitHeadArena ? 512 : 255;
         for (unsigned i = 0; i < cylinderCount; i++) {
             int16_t in[3];
