@@ -48,7 +48,7 @@ static struct {
     uint16_t pages, batches;
     uint32_t textureBytes, paletteBytes;
 } header;
-static Page pages[5], skin;
+static Page pages[6], skin;
 enum { RoomEdgeHeights = 1, RoomFloorPlanes = 2, RoomWideVertices = 4, RoomGroundPlanes = 8, RoomBoilerEvent = 16, RoomDoorNotice = 32, RoomLadderAscent = 64, RoomNormals = 128 };
 static SchoolRoom current = MusicRoom;
 static RoomOrigin currentOrigin = {-100*4096, 20*4096};
@@ -68,6 +68,11 @@ static const Door schoolDoors[] = {
     // MAP1_S06 points 14 and 19. Unlock from the south hall.
     {SouthHall, SchoolLobby, 573440, 75366, 0, 1, 4864},
     {SchoolLobby, SouthHall, 409600, 95027, 0, -1, 4864},
+    // MAP1_S06 points 1/2 and MAP2_S00 points 48/49.
+    {SchoolLobby, SchoolStreet, 405913, 67174, 0, 1, 2048},
+    {SchoolStreet, SchoolLobby, -1175552, -740556, 1, 0, 2048},
+    {SchoolLobby, SchoolStreet, 413286, 67174, 0, 1, 2048},
+    {SchoolStreet, SchoolLobby, -1175552, -734003, 1, 0, 2048},
     {SouthHall, Infirmary, 591462, 75366, 0, 1, 2304},
     {Infirmary, SouthHall, 233472, 589004, 0, -1, 2304},
     {EastCorridor, UpperNorthHall, -210534, 292864, 1, 0, 3584},
@@ -252,6 +257,7 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case BasementStair:
     case BoilerRoom:
     case SchoolLobby:
+    case SchoolStreet:
     case ClockTower:
     case FarClockTower:
     case OtherworldCourtyard:
@@ -295,7 +301,8 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
 }
 
 enum { MaxBatches = 128, MaxRoomVertices = 11000, ChunkQuads = 32 };
-enum { MaxChunks = MaxRoomVertices/(4*ChunkQuads) + MaxBatches };
+enum { MaxStreetVertices = 20000, StreetChunkQuads = 16 };
+enum { MaxChunks = MaxStreetVertices/(4*StreetChunkQuads) + MaxBatches };
 typedef struct {
     int16_t bounds[6]; // Minimum XYZ, then maximum XYZ.
     uint16_t words;
@@ -358,11 +365,11 @@ static unsigned packPosition(uint32_t **out, const Vertex *v, const Vertex *prev
     return command;
 }
 
-static uint32_t *loadGeometry(FILE *file, uint32_t *out, unsigned quads, GeometryChunk **chunk)
+static uint32_t *loadGeometry(FILE *file, uint32_t *out, unsigned quads, GeometryChunk **chunk, unsigned block)
 {
     Vertex vertices[4*ChunkQuads];
     while (quads) {
-        unsigned count = quads < ChunkQuads ? quads : ChunkQuads;
+        unsigned count = quads < block ? quads : block;
         if (fread(vertices, sizeof(Vertex)*4, count, file) != count) return NULL;
         GeometryChunk *part = (*chunk)++;
         part->bounds[0] = part->bounds[3] = vertices[0].x;
@@ -459,7 +466,8 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     bool lift = room == OtherworldBoilerRoom && !memcmp(header.magic, "SHM8", 4);
     bool restoredBoiler = room == BoilerRoom && !memcmp(header.magic, "SHMA", 4);
     if (room == BoilerRoom && arenaCleared() != restoredBoiler) return false;
-    bool hasOrigin = water || classroomKey || libraryKey || basementItems || shotgun || lift ||
+    bool street = room == SchoolStreet;
+    bool hasOrigin = street || water || classroomKey || libraryKey || basementItems || shotgun || lift ||
                      restoredBoiler || !memcmp(header.magic, "SHM2", 4);
     bool streamed = hasOrigin || !memcmp(header.magic, "SHM1", 4);
     bool lobby = room == OtherworldLobby;
@@ -484,9 +492,10 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     // The east landing shares the hall chunk. Both restrooms share one stream.
     SchoolRoom streamRoom = roomIsRestroom(room) ? OtherworldRestroom :
                             room == OtherworldEastLanding ? OtherworldEastHall : room;
-    struct { uint8_t room, flags; uint16_t reserved; } layout = {0};
+    struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
     if (streamed && (!corridor || fread(&layout, sizeof layout, 1, file) != 1 ||
-                     layout.room != streamRoom || layout.reserved ||
+                     layout.room != streamRoom || layout.pageSplit != (street ? 3 : 0) ||
+                     (street && layout.flags != RoomEdgeHeights) ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
                      ((layout.flags & RoomNormals) && (!hasOrigin || (!otherworld && !restoredBoiler))) ||
                      (restoredBoiler && layout.flags != RoomNormals) ||
@@ -521,7 +530,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
+        magic = street ? "SHMB" : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
                 basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
                 hasOrigin ? "SHM2" : "SHM1";
         edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
@@ -571,15 +580,19 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (hand) magic = "SHL2";
     if (pour) magic = "SHL3";
     if ((corridor ? (memcmp(header.magic, magic, 4) || header.pages != scenePages + itemPages || !playerReady() ||
-                     sceneBytes > skin.offset || header.paletteBytes > skin.firstPalette*32u) :
+                     (!street && sceneBytes > skin.offset) || header.paletteBytes > skin.firstPalette*32u) :
          !((!memcmp(header.magic, "SHR1", 4) && header.pages == 3) ||
            (!memcmp(header.magic, "SHR", 3) && header.magic[3] >= '2' && header.magic[3] <= '5' && header.pages == 4))) ||
-        !header.pages || header.pages > sizeof pages/sizeof pages[0] ||
+        !header.pages || header.pages > (street ? sizeof pages/sizeof pages[0] : 5) ||
+        (street && header.pages <= layout.pageSplit) ||
         header.batches > MaxBatches || !header.batches ||
-        header.textureBytes > 128*1024 || (header.textureBytes & 7) ||
+        header.textureBytes > (street ? 256u : 128u)*1024 || (header.textureBytes & 7) ||
         header.paletteBytes > 64*1024 || (header.paletteBytes & 31) ||
         fread(pages, sizeof(Page), header.pages, file) != header.pages)
         return false;
+    unsigned bankSplit = street ? pages[layout.pageSplit].offset : sceneBytes;
+    if (street && (bankSplit > skin.offset || bankSplit > sceneBytes ||
+                   sceneBytes-bankSplit > 128*1024)) return false;
     for (unsigned i = 0; i < header.pages; i++) {
         const Page *p = &pages[i];
         bool atlas = itemPages && i >= scenePages;
@@ -590,10 +603,12 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
             p->offset != sceneBytes+((smoke || gutter) ? KeyTileBytes : 0) ||
             p->palettes != (smoke || lobby ? 2u : infirmaryItems ? 4u : basementItems ? 3u : 1u)))
             return false;
-        unsigned limit = atlas ? header.textureBytes : sceneBytes;
+        unsigned limit = street && i < layout.pageSplit ? bankSplit :
+                         atlas ? header.textureBytes : sceneBytes;
         unsigned pageBytes = smoke ? SmokeTileBytes : squareAtlas ? WaterTileBytes : gutter ? GutterTileBytes : atlas && lobby ? SupplyTileBytes :
                              atlas && !infirmaryItems && !basementItems ? KeyTileBytes : p->width*128u;
         if ((!atlas && p->width != 128 && p->width != 256) || (p->offset & 7) ||
+            (street && i >= layout.pageSplit && p->offset < bankSplit) ||
             p->offset > limit || pageBytes > limit-p->offset ||
             p->firstPalette > header.paletteBytes/32 ||
             p->palettes > header.paletteBytes/32 - p->firstPalette)
@@ -604,7 +619,14 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     if (textureStart && fseek(file, textureStart, SEEK_CUR)) return false;
     vramSetBankC(VRAM_C_LCD);
     vramSetBankE(VRAM_E_LCD);
-    if (!upload(file, (uint8_t *)VRAM_C + textureStart, sceneBytes-textureStart)) return false;
+    if (!upload(file, (uint8_t *)VRAM_C + textureStart, bankSplit-textureStart)) return false;
+    if (street) {
+        vramSetBankD(VRAM_D_LCD);
+        if (!upload(file, VRAM_D, sceneBytes-bankSplit)) return false;
+        for (unsigned i = layout.pageSplit; i < header.pages; i++)
+            pages[i].offset += 128*1024-bankSplit;
+        vramSetBankD(VRAM_D_TEXTURE_SLOT1);
+    }
     if (itemPages) {
         // Keep Harry and his silver pickup resident in texture bank C.
         if (skin.offset + 256*256/2 + 2048 > itemOffset ||
@@ -708,7 +730,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
     long batchHeaders = header.batches * sizeof(Batch);
     if (endOfFile < start || endOfFile-start < batchHeaders) return false;
     long bytes = endOfFile - start - batchHeaders;
-    unsigned maxVerts = streamed || room == Courtyard ? MaxRoomVertices :
+    unsigned maxVerts = street ? MaxStreetVertices : streamed || room == Courtyard ? MaxRoomVertices :
                         room == MusicRoom || room == SchoolCorridor ? 6144 : 8192;
     size_t stride = lit ? sizeof(LitCorner) : sizeof(Vertex);
     if (bytes <= 0 || bytes > maxVerts*(long)stride || bytes % (4*stride))
@@ -746,7 +768,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery)
             if (!loadLitGeometry(file, litGeometry+pos, 4*b->quads, &chunk)) return false;
             batchWords[i] = 4*b->quads;
         } else {
-            uint32_t *next = loadGeometry(file, end, b->quads, &chunk);
+            uint32_t *next = loadGeometry(file, end, b->quads, &chunk, street ? StreetChunkQuads : ChunkQuads);
             if (!next) return false;
             batchWords[i] = next-end;
             end = next;
@@ -872,9 +894,10 @@ void roomDraw(const Medallion *medal)
     bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
+    bool street = current == SchoolStreet;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = boilerReturnActive() || churchBellActive();
-    int border = statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
+    int border = street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
                  valve ? roofValveBorder() : descent ? arenaLiftBorder() :
                  gameplay && !intro && !slot && !stall && !arenaIntro && !schoolEvent ? 6 : 19;
     glViewport(0, border, 255, 191-border);
@@ -888,7 +911,7 @@ void roomDraw(const Medallion *medal)
     const int near = 1024; // 0.25 scene units, Q12.
     int horizontal = 160 * near / distance;
     int vertical = (120-(5*border+2)/4)*near/distance;
-    glFrustumf32(-horizontal, horizontal, -vertical, vertical, near, inttof32(16));
+    glFrustumf32(-horizontal, horizontal, -vertical, vertical, near, inttof32(street ? 9 : 16));
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
     int eyeY = solved ? floattof32(1.30495) : floattof32(1.18495);
@@ -908,9 +931,10 @@ void roomDraw(const Medallion *medal)
     glEnable(GL_TEXTURE_2D | GL_BLEND);
     lightingArena(arena ? arenaLight() : -1);
     bool entrance = arenaCleared() && (current == FirstFloor || current == SouthHall || current == SchoolLobby);
-    unsigned fog = litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
-    if (!litGeometry && !entrance) glDisable(GL_FOG);
-    glClearColor(0, 0, 0, 31);
+    unsigned fog = street ? lightingStreetFog() : litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
+    if (!fog) glDisable(GL_FOG);
+    if (street) glClearColor(13, 12, 14, 31);
+    else glClearColor(0, 0, 0, 31);
     glClearPolyID(63);
     glClearDepth(0x7fff);
     // The restored stair landing uses MAP1_S06's directional preset 2.
@@ -924,7 +948,8 @@ void roomDraw(const Medallion *medal)
     bool *inView = visibleChunks;
     ClipPlane planes[6];
     // Only the room geometry gets the additional scale, applied below.
-    const ClipPlane *updated = updateRoomFrustum(planes, wideGeometry ? 2 : 1) ? planes : NULL;
+    int geometryScale = street ? 4 : wideGeometry ? 2 : 1;
+    const ClipPlane *updated = updateRoomFrustum(planes, geometryScale) ? planes : NULL;
     if (playerReady() && !roofValveHidePlayer()) {
         GFX_TEX_FORMAT = (skin.offset >> 3) | (TEXTURE_SIZE_256 << 20)
                          | (TEXTURE_SIZE_256 << 23) | (GL_RGB16 << 26);
@@ -964,7 +989,8 @@ void roomDraw(const Medallion *medal)
         otherworldDrawDrainWater((water->offset >> 3) | (TEXTURE_SIZE_64 << 20) | (TEXTURE_SIZE_128 << 23) |
                             (GL_RGB16 << 26) | GL_TEXTURE_COLOR0_TRANSPARENT, 2*water->firstPalette, fog, gutterFrame);
     }
-    if (wideGeometry) glScalef32(8192, 8192, 8192);
+    if (geometryScale != 1)
+        glScalef32(inttof32(geometryScale), inttof32(geometryScale), inttof32(geometryScale));
     bool visible[] = {
         [StaticBatch] = true,
         [HangingSilverBatch] = !solved,
@@ -1008,7 +1034,8 @@ void roomDraw(const Medallion *medal)
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
         unsigned count = batchWords[i];
-        unsigned chunkCount = (b->quads+ChunkQuads-1)/ChunkQuads;
+        unsigned block = street ? StreetChunkQuads : ChunkQuads;
+        unsigned chunkCount = (b->quads+block-1)/block;
         if (count && visible[b->state]) {
             bool spinning = b->state == LobbyNearFanBatch || b->state == LobbyFarFanBatch;
             bool moving = b->state == HangingSilverBatch && medal->phase >= MedalSwing;
@@ -1096,5 +1123,5 @@ void roomDraw(const Medallion *medal)
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog);
     statueDrawSmoke();
     pickupDrawItem();
-    glFlush(litGeometry || entrance ? GL_WBUFFERING : 0);
+    glFlush(litGeometry || entrance || street ? GL_WBUFFERING : 0);
 }

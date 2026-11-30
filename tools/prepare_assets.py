@@ -15,6 +15,7 @@ from phone import phone_data
 from pickup import prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
+from old_town import school_street
 from shotgun import shotgun_data
 from split_head import split_head_data
 from xa import restroom_stall_audio, stereo_xa
@@ -184,6 +185,7 @@ def prepare(cue):
         first_floor = school_room(disc, 12)
         south = school_room(disc, 13)
         school_lobby = school_room(disc, 52)
+        street = school_street(disc)
         directory = teacher_directory_data(disc)
         north = school_room(disc, 16)
         upper_north = school_room(disc, 33)
@@ -257,6 +259,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("firstfloor.dat"), first_floor)
     write_asset(OUTPUT.with_name("south.dat"), south)
     write_asset(OUTPUT.with_name("schoollobby.dat"), school_lobby)
+    write_asset(OUTPUT.with_name("schoolstreet.dat"), street)
     write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
     write_asset(OUTPUT.with_name("north.dat"), north)
     write_asset(OUTPUT.with_name("uppernorth.dat"), upper_north)

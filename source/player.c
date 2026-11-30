@@ -930,6 +930,10 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         return;
     }
     const Door *d = exit.arrival;
+    if (d && from == SchoolStreet) {
+        warp(d->x, 68403, 0);
+        return;
+    }
     for (unsigned j = 0; j < sizeof doorViews/sizeof doorViews[0]; j++) {
         const DoorView *view = &doorViews[j];
         if (view->room == to && view->from == from &&
@@ -1049,7 +1053,7 @@ RoomExit playerDestination(bool action)
     for (unsigned i = 0; i < roomDoorCount; i++) {
         const Door *d = roomDoor(i);
         if (d->room != room) continue;
-        if (d->other == SchoolLobby && !arenaCleared()) continue;
+        if ((d->other == SchoolLobby || d->other == SchoolStreet) && !arenaCleared()) continue;
         if (roomUsesCardDoor(room, d->other) && !slotUnlocked()) continue;
         if (facingEdge(d->x, d->z, d->halfWidth, -d->nx, -d->nz))
             return (RoomExit){.room = d->other, .arrival = roomDoorArrival(i)};
@@ -1149,15 +1153,6 @@ bool playerFacingNotebook(void)
 bool playerFacingTeacherDirectory(void)
 {
     return roomCurrent() == SouthHall && facingEdge(548454, 75776, 1024, 0, -1);
-}
-
-unsigned playerFacingSchoolExit(void)
-{
-    if (roomCurrent() != SchoolLobby || !arenaCleared()) return 0;
-    // MAP1_S06 points 1 and 2 are separate latches on the front doors.
-    if (facingEdge(405913, 67174, 2048, 0, -1)) return SchoolExitWestLatch;
-    if (facingEdge(413286, 67174, 2048, 0, -1)) return SchoolExitEastLatch;
-    return 0;
 }
 
 bool playerFacingChemical(void)
@@ -1349,6 +1344,32 @@ int playerSetCamera(void)
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
+    if (room == SchoolStreet) {
+        // MAP2_S00 holds on the doors, then crosses the walkway before
+        // tracking behind Harry. Heights follow the original ramp planes.
+        enum { DoorRoad = -1162958, PathRoad = -1139295, ChaseRoad = -1119858 };
+        static const CameraPose roads[] = {
+            {-1142784, -8964, -740217, -1165322, 2048, -740574},
+            {-1126642, -8785, -733487, -1145120, 1950, -749288},
+            {-1131624, -8664, -737584, -1089623, 4792, -745796}
+        };
+        unsigned road = x > PathRoad;
+        int from = road ? PathRoad : DoorRoad;
+        int to = road ? ChaseRoad : PathRoad;
+        int blend = (limitToRoad(x, from, to)-from)*4096/(to-from);
+        const CameraPose *a = &roads[road], *b = a+1;
+        int forward = x > ChaseRoad ? x-ChaseRoad : 0;
+        int lateral = z+740556;
+        CameraPose view = {
+            a->x + ((b->x-a->x)*blend >> 12) + forward,
+            (x < DoorRoad ? -8601 : a->y + ((b->y-a->y)*blend >> 12)) + ground,
+            a->z + ((b->z-a->z)*blend >> 12) + lateral,
+            a->watchX + ((b->watchX-a->watchX)*blend >> 12) + forward,
+            a->watchY + ((b->watchY-a->watchY)*blend >> 12) + ground,
+            a->watchZ + ((b->watchZ-a->watchZ)*blend >> 12) + lateral
+        };
+        return setCameraPose(&view, origin, originZ);
+    }
     if (room == SplitHeadArena) {
         CameraPose view = {80773, -21299, -113049, 80773, -13516, -98304};
         if (!arenaIntroActive()) {

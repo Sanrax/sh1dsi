@@ -41,8 +41,10 @@ to the first floor plays the bell scene and marks Balkan Church on the
 Old Town map. Notebook saves preserve both milestones.
 The restored stair landing connects through the south hall to the normal
 school lobby. The teacher directory records K. Gordon's address when Harry
-has the key, and each front exit unlatches independently. The route
-currently reaches the school side of the front doors.
+has the key. Each front door unlatches independently and leads to the
+first two Old Town chunks. Harry can cross the school grounds to the East
+Midwich Street approach and return through an unlatched door. The church
+bell continues outside.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -51,13 +53,26 @@ scene reveals the shotgun.
 
 Checkpoint saves restore the infirmary pose, pickups, story flags and ammo.
 The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 53 entries include Split Head's
+session and uses the normal room loader. Its 54 entries include Split Head's
 arena with a shotgun and two spare boxes, the restored boiler room, the
-first-floor church-bell scene, and the normal school lobby.
+first-floor church-bell scene, the school lobby, and the Old Town school grounds.
 It keeps its own notebook files.
 
 ## Latest verification
 
+- In melonDS 1.1 DSi mode over virtual console SD, a focused replay went
+  through the west door, crossed the ramp and chunk seam, then returned
+  to the original west lobby pose. A separate replay opened the east
+  latch and returned through it with the west latch still closed. The
+  measured approach floor rose from
+  −8000 to −5536 Q12 in the PS1 coordinate system, matching the reference
+  samples. The camera follows sampled PS1 positions. The sector uses the
+  original geometry, textures and collision surfaces with a quarter-metre
+  floor lookup and a DSi fog ramp. Snow and the neighboring chunks are
+  pending. Peak recorded usage was 830 polygons and 3,173 vertices.
+- The original post-boss exit returns control outdoors immediately. The
+  cafe departure scene in an earlier seeded replay came from an unset
+  opening-story flag.
 - A focused melonDS 1.1 DSi replay over virtual console SD walked from the
   restored stair landing, unlatched the south hall and lobby, read the
   directory, and unlatched both front exits. The original arrival poses
@@ -293,6 +308,7 @@ frame times and I/O timings remain pending.
 | Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | 33.414 ms (first 120 submissions, 31.502–33.434 ms) |
 | Church-bell scene, stair landing | 33.367 ms (first 88 intervals) | 33.429 ms (first 88 submissions, 33.323–33.436 ms) |
 | Restored school lobby | 44.489 ms (60 buffer changes, 33.367–50.050 ms) | 33.426 ms (60 submissions, 16.723–49.890 ms) |
+| Midwich school grounds, arrival and ramp | 38.650 ms (120 buffer changes, 33.367–50.050 ms) | 33.291 ms (120 submissions, 16.704–33.908 ms) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -306,9 +322,9 @@ and audio, and save points beyond the infirmary. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Stream the Old Town street and school frontage with outdoor collision and fog.
-2. Connect both school exits to MAP2_S00 and port its departure event.
-3. Link the route through the K. Gordon house toward Balkan Church.
+1. Stream the neighboring Old Town chunks along the route to K. Gordon’s house.
+2. Connect the house entrance and the route to Balkan Church.
+3. Add the original outdoor snowfall and refine camera roads along the route.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
