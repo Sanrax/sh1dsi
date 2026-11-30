@@ -139,6 +139,18 @@ unsigned lightingEntranceFog(void)
     return POLY_FOG;
 }
 
+unsigned lightingStreetFog(void)
+{
+    glFogColor(13, 12, 14, 31);
+    glFogShift(8);
+    glFogOffset(0);
+    for (unsigned i = 0; i < 32; i++)
+        glFogDensity(i, i <= 2 ? 0 : i < 14 ? (i-2)*127/12 : 127);
+    glEnable(GL_FOG);
+    previousBeam = -1;
+    return POLY_FOG;
+}
+
 static uint16_t fireColor(int level)
 {
     if (level > 31) level = 31;

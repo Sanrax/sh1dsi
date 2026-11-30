@@ -80,6 +80,7 @@ void churchBellUpdateAudio(void)
     } else {
         lobbyAge = 0;
     }
+    if (room == SchoolStreet) attenuation = 0;
     if (attenuation >= 4080) return;
     int volume = bell.volume*(255-(attenuation >> 4))/255;
     // The stairwell and entrance share the same loop. The entrance shot

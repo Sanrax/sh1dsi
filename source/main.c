@@ -76,6 +76,7 @@ static FILE *openRoom(SchoolRoom room)
     case FirstFloor: name = "firstfloor"; break;
     case SouthHall: name = "south"; break;
     case SchoolLobby: name = "schoollobby"; break;
+    case SchoolStreet: name = "schoolstreet"; break;
     case NorthHall: name = "north"; break;
     case UpperNorthHall: name = "uppernorth"; break;
     case ChemistryLab: name = "laboratory"; break;
@@ -288,9 +289,14 @@ static int eastDoorNotice(SchoolRoom from, unsigned lock)
     return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
 }
 
-static unsigned restoredSchoolLatch(SchoolRoom from, SchoolRoom to)
+static unsigned restoredSchoolLatch(SchoolRoom from, RoomExit exit)
 {
     if (!arenaCleared()) return 0;
+    SchoolRoom to = exit.room;
+    if (exit.arrival && to == SchoolStreet)
+        return exit.arrival->z < -737280 ? SchoolExitWestLatch : SchoolExitEastLatch;
+    if (exit.arrival && from == SchoolStreet)
+        return exit.arrival->x < 409600 ? SchoolExitWestLatch : SchoolExitEastLatch;
     if ((from == FirstFloor && to == SouthHall) || (from == SouthHall && to == FirstFloor))
         return RestoredEastLatch;
     if ((from == SouthHall && to == SchoolLobby) || (from == SchoolLobby && to == SouthHall))
@@ -396,7 +402,7 @@ static void changeRoom(RoomExit exit)
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     playerEnterRoom(from, exit);
     if (arenaCleared() && (next == BoilerRoom || next == BasementStair || next == FirstFloor ||
-                          next == SouthHall || next == SchoolLobby)) {
+                          next == SouthHall || next == SchoolLobby || next == SchoolStreet)) {
         bool scene = from == BasementStair && next == FirstFloor && !churchBellMarked();
         if (scene || !churchBellHasAudio()) {
             FILE *bell = openAsset("churchbell");
@@ -675,17 +681,18 @@ int main(void)
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower};
                     SchoolRoom next = exit.room, from = roomCurrent();
-                    unsigned restored = restoredSchoolLatch(from, next);
-                    unsigned front = pressed & KEY_A ? playerFacingSchoolExit() : 0;
+                    unsigned restored = restoredSchoolLatch(from, exit);
                     unsigned eastLock = roomEastDoorLock(from, exit.arrival);
                     bool libraryEntrance = from == OtherworldUpperNorthHall && next == OtherworldLibraryReserve;
                     bool libraryExit = from == OtherworldLibraryReserve && next == OtherworldUpperNorthHall;
                     if (restored && !(schoolDoorFlags() & restored)) {
                         if ((restored == RestoredEastLatch && from == FirstFloor) ||
-                            (restored == RestoredLobbyLatch && from == SouthHall))
+                            (restored == RestoredLobbyLatch && from == SouthHall) || next == SchoolStreet)
                             sound = unlatchSchoolDoor(restored);
-                    } else if (front && !(schoolDoorFlags() & front)) {
-                        sound = unlatchSchoolDoor(front);
+                        else if (from == SchoolStreet) {
+                            loadSchoolDoor(true);
+                            if (schoolDoorStart(DoorLockedMessage, 0)) sound = DoorLocked;
+                        }
                     } else if (!arenaCleared() && next == SouthHall && from == FirstFloor && !latchUnlocked()) {
                         if (latchStart()) sound = DoorUnlock;
                     } else if (roomUsesWestLatch(roomCurrent(), next) && !westLatchUnlocked()) {

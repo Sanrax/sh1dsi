@@ -12,10 +12,10 @@ typedef struct {
     int ax, az, bx, bz;
     int16_t tx, tz, ay, by;
 } Edge;
-static Edge edges[128]; // Exterior boundaries and obstacles, plus door planes.
+static Edge edges[160]; // Exterior boundaries and obstacles, plus door planes.
 static unsigned edgeCount, heightEdgeCount;
 typedef struct { int x, z, radius; } ObstacleCylinder;
-static ObstacleCylinder cylinders[15];
+static ObstacleCylinder cylinders[36];
 static unsigned cylinderCount;
 typedef struct { int16_t x, z; } FloorCorner;
 typedef struct { int16_t refX, height, refZ, slopeX, slopeZ; } FloorEquation;
@@ -30,6 +30,11 @@ static unsigned floorPlaneCount;
 static int floorMaxZ;
 static bool groundPlanes;
 static SchoolRoom floorPlaneRoom;
+enum { StreetCells = 160, StreetPlanes = 79 };
+static struct {
+    FloorEquation planes[StreetPlanes];
+    uint8_t cells[StreetCells*StreetCells];
+} streetFloor[2];
 enum { Radius = 1228 }; // Harry's 0.3-metre outer cylinder, Q12.
 
 static int crossEdge(FloorCorner a, FloorCorner b, int x, int z)
@@ -129,11 +134,12 @@ bool collisionLoad(FILE *file, SchoolRoom room, EdgeLayout edgeLayout, FloorLayo
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
+    bool street = room == SchoolStreet;
     bool hallSeam = room == OtherworldEastHall || room == OtherworldWestHall ||
                     room == OtherworldEastLanding || room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
-    int maxZ = room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
+    int maxZ = street || room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
     bool wideHall = room == NorthHall || room == OtherworldNorthHall || room == OtherworldUpperEastHall;
-    int maxX = wideHall ? 17*4096 : 16*4096;
+    int maxX = street ? 41*4096 : wideHall ? 17*4096 : 16*4096;
     for (unsigned i = 0; i < edgeCount; i++) {
         int16_t in[8] = {0};
         if (fread(in, sizeof in[0], wordsPerEdge, file) != wordsPerEdge) return false;
@@ -151,14 +157,33 @@ bool collisionLoad(FILE *file, SchoolRoom room, EdgeLayout edgeLayout, FloorLayo
         e->az += origin.z;
         e->bz += origin.z;
     }
-    if (room == ChemistryLab || room == SplitHeadArena || room == SchoolLobby) {
-        cylinderCount = room == ChemistryLab ? sizeof cylinders/sizeof cylinders[0] : 1;
-        int maxRadius = room == SplitHeadArena ? 512 : 255;
+    if (room == ChemistryLab || room == SplitHeadArena || room == SchoolLobby || street) {
+        cylinderCount = room == ChemistryLab ? 15 : 1;
+        if (street) {
+            uint16_t n;
+            if (fread(&n, sizeof n, 1, file) != 1 || n > sizeof cylinders/sizeof cylinders[0])
+                return false;
+            cylinderCount = n;
+        }
+        int maxRadius = room == SplitHeadArena || street ? 512 : 255;
+        int cylinderX = street ? maxX/16 : 5120;
         for (unsigned i = 0; i < cylinderCount; i++) {
             int16_t in[3];
-            if (fread(in, sizeof in, 1, file) != 1 || abs(in[0]) > 5120 || abs(in[1]) > 5120 ||
+            if (fread(in, sizeof in, 1, file) != 1 || abs(in[0]) > cylinderX || abs(in[1]) > 5120 ||
                 in[2] <= 0 || in[2] > maxRadius) return false;
             cylinders[i] = (ObstacleCylinder){origin.x+16*in[0], origin.z+16*in[1], Radius+16*in[2]};
+        }
+    }
+    if (street) {
+        for (unsigned i = 0; i < 2; i++) {
+            uint16_t n;
+            if (fread(&n, sizeof n, 1, file) != 1 || !n || n > StreetPlanes ||
+                fread(streetFloor[i].planes, sizeof(FloorEquation), n, file) != n ||
+                fread(streetFloor[i].cells, sizeof streetFloor[i].cells, 1, file) != 1)
+                return false;
+            for (unsigned j = 0; j < sizeof streetFloor[i].cells; j++)
+                if (streetFloor[i].cells[j] != 255 && streetFloor[i].cells[j] >= n)
+                    return false;
         }
     }
     int floorZ = hallSeam ? 21*256 : 20*256;
@@ -192,6 +217,20 @@ static bool floorContains(const FloorPlane *plane, int x, int z)
 Floor collisionFloor(int x, int z)
 {
     SchoolRoom room = roomCurrent();
+    if (room == SchoolStreet) {
+        RoomOrigin origin = roomOrigin();
+        int localX = (x-origin.x) >> 4;
+        int localZ = ((z-origin.z) >> 4) + 20*256;
+        unsigned chunk = localX >= 0;
+        if (!chunk) localX += 40*256;
+        if ((unsigned)localX >= 40*256 || (unsigned)localZ >= 40*256) return (Floor){0};
+        unsigned index = streetFloor[chunk].cells[(localZ >> 6)*StreetCells + (localX >> 6)];
+        if (index == 255) return (Floor){0};
+        const FloorEquation *eq = &streetFloor[chunk].planes[index];
+        int y = eq->height + ((eq->slopeX*(localX-eq->refX)) >> 12) +
+                ((eq->slopeZ*(localZ-eq->refZ)) >> 12);
+        return (Floor){16*y, eq->slopeX, eq->slopeZ};
+    }
     if (floorPlaneCount && room == floorPlaneRoom) {
         RoomOrigin origin = roomOrigin();
         int localX = (x >> 4) - (origin.x >> 4), localZ = (z >> 4) - (origin.z >> 4);
