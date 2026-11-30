@@ -21,6 +21,7 @@
 #include "movie.h"
 #include "boiler_return.h"
 #include "church_bell.h"
+#include "dahlia.h"
 #include "valve.h"
 
 typedef struct {
@@ -58,6 +59,7 @@ static uint8_t samples[608 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
 static unsigned schoolDirectoryFlags;
 static bool churchFilmSeen;
+static bool churchSceneSeen;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
 static FILE *streetFile;
@@ -203,6 +205,30 @@ static void playTone(int id)
     const Tone *tone = &tones[id];
     soundPlaySample(samples + tone->offset, SoundFormat_16Bit, tone->bytes,
                     tone->rate, tone->volume, tone->pan, false, 0);
+}
+
+static void playChurchDoor(bool closing)
+{
+    playTone(closing ? HallClose : HallOpen);
+}
+
+static void startDahlia(void)
+{
+    FILE *scene = openAsset("dahlia");
+    FILE *voices = openAsset("dahliavoices");
+    bool valid = scene && voices && dahliaStart(scene, voices);
+    if (scene) fclose(scene);
+    if (valid) return;
+    if (voices) fclose(voices);
+    stop("Missing or invalid church scene data.\nRun the asset converter.");
+}
+
+static void loadChurchItems(void)
+{
+    FILE *file = openAsset("churchitems");
+    bool valid = file && pickupLoadChurchItems(file);
+    if (file) fclose(file);
+    if (!valid) stop("Missing or invalid church item data.\nRun the asset converter.");
 }
 
 static void playTowerSound(bool chime)
@@ -497,6 +523,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (door) playTone(closing);
+    if (next == BalkanChurch) loadChurchItems();
     if (next == BalkanChurch && !churchFilmSeen) {
         FILE *film = openAsset("churchfilm");
         if (!film) stop("Missing churchfilm.dat.\nRun the asset converter.");
@@ -505,6 +532,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         if (!valid) stop("Invalid Balkan Church movie data.");
         churchFilmSeen = true;
     }
+    if (next == BalkanChurch && !churchSceneSeen) startDahlia();
 }
 
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool loadCheckpoint)
@@ -546,6 +574,8 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
     schoolDoorRestore(point->schoolFlags);
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
+    churchSceneSeen = (point->schoolFlags & DahliaSeen) != 0;
+    pickupRestoreChurch(point->schoolFlags);
     boilerGateRestore(point->schoolFlags & BasementGateOpen);
     shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(point->schoolFlags);
@@ -557,6 +587,10 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
     phoneReset();
     slotReset();
     lightingLoadRoom(true);
+    if (saved && point->room == BalkanChurch) {
+        loadChurchItems();
+        if (!churchSceneSeen) startDahlia();
+    }
     return true;
 }
 
@@ -624,7 +658,7 @@ int main(void)
         scanKeys();
         pressed |= keysDown();
         unsigned held = keysHeld();
-        bool settled = inRoom && !churchBellActive() && !boilerReturnActive() && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
+        bool settled = inRoom && !dahliaActive() && !churchBellActive() && !boilerReturnActive() && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
                        !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive() &&
                        !boilerGateActive() && !shotgunStallActive() && !shotgunActive() &&
                        !arenaLiftActive() && !arenaIntroActive() && !playerArenaLocked() &&
@@ -666,12 +700,16 @@ int main(void)
                     pickupRestoreGordonKey(true);
                     schoolDoorRestore(schoolDoorFlags() | GordonDoorUnlocked);
                     churchFilmSeen = true;
+                    // The same-room entry replays the dialogue with fresh altar items.
+                    churchSceneSeen = selected.from != BalkanChurch;
+                    if (!churchSceneSeen) pickupRestoreChurch(0);
+                    selected.from = SchoolStreet;
                 } else if (selected.room == FirstFloor && selected.from == BasementStair) {
                     arenaRestore(true);
                     churchBellRestore(false);
                 }
                 changeRoom((RoomExit){.room = selected.room}, selected.from, true);
-                enteringRoom = !churchBellActive();
+                enteringRoom = !churchBellActive() && !dahliaActive();
                 previousImage = -1;
             }
             showPicker = false;
@@ -760,6 +798,16 @@ int main(void)
                 }
             } else if (inRoom && boilerReturnActive()) {
                 roomChanged |= boilerReturnTick(pressed & KEY_START);
+            } else if (inRoom && dahliaActive()) {
+                if (!dahliaTick(pressed & KEY_START, playChurchDoor))
+                    stop("Could not read church dialogue audio.");
+                roomChanged = true;
+                if (!dahliaActive()) {
+                    churchSceneSeen = true;
+                    inspectionFadeLength = inspectionFade = DahliaReturnFade;
+                    setBrightness(1, -16);
+                    bgHide(bg);
+                }
             } else if (inRoom && phoneActive()) {
                 roomChanged |= phoneTick(pressed);
                 if (!phoneActive()) {
@@ -867,7 +915,8 @@ int main(void)
                     } else if (next != roomCurrent()) {
                         inspectionFade = 0;
                         changeRoom(exit, roomCurrent(), false);
-                        enteringRoom = !playerLadderActive() && !otherworldIntroActive() && !churchBellActive();
+                        enteringRoom = !playerLadderActive() && !otherworldIntroActive() &&
+                                       !churchBellActive() && !dahliaActive();
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
@@ -932,6 +981,8 @@ int main(void)
                         point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags() |
                                             schoolDirectoryFlags;
                         if (churchFilmSeen) point.schoolFlags |= ChurchFilmSeen;
+                        if (churchSceneSeen) point.schoolFlags |= DahliaSeen;
+                        point.schoolFlags |= pickupChurchFlags();
                         if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
                         if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
                         shotgunSave(&point);
@@ -1021,6 +1072,7 @@ int main(void)
         if (inRoom) {
             if (otherworldIntroActive()) otherworldDrawSubtitle(bg);
             else if (boilerReturnActive()) boilerReturnDrawSubtitle(bg);
+            else if (dahliaActive()) dahliaDrawSubtitle(bg);
             else if (churchBellActive()) churchBellDraw(bg);
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);

@@ -165,10 +165,10 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
             if (states[slot] == SlotReady) {
                 char info[40];
                 snprintf(info, sizeof info, "Save %lu", (unsigned long)slots[slot].saves);
-                text(a, screen, info, 170, 54, false);
+                text(a, screen, info, 200, 54, false);
                 unsigned seconds = (uint64_t)slots[slot].ticks*16683/1000000;
                 snprintf(info, sizeof info, "%u:%02u:%02u", seconds/3600, seconds/60%60, seconds%60);
-                text(a, screen, info, 170, 76, false);
+                text(a, screen, info, 200, 76, false);
             }
             if (state == Confirm) {
                 text(a, screen, states[slot] == SlotEmpty ? "Create new save?" : "Overwrite this save?",

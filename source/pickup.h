@@ -4,7 +4,8 @@
 
 typedef enum { SilverMedallion, HealthDrink, FirstAidKit, Chemical, GoldMedallion,
                LobbyKit, LobbyBullets, PictureCard, RubberBall, ClassroomKey, LibraryReserveKey,
-               BasementAmpoule, BasementShells, BasementSpareShells, RestroomShotgun, GordonKey } PickupItem;
+               BasementAmpoule, BasementShells, BasementSpareShells, RestroomShotgun, GordonKey,
+               Flauros, DrawbridgeKey } PickupItem;
 typedef enum { PickupQuiet, PickupMove, PickupCancel, PickupConfirm,
                PickupBoilerSwitch, PickupBoilerStart } PickupSound;
 
@@ -37,6 +38,9 @@ unsigned pickupSupplyFlags(void);
 void pickupRestoreSupplies(unsigned flags);
 bool pickupGordonKeyTaken(void);
 void pickupRestoreGordonKey(bool taken);
+unsigned pickupChurchFlags(void);
+void pickupRestoreChurch(unsigned flags);
+bool pickupLoadChurchItems(FILE *file);
 bool latchUnlocked(void);
 bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette);
 void pickupStart(void);

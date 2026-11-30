@@ -15,6 +15,9 @@ typedef struct CameraPose {
     int x, y, z, watchX, watchY, watchZ;
 } CameraPose;
 bool playerLoadCourtyardLook(FILE *file);
+bool playerLoadChurchAnimation(FILE *file);
+void playerChurchFrame(unsigned animation, unsigned frame);
+void playerChurchFinish(void);
 void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(bool skipped);
 void playerEnterChurchBell(void);
@@ -38,6 +41,7 @@ bool playerLadderTick(bool skip, SchoolRoom *arrival);
 enum { LadderRevealVBlanks = 46 };
 bool playerFacingPiano(void);
 bool playerFacingNotebook(void);
+bool playerFacingChurchItems(void);
 bool playerFacingTeacherDirectory(void);
 bool playerFacingBoiler(void);
 unsigned playerFacingBoilerValve(void);

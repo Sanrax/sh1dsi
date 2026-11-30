@@ -12,10 +12,11 @@ from harry import card_slot_frames
 from notebook import notebook_data
 from movie import movie_data
 from phone import phone_data
-from pickup import prompt_data
+from pickup import church_pickups, prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
 from old_town import balkan_church, gordon_house, gordon_yard, school_street
+from dahlia import dahlia_data, dahlia_voices
 from shotgun import shotgun_data
 from split_head import split_head_data
 from xa import restroom_stall_audio, stereo_xa
@@ -190,6 +191,9 @@ def prepare(cue):
         house = gordon_house(disc)
         church = balkan_church(disc)
         church_film = movie_data(disc, "M6_02112")
+        church_scene = dahlia_data(disc)
+        church_voices = dahlia_voices(disc)
+        church_items = church_pickups(disc)
         gordon_door = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, old_town=True)
                                for n in (39, 41))
         directory = teacher_directory_data(disc)
@@ -270,6 +274,9 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("gordonhouse.dat"), house)
     write_asset(OUTPUT.with_name("balkanchurch.dat"), church)
     write_asset(OUTPUT.with_name("churchfilm.dat"), church_film)
+    write_asset(OUTPUT.with_name("dahlia.dat"), church_scene)
+    write_asset(OUTPUT.with_name("dahliavoices.dat"), church_voices)
+    write_asset(OUTPUT.with_name("churchitems.dat"), church_items)
     write_asset(OUTPUT.with_name("gordondoor.dat"), gordon_door)
     write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
     write_asset(OUTPUT.with_name("north.dat"), north)

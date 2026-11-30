@@ -9,6 +9,7 @@
 #include "statue.h"
 #include "shotgun_stall.h"
 #include "shotgun.h"
+#include "dahlia.h"
 
 typedef struct {
     int16_t x, y, z;
@@ -28,6 +29,7 @@ static Corner chemicalCorners[188*3], goldCorners[156*3];
 static Corner lobbyKitCorners[76*3], lobbyBulletCorners[44*3], cardCorners[4*3];
 static Corner ballCorners[352*3], classroomKeyCorners[248*3], libraryKeyCorners[180*3];
 static Corner ampouleCorners[126*3], shellCorners[92*3], shotgunCorners[160*3], gordonKeyCorners[212*3];
+static Corner flaurosCorners[92*3], drawbridgeKeyCorners[120*3];
 static const struct {
     int x, z;
     unsigned flag;
@@ -54,6 +56,9 @@ static const struct {
     [RestroomShotgun] = {73318, 243712, ShotgunTaken, shotgunCorners, sizeof shotgunCorners/sizeof(Corner)},
     // MAP1_S06 point 10.
     [GordonKey] = {85606, -70696, 0, gordonKeyCorners, sizeof gordonKeyCorners/sizeof(Corner)},
+    // MAP2_S01 point 1 shares a single facing trigger between the altar items.
+    [Flauros] = {0, 0, FlaurosTaken, flaurosCorners, sizeof flaurosCorners/sizeof(Corner)},
+    [DrawbridgeKey] = {0, 0, DrawbridgeKeyTaken, drawbridgeKeyCorners, sizeof drawbridgeKeyCorners/sizeof(Corner)},
 };
 static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
@@ -63,7 +68,7 @@ static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, Latch
               WestLatchNotice, WestLockedNotice, SchoolDoorNotice } phase;
 static PickupItem activeItem;
 static unsigned ticks, selected, flash, shown;
-static unsigned collected, supplies;
+static unsigned collected, supplies, churchItems;
 static bool gordonKeyTaken;
 
 static const Model *pickupModel(PickupItem item)
@@ -104,6 +109,26 @@ bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned pa
     m->loaded = true;
     m->textureAddress = textureOffset >> 3;
     m->paletteAddress = palette * 2;
+    return true;
+}
+
+bool pickupLoadChurchItems(FILE *file)
+{
+    enum { TileBytes = 2048, FirstPalette = 90 };
+    char magic[4];
+    uint16_t palettes[2][16], tiles[2][TileBytes/2];
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHCI", 4) ||
+        fread(tiles, sizeof tiles, 1, file) != 1 ||
+        fread(palettes, sizeof palettes, 1, file) != 1 ||
+        !pickupLoad(file, Flauros, 128*1024+ChurchItemOffset, FirstPalette) ||
+        !pickupLoad(file, DrawbridgeKey, 128*1024+ChurchItemOffset+TileBytes, FirstPalette+1) ||
+        fgetc(file) != EOF || ferror(file)) return false;
+    vramSetBankD(VRAM_D_LCD);
+    vramSetBankE(VRAM_E_LCD);
+    memcpy((uint8_t *)VRAM_D+ChurchItemOffset, tiles, sizeof tiles);
+    memcpy((uint16_t *)VRAM_E+FirstPalette*16, palettes, sizeof palettes);
+    vramSetBankD(VRAM_D_TEXTURE_SLOT1);
+    vramSetBankE(VRAM_E_TEX_PALETTE);
     return true;
 }
 
@@ -275,6 +300,8 @@ unsigned pickupSupplyFlags(void) { return supplies; }
 void pickupRestoreSupplies(unsigned flags) { supplies = flags & SupplyFlags; }
 bool pickupGordonKeyTaken(void) { return gordonKeyTaken; }
 void pickupRestoreGordonKey(bool taken) { gordonKeyTaken = taken; }
+unsigned pickupChurchFlags(void) { return churchItems; }
+void pickupRestoreChurch(unsigned flags) { churchItems = flags & (FlaurosTaken | DrawbridgeKeyTaken); }
 
 bool pickupActive(void)
 {
@@ -335,6 +362,15 @@ void pickupStart(void)
         }
         return;
     }
+    if (roomCurrent() == BalkanChurch) {
+        if (!playerFacingChurchItems()) return;
+        for (PickupItem item = Flauros; item <= DrawbridgeKey; item++) {
+            if (!models[item].loaded || pickupHidden(item)) continue;
+            preparePickup(item);
+            break;
+        }
+        return;
+    }
     PickupItem first, last;
     if (roomCurrent() == MusicRoom) {
         first = last = SilverMedallion;
@@ -389,6 +425,9 @@ bool pickupHidden(PickupItem item)
         return !(lockerFlags() & LockerBodyFell) || (lockerFlags() & LibraryReserveKeyTaken);
     if (item == GordonKey)
         return !arenaCleared() || gordonKeyTaken;
+    if (item == Flauros || item == DrawbridgeKey)
+        return (churchItems & pickups[item].flag) ||
+               (item == Flauros && dahliaActive() && !dahliaFlaurosPlaced());
     if (item >= BasementAmpoule) return (supplies & pickups[item].flag) != 0;
     return (collected & pickups[item].flag) != 0;
 }
@@ -515,6 +554,7 @@ PickupSound pickupTick(unsigned pressed)
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
                     else if (activeItem == GordonKey) gordonKeyTaken = true;
+                    else if (activeItem == Flauros || activeItem == DrawbridgeKey) churchItems |= pickups[activeItem].flag;
                     else if (activeItem >= BasementAmpoule) {
                         supplies |= pickups[activeItem].flag;
                         if (activeItem != BasementAmpoule) shotgunCollect(activeItem == RestroomShotgun);
@@ -540,18 +580,21 @@ void pickupDrawItem(void)
 {
     bool silver = activeItem == SilverMedallion;
     bool chemical = activeItem == Chemical;
+    bool altarItem = activeItem == Flauros || activeItem == DrawbridgeKey;
     if (phase != Inspecting || ticks < (silver ? 4u : 3u)) return;
     const Model *m = pickupModel(activeItem);
     // Keep the room's perspective distance for the pickup in its own view.
-    // Place its depth interval in front of the gameplay geometry.
-    const int depth = 1872*4, near = 1450*4;
+    // The altar camera is close to the tabletop. Shrink the inspection
+    // frustum and model by the same factor to keep the model in front in W.
+    int divisor = altarItem ? 16 : 1;
+    int depth = 1872*4/divisor, near = 1450*4/divisor;
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    glFrustumf32(-160*near/224, 160*near/224, -120*near/224, 120*near/224, near, 64*4096);
+    glFrustumf32(-160*near/224, 160*near/224, -120*near/224, 120*near/224, near, 64*4096/divisor);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-    glTranslatef32(0, -64*4, -depth);
+    glTranslatef32(0, -64*4/divisor, -depth);
     glLight(0, RGB15(31,31,31), 0, 0, -511);
     glMaterialf(GL_AMBIENT, RGB15(16,16,16));
     glMaterialf(GL_DIFFUSE, RGB15(26,26,26));
@@ -564,9 +607,10 @@ void pickupDrawItem(void)
     if (age < expanded)
         scale = silver ? (int)(age-2)*4096/15 : (int)age*4096/(chemical ? 21 : 15);
     if (scale > 4096) scale = 4096;
-    glScalef32(scale, scale, scale);
+    glScalef32(scale/divisor, scale/divisor, scale/divisor);
     unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ||
-                      activeItem == ClassroomKey || activeItem == LibraryReserveKey || activeItem == RestroomShotgun ? TEXTURE_SIZE_64 :
+                      activeItem == ClassroomKey || activeItem == LibraryReserveKey || activeItem == RestroomShotgun ||
+                      altarItem ? TEXTURE_SIZE_64 :
                       activeItem == LobbyKit || activeItem == LobbyBullets ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
     unsigned cutout = activeItem == ClassroomKey ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
     GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) |

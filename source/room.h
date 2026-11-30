@@ -30,6 +30,8 @@ static inline bool roomUsesSector(SchoolRoom room)
     return roomIsOldTown(room) || room == BalkanChurch;
 }
 
+enum { ChurchItemOffset = 108*1024, ChurchSkinOffset = 112*1024 };
+
 static inline bool roomIsClassroom(SchoolRoom room)
 {
     return room == NorthClassroom || room == SouthClassroom ||

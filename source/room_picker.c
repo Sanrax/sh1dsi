@@ -62,7 +62,8 @@ static const RoomChoice rooms[] = {
     {{SchoolStreet, SchoolStreet}, "Gordon alley gate"},
     {{GordonYard, SchoolStreet}, "K. Gordon yard"},
     {{GordonHouse, GordonYard}, "K. Gordon house"},
-    {{BalkanChurch, SchoolStreet}, "Balkan Church"}
+    {{BalkanChurch, SchoolStreet}, "Balkan Church"},
+    {{BalkanChurch, BalkanChurch}, "Balkan Church dialogue"}
 };
 
 enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };
