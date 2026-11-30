@@ -153,6 +153,9 @@ Harry wakes in the boiler room. Start skips the movie and can skip the
 dialogue once the boiler room has faded in.
 After the dialogue, face the key on the boiler-room floor and press A.
 Choose Yes to take the K. Gordon key. The key is saved with the notebook.
+Climb out of the basement to hear the church bell and see Balkan Church
+marked on the Old Town map. Start skips the scene. The notebook remembers
+that the church has been marked.
 Keep clear of the closing jaws. After a game over, press A or B to advance
 through the loss screens and return to the notebook loader.
 

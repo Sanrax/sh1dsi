@@ -5,7 +5,7 @@ import struct
 
 from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
 from boiler import boiler_gate_data
-from arena import fire_texture, lift_data, arena_data, loop_tone
+from arena import fire_texture, lift_data, arena_data
 from phone import receiver_texture
 from locker import locker_body_data
 from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_pickup, gordon_key,
@@ -998,8 +998,8 @@ def school_room(disc, room=39, *, boiler_return=False):
             page_info.append((len(pages), 64, len(palettes)//32, 1))
             pages.extend(pixels)
             palettes.extend(colors)
-            extra = motion + item + loop_tone(disc, "SND/MAP106.VAB", 65)
-            magic = b"SHM9"
+            extra = motion + item
+            magic = b"SHMA"
         elif room == 2:
             # MAP1_S00 places the two switch models and the green indicator.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)

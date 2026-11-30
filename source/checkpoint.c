@@ -43,7 +43,8 @@ static Checkpoint decode(const Record *r)
                         .shotgunLoaded = version >= '5' ? r->ammo & 255 : (school & ShotgunTaken ? ShotgunCapacity : 0),
                         .shotgunReserve = version >= '5' ? (r->ammo >> 8) & 255 : shellSupply(school),
                         .splitHeadCleared = version >= '6' && (r->ammo & (1u << 16)),
-                        .gordonKeyTaken = version >= '7' && (r->ammo & (1u << 17))};
+                        .gordonKeyTaken = version >= '7' && (r->ammo & (1u << 17)),
+                        .churchMarked = version >= '8' && (r->ammo & (1u << 18))};
 }
 
 static bool valid(const Checkpoint *p)
@@ -57,7 +58,7 @@ static bool valid(const Checkpoint *p)
            (!(p->flags & SunPlaced) || (p->flags & GoldHeld)) &&
            (!(p->flags & MoonPlaced) || (p->flags & SilverHeld)) &&
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
-           (!p->gordonKeyTaken || p->splitHeadCleared) &&
+           (!(p->gordonKeyTaken || p->churchMarked) || p->splitHeadCleared) &&
            !(p->lockerFlags & ~LockerFlags) &&
            p->shotgunLoaded <= initialAmmo && p->shotgunReserve <= shellSupply(p->schoolFlags) &&
            (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
@@ -85,7 +86,7 @@ static bool validRecord(const Record *r, size_t size)
         if ((version == '2' && r->schoolFlags) || (version < '4' && r->eventFlags) ||
             r->ammo != checksum(r, offsetof(Record, ammo)))
             return false;
-    } else if (version < '5' || version > '7' || size != sizeof *r ||
+    } else if (version < '5' || version > '8' || size != sizeof *r ||
                r->ammo >> (16+version-'5') ||
                r->checksum != checksum(r, offsetof(Record, checksum))) {
         return false;
@@ -150,13 +151,14 @@ bool checkpointWrite(const char *dir, unsigned slot, const Checkpoint *point)
     SlotState state = latest(dir, slot, &old, &copy);
     if (state == SlotUnavailable) return false;
     if (!valid(point)) return false;
-    Record r = {.magic = {'S','H','C','7'},
+    Record r = {.magic = {'S','H','C','8'},
                 .generation = state == SlotReady ? old.generation+1 : 1,
                 .x = point->x, .z = point->z, .ticks = point->ticks, .saves = point->saves,
                 .yaw = point->yaw, .room = point->room, .eventFlags = point->lockerFlags,
                 .flags = point->flags, .schoolFlags = point->schoolFlags,
                 .ammo = point->shotgunLoaded | ((uint32_t)point->shotgunReserve << 8) |
-                        ((uint32_t)point->splitHeadCleared << 16) | ((uint32_t)point->gordonKeyTaken << 17)};
+                        ((uint32_t)point->splitHeadCleared << 16) | ((uint32_t)point->gordonKeyTaken << 17) |
+                        ((uint32_t)point->churchMarked << 18)};
     r.checksum = checksum(&r, offsetof(Record, checksum));
     unsigned target = state == SlotEmpty ? 0 : 1-copy;
     FILE *file = openCopy(dir, slot, target, "wb");

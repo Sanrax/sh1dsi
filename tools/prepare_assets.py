@@ -5,6 +5,7 @@ import struct
 import tempfile
 from pathlib import Path
 
+from church_bell import church_bell_data
 from disc import open_disc
 from game_over import game_over_data
 from harry import card_slot_frames
@@ -178,6 +179,7 @@ def prepare(cue):
         boiler = school_room(disc, 2)
         restored_boiler = school_room(disc, 2, boiler_return=True)
         boiler_return = boiler_return_data(disc)
+        church_bell = church_bell_data(disc)
         clock_room = school_room(disc, 20)
         passage = school_room(disc, 22)
         far_tower = school_room(disc, 21)
@@ -248,6 +250,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("boiler.dat"), boiler)
     write_asset(OUTPUT.with_name("restoredboiler.dat"), restored_boiler)
     write_asset(OUTPUT.with_name("boilerreturn.dat"), boiler_return)
+    write_asset(OUTPUT.with_name("churchbell.dat"), church_bell)
     write_asset(OUTPUT.with_name("clockroom.dat"), clock_room)
     write_asset(OUTPUT.with_name("passage.dat"), passage)
     write_asset(OUTPUT.with_name("fartower.dat"), far_tower)

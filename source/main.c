@@ -20,6 +20,7 @@
 #include "game_over.h"
 #include "movie.h"
 #include "boiler_return.h"
+#include "church_bell.h"
 #include "valve.h"
 
 typedef struct {
@@ -382,7 +383,6 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
             inspectorAmmo = false;
         }
     }
-    if (!arenaCleared() || (next != BoilerRoom && next != BasementStair)) boilerAmbienceUnload();
     if (next == BasementStair && arenaCleared()) lightingExtinguishFlashlight();
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
@@ -390,6 +390,18 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         if (!playerSelectRoom(from)) stop("Room inspector entry is missing.");
     } else {
         playerEnterRoom(from, exit);
+    }
+    if (arenaCleared() && (next == BoilerRoom || next == BasementStair || next == FirstFloor)) {
+        bool scene = from == BasementStair && next == FirstFloor && !churchBellMarked();
+        if (scene || !churchBellHasAudio()) {
+            FILE *bell = openAsset("churchbell");
+            if (!bell) stop("Missing churchbell.dat.\nRun the asset converter.");
+            bool valid = scene ? churchBellStart(bell) : churchBellLoadAudio(bell);
+            fclose(bell);
+            if (!valid) stop("Invalid church bell data.");
+        }
+    } else {
+        churchBellUnloadAudio();
     }
     if (otherworldIntro) otherworldStartIntro();
     if (next == SplitHeadArena) {
@@ -416,7 +428,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
 
 static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool loadCheckpoint)
 {
-    boilerAmbienceUnload();
+    churchBellUnloadAudio();
     *piano = (Piano){0};
     *medal = (Medallion){0};
     *point = (Checkpoint){0};
@@ -452,6 +464,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
     shotgunRestore(point);
     arenaRestore(point->splitHeadCleared);
     pickupRestoreGordonKey(point->gordonKeyTaken);
+    churchBellRestore(point->churchMarked);
     lockerRestore(point->lockerFlags);
     phoneReset();
     slotReset();
@@ -523,7 +536,7 @@ int main(void)
         scanKeys();
         pressed |= keysDown();
         unsigned held = keysHeld();
-        bool settled = inRoom && !boilerReturnActive() && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
+        bool settled = inRoom && !churchBellActive() && !boilerReturnActive() && !otherworldIntroActive() && !phoneActive() && !slotActive() &&
                        !roofDrainActive() && !roofValveActive() && !lockerActive() && !lockerBodyActive() &&
                        !boilerGateActive() && !shotgunStallActive() && !shotgunActive() &&
                        !arenaLiftActive() && !arenaIntroActive() && !playerArenaLocked() &&
@@ -539,9 +552,13 @@ int main(void)
                     arenaRestore(restored);
                     pickupRestoreGordonKey(false);
                     if (restored) lightingEnableFlashlight();
+                    else churchBellRestore(false);
+                } else if (selected.room == FirstFloor && selected.from == BasementStair) {
+                    arenaRestore(true);
+                    churchBellRestore(false);
                 }
                 changeRoom((RoomExit){.room = selected.room}, selected.from, true);
-                enteringRoom = true;
+                enteringRoom = !churchBellActive();
                 previousImage = -1;
             }
             showPicker = false;
@@ -565,6 +582,13 @@ int main(void)
                                             !shotgunStallActive() && !arenaLiftActive() && roomCurrent() != SplitHeadArena);
             if (inRoom && otherworldIntroActive()) {
                 roomChanged |= otherworldTickIntro(pressed & KEY_START);
+            } else if (inRoom && churchBellActive()) {
+                churchBellTick(pressed);
+                if (!churchBellMapActive()) roomChanged |= playerTick(0, 0, PlayerMove);
+                if (!churchBellActive()) {
+                    inspectionFadeLength = inspectionFade = ChurchBellReturnFade;
+                    roomChanged = true;
+                }
             } else if (inRoom && lockerBodyActive()) {
                 roomChanged |= lockerBodyTick();
             } else if (inRoom && lockerActive()) {
@@ -706,7 +730,7 @@ int main(void)
                     } else if (next != roomCurrent()) {
                         inspectionFade = 0;
                         changeRoom(exit, roomCurrent(), false);
-                        enteringRoom = !playerLadderActive() && !otherworldIntroActive();
+                        enteringRoom = !playerLadderActive() && !otherworldIntroActive() && !churchBellActive();
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
@@ -766,6 +790,7 @@ int main(void)
                         shotgunSave(&point);
                         point.splitHeadCleared = arenaCleared();
                         point.gordonKeyTaken = pickupGordonKeyTaken();
+                        point.churchMarked = churchBellMarked();
                         point.lockerFlags = lockerFlags();
                         point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
                                       pickupFlags() | statueFlags() | towerFlags() |
@@ -821,12 +846,12 @@ int main(void)
         }
 
         int border = arenaLiftActive() ? arenaLiftBorder() :
-                     otherworldIntroActive() || boilerReturnActive() || slotActive() || shotgunStallActive() ||
+                     otherworldIntroActive() || boilerReturnActive() || churchBellActive() || slotActive() || shotgunStallActive() ||
                      (roomCurrent() == SplitHeadArena && arenaIntroActive()) ? 19 :
                      roofValveActive() ? roofValveBorder() : phoneBorder();
         lightingScreen(inRoom && roomHasNormals(), border);
         int imageIndex = inRoom ? 2 : piano.checking;
-        if (inRoom && (previousImage != imageIndex || roomChanged)) {
+        if (inRoom && !churchBellMapActive() && (previousImage != imageIndex || roomChanged)) {
             roomDraw(&medal);
             bgShow(0);
         } else if (!inRoom && previousImage != imageIndex) {
@@ -839,13 +864,14 @@ int main(void)
         if (inRoom) {
             if (otherworldIntroActive()) otherworldDrawSubtitle(bg);
             else if (boilerReturnActive()) boilerReturnDrawSubtitle(bg);
+            else if (churchBellActive()) churchBellDraw(bg);
             else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
             else if (slotActive()) slotDrawPrompt(bg);
             else if (roofValveActive()) roofValveDrawPrompt(bg);
             else if (boilerGateActive()) boilerGateDrawPrompt(bg);
             else pickupDrawPrompt(bg);
             updateBoilerHum();
-            boilerAmbienceUpdate();
+            churchBellUpdateAudio();
             updateValveWater();
         }
         previousImage = imageIndex;
