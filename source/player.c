@@ -9,6 +9,8 @@
 #include "otherworld.h"
 #include "boiler_return.h"
 #include "church_bell.h"
+#include "dahlia.h"
+#include "pickup.h"
 #include "phone.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
@@ -51,13 +53,15 @@ static Bone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
-       ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft };
+       ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
+       ChurchCall, ChurchStep, ChurchListen };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
-                                      606+ValveFrames, 619+ValveFrames};
+                                      606+ValveFrames, 619+ValveFrames,
+                                      632+ValveFrames, 677+ValveFrames, 699+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
-                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13};
+                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
@@ -66,7 +70,7 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10};
-static int8_t frames[632+ValveFrames][156];
+static int8_t frames[703+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -94,6 +98,7 @@ static bool ready, halfFrame;
 
 static int roadEyeX, roadEyeZ, entryX, entryZ;
 static bool followingRoad, doorRail;
+static bool chancelView;
 typedef struct {
     SchoolRoom room, from;
     CameraPose camera;
@@ -652,8 +657,20 @@ void playerStopMovement(void) { speed = hurtVelocity = 0; }
 
 bool playerLoadArenaDamage(FILE *file)
 {
-    unsigned count = sizeof frames/sizeof frames[0] - firstFrame[ArenaDeath];
+    unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
     return fread(frames+firstFrame[ArenaDeath], sizeof frames[0], count, file) == count;
+}
+
+bool playerLoadChurchAnimation(FILE *file)
+{
+    return fread(frames+firstFrame[ChurchCall], sizeof frames[0], 71, file) == 71;
+}
+
+void playerChurchFrame(unsigned animation, unsigned frame)
+{
+    clip = animation == 745 ? ChurchListen : animation == 723 ? ChurchStep : ChurchCall;
+    frameQ12 = frame;
+    blendQ12 = 0;
 }
 
 bool playerArenaLocked(void)
@@ -738,8 +755,14 @@ static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
     speed = 0;
+    chancelView = false;
     clip = Idle;
     frameQ12 = blendQ12 = 0;
+}
+
+void playerChurchFinish(void)
+{
+    warp(82576, 82064, 3320);
 }
 
 void playerEnterChurchBell(void)
@@ -1155,6 +1178,12 @@ bool playerFacingTeacherDirectory(void)
     return roomCurrent() == SouthHall && facingEdge(548454, 75776, 1024, 0, -1);
 }
 
+bool playerFacingChurchItems(void)
+{
+    // MAP2_S01 point 1 uses a north-facing half-metre ray at the altar.
+    return roomCurrent() == BalkanChurch && facingEdge(81305, 97894, 1024, 0, 1);
+}
+
 bool playerFacingChemical(void)
 {
     // MAP1_S01 point 13 faces west across a 0.75-metre shelf segment.
@@ -1330,6 +1359,10 @@ int playerSetCamera(void)
         CameraPose view = boilerReturnView();
         return setCameraPose(&view, origin, originZ);
     }
+    if (dahliaActive()) {
+        CameraPose view = dahliaView();
+        return setCameraPose(&view, origin, originZ);
+    }
     if (churchBellActive()) {
         static const CameraPose view = {436551, -14827, 185262, 447242, -5611, 176947};
         return setCameraPose(&view, origin, originZ);
@@ -1345,6 +1378,13 @@ int playerSetCamera(void)
     if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (room == BalkanChurch) {
+        int across = abs(x-81920), along = abs(z-97894);
+        if (chancelView) chancelView = across <= 4916 && along <= 4097;
+        else chancelView = !pickupHidden(DrawbridgeKey) && across < 2867 && along < 2048;
+        if (chancelView) {
+            static const CameraPose altar = {80158, -11919, 97935, 84746, 3768, 99205};
+            return setCameraPose(&altar, origin, originZ);
+        }
         // The shallow entry road gives way to the fixed central aisle.
         if (z < 15*4096) {
             CameraPose entrance = {71424, -18432, 62464, x-3317, -5280, z+4160};

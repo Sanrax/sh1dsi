@@ -10,6 +10,7 @@ CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
 TEXTURE_CAPACITY = (80+128)*1024
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
+FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 38, 39  # Batch states in room.c.
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
 SCHOOL_ROUTE = (
     ((-8, -5), (-7, -5)),
@@ -105,7 +106,7 @@ def chunk_collision(ipd, edges, cylinders, origin):
     return (ox, oz), planes, samples
 
 
-def append_model(groups, model, materials, palettes, pose, offset):
+def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
     data, meshes, base, ptr = model
     for j in range(meshes):
         faces, nverts, _, _, prim, xy, z, _, _ = struct.unpack_from("<4B5I", data, ptr+24*j)
@@ -133,19 +134,19 @@ def append_model(groups, model, materials, palettes, pose, offset):
                     raise ValueError("invalid Old Town vertex")
                 uv = (0, 4, 8, 10)[corner]
                 quad.append((*vertices[index], *face[uv:uv+2]))
-            groups[page, row, flags].append(quad)
+            groups[page, row, flags, state].append(quad)
 
 
 def packed_geometry(groups, pages, rows):
     """Prepack the same DS vertex commands used by the indoor room loader."""
     batches, chunks, commands = bytearray(), bytearray(), bytearray()
-    for (page, row, flags), quads in sorted(groups.items(), key=lambda item: (item[0][2] & 1, item[0])):
+    for (page, row, flags, state), quads in sorted(groups.items(), key=lambda item: (item[0][2] & 1, item[0])):
         def tile(quad):
             x = sum(vertex[0] for vertex in quad)//8192
             z = sum(vertex[2] for vertex in quad)//8192
             return z, x
 
-        batches.extend(struct.pack("<4BI", 0, pages[page], rows[page, row], flags, len(quads)))
+        batches.extend(struct.pack("<4BI", state, pages[page], rows[page, row], flags, len(quads)))
         ordered = sorted(quads, key=tile)
         for start in range(0, len(ordered), QUADS_PER_BLOCK):
             vertices = [vertex for quad in ordered[start:start+QUADS_PER_BLOCK] for vertex in quad]
@@ -181,7 +182,7 @@ def normalize_cutouts(groups, textures, cluts):
     # The DS uses index zero for cutouts. Reindex a page with its common
     # key, and copy tiles with other keys to a small separate page.
     base_keys = defaultdict(lambda: defaultdict(int))
-    for (page, row, flags), quads in groups.items():
+    for (page, row, flags, _), quads in groups.items():
         if flags & 2:
             keys = [i for i, color in enumerate(cluts[page][row]) if color == 0]
             if len(keys) == 1:
@@ -191,11 +192,11 @@ def normalize_cutouts(groups, textures, cluts):
     tiles = defaultdict(list)
     remapped = defaultdict(list)
     atlas_rows, atlas_cluts = {}, []
-    for (page, row, flags), quads in groups.items():
+    for (page, row, flags, state), quads in groups.items():
         palette = cluts[page][row]
         clear = [i for i, color in enumerate(palette) if color == 0]
         if not flags & 2 or clear == [keys.get(page, 0)]:
-            remapped[page, row, flags].extend(quads)
+            remapped[page, row, flags, state].extend(quads)
             continue
         key = clear[0]
         if (page, row) not in atlas_rows:
@@ -204,7 +205,7 @@ def normalize_cutouts(groups, textures, cluts):
         for quad in quads:
             u, v = zip(*(vertex[3:] for vertex in quad))
             rect = min(u), min(v), max(u), max(v)
-            tiles[page, row, rect].append((flags, quad))
+            tiles[page, row, rect].append((flags, state, quad))
 
     if tiles:
         # Several faces sample a subset of the same cutout. Keep one
@@ -253,8 +254,8 @@ def normalize_cutouts(groups, textures, cluts):
                     index = 0 if source in clear else source ^ key if source in (0, key) else source
                     at, shift = (y+dy)*stride+(x+dx)//2, (x+dx) % 2 * 4
                     atlas[at] |= index << shift
-            for flags, quad in tiles[page, row, rect]:
-                remapped[atlas_page, atlas_rows[page, row], flags].append(
+            for flags, state, quad in tiles[page, row, rect]:
+                remapped[atlas_page, atlas_rows[page, row], flags, state].append(
                     [(px, py, pz, x+u-left, y+v-top) for px, py, pz, u, v in quad])
     for page, key in keys.items():
         if key:
@@ -264,12 +265,12 @@ def normalize_cutouts(groups, textures, cluts):
     if tiles:
         # Some pages occupy only the upper rows. When texture VRAM is
         # full, place the atlas in an unused tail of another 128px page.
-        used = {page for page, _, _ in remapped if page != atlas_page}
+        used = {page for page, _, _, _ in remapped if page != atlas_page}
         if sum(len(textures[page]) for page in used)+len(atlas) > TEXTURE_CAPACITY:
             for page in sorted(used):
                 if len(textures[page]) != len(atlas):
                     continue
-                start = 1 + max(v for (p, _, flags), quads in remapped.items() if p == page and not flags & 4
+                start = 1 + max(v for (p, _, flags, _), quads in remapped.items() if p == page and not flags & 4
                                 for quad in quads for _, _, _, _, v in quad)
                 if start+used_height > 256:
                     continue
@@ -280,8 +281,8 @@ def normalize_cutouts(groups, textures, cluts):
                 row_base = len(cluts[page])
                 cluts[page].extend(atlas_cluts)
                 for key in [k for k in remapped if k[0] == atlas_page]:
-                    _, row, flags = key
-                    remapped[page, row_base+row, flags] = [
+                    _, row, flags, state = key
+                    remapped[page, row_base+row, flags, state] = [
                         [(x, y, z, u, v+start) for x, y, z, u, v in quad] for quad in remapped.pop(key)]
                 break
             else:
@@ -355,6 +356,18 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         x, y, z = (int(p*4096) >> 4 for p in position)
         append_model(groups, pad, (0, atlas), cluts, (c, 0, s, 0, 4096, 0, -s, 0, c, x, y, z),
                      (-origin[0], 0, -origin[1]))
+    if room == 56:
+        _, models, materials = chunks[0]
+        # MAP2_S01 places both altar props from the local ER0000 model list.
+        for name, position, rotation, state in (
+            (b"ITEM_HID", (19.8289, -1.3633, 24.0735), 0, FLAUROS_BATCH),
+            (b"KEY_HIDE", (20.073, -0.858, 24.1469), 23, DRAWBRIDGE_KEY_BATCH),
+        ):
+            angle = radians(rotation)
+            c, s = round(4096*cos(angle)), round(4096*sin(angle))
+            x, y, z = (int(p*4096) >> 4 for p in position)
+            append_model(groups, models[name], materials, cluts, (c, 0, s, 0, 4096, 0, -s, 0, c, x, y, z),
+                         (-origin[0], 0, -origin[1]), state=state)
 
     # Keep the collision perimeter until an overlapping sector is loaded.
     dx, dz = width//2, depth//2
@@ -366,11 +379,12 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
 
     groups = normalize_cutouts(groups, textures, cluts)
     used = defaultdict(set)
-    for page, row, _ in groups:
+    for page, row, _, _ in groups:
         used[page].add(row)
     # Harry occupies part of slot 0. Fill it with whole pages and map the
     # remaining pages into the dedicated slot 1 bank.
-    capacity0, capacity1 = 80*1024, 128*1024
+    # Dahlia's skin and the two inspection models share the end of bank D.
+    capacity0, capacity1 = 80*1024, (108 if room == 56 else 128)*1024
     slot0 = next((p for k in range(len(used), 0, -1) for p in combinations(sorted(used), k)
                   if sum(len(textures[i]) for i in p) <= capacity0 and
                   sum(len(textures[i]) for i in used if i not in p) <= capacity1), None)

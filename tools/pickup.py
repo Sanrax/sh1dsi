@@ -6,9 +6,12 @@ from notebook import font_advance
 
 
 def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=False, subtitle=False,
-                otherworld=False, rooftop=False, boiler_return=False, old_town=False):
+                otherworld=False, rooftop=False, boiler_return=False, old_town=False, church=False):
     scene = 6 if boiler_return else 3 if rooftop else 2 if subtitle or otherworld else 0 if first_floor else 1
-    if old_town:
+    if church:
+        overlay = disc.read("VIN/MAP2_S01.BIN")
+        table = 0x800d02fc
+    elif old_town:
         overlay = disc.read("VIN/MAP2_S00.BIN")
         table = 0x800f0f68
     else:
@@ -189,6 +192,20 @@ def gordon_key(disc):
     model = model_corners(disc.read("ITEM/UNQ47.TMD"), (106, 145, 212), (394, 14), 128, 128, u_offset=64)
     model.extend(prompt_data(disc, 18, map_bearings=True, boiler_return=True))
     return model, *key_item_tile(disc, 128, 6, column=64)
+
+
+def church_pickups(disc):
+    tiles, palettes, items = bytearray(), bytearray(), bytearray()
+    for name, counts, material, x, y, message in (
+        ("UNQ64", (48, 48, 92), 970, 192, 192, 35),
+        ("UNQ48", (60, 48, 120), 10, 0, 0, 36),
+    ):
+        texture, palette = key_item_tile(disc, y, material >> 6, column=x)
+        tiles.extend(texture)
+        palettes.extend(palette)
+        items.extend(model_corners(disc.read(f"ITEM/{name}.TMD"), counts, (material, 14), y, y, u_offset=x))
+        items.extend(prompt_data(disc, message, map_bearings=True, church=True))
+    return b"SHCI" + tiles + palettes + items
 
 
 def lobby_pickups(disc):

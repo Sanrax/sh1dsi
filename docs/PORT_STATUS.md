@@ -49,9 +49,10 @@ at the original red pad, and exit onto the east-side street. Both house
 doors and the alley gate work in both directions after unlocking. The
 school closes after the key is spent. From Gordon's east door, Harry can
 follow Bradbury Street, Bachman Road and Bloch Street to Balkan Church.
-The outdoor route spans 16 overlapping sectors. The church entrance plays
-the original movie with audio on the first visit. Harry can walk the nave,
-use the red save pad and return to Bloch Street.
+The outdoor route spans 16 overlapping sectors. The first church visit
+plays the original entrance movie and Dahlia's in-game dialogue. Harry can
+take the Flauros and Drawbridge Key at the altar, save near the entrance,
+and return to Bloch Street.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
@@ -60,14 +61,20 @@ scene reveals the shotgun.
 
 Checkpoint saves restore Harry’s infirmary, Gordon house or Balkan Church
 pose, pickups, story flags and ammo.
-The diagnostic room inspector on `diagnostics/dsi` starts a fresh
-session and uses the normal room loader. Its 53 entries include Split Head's
-arena with a shotgun and two spare boxes, the restored boiler room, the
-first-floor church-bell scene, and the normal school lobby.
-It keeps its own notebook files.
+The diagnostic room inspector on `diagnostics/dsi` uses the normal room
+loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Dahlia scene uses the original CHRC camera and actor transforms,
+  character meshes and motion, and all 20 XA voice cues. The DS streams
+  the dialogue a cue at a time. Motion is interpolated between native
+  keyframes on the DSi and cue times follow the USA 1.1 trace.
+- In melonDS 1.1 DSi mode over virtual console SD, the dialogue reached
+  all 20 cues and returned control at the PS1 pose. A virtual DLDI run
+  loaded an SHCB church save, skipped the dialogue, walked to the altar,
+  declined the Flauros, then collected it and the Drawbridge Key. An
+  SHCC save restored both items and skipped repeat dialogue on cold boot.
 - A melonDS 1.1 DSi replay walked from Gordon's east door to Balkan Church
   over virtual console SD, streaming eight sector changes. Both church
   door arrivals matched the PS1 trace. The movie presented all 208 frames
@@ -78,7 +85,7 @@ It keeps its own notebook files.
 - The church uses the original geometry and collision data with
   approximate camera roads and lighter fog than the PS1 reference.
   The two-chunk street sectors can clip scenery outside the connected
-  route. Dahlia's in-game scene and the two church pickups are pending.
+  route. The altar camera uses the original approach bounds.
 - A melonDS 1.1 DSi replay over virtual DLDI checked the alley gate’s
   collision, the keyless lock, the key notice, both directions through
   all three doors, and the post-key school message. The six arrival poses
@@ -354,6 +361,7 @@ frame times and I/O timings remain pending.
 | Midwich school grounds, arrival and ramp | 38.650 ms (120 buffer changes, 33.367–50.050 ms) | 33.291 ms (120 submissions, 16.704–33.908 ms) |
 | Gordon yard | 33.367 ms (95 buffer changes) | 33.377 ms (90 submissions over virtual console SD) |
 | Balkan Church after the entrance scene | 36.965 ms (102 intervals, 33.367–50.050 ms) | 33.239 ms (90 submissions over virtual console SD) |
+| Dahlia dialogue opening | 50.050 ms (120 intervals) | 16.711 ms (120 submissions, 16.011–17.504 ms over virtual console SD) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -367,8 +375,8 @@ and audio, and the remaining save points. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Port Dahlia's church dialogue and the Flauros and Drawbridge Key pickups.
-2. Connect Bloch Street to the drawbridge control room.
+1. Connect Bloch Street to the drawbridge control room and key lock.
+2. Port the control panel and link the bridge to Central Silent Hill.
 3. Add the original outdoor snowfall, music layers and enemy encounters.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

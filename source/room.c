@@ -9,6 +9,7 @@
 #include "otherworld.h"
 #include "boiler_return.h"
 #include "church_bell.h"
+#include "dahlia.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -36,7 +37,8 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
        LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
        BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
-       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch };
+       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
+       FlaurosBatch, DrawbridgeKeyBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -454,7 +456,7 @@ static bool loadLitGeometry(RoomInput *input, LitCorner *vertices, unsigned coun
     return true;
 }
 
-static bool loadStreetGeometry(RoomInput *input, long bytes)
+static bool loadStreetGeometry(RoomInput *input, long bytes, SchoolRoom room)
 {
     struct { uint32_t chunks, words; } count;
     if (bytes < (long)sizeof count || roomRead(&count, sizeof count, 1, input) != 1 ||
@@ -468,7 +470,8 @@ static bool loadStreetGeometry(RoomInput *input, long bytes)
     unsigned part = 0, words = 0, quads = 0;
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
-        if (b->state != StaticBatch || b->page >= header.pages ||
+        bool churchItem = room == BalkanChurch && (b->state == FlaurosBatch || b->state == DrawbridgeKeyBatch);
+        if ((b->state != StaticBatch && !churchItem) || b->page >= header.pages ||
             b->palette >= pages[b->page].palettes || b->flags > 7 ||
             !b->quads || b->quads > MaxStreetVertices/4-quads)
             return false;
@@ -657,7 +660,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
         return false;
     unsigned bankSplit = street ? pages[layout.pageSplit].offset : sceneBytes;
     if (street && (bankSplit > skin.offset || bankSplit > sceneBytes ||
-                   sceneBytes-bankSplit > 128*1024)) return false;
+                   sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : 128*1024))) return false;
     for (unsigned i = 0; i < header.pages; i++) {
         const Page *p = &pages[i];
         bool atlas = itemPages && i >= scenePages;
@@ -793,7 +796,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     if (start < 0) return false;
     long endOfFile = sectionEnd ? sectionEnd : roomFileSize(file, start);
     if (street) {
-        if (!loadStreetGeometry(&input, endOfFile-start)) return false;
+        if (!loadStreetGeometry(&input, endOfFile-start, room)) return false;
         free(litGeometry);
         litGeometry = NULL;
         visibilityValid = wideGeometry = handPresent = handPuzzle = false;
@@ -1080,13 +1083,14 @@ void roomDraw(const Medallion *medal)
     bool house = current == GordonHouse;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = boilerReturnActive() || churchBellActive();
-    int border = street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
+    bool dahlia = dahliaActive();
+    int border = dahlia ? 19 : street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
                  valve ? roofValveBorder() : descent ? arenaLiftBorder() :
                  gameplay && !intro && !slot && !stall && !arenaIntro && !schoolEvent ? 6 : 19;
     glViewport(0, border, 255, 191-border);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    const int distance = intro ? otherworldIntroProjection() : phone ? phoneProjection() :
+    const int distance = dahlia ? dahliaProjection() : intro ? otherworldIntroProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || (valve && border > 6) ? 376 :
                          arena ? 224+(152*arenaCameraBlend() >> 12) : gameplay ? 224 :
@@ -1116,7 +1120,7 @@ void roomDraw(const Medallion *medal)
     bool entrance = arenaCleared() && (current == FirstFloor || current == SouthHall || current == SchoolLobby);
     unsigned fog = street ? lightingStreetFog(house) : litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
     if (!fog) glDisable(GL_FOG);
-    if (street) glClearColor(house ? 11 : 13, house ? 10 : 12, house ? 12 : 14, 31);
+    if (street && !dahlia) glClearColor(house ? 11 : 13, house ? 10 : 12, house ? 12 : 14, 31);
     else glClearColor(0, 0, 0, 31);
     glClearPolyID(63);
     glClearDepth(0x7fff);
@@ -1147,6 +1151,7 @@ void roomDraw(const Medallion *medal)
                    !lockerBodyActive() && !stall);
     }
     if (arena) splitHeadDraw(lightingActorColor());
+    if (dahlia) dahliaDraw(fog, color);
     if (lit) {
         if (roofValveHidePlayer()) {
             CameraPose camera;
@@ -1213,6 +1218,8 @@ void roomDraw(const Medallion *medal)
         [ArenaSphereBatch] = true,
         [ArenaWheelBatch] = true,
         [GordonKeyBatch] = !pickupHidden(GordonKey),
+        [FlaurosBatch] = !pickupHidden(Flauros),
+        [DrawbridgeKeyBatch] = !pickupHidden(DrawbridgeKey),
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
