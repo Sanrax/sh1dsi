@@ -69,6 +69,9 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Map messages now average the original glyph coverage when scaling to
+  256 pixels. The hand inspection in melonDS preserved the small strokes in
+  “old man's hand” with the original font and spacing.
 - Re-extracted wall decorations with more clearance in both courtyards,
   the music room and its corridor, the south and north halls, the
   infirmary, the tower passage and the Otherworld lobby and east hall.
