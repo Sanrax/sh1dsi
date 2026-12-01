@@ -69,6 +69,17 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The versioned game-state save replaces the SHCD format. It stores health,
+  equipment, difficulty, ammo and an event bitmap using original flags for
+  the Picture Card door, west-hall latch and phone call. The notebook labels
+  older development saves and can reuse their slots.
+- The host fixture recovered the previous A/B copy across all 260 partial
+  write lengths and rejected a corrupted checksum. The production build
+  cold-loaded a synthetic infirmary save in melonDS 1.1 DSi mode over
+  virtual DLDI, overwrote the slot, and cold-loaded the new generation.
+  Harry kept 41 HP, the equipped shotgun, two loaded and five reserve shells,
+  and all three school events. Virtual console SD loaded the same state.
+  Its overwrite did not produce a replacement copy in this replay.
 - Map messages now average the original glyph coverage when scaling to
   256 pixels. The hand inspection in melonDS preserved the small strokes in
   “old man's hand” with the original font and spacing.
@@ -425,9 +436,14 @@ have targeted PS1 comparisons. Remaining hardware reports include the
 specks and slight foot clipping at the tower. These still need focused
 reproduction. Hardware pacing has yet to be measured.
 
-1. Check the stair camera corners and courtyard seams against the PS1.
-2. Stream the far side of Orridge Bridge and link the crossing to Central Silent Hill.
-3. Connect the Central Silent Hill route to Alchemilla Hospital.
+Campaign expansion is on hold at Orridge Bridge while the engine work is in
+progress. The save schema is current. The live gameplay modules still own
+pickup and puzzle state, with capture and restore coordinated in one place.
+
+1. Add the shared inventory and migrate item acquisition and consumption.
+2. Extract original PS1 camera roads and bring up the common evaluator.
+3. Validate saves, both traversal directions and camera handoffs on the
+   existing route before expanding the campaign.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

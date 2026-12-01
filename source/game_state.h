@@ -1,0 +1,76 @@
+#ifndef SH1_GAME_STATE_H
+#define SH1_GAME_STATE_H
+#include <stdbool.h>
+#include <stdint.h>
+
+enum { PianoSolved = 1, SilverHeld = 2, LatchOpen = 4, NotebookRead = 8 };
+enum { DrinkHeld = 16, KitHeld = 32, ChemicalTaken = 64 };
+enum { HandOpened = 128, GoldHeld = 256 };
+enum { SunPlaced = 512, MoonPlaced = 1024, TowerFlags = SunPlaced | MoonPlaced };
+enum { BoilerPowered = 2048 };
+enum { LobbyKitHeld = 4096, LobbyBulletsHeld = 8192, PictureCardHeld = 16384, RubberBallHeld = 32768 };
+enum { PickupFlags = SilverHeld | DrinkHeld | KitHeld | ChemicalTaken | GoldHeld |
+                     LobbyKitHeld | LobbyBulletsHeld | PictureCardHeld | RubberBallHeld };
+enum { RoofKeySeen = 1, RoofBallPlugged = 2, RoofValveSign = 4, RoofKeyFlushed = 8 };
+enum { ClassroomKeyTaken = 16 };
+enum { RoofPuzzleFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
+enum { RoofFlags = RoofPuzzleFlags | ClassroomKeyTaken };
+enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
+       UpperEastNorthUnlatched = 128, UpperEastSouthUnlatched = 256,
+       LowerEastUnlatched = 512 };
+enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
+enum { RestoredEastLatch = 1u<<16, RestoredLobbyLatch = 1u<<17,
+       SchoolExitWestLatch = 1u<<18, SchoolExitEastLatch = 1u<<19, GordonAddressMarked = 1u<<20,
+       GordonDoorUnlocked = 1u<<21, ChurchFilmSeen = 1u<<22, DahliaSeen = 1u<<23,
+       FlaurosTaken = 1u<<24, DrawbridgeKeyTaken = 1u<<25,
+       DrawbridgePowered = 1u<<26, DrawbridgeLowered = 1u<<27 };
+enum { RestoredDoorFlags = RestoredEastLatch | RestoredLobbyLatch | SchoolExitWestLatch | SchoolExitEastLatch,
+       ChurchFlags = ChurchFilmSeen | DahliaSeen | FlaurosTaken | DrawbridgeKeyTaken,
+       DrawbridgeFlags = DrawbridgePowered | DrawbridgeLowered,
+       RestoredSchoolFlags = RestoredDoorFlags | GordonAddressMarked | GordonDoorUnlocked | ChurchFlags | DrawbridgeFlags,
+       SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches |
+                         LowerEastUnlatched | RestoredDoorFlags | GordonDoorUnlocked };
+enum { BasementGateOpen = 1024 };
+enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
+enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };
+enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareShellsTaken | ShotgunTaken };
+enum { ShotgunCapacity = 6 };
+enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
+enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
+// IDs from the USA 1.1 savegame and MAP1_S02.
+enum { PhoneCallCompleted = 98, WestHallUnlatched = 1149,
+       CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
+enum { WeaponUnequipped = 0, WeaponShotgun = 162 };
+enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
+enum { MaxPlayerHealth = 100*4096, GameEventWords = 52 };
+enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
+
+typedef struct {
+    int32_t x, z;
+    uint32_t ticks, saves;
+    int32_t playerHealth;
+    uint32_t schoolFlags;
+    uint32_t eventFlags[GameEventWords];
+    uint16_t yaw, flags;
+    uint8_t room, lockerFlags, shotgunLoaded, shotgunReserve;
+    uint8_t equippedWeapon;
+    int8_t difficulty;
+    uint8_t campaignFlags, reserved;
+} GameState;
+
+static inline bool gameEvent(const GameState *state, unsigned id)
+{
+    return (state->eventFlags[id/32] & (1u << (id%32))) != 0;
+}
+
+static inline void gameSetEvent(GameState *state, unsigned id, bool enabled)
+{
+    uint32_t mask = 1u << (id%32);
+    if (enabled) state->eventFlags[id/32] |= mask;
+    else state->eventFlags[id/32] &= ~mask;
+}
+
+void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags);
+void gameStateRestore(const GameState *state);
+
+#endif

@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "checkpoint.h"
+#include "game_state.h"
 
 typedef struct {
     const int8_t *first, *next;
@@ -12,8 +12,9 @@ typedef struct {
 
 bool shotgunLoad(const char *dir);
 void shotgunCollect(bool weapon);
-void shotgunSave(Checkpoint *point);
-void shotgunRestore(const Checkpoint *point);
+bool shotgunEquipped(void);
+void shotgunSave(GameState *point);
+void shotgunRestore(const GameState *point);
 bool shotgunActive(void);
 void shotgunInterrupt(void);
 bool shotgunTick(bool aim, bool trigger);

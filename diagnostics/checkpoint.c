@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Run in an empty temporary working directory. This fixture uses synthetic poses.
 #include "checkpoint.h"
+#include "room.h"
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void truncateCopy(const char *name, size_t keep)
 {
@@ -28,7 +30,7 @@ static size_t copySize(const char *name)
     return (size_t)size;
 }
 
-static void writeLegacy(const Checkpoint *point)
+static void writeLegacy(const GameState *point)
 {
     struct {
         char magic[4];
@@ -47,26 +49,41 @@ static void writeLegacy(const Checkpoint *point)
     assert(file && fwrite(&record, sizeof record, 1, file) == 1 && fclose(file) == 0);
 }
 
-static bool same(const Checkpoint *a, const Checkpoint *b)
+static bool same(const GameState *a, const GameState *b)
 {
     return a->x == b->x && a->z == b->z && a->yaw == b->yaw && a->room == b->room &&
-           a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks;
+           a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks &&
+           a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
+           a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
+           a->shotgunReserve == b->shotgunReserve && a->equippedWeapon == b->equippedWeapon &&
+           a->playerHealth == b->playerHealth && a->difficulty == b->difficulty &&
+           !memcmp(a->eventFlags, b->eventFlags, sizeof a->eventFlags);
 }
 
 int main(void)
 {
-    Checkpoint first = { .x = 250000, .z = 576000, .yaw = 1024, .room = 9,
+    GameState first = { .x = 250000, .z = 576000, .yaw = 1024, .room = Infirmary, .playerHealth = MaxPlayerHealth,
                          .flags = PianoSolved | SilverHeld | LatchOpen | NotebookRead,
                          .saves = 1, .ticks = 3600 };
-    Checkpoint second = first, loaded;
+    GameState second = first, loaded;
     second.saves++;
     second.ticks += 600;
-    second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags;
+    second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags | PictureCardHeld;
+    second.playerHealth = 41*4096;
+    second.difficulty = DifficultyHard;
+    second.equippedWeapon = WeaponShotgun;
+    second.schoolFlags = ShotgunTaken | ShotgunStallOpen | BasementShellsTaken;
+    second.shotgunLoaded = 2;
+    second.shotgunReserve = 5;
+    second.lockerFlags = CatLockerOpened | LockerBodyFell;
+    gameSetEvent(&second, PhoneCallCompleted, true);
+    gameSetEvent(&second, CardSlotInspected, true);
+    gameSetEvent(&second, PictureCardDoorOpened, true);
+    gameSetEvent(&second, WestHallUnlatched, true);
 
     for (unsigned i = 0; i < SaveSlots; i++) {
         assert(checkpointRead(".", i, &loaded) == SlotEmpty);
-        if (!i) writeLegacy(&first);
-        else assert(checkpointWrite(".", i, &first));
+        assert(checkpointWrite(".", i, &first));
         assert(checkpointRead(".", i, &loaded) == SlotReady);
         assert(same(&loaded, &first));
     }
@@ -74,6 +91,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
+    assert(recordSize == 260);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -88,17 +106,43 @@ int main(void)
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
     assert(same(&loaded, &second));
 
-    second.flags = MoonPlaced;
-    assert(!checkpointWrite(".", 0, &second));
-    second.flags = SunPlaced | ChemicalTaken | HandOpened;
-    assert(!checkpointWrite(".", 0, &second));
-    second.flags = GoldHeld | ChemicalTaken;
-    assert(!checkpointWrite(".", 0, &second));
-    second.flags = HandOpened;
-    assert(!checkpointWrite(".", 0, &second));
-    second.flags = SilverHeld;
-    assert(!checkpointWrite(".", 0, &second));
+    GameState invalid = first;
+    invalid.flags = MoonPlaced;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid.flags = SunPlaced | ChemicalTaken | HandOpened;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid.flags = GoldHeld | ChemicalTaken;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid.flags = HandOpened;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid.flags = SilverHeld;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid = first;
+    invalid.playerHealth = 0;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid = first;
+    invalid.equippedWeapon = WeaponShotgun;
+    assert(!checkpointWrite(".", 0, &invalid));
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
-    printf("Verified 11 slots, every truncation through %zu bytes, repair and flag validation.\n", recordSize);
+    assert(same(&loaded, &second));
+
+    // A legitimate legacy copy is reported separately and can be overwritten.
+    assert(remove("note01b.sav") == 0);
+    writeLegacy(&first);
+    assert(checkpointRead(".", 0, &loaded) == SlotObsolete);
+    assert(checkpointWrite(".", 0, &second));
+    assert(checkpointRead(".", 0, &loaded) == SlotReady);
+    assert(same(&loaded, &second));
+
+    // A complete but corrupted newer write also falls back to the previous copy.
+    assert(checkpointWrite(".", 0, &first));
+    FILE *file = fopen("note01a.sav", "r+b");
+    assert(file && fseek(file, -1, SEEK_END) == 0);
+    int last = fgetc(file);
+    assert(last != EOF && fseek(file, -1, SEEK_END) == 0);
+    assert(fputc(last ^ 1, file) != EOF && fclose(file) == 0);
+    assert(checkpointRead(".", 0, &loaded) == SlotReady);
+    assert(same(&loaded, &second));
+    printf("Verified 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
     return 0;
 }

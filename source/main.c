@@ -382,7 +382,7 @@ static void loadWestLatch(void)
     if (!valid) stop("Invalid westlatch.dat.");
 }
 
-static Checkpoint priorArenaAmmo;
+static GameState priorArenaAmmo;
 static bool inspectorAmmo;
 
 static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
@@ -489,7 +489,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         if (!playerSelectRoom(from)) stop("Room inspector entry is missing.");
         if (next == SchoolStreet && from == SchoolStreet) {
             // This picker entry starts beyond the school frontage.
-            Checkpoint pose;
+            GameState pose;
             playerSavePose(&pose);
             int changed = 0;
             for (unsigned i = 0; i < 64 && !changed; i++)
@@ -522,7 +522,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
                 inspectorAmmo = true;
             }
             pickupRestoreSupplies(priorArenaAmmo.schoolFlags | ShotgunTaken);
-            shotgunRestore(&(Checkpoint){.shotgunLoaded = ShotgunCapacity,
+            shotgunRestore(&(GameState){.equippedWeapon = WeaponShotgun, .shotgunLoaded = ShotgunCapacity,
                                          .shotgunReserve = 2*ShotgunCapacity});
         }
         arenaEnter(picked);
@@ -547,7 +547,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
     if (next == BridgeControl) loadDrawbridge();
 }
 
-static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool loadCheckpoint)
+static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool loadCheckpoint)
 {
     churchBellUnloadAudio();
     if (streetFile) {
@@ -557,7 +557,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
     }
     *piano = (Piano){0};
     *medal = (Medallion){0};
-    *point = (Checkpoint){0};
+    *point = (GameState){.playerHealth = MaxPlayerHealth};
     FILE *roomFile = openRoom(MusicRoom);
     if (!roomFile) return false;
     NotebookResult boot = loadCheckpoint ? notebookMenu(assetDir, true, point) : NotebookClosed;
@@ -566,6 +566,7 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
         stop("Missing notebook.dat");
     }
     bool saved = boot == NotebookLoaded;
+    gameStateRestore(point);
     bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, NULL);
     fclose(roomFile);
     if (!ok) stop("Invalid music room data");
@@ -579,26 +580,9 @@ static bool startSchool(Piano *piano, Medallion *medal, Checkpoint *point, bool 
         medal->phase = piano->solved ? MedalFinished : MedalHanging;
     }
     playerStartSchool(saved ? point : NULL);
-    pickupRestore(point->flags);
-    statueRestore(point->flags);
-    towerRestore(point->flags);
-    roofDrainRestore(point->schoolFlags);
-    schoolDoorRestore(point->schoolFlags);
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
     churchSceneSeen = (point->schoolFlags & DahliaSeen) != 0;
-    pickupRestoreChurch(point->schoolFlags);
-    drawbridgeRestore(point->schoolFlags);
-    boilerGateRestore(point->schoolFlags & BasementGateOpen);
-    shotgunStallRestore(point->schoolFlags & ShotgunStallOpen);
-    pickupRestoreSupplies(point->schoolFlags);
-    shotgunRestore(point);
-    arenaRestore(point->splitHeadCleared);
-    pickupRestoreGordonKey(point->gordonKeyTaken);
-    churchBellRestore(point->churchMarked);
-    lockerRestore(point->lockerFlags);
-    phoneReset();
-    slotReset();
     lightingLoadRoom(true);
     if (saved && point->room == BalkanChurch) {
         loadChurchItems();
@@ -637,7 +621,7 @@ int main(void)
     if (toneCount) soundEnable();
     Piano piano = {0};
     Medallion medal = {0};
-    Checkpoint point = {0};
+    GameState point = {0};
     bool hasRoom = startSchool(&piano, &medal, &point, false);
     FILE *jammed = openAsset("jammeddoors");
     if (jammed) {
@@ -863,7 +847,7 @@ int main(void)
                 int turn = 0, walk = 0;
                 bool wasActive = pickupActive() || statueActive();
                 bool playerFree = !wasActive && !playerArenaLocked() && (medal.phase == MedalHanging || medal.phase == MedalFinished);
-                bool aim = playerFree && (held & KEY_R) && (pickupSupplyFlags() & ShotgunTaken);
+                bool aim = playerFree && (held & KEY_R) && shotgunEquipped();
                 bool combat = aim || shotgunActive();
                 if (combat) {
                     if (aim && !shotgunActive() && !shotgunLoad(assetDir))
@@ -1010,22 +994,10 @@ int main(void)
                         else if (pickupChurchFlags() & DrawbridgeKeyTaken) drawbridgeStart(true);
                         roomChanged = true;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
-                        playerSavePose(&point);
-                        point.schoolFlags = roofDrainFlags() | schoolDoorFlags() | pickupSupplyFlags() |
-                                            schoolDirectoryFlags;
-                        if (churchFilmSeen) point.schoolFlags |= ChurchFilmSeen;
-                        if (churchSceneSeen) point.schoolFlags |= DahliaSeen;
-                        point.schoolFlags |= pickupChurchFlags() | drawbridgeFlags();
-                        if (boilerGateOpened()) point.schoolFlags |= BasementGateOpen;
-                        if (shotgunStallOpened()) point.schoolFlags |= ShotgunStallOpen;
-                        shotgunSave(&point);
-                        point.splitHeadCleared = arenaCleared();
-                        point.gordonKeyTaken = pickupGordonKeyTaken();
-                        point.churchMarked = churchBellMarked();
-                        point.lockerFlags = lockerFlags();
-                        point.flags = (point.flags & NotebookRead) | (piano.solved ? PianoSolved : 0) |
-                                      pickupFlags() | statueFlags() | towerFlags() |
-                                      (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);
+                        unsigned townFlags = schoolDirectoryFlags |
+                                             (churchFilmSeen ? ChurchFilmSeen : 0) |
+                                             (churchSceneSeen ? DahliaSeen : 0);
+                        gameStateCapture(&point, piano.solved, townFlags);
                         if (notebookMenu(assetDir, false, &point) == NotebookMissingArt)
                             stop("Missing notebook.dat");
                         roomChanged = true;
@@ -1079,7 +1051,7 @@ int main(void)
         }
 
         if (streetFile) {
-            Checkpoint pose;
+            GameState pose;
             playerSavePose(&pose);
             int changed = roomStreetUpdate(streetFile, pose.x, pose.z);
             if (changed < 0) stop("Invalid Old Town sector data.");

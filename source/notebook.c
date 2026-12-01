@@ -109,9 +109,9 @@ static ARM_CODE void page(const Art *a, uint16_t *screen)
 
 typedef enum { Browse, Confirm, WriteError, Saved } MenuState;
 
-NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
+NotebookResult notebookMenu(const char *dir, bool loading, GameState *point)
 {
-    Checkpoint slots[SaveSlots];
+    GameState slots[SaveSlots];
     SlotState states[SaveSlots];
     unsigned entries[SaveSlots], n = 0, empty = SaveSlots, cursor = 0;
     for (unsigned i = 0; i < SaveSlots; i++) {
@@ -160,6 +160,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
                              slots[id].room == BalkanChurch ? "Balkan Church" :
                              slots[id].room == GordonHouse ? "Gordon house" : "Infirmary");
                 else snprintf(line, sizeof line, "%s", states[id] == SlotEmpty ? "New save" :
+                              states[id] == SlotObsolete ? "Old save version" :
                               states[id] == SlotDamaged ? "Damaged data" : "Card unavailable");
                 text(a, screen, line, 26, 53+20*(i-top), i == cursor);
             }
@@ -201,7 +202,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
             if ((keys & KEY_UP) && cursor) cursor--;
             if ((keys & KEY_DOWN) && cursor+1 < n) cursor++;
             if (slot != entries[cursor] || !(keys & KEY_A)) continue;
-            if (states[slot] == SlotUnavailable || (loading && states[slot] == SlotDamaged)) continue;
+            if (states[slot] == SlotUnavailable || (loading && states[slot] != SlotReady)) continue;
             if (loading) {
                 *point = slots[slot];
                 result = NotebookLoaded;
@@ -211,7 +212,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point)
             yes = states[slot] == SlotEmpty;
             continue;
         }
-        Checkpoint next = *point;
+        GameState next = *point;
         if (next.saves != UINT32_MAX) next.saves++;
         if (!checkpointWrite(dir, slot, &next)) { state = WriteError; continue; }
         *point = slots[slot] = next;

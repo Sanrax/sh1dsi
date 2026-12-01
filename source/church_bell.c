@@ -69,7 +69,7 @@ void churchBellUpdateAudio(void)
     bool onFirstFloor = room == FirstFloor || room == SouthHall || room == SchoolLobby;
     int attenuation = onFirstFloor ? 1843 : boilerReturnBellAttenuation();
     if (room == BasementStair) {
-        Checkpoint pose;
+        GameState pose;
         playerSavePose(&pose);
         attenuation = 1024 - collisionFloor(pose.x, pose.z).height/5;
     }

@@ -8,7 +8,7 @@
 #include "glyph.h"
 #include "inspection.h"
 #include "lighting.h"
-#include "checkpoint.h"
+#include "game_state.h"
 #include "player.h"
 
 typedef struct {
@@ -529,7 +529,13 @@ unsigned slotInspect(const char *dir)
 }
 
 bool slotUnlocked(void) { return cardDoorOpen; }
-void slotReset(void) { slotSeen = cardDoorOpen = false; }
+bool slotInspected(void) { return slotSeen; }
+void slotRestore(bool inspected, bool unlocked)
+{
+    slotSeen = inspected;
+    cardDoorOpen = unlocked;
+    slotPhase = SlotInactive;
+}
 bool slotActive(void) { return slotPhase != SlotInactive; }
 
 bool slotStart(const char *dir)

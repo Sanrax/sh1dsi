@@ -1,0 +1,56 @@
+#include "game_state.h"
+#include "arena.h"
+#include "boiler_gate.h"
+#include "church_bell.h"
+#include "drawbridge.h"
+#include "inspection.h"
+#include "phone.h"
+#include "pickup.h"
+#include "player.h"
+#include "shotgun.h"
+#include "shotgun_stall.h"
+#include "statue.h"
+
+void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
+{
+    playerSavePose(state);
+    state->playerHealth = playerHealth();
+    shotgunSave(state);
+    state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |
+                   pickupFlags() | statueFlags() | towerFlags() |
+                   (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);
+    state->schoolFlags = townFlags | roofDrainFlags() | schoolDoorFlags() |
+                         pickupSupplyFlags() | pickupChurchFlags() | drawbridgeFlags() |
+                         (boilerGateOpened() ? BasementGateOpen : 0) |
+                         (shotgunStallOpened() ? ShotgunStallOpen : 0);
+    state->lockerFlags = lockerFlags();
+    state->campaignFlags = (arenaCleared() ? SplitHeadCleared : 0) |
+                           (pickupGordonKeyTaken() ? GordonKeyTaken : 0) |
+                           (churchBellMarked() ? ChurchMarked : 0);
+    gameSetEvent(state, PictureCardDoorOpened, slotUnlocked());
+    gameSetEvent(state, CardSlotInspected, slotInspected());
+    gameSetEvent(state, WestHallUnlatched, westLatchUnlocked());
+    gameSetEvent(state, PhoneCallCompleted, phoneComplete());
+}
+
+void gameStateRestore(const GameState *state)
+{
+    pickupRestore(state->flags);
+    statueRestore(state->flags);
+    towerRestore(state->flags);
+    roofDrainRestore(state->schoolFlags);
+    schoolDoorRestore(state->schoolFlags);
+    pickupRestoreChurch(state->schoolFlags);
+    drawbridgeRestore(state->schoolFlags);
+    boilerGateRestore(state->schoolFlags & BasementGateOpen);
+    shotgunStallRestore(state->schoolFlags & ShotgunStallOpen);
+    pickupRestoreSupplies(state->schoolFlags);
+    shotgunRestore(state);
+    arenaRestore(state->campaignFlags & SplitHeadCleared);
+    pickupRestoreGordonKey(state->campaignFlags & GordonKeyTaken);
+    churchBellRestore(state->campaignFlags & ChurchMarked);
+    lockerRestore(state->lockerFlags);
+    westLatchRestore(gameEvent(state, WestHallUnlatched));
+    phoneRestore(gameEvent(state, PhoneCallCompleted));
+    slotRestore(gameEvent(state, CardSlotInspected), gameEvent(state, PictureCardDoorOpened));
+}

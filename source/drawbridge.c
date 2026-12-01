@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "drawbridge.h"
-#include "checkpoint.h"
+#include "game_state.h"
 #include "glyph.h"
 
 enum { Keyhole, SwitchQuestion, LoweredNotice, MessageCount };
