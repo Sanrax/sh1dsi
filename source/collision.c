@@ -6,6 +6,7 @@
 #include "checkpoint.h"
 #include "inspection.h"
 #include "boiler_gate.h"
+#include "drawbridge.h"
 #include "shotgun_stall.h"
 
 typedef struct {
@@ -14,7 +15,7 @@ typedef struct {
 } Edge;
 static Edge edges[272]; // Exterior boundaries and obstacles, plus door planes.
 static unsigned edgeCount, heightEdgeCount;
-typedef struct { int x, z, radius; } ObstacleCylinder;
+typedef struct { int x, z, radius, height; bool hasHeight; } ObstacleCylinder;
 static ObstacleCylinder cylinders[56];
 static unsigned cylinderCount;
 typedef struct { int16_t x, z; } FloorCorner;
@@ -125,14 +126,14 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
     cylinderCount = 0;
     floorPlaneCount = 0;
     uint16_t count;
-    if (edgeLayout == CountedEdges || edgeLayout == HeightEdges) {
+    if (edgeLayout >= CountedEdges) {
         if (roomRead(&count, sizeof count, 1, input) != 1) return false;
     } else {
         count = legacyEdgeCount(room, edgeLayout);
     }
     if (!count || count >= sizeof edges/sizeof edges[0]) return false;
     edgeCount = count;
-    heightEdgeCount = edgeLayout == HeightEdges ? count : 0;
+    heightEdgeCount = edgeLayout >= HeightEdges ? count : 0;
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
@@ -170,11 +171,14 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
         int maxRadius = room == SplitHeadArena || street ? 512 : 255;
         int cylinderX = street ? maxX/16 : 5120;
         int cylinderZ = street ? maxZ/16 : 5120;
+        bool hasHeight = edgeLayout == HeightEdgesAndCylinders;
+        unsigned words = hasHeight ? 4 : 3;
         for (unsigned i = 0; i < cylinderCount; i++) {
-            int16_t in[3];
-            if (roomRead(in, sizeof in, 1, input) != 1 || abs(in[0]) > cylinderX || abs(in[1]) > cylinderZ ||
+            int16_t in[4] = {0};
+            if (roomRead(in, sizeof in[0], words, input) != words || abs(in[0]) > cylinderX || abs(in[1]) > cylinderZ ||
                 in[2] <= 0 || in[2] > maxRadius) return false;
-            cylinders[i] = (ObstacleCylinder){origin.x+16*in[0], origin.z+16*in[1], Radius+16*in[2]};
+            cylinders[i] = (ObstacleCylinder){origin.x+16*in[0], origin.z+16*in[1],
+                                             Radius+16*in[2], 16*in[3], hasHeight};
         }
     }
     if (street) {
@@ -340,13 +344,16 @@ static bool pushFromEdge(const Edge *e, int *x, int *z, int feet, bool hasHeight
     return true;
 }
 
-static bool pushFromCylinder(const ObstacleCylinder *c, int *x, int *z, int radius)
+static bool pushFromCylinder(const ObstacleCylinder *c, int *x, int *z, int height, int radius)
 {
     int limit = c->radius+radius-Radius;
     int dx = *x-c->x, dz = *z-c->z;
     if (abs(dx) >= limit || abs(dz) >= limit) return false;
     int distance = sqrt32(dx*dx + dz*dz);
     if (distance >= limit || !distance) return false;
+    // Collision_CylinderObstacleIntersectDepthSet ignores a cylinder
+    // beneath the actor, including the support posts below Orridge stairs.
+    if (c->hasHeight && height < c->height+distance-(c->radius-Radius)) return false;
     *x += dx*(limit-distance)/distance;
     *z += dz*(limit-distance)/distance;
     return true;
@@ -359,12 +366,15 @@ void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeigh
     bool body = roomCurrent() == OtherworldLockerRoom && (lockerFlags() & LockerBodyFell);
     bool gate = roomCurrent() == OtherworldBoilerRoom && !boilerGateOpened();
     bool stall = roomCurrent() == OtherworldMensRestroom && !shotgunStallOpened();
+    bool raisedSpan = roomCurrent() == SchoolStreet && !drawbridgeLowered();
     // SU01FE Block perimeter. The usable side faces the boiler controls.
     static const Edge shutter = {239728, -247808, 239728, -243712, 0, -4096, -613, -613};
     // The flagged SU0001 partition edge blocks entry until the stall opens.
     static const Edge stallDoor = {75504, 243568, 75504, 247904, 0, -4096, -516, -516};
     // DEAD lies across part of the west aisle. Rotate its source offset 90 degrees.
-    static const ObstacleCylinder lockerBody = {-248299, 84746, Radius+1351};
+    static const ObstacleCylinder lockerBody = {.x = -248299, .z = 84746, .radius = Radius+1351};
+    // THR05FD's western barrier is active while the span is raised.
+    static const Edge span = {826304, -378528, 826336, -327824, -3, -4096, -3226, -3226};
     // The largest walking step is under five centimetres. A second pass
     // resolves adjacent segments when sliding into a corner.
     for (unsigned pass = 0; pass < 2; pass++) {
@@ -372,10 +382,11 @@ void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeigh
         for (unsigned i = 0; i < edgeCount; i++)
             contact |= pushFromEdge(&edges[i], &x, &z, feet, i < heightEdgeCount, radius);
         for (unsigned i = 0; i < cylinderCount; i++)
-            contact |= pushFromCylinder(&cylinders[i], &x, &z, radius);
-        if (body) contact |= pushFromCylinder(&lockerBody, &x, &z, radius);
+            contact |= pushFromCylinder(&cylinders[i], &x, &z, floorHeight, radius);
+        if (body) contact |= pushFromCylinder(&lockerBody, &x, &z, floorHeight, radius);
         if (gate) contact |= pushFromEdge(&shutter, &x, &z, feet, true, radius);
         if (stall) contact |= pushFromEdge(&stallDoor, &x, &z, feet, true, radius);
+        if (raisedSpan) contact |= pushFromEdge(&span, &x, &z, feet, true, radius);
         if (!contact) break;
     }
     *worldX = x;

@@ -42,6 +42,7 @@ enum { LadderRevealVBlanks = 46 };
 bool playerFacingPiano(void);
 bool playerFacingNotebook(void);
 bool playerFacingChurchItems(void);
+bool playerFacingDrawbridge(void);
 bool playerFacingTeacherDirectory(void);
 bool playerFacingBoiler(void);
 unsigned playerFacingBoilerValve(void);

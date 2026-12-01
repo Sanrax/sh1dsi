@@ -6,7 +6,7 @@
 #include <string.h>
 #include "medallion.h"
 
-typedef enum { BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
+typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
                OtherworldLibrary = 43, OtherworldLibraryReserve = 42,
@@ -22,7 +22,7 @@ typedef enum { BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStree
 
 static inline bool roomIsOldTown(SchoolRoom room)
 {
-    return room == SchoolStreet || room == GordonYard || room == GordonHouse;
+    return room == SchoolStreet || room == GordonYard || room == GordonHouse || room == BridgeControl;
 }
 
 static inline bool roomUsesSector(SchoolRoom room)

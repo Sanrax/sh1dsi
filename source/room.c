@@ -10,6 +10,7 @@
 #include "boiler_return.h"
 #include "church_bell.h"
 #include "dahlia.h"
+#include "drawbridge.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -38,7 +39,7 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
        BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
        BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
-       FlaurosBatch, DrawbridgeKeyBatch };
+       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch };
 
 typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
@@ -85,6 +86,9 @@ static const Door schoolDoors[] = {
     // MAP2_S00 points 105/106 and MAP2_S01 points 5/7.
     {SchoolStreet, BalkanChurch, 147456, -380313, 0, 1, 4096},
     {BalkanChurch, SchoolStreet, 81797, 49930, 0, 1, 4352},
+    // MAP2_S00 points 49 and 51.
+    {SchoolStreet, BridgeControl, 794624, -385024, -1, 0, 2048},
+    {BridgeControl, SchoolStreet, -188006, 1417216, 1, 0, 2048},
     {SouthHall, Infirmary, 591462, 75366, 0, 1, 2304},
     {Infirmary, SouthHall, 233472, 589004, 0, -1, 2304},
     {EastCorridor, UpperNorthHall, -210534, 292864, 1, 0, 3584},
@@ -273,6 +277,7 @@ static RoomOrigin legacyRoomOrigin(SchoolRoom room)
     case GordonYard:
     case GordonHouse:
     case BalkanChurch:
+    case BridgeControl:
     case ClockTower:
     case FarClockTower:
     case OtherworldCourtyard:
@@ -471,7 +476,8 @@ static bool loadStreetGeometry(RoomInput *input, long bytes, SchoolRoom room)
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
         bool churchItem = room == BalkanChurch && (b->state == FlaurosBatch || b->state == DrawbridgeKeyBatch);
-        if ((b->state != StaticBatch && !churchItem) || b->page >= header.pages ||
+        bool bridge = (room == SchoolStreet || room == BridgeControl) && b->state == DrawbridgeSpanBatch;
+        if ((b->state != StaticBatch && !churchItem && !bridge) || b->page >= header.pages ||
             b->palette >= pages[b->page].palettes || b->flags > 7 ||
             !b->quads || b->quads > MaxStreetVertices/4-quads)
             return false;
@@ -598,10 +604,12 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
         edgeLayout = ExpandedEdges;
     FloorLayout floorLayout = NoFloorData;
     if (streamed) {
-        magic = street ? "SHME" : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
+        bool heightCylinders = street && !memcmp(header.magic, "SHMF", 4);
+        magic = street ? (heightCylinders ? "SHMF" : "SHME") : restoredBoiler ? "SHMA" : lift ? "SHM8" : shotgun ? "SHM7" :
                 basementItems ? "SHM6" : libraryKey ? "SHM5" : classroomKey ? "SHM4" : water ? "SHM3" :
                 hasOrigin ? "SHM2" : "SHM1";
-        edgeLayout = layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
+        edgeLayout = heightCylinders ? HeightEdgesAndCylinders :
+                     layout.flags & RoomEdgeHeights ? HeightEdges : CountedEdges;
         if (layout.flags & RoomFloorPlanes)
             floorLayout = layout.flags & RoomGroundPlanes ? CountedGroundPlanes : CountedFloorPlanes;
     } else if (room == Courtyard) {
@@ -875,7 +883,7 @@ typedef struct {
     int minX, minZ, maxX, maxZ; // Q12 playable rectangle.
     uint32_t offset, size;
 } StreetSection;
-enum { MaxStreetSections = 16 };
+enum { MaxStreetSections = 24 };
 static StreetSection streetSections[MaxStreetSections];
 static unsigned streetCount, streetActive, streetPending;
 static uint8_t *streetBuffer;
@@ -1220,6 +1228,7 @@ void roomDraw(const Medallion *medal)
         [GordonKeyBatch] = !pickupHidden(GordonKey),
         [FlaurosBatch] = !pickupHidden(Flauros),
         [DrawbridgeKeyBatch] = !pickupHidden(DrawbridgeKey),
+        [DrawbridgeSpanBatch] = true,
     };
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
@@ -1235,6 +1244,7 @@ void roomDraw(const Medallion *medal)
             bool stallDoor = b->state == ShotgunStallBatch;
             bool descending = b->state == BoilerLiftBatch && descent;
             bool arenaProp = b->state == ArenaSphereBatch || b->state == ArenaWheelBatch;
+            bool bridge = b->state == DrawbridgeSpanBatch;
             int hinge = b->state == LockerLeavesBatch ? lockerAngle() : bodyDoor ? lockerBodyDoorAngle() :
                         gateLeaf ? (int)boilerGateAngle(b->state-BoilerNorthLeaf) : stallDoor ? shotgunStallAngle() : 0;
             if (descending) {
@@ -1267,6 +1277,15 @@ void roomDraw(const Medallion *medal)
                 glTranslatef32(px, 0, pz);
                 glRotateYi(-hinge*8);
                 glTranslatef32(-px, 0, -pz);
+            } else if (bridge) {
+                int pivotX = current == BridgeControl ? -35 : 205;
+                int pivotZ = current == BridgeControl ? 360 : -80;
+                int px = (pivotX*4096-currentOrigin.x)/8;
+                int pz = (currentOrigin.z-pivotZ*4096)/8;
+                glPushMatrix();
+                glTranslatef32(px, 0, pz);
+                glRotateZi(-drawbridgeAngle()*8);
+                glTranslatef32(-px, 0, -pz);
             } else if (spinning) {
                 // Pivots in Q8 relative to the (100, 140) lobby origin.
                 unsigned fan = b->state-LobbyNearFanBatch;
@@ -1298,7 +1317,7 @@ void roomDraw(const Medallion *medal)
             else
                 submitGeometry(commands, count);
             glEnd();
-            if (moving || spinning || turning || hinge || descending || arenaProp) glPopMatrix(1);
+            if (moving || spinning || turning || hinge || descending || arenaProp || bridge) glPopMatrix(1);
         }
         if (lit) lit += count;
         else commands += count;

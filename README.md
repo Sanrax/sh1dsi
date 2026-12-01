@@ -168,6 +168,11 @@ entrance movie and Dahlia's dialogue. Start skips the active scene. Walk
 up the aisle and face the altar. Press A to inspect and take the Flauros,
 then press A again to inspect and take the Drawbridge Key. The red save
 pad near the entrance remembers both items.
+From the church, continue east on Bloch Street to Orridge Bridge. Go
+through the gap in the railing and follow the exterior stairs up to the
+control-room door. Face the control panel and press Select to use the
+Drawbridge Key. Confirm the switch to lower the span. The save pad is on
+the desk behind the railing inside the room.
 Keep clear of the closing jaws. After a game over, press A or B to advance
 through the loss screens and return to the notebook loader.
 

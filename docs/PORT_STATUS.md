@@ -49,23 +49,41 @@ at the original red pad, and exit onto the east-side street. Both house
 doors and the alley gate work in both directions after unlocking. The
 school closes after the key is spent. From Gordon's east door, Harry can
 follow Bradbury Street, Bachman Road and Bloch Street to Balkan Church.
-The outdoor route spans 16 overlapping sectors. The first church visit
-plays the original entrance movie and Dahlia's in-game dialogue. Harry can
+The first church visit plays the original entrance movie and Dahlia's
+in-game dialogue. Harry can
 take the Flauros and Drawbridge Key at the altar, save near the entrance,
-and return to Bloch Street.
+and return to Bloch Street. The east end of Bloch Street leads up the
+Orridge Bridge stairs to the control room. The outdoor route spans 21
+overlapping sectors. Harry can power the panel with the Drawbridge Key,
+operate the switch, save, and step past the barrier when the span is down.
 Split Head can also hurt Harry and end the attempt with its bite. Game over
 returns to the notebook loader. The storage room contains an ampoule and
 two boxes of shells.
 The first-floor west hall connects to the men's restroom, where the stall
 scene reveals the shotgun.
 
-Checkpoint saves restore Harry’s infirmary, Gordon house or Balkan Church
-pose, pickups, story flags and ammo.
+Checkpoint saves restore Harry’s pose, pickups, story flags and ammo at
+the infirmary, Gordon house, Balkan Church or Orridge Bridge.
 The diagnostic room inspector on `diagnostics/dsi` uses the normal room
 loader and keeps its own notebook files.
 
 ## Latest verification
 
+- A melonDS 1.1 DSi replay walked from Balkan Church along Bloch Street
+  and up the Orridge stairs over virtual console SD. It streamed four
+  sector changes and entered the room at the PS1 position and heading.
+  The stair supports retain source collision heights so Harry can walk
+  above them. The outdoor span blocked movement when raised and admitted
+  it after lowering.
+- The production ROM tested the keyhole, Drawbridge Key, switch decline
+  and retry, and the 4.19-second span movement over virtual DLDI.
+  A focused pad test wrote and cold-loaded an SHCD checkpoint with the
+  bridge lowered. The port uses the stair-side control room and an
+  approximate camera between the door and panel.
+- Packing cutouts into unused texture rectangles kept the street within
+  208 KiB of scenery VRAM per sector. A host comparison checked 92,853
+  face rectangles across Old Town, the church and the control room for
+  unchanged texel colors and UV coverage.
 - The Dahlia scene uses the original CHRC camera and actor transforms,
   character meshes and motion, and all 20 XA voice cues. The DS streams
   the dialogue a cue at a time. Motion is interpolated between native
@@ -362,6 +380,7 @@ frame times and I/O timings remain pending.
 | Gordon yard | 33.367 ms (95 buffer changes) | 33.377 ms (90 submissions over virtual console SD) |
 | Balkan Church after the entrance scene | 36.965 ms (102 intervals, 33.367–50.050 ms) | 33.239 ms (90 submissions over virtual console SD) |
 | Dahlia dialogue opening | 50.050 ms (120 intervals) | 16.711 ms (120 submissions, 16.011–17.504 ms over virtual console SD) |
+| Orridge Bridge control-room prompt | 73.578 ms (39 intervals, 66.733–83.417 ms) | 16.715 ms (120 submissions, 16.681–16.723 ms over virtual console SD) |
 
 The earlier measurements include camera, collision, poster, alpha and
 lighting comparisons, with reproduction notes in the diagnostics worktree.
@@ -375,8 +394,8 @@ and audio, and the remaining save points. School lighting and collision
 have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
 unverified.
 
-1. Connect Bloch Street to the drawbridge control room and key lock.
-2. Port the control panel and link the bridge to Central Silent Hill.
+1. Stream the far side of Orridge Bridge and link the crossing to Central Silent Hill.
+2. Connect the Central Silent Hill route to Alchemilla Hospital.
 3. Add the original outdoor snowfall, music layers and enemy encounters.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
