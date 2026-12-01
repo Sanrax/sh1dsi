@@ -69,6 +69,8 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Rubber Ball uses a close inspection projection. In melonDS 1.1 DSi
+  mode it stayed in front of the storage room desk at two rotations.
 - The school uses the original jammed-door facing triggers, message and
   handle sound from the USA 1.1 disc. A melonDS 1.1 DSi run over virtual
   console SD opened and dismissed the notice twice at the 1F east

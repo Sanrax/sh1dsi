@@ -586,9 +586,9 @@ void pickupDrawItem(void)
     if (phase != Inspecting || ticks < (silver ? 4u : 3u)) return;
     const Model *m = pickupModel(activeItem);
     // Keep the room's perspective distance for the pickup in its own view.
-    // The altar camera is close to the tabletop. Shrink the inspection
-    // frustum and model by the same factor to keep the model in front in W.
-    int divisor = altarItem ? 16 : 1;
+    // Close inspection cameras place scenery in front of the model in W.
+    // Scale the model and its frustum together to keep the original framing.
+    int divisor = altarItem || activeItem == RubberBall ? 16 : 1;
     int depth = 1872*4/divisor, near = 1450*4/divisor;
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
