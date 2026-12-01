@@ -69,18 +69,26 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Map messages now average the original glyph coverage when scaling to
+  256 pixels. The hand inspection in melonDS preserved the small strokes in
+  “old man's hand” with the original font and spacing.
 - Re-extracted wall decorations with more clearance in both courtyards,
   the music room and its corridor, the south and north halls, the
   infirmary, the tower passage and the Otherworld lobby and east hall.
   The music corridor loaded and rendered through a door entry and turn
   in melonDS. The full decoration sweep still needs a hardware retest.
-- Replayed both 2F east and north hall door directions in the USA 1.1
-  PS1 game and melonDS 1.1 DSi mode. Harry stayed at the arrival position
-  until input, his head was visible at rest, and turning changed the view.
-  The DSi camera uses extra clearance for its near plane. The music-room
-  corridor uses the sampled settle road and responds to turning at the door.
-  The Otherworld 1F east hall camera followed from behind in the tested
-  southbound walk on both platforms.
+- Door and stair arrivals now share destination-local camera setup and
+  keep Harry in frame while the watch target responds to input. In
+  melonDS 1.1 DSi mode, stationary turns changed the view in the school
+  lobby, 2F north hall, equipment room, infirmary and Otherworld east
+  landing. The 2F east stair arrival also framed Harry. The basement
+  alcove used the floor camera on the same side of the ramp as the PS1.
+- In both 2F east and north hall door directions, the USA 1.1 PS1 game
+  left Harry at the arrival position until input. His head was visible
+  at rest and turning changed the view. The port uses extra clearance
+  for its near plane. The music corridor uses the sampled settle road.
+  Both versions followed from behind on the tested southbound walk in
+  the Otherworld 1F east hall.
 - Restored authored wall and fence edges in the normal school. Nine
   collision probes passed in melonDS 1.1 DSi mode across the 2F east
   hall, 1F east landing, basement stairs, south hall and courtyard.
@@ -412,10 +420,10 @@ lighting comparisons, with reproduction notes in the diagnostics worktree.
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes
 and audio, and the remaining save points. School lighting and collision
-have targeted PS1 comparisons. The first hardware report also identified
-stair cameras, courtyard seam specks and slight foot clipping at the
-tower. These still need focused reproduction. Hardware pacing has yet to
-be measured.
+have targeted PS1 comparisons. Remaining hardware reports include the
+2F east stair corner, the Otherworld landing fence, courtyard seam
+specks and slight foot clipping at the tower. These still need focused
+reproduction. Hardware pacing has yet to be measured.
 
 1. Check the stair camera corners and courtyard seams against the PS1.
 2. Stream the far side of Orridge Bridge and link the crossing to Central Silent Hill.

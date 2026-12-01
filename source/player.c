@@ -98,7 +98,7 @@ static unsigned roomVersion;
 static bool ready, halfFrame;
 
 static int roadEyeX, roadEyeZ, entryX, entryZ, entryYaw;
-static bool followingRoad, doorRail, throughDoor;
+static bool followingRoad, doorRail, throughDoor, roomEntry;
 static bool chancelView;
 typedef struct {
     SchoolRoom room, from;
@@ -354,6 +354,8 @@ static bool nearSchoolDoors(void)
     return x < -262*4096 && z >= -190*4096 && z < -170*4096;
 }
 
+enum { DoorwayDistance = 9421 }; // 2.3 metres, Q12.
+
 static bool advanceDoorRail(void)
 {
     // vcRetThroughDoorCamEndF. A turn can end the rail after Harry has
@@ -361,7 +363,7 @@ static bool advanceDoorRail(void)
     int dx = x-entryX, dz = z-entryZ;
     int distance = sqrt32(dx*dx + dz*dz);
     int headingX = sinLerp(yaw*8), headingZ = cosLerp(yaw*8);
-    if (distance > 9421 || (distance > 2048 && dx*headingX + dz*headingZ < distance*1401)) {
+    if (distance > DoorwayDistance || (distance > 2048 && dx*headingX + dz*headingZ < distance*1401)) {
         throughDoor = false;
         followingRoad = true;
         return false;
@@ -386,6 +388,8 @@ static bool advanceDoorRail(void)
 static void advanceRoadCamera(void)
 {
     SchoolRoom room = roomCurrent();
+    if (roomEntry && (abs(x-entryX) > DoorwayDistance || abs(z-entryZ) > DoorwayDistance))
+        roomEntry = false;
     if (room == SchoolStreet) {
         if (nearSchoolDoors()) {
             roadEyeX = x-11766;
@@ -460,7 +464,10 @@ static void advanceRoadCamera(void)
     static const ChaseRoad reserveWest = {-1580, -1580, 2200, 2278, ChaseAlongZ};
     if (room == OtherworldLibraryReserve && x < -99*4096 && z >= 572416 && z < 575744)
         road = &reserveWest;
-    if (room == BasementStair && x >= 57*4096) road = &basementRamp;
+    // SC01FF's alcove is beside the ramp. Enter the ramp road only
+    // between its two side walls.
+    if (room == BasementStair && x >= 57*4096 && z >= -84784 && z <= -71264)
+        road = &basementRamp;
     if (room == OtherworldEastLanding) road = &eastLowerHall;
     if (room == OtherworldEastHall && z < eastLowerHall.maxZ*256) road = &eastLowerHall;
     static const ChaseRoad upperEastNorth = {-814, -771, 966, 1168, ChaseAlongZ};
@@ -792,7 +799,7 @@ static void warp(int worldX, int worldZ, int heading)
     playerScriptedPose(worldX, worldZ, heading);
     speed = 0;
     chancelView = false;
-    throughDoor = false;
+    throughDoor = roomEntry = false;
     entryYaw = heading;
     clip = Idle;
     frameQ12 = blendQ12 = 0;
@@ -1022,10 +1029,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         return;
     }
     const Door *d = exit.arrival;
-    if (d && from == SchoolStreet && to == SchoolLobby) {
-        warp(d->x, 68403, 0);
-        return;
-    }
     for (unsigned j = 0; j < sizeof doorViews/sizeof doorViews[0]; j++) {
         const DoorView *view = &doorViews[j];
         if (view->room == to && view->from == from &&
@@ -1039,6 +1042,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         warp(stairs->arrivalX, stairs->arrivalZ, stairs->arrivalYaw);
         entryX = x;
         entryZ = z;
+        roomEntry = true;
         followingRoad = doorRail = false;
         roadEyeX = stairs->eyeX;
         roadEyeZ = stairs->eyeZ;
@@ -1046,49 +1050,61 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     }
     if (!d) return;
     int heading = d->nx ? (d->nx > 0 ? 1024 : 3072) : (d->nz > 0 ? 0 : 2048);
-    warp(d->x + 1638*d->nx, d->z + 1638*d->nz, heading);
+    int spawnZ = from == SchoolStreet && to == SchoolLobby ? 68403 : d->z + 1638*d->nz;
+    warp(d->x + 1638*d->nx, spawnZ, heading);
+    entryX = x;
+    entryZ = z;
+    roomEntry = true;
+    followingRoad = doorRail = false;
     if (roomIsOldTown(to)) {
         roadEyeX = x-3*sinLerp(heading*8);
         roadEyeZ = z-3*cosLerp(heading*8);
-        doorRail = followingRoad = false;
         return;
     }
-    entryX = x;
-    entryZ = z;
-    followingRoad = false;
     if (doorView) {
         roadEyeX = doorView->x;
         roadEyeZ = doorView->z;
         doorRail = true;
-        // Some through-door samples were taken with the eye almost over
-        // Harry. Start on the rail behind him and update as soon as he turns.
-        throughDoor = abs(x-roadEyeX) < 1300 && abs(z-roadEyeZ) < 1300;
-        if (throughDoor) {
-            roadEyeX = x - 1792*d->nx;
-            roadEyeZ = z - 1792*d->nz;
-        }
-        return;
-    }
-    doorRail = from == EastCorridor || d->room == EastCorridor;
-    // Camera entry anchors for MAP_POINTS 39, 51 and 36.
-    roadEyeX = !doorRail ? -116992 : d->room == EastCorridor ? -209108 : -41644;
-    roadEyeZ = !doorRail ? (to == SchoolCorridor ? 79507 : 83807) : z;
-    if (from == Courtyard) {
+    } else if (from == EastCorridor || to == EastCorridor) {
+        // Camera entry anchors for MAP_POINTS 51 and 36.
+        roadEyeX = to == EastCorridor ? -209108 : -41644;
+        roadEyeZ = z;
         doorRail = true;
-        roadEyeX = x;
-        roadEyeZ = z+206;
-    } else if (d->room == ChemistryLab) {
-        eastLabRoad = false;
-    } else if (d->room == Infirmary) {
+    } else if (to == SchoolCorridor) {
+        roadEyeX = -116992;
+        roadEyeZ = 79507;
+    } else if (to == SchoolLobby) {
+        roadEyeX = chaseRoads[to].minX*256;
+        roadEyeZ = chaseRoads[to].minZ*256;
+    } else if (to == Infirmary) {
         infirmaryRoad = 0;
+        updateInfirmaryCamera();
+        roadEyeX = infirmaryRoads[infirmaryRoad].eyeX*256;
+        roadEyeZ = infirmaryRoads[infirmaryRoad].eyeZ*256;
     } else if (from == Infirmary) {
-        doorRail = true;
         roadEyeX = x;
         roadEyeZ = z-212;
-    } else if (d->room == SouthHall || from == SouthHall) {
         doorRail = true;
-        roadEyeX = d->room == SouthHall ? 611329 : x-212;
+    } else if (from == Courtyard) {
+        roadEyeX = x;
+        roadEyeZ = z+206;
+        doorRail = true;
+    } else if (to == SouthHall || from == SouthHall) {
+        roadEyeX = to == SouthHall ? 611329 : x-212;
         roadEyeZ = z;
+        doorRail = true;
+    } else {
+        // The first eye must be in the destination room even when it
+        // has no sampled entry camera.
+        roadEyeX = x+5324*d->nx;
+        roadEyeZ = z+5324*d->nz;
+    }
+    if (to == ChemistryLab) eastLabRoad = false;
+    // Samples nearly on top of Harry need the shallow doorway rail.
+    throughDoor = doorRail && abs(x-roadEyeX) < 1300 && abs(z-roadEyeZ) < 1300;
+    if (throughDoor) {
+        roadEyeX = x-1792*d->nx;
+        roadEyeZ = z-1792*d->nz;
     }
 }
 
@@ -1486,6 +1502,52 @@ static int setCameraPose(const CameraPose *view, int origin, int originZ)
     return height;
 }
 
+static int cameraAngle(int side, int forward)
+{
+    int a = abs(side), b = abs(forward);
+    if (!a && !b) return 0;
+    int angle = a > b ? degreesToAngle(90)-atanLerp(b*4096/a) : atanLerp(a*4096/b);
+    if (forward < 0) angle = degreesToAngle(180)-angle;
+    return side < 0 ? -angle : angle;
+}
+
+static int setEntryView(CameraPose view, int origin, int originZ, int ground, bool sampled)
+{
+    if (!roomEntry) return setCameraPose(&view, origin, originZ);
+    if (sampled) {
+        // Keep the sample's composition at rest and move its watch
+        // target with the player from the first input.
+        view.watchX += x-entryX + sinLerp(yaw*8)-sinLerp(entryYaw*8);
+        view.watchZ += z-entryZ + cosLerp(yaw*8)-cosLerp(entryYaw*8);
+    }
+    // Match vcAdjCamOfsAngByCharaInScreen at arrivals. Frame the head
+    // inside the gameplay frustum while allowing the feet below it.
+    int dx = (view.watchX-view.x)/16, dz = (view.watchZ-view.z)/16;
+    int px = (x-view.x)/16, pz = (z-view.z)/16;
+    int watchDistance = 16*sqrt32(dx*dx + dz*dz);
+    int playerDistance = 16*sqrt32(px*px + pz*pz);
+    if (watchDistance && playerDistance) {
+        int heading = cameraAngle(dx, dz);
+        int actor = cameraAngle(px, pz);
+        int offset = ((heading-actor+16384)&32767)-16384;
+        int side = degreesToAngle(30);
+        if (abs(offset) > side) {
+            heading = actor+limitToRoad(offset, -side, side);
+            view.watchX = view.x + (watchDistance*sinLerp(heading) >> 12);
+            view.watchZ = view.z + (watchDistance*cosLerp(heading) >> 12);
+        }
+        int pitch = cameraAngle(view.watchY-view.y, watchDistance);
+        int head = cameraAngle(ground-6400-view.y, playerDistance);
+        int vertical = degreesToAngle(24);
+        int framed = limitToRoad(pitch, head-vertical, head+vertical);
+        if (framed != pitch) {
+            framed = limitToRoad(framed, -degreesToAngle(75), degreesToAngle(75));
+            view.watchY = view.y + watchDistance*sinLerp(framed)/cosLerp(framed);
+        }
+    }
+    return setCameraPose(&view, origin, originZ);
+}
+
 bool playerDoorCameraActive(void) { return throughDoor; }
 
 int playerSetCamera(void)
@@ -1545,7 +1607,7 @@ int playerSetCamera(void)
         int eyeX = limitToRoad(x-6755, -191600, -179810);
         int eyeZ = limitToRoad(z-2014, 1413700, 1420500);
         CameraPose view = {eyeX, -22009, eyeZ, eyeX+13696, -13593, eyeZ+3072};
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == BalkanChurch) {
         int across = abs(x-81920), along = abs(z-97894);
@@ -1558,34 +1620,34 @@ int playerSetCamera(void)
         // The shallow entry road gives way to the fixed central aisle.
         if (z < 15*4096) {
             CameraPose entrance = {71424, -18432, 62464, x-3317, -5280, z+4160};
-            return setCameraPose(&entrance, origin, originZ);
+            return setEntryView(entrance, origin, originZ, ground, false);
         }
         int eyeZ = limitToRoad(z-9830, 55296, 97894);
         if (z >= 21*4096) eyeZ = limitToRoad(z-8192, 77824, 96256);
         CameraPose aisle = {81920, -6656, eyeZ, x, -2048, z+8192};
-        return setCameraPose(&aisle, origin, originZ);
+        return setEntryView(aisle, origin, originZ, ground, false);
     }
     if (room == GordonYard) {
         bool house = x >= 60*4096+2048;
         CameraPose view = house ? (CameraPose){239616, -10240, 1555200, x+2048, ground-2816, z} :
                                   (CameraPose){257536, -10496, 1548544, x+8708, ground-2816, z+930};
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == GordonHouse) {
         // MAP2_S00's fixed east door, long hall and save-table roads.
         if (x >= 514048) {
             static const CameraPose exit = {514816, -17408, 1215488, 517632, -1728, 1219296};
-            return setCameraPose(&exit, origin, originZ);
+            return setEntryView(exit, origin, originZ, ground, true);
         }
         CameraPose view = x < 473088 ? (CameraPose){479232, -10240, 1219584, x+4096, -2816, z} :
                           x < 491520 ? (CameraPose){475520, -7168, 1233152, x, -2867, z} :
                           (CameraPose){x-12288, -8602, 1216921, x+4096, -2867, z};
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == SchoolStreet && !nearSchoolDoors()) {
         if (x > -596000 && x < -579584 && abs(z+609894) < 10240) {
             static const CameraPose exit = {-559104, -13113, -609555, -581654, -2464, -610015};
-            return setCameraPose(&exit, origin, originZ);
+            return setEntryView(exit, origin, originZ, ground, true);
         }
         if (x > -185*4096 && x < -170*4096 && z >= -603341 && z < -589414) {
             // The gate at the east end of the alley has its own event roads.
@@ -1593,11 +1655,11 @@ int playerSetCamera(void)
                 {-712192, -4352, -598016, -728576, -4352, -598016},
                 {-731904, -7936, -596992, -716016, -3968, -596992}
             };
-            return setCameraPose(&gate[x >= -176*4096], origin, originZ);
+            return setEntryView(gate[x >= -176*4096], origin, originZ, ground, true);
         }
         CameraPose view = {roadEyeX, ground-11141, roadEyeZ,
                            x+sinLerp(yaw*8), ground-2048, z+cosLerp(yaw*8)};
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == SchoolStreet) {
         // MAP2_S00 holds on the doors, then crosses the walkway before
@@ -1623,7 +1685,7 @@ int playerSetCamera(void)
             a->watchY + ((b->watchY-a->watchY)*blend >> 12) + ground,
             a->watchZ + ((b->watchZ-a->watchZ)*blend >> 12) + lateral
         };
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == SplitHeadArena) {
         CameraPose view = {80773, -21299, -113049, 80773, -13516, -98304};
@@ -1645,7 +1707,7 @@ int playerSetCamera(void)
         }
         if (x < 75776 && z >= 243712 && z <= 248628)
             view = (CameraPose){74496, -15104, 243968, 70592, 688, 245920};
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == OtherworldBoilerRoom) {
         // MAP1_S02 fixes the yaw on either side of the two hinged doors.
@@ -1655,7 +1717,7 @@ int playerSetCamera(void)
             int eye = limitToRoad(x+14336, 235520, 264192);
             view = (CameraPose){eye, -8960, -245760, eye-15296, -3072, -245760};
         }
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
@@ -1674,7 +1736,7 @@ int playerSetCamera(void)
         CameraPose view = {-231680, -1792, 91904, x+sinLerp(yaw*8), -3072, z+cosLerp(yaw*8)};
         if (z >= 82688) view = (CameraPose){-229632, -8192, 75776, x-638, -5632, z+10574};
         if (x < -237568) view = (CameraPose){-239534, -7700, 91340, x-3604, -5038, z+2703};
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     if (roomIsRestroom(room)) {
         // The fixed-angle roads show opposite sides of the stall partition.
@@ -1682,7 +1744,7 @@ int playerSetCamera(void)
             {78592, -5888, 88832, 94576, -4288, 85648},
             {96512, -8448, 87040, 81296, -2560, 85536}
         };
-        return setCameraPose(&views[x < 89856], origin, originZ);
+        return setEntryView(views[x < 89856], origin, originZ, ground, true);
     }
     if (room == ClockTower) {
         // Fixed road at (-99.9, -2.7, -60.3) in MAP1_S00.
@@ -1735,20 +1797,19 @@ int playerSetCamera(void)
         CameraPose view = {roadEyeX, ground-7987, roadEyeZ, watchX, ground-2100, watchZ};
         return setCameraPose(&view, origin, originZ);
     }
-    if (doorView && !followingRoad) return setCameraPose(doorView, origin, originZ);
+    if (doorView && !followingRoad) return setEntryView(*doorView, origin, originZ, ground, true);
     if (equipment && x < EquipmentAisleSplit) {
         // The two fixed-angle roads overlap near the middle of the west aisle.
         static const CameraPose westAisle[] = {
             {-409856, -11059, 415744, -415184, -6691, 400864},
             {-409856, -9622, 403712, -413552, -870, 417040}
         };
-        return setCameraPose(&westAisle[z >= 409600], origin, originZ);
+        return setEntryView(westAisle[z >= 409600], origin, originZ, ground, true);
     }
     if (room == MusicRoom && x >= -419840 && x <= -416768 && z >= 94976 && z <= 98304) {
         // Fixed-angle road looking back through the music-room doorway.
-        gluLookAtf32((-420864-origin)/2, 768, (81920-82688)/2,
-                     (-414400-origin)/2, 3904, (81920-96368)/2, 0,4096,0);
-        return 768;
+        static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
+        return setEntryView(view, origin, originZ, ground, true);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
     if (infirmary) {
@@ -1807,9 +1868,8 @@ int playerSetCamera(void)
         int limit = eyeHeight-drop/2;
         if (targetHeight > limit) targetHeight = limit;
     }
-    gluLookAtf32((eyeX-origin)/2, eyeHeight, (originZ-eyeZ)/2,
-                 (targetX-origin)/2, targetHeight, (originZ-targetZ)/2, 0, 4096, 0);
-    return eyeHeight;
+    CameraPose view = {eyeX, -2*eyeHeight, eyeZ, targetX, -2*targetHeight, targetZ};
+    return setEntryView(view, origin, originZ, ground, false);
 }
 
 static int dot(const int16_t a[3], const int16_t b[3])

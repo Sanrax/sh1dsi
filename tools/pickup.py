@@ -125,9 +125,18 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
         left, top = (4*x)//5, (4*y)//5
         output.extend(struct.pack("4B", left, top, ink, 0))
         for v in range(14):
+            y0 = 5*(top+v)-4*y
             for u in range(11):
-                sx, sy = (2*(left+u)+1)*5//8-x, (2*(top+v)+1)*5//8-y
-                output.append(mask[sy][sx] if 0 <= sx < 12 and 0 <= sy < 16 else 0)
+                x0 = 5*(left+u)-4*x
+                # Four subpixels cover a source pixel and five cover an
+                # output pixel. Average coverage so thin strokes survive.
+                level = 0
+                for sy in range(max(0, y0//4), min(16, (y0+8)//4)):
+                    height = min(y0+5, 4*sy+4)-max(y0, 4*sy)
+                    for sx in range(max(0, x0//4), min(12, (x0+8)//4)):
+                        width = min(x0+5, 4*sx+4)-max(x0, 4*sx)
+                        level += width*height*mask[sy][sx]
+                output.append((level+12)//25)
     return output
 
 
