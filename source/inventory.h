@@ -1,0 +1,29 @@
+#ifndef SH1_INVENTORY_H
+#define SH1_INVENTORY_H
+#include <stdbool.h>
+#include <stdint.h>
+
+// USA 1.1 e_InvItemId values.
+typedef enum {
+    ItemNone = 0,
+    ItemHealthDrink = 32, ItemFirstAidKit = 33, ItemAmpoule = 34,
+    ItemLibraryReserveKey = 69, ItemClassroomKey = 70, ItemGordonKey = 71,
+    ItemDrawbridgeKey = 72, ItemPictureCard = 85,
+    ItemChemical = 96, ItemGoldMedallion = 97, ItemSilverMedallion = 98,
+    ItemRubberBall = 99, ItemFlauros = 100, ItemShotgun = 162,
+    ItemHandgunBullets = 192, ItemShotgunShells = 194
+} ItemId;
+
+enum { InventorySlots = 40 };
+typedef struct { uint8_t id, count; } ItemStack;
+typedef struct { ItemStack slots[InventorySlots]; } Inventory;
+
+unsigned inventoryAmount(ItemId id);
+unsigned inventoryStoredAmount(const Inventory *items, ItemId id);
+bool inventoryAdd(ItemId id, unsigned count);
+bool inventoryRemove(ItemId id, unsigned count);
+const Inventory *inventoryCurrent(void);
+void inventoryRestore(const Inventory *items);
+bool inventoryValid(const Inventory *items);
+
+#endif

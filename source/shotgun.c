@@ -21,7 +21,7 @@ static int8_t motion[LastFrame-FirstFrame+1][156];
 static RoomVertex gripTriangles[18], gripQuads[64], barrel[64];
 static Tone effects[EffectCount];
 static uint8_t *samples;
-static unsigned magazine, reserve, shotgunAge;
+static unsigned magazine, shotgunAge;
 static ShotgunPhase shotgunPhase;
 static bool emptyShot, equipped;
 
@@ -62,12 +62,10 @@ bool shotgunLoad(const char *dir)
     return valid;
 }
 
-void shotgunCollect(bool weapon)
+void shotgunCollect(void)
 {
-    if (weapon) {
-        magazine = ShotgunCapacity;
-        equipped = true;
-    } else reserve += ShotgunCapacity;
+    magazine = ShotgunCapacity;
+    equipped = true;
 }
 
 bool shotgunEquipped(void) { return equipped; }
@@ -75,15 +73,13 @@ bool shotgunEquipped(void) { return equipped; }
 void shotgunSave(GameState *point)
 {
     point->shotgunLoaded = magazine;
-    point->shotgunReserve = reserve;
-    point->equippedWeapon = equipped ? WeaponShotgun : WeaponUnequipped;
+    point->equippedWeapon = equipped ? ItemShotgun : ItemNone;
 }
 
 void shotgunRestore(const GameState *point)
 {
     magazine = point->shotgunLoaded;
-    reserve = point->shotgunReserve;
-    equipped = point->equippedWeapon == WeaponShotgun;
+    equipped = point->equippedWeapon == ItemShotgun;
     shotgunInterrupt();
 }
 
@@ -103,7 +99,7 @@ static void setPhase(ShotgunPhase next)
 static void continueFire(bool held)
 {
     if (held && magazine) setPhase(Repeating);
-    else if (held && reserve) setPhase(Reloading);
+    else if (held && inventoryAmount(ItemShotgunShells)) setPhase(Reloading);
     else setPhase(Recovering);
 }
 
@@ -113,6 +109,7 @@ void shotgunInterrupt(void) { setPhase(Lowered); }
 bool shotgunTick(bool aim, bool trigger)
 {
     bool fired = false;
+    unsigned reserve = inventoryAmount(ItemShotgunShells);
     ++shotgunAge;
     switch (shotgunPhase) {
     case Lowered:
@@ -122,7 +119,7 @@ bool shotgunTick(bool aim, bool trigger)
             unsigned amount = ShotgunCapacity-magazine;
             if (amount > reserve) amount = reserve;
             magazine += amount;
-            reserve -= amount;
+            inventoryRemove(ItemShotgunShells, amount);
         }
         setPhase(Raising);
         break;
@@ -163,7 +160,7 @@ bool shotgunTick(bool aim, bool trigger)
         if (shotgunAge == ReloadSoundAge) playEffect(ReloadSound);
         if (shotgunAge >= 130) {
             magazine = reserve < ShotgunCapacity ? reserve : ShotgunCapacity;
-            reserve -= magazine;
+            inventoryRemove(ItemShotgunShells, magazine);
             setPhase(aim ? Aiming : Lowering);
         }
         break;
