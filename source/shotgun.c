@@ -23,7 +23,7 @@ static Tone effects[EffectCount];
 static uint8_t *samples;
 static unsigned magazine, reserve, shotgunAge;
 static ShotgunPhase shotgunPhase;
-static bool emptyShot;
+static bool emptyShot, equipped;
 
 bool shotgunLoad(const char *dir)
 {
@@ -64,20 +64,27 @@ bool shotgunLoad(const char *dir)
 
 void shotgunCollect(bool weapon)
 {
-    if (weapon) magazine = ShotgunCapacity;
-    else reserve += ShotgunCapacity;
+    if (weapon) {
+        magazine = ShotgunCapacity;
+        equipped = true;
+    } else reserve += ShotgunCapacity;
 }
 
-void shotgunSave(Checkpoint *point)
+bool shotgunEquipped(void) { return equipped; }
+
+void shotgunSave(GameState *point)
 {
     point->shotgunLoaded = magazine;
     point->shotgunReserve = reserve;
+    point->equippedWeapon = equipped ? WeaponShotgun : WeaponUnequipped;
 }
 
-void shotgunRestore(const Checkpoint *point)
+void shotgunRestore(const GameState *point)
 {
     magazine = point->shotgunLoaded;
     reserve = point->shotgunReserve;
+    equipped = point->equippedWeapon == WeaponShotgun;
+    shotgunInterrupt();
 }
 
 static void playEffect(unsigned id)

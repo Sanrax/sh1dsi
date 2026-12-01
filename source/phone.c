@@ -44,10 +44,10 @@ static int effectChannel = -1;
 static int phoneAge = -1, skipAge, recoveryAge = -1, previousText = -1;
 static unsigned shown, previousCount;
 static bool phoneCompleted;
-static Checkpoint launch;
+static GameState launch;
 
 bool phoneComplete(void) { return phoneCompleted; }
-void phoneReset(void) { phoneCompleted = false; }
+void phoneRestore(bool completed) { phoneCompleted = completed; }
 bool phoneActive(void) { return phoneAge >= 0; }
 
 bool phoneLoad(const char *directory)

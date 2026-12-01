@@ -91,7 +91,7 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
-static int harryHealth = 409600, hurtVelocity, hurtDirection;
+static int harryHealth = MaxPlayerHealth, hurtVelocity, hurtDirection;
 static int speed;
 static unsigned roomVersion;
 static bool ready, halfFrame;
@@ -1005,7 +1005,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     if (to == SplitHeadArena) {
         // MAP1_S02 overlay exit, MAP1_S05 arrival point 18.
         warp(80773, -94617, 0);
-        harryHealth = 409600;
+        harryHealth = MaxPlayerHealth;
         hurtVelocity = 0;
         return;
     }
@@ -1405,7 +1405,7 @@ TowerPoint playerFacingTower(void)
     return NoTowerPoint;
 }
 
-void playerSavePose(Checkpoint *point)
+void playerSavePose(GameState *point)
 {
     point->room = roomCurrent();
     point->x = x;
@@ -1413,18 +1413,20 @@ void playerSavePose(Checkpoint *point)
     point->yaw = yaw;
 }
 
-void playerRestorePose(const Checkpoint *point)
+int playerHealth(void) { return harryHealth; }
+
+void playerRestorePose(const GameState *point)
 {
     warp(point->x, point->z, point->yaw);
     infirmaryRoad = 0;
     updateInfirmaryCamera();
 }
 
-void playerStartSchool(const Checkpoint *point)
+void playerStartSchool(const GameState *point)
 {
     doorView = NULL;
     doorRail = followingRoad = false;
-    harryHealth = 409600;
+    harryHealth = point ? point->playerHealth : MaxPlayerHealth;
     hurtVelocity = 0;
     if (point) playerRestorePose(point);
     else warp(-409605,81765,1024);

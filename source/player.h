@@ -2,7 +2,7 @@
 #define SH1_PLAYER_H
 #include "room.h"
 #include "lighting.h"
-#include "checkpoint.h"
+#include "game_state.h"
 #include "inspection.h"
 #include <stdio.h>
 
@@ -26,7 +26,7 @@ void playerFireShotgun(void);
 bool playerArenaLocked(void);
 bool playerGameOverReady(void);
 bool playerLoadArenaDamage(FILE *file);
-void playerStartSchool(const Checkpoint *point);
+void playerStartSchool(const GameState *point);
 bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);
@@ -83,8 +83,9 @@ bool playerLoadValveAnimation(FILE *file);
 void playerBeginValve(void);
 void playerValveFrame(unsigned frame, unsigned blend);
 int playerValveHandAngle(void);
-void playerSavePose(Checkpoint *point);
-void playerRestorePose(const Checkpoint *point);
+void playerSavePose(GameState *point);
+int playerHealth(void);
+void playerRestorePose(const GameState *point);
 typedef struct StairExit StairExit;
 typedef struct {
     SchoolRoom room;

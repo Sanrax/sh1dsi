@@ -6,7 +6,7 @@
 bool phoneLoad(const char *directory);
 void phoneUnload(void);
 bool phoneComplete(void);
-void phoneReset(void);
+void phoneRestore(bool completed);
 bool phoneStart(void);
 bool phoneActive(void);
 bool phoneTick(unsigned keys);

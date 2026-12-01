@@ -228,6 +228,7 @@ bool westLatchStart(bool unlock)
 }
 
 bool westLatchUnlocked(void) { return westLatchOpen; }
+void westLatchRestore(bool unlocked) { westLatchOpen = unlocked; }
 
 static bool loadDoorMessage(FILE *file, DoorMessage message)
 {
@@ -264,7 +265,6 @@ unsigned schoolDoorFlags(void) { return openSchoolDoors; }
 void schoolDoorRestore(unsigned flags)
 {
     openSchoolDoors = flags & SchoolDoorFlags;
-    westLatchOpen = false;
 }
 
 bool pickupLoadEmptyShelf(FILE *file) { return loadNotice(file, emptyShelfGlyphs, 24, &emptyShelfCount); }

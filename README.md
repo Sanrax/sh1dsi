@@ -187,7 +187,7 @@ visit’s message. Choose a slot with Up or Down, press A, then confirm. Left
 or Right changes the confirmation choice. After saving, B returns to the room.
 On a fresh boot, A loads the highlighted checkpoint and B starts at the piano.
 The game keeps up to eleven slots in `/sh1dsi/` on the card containing the game
-data. The notebook remembers the Chemical, the statue, the filled tower
-slots, boiler power, the medallions, medical supplies, the rooftop and
-courtyard key state, basement supplies, and the shotgun's remaining ammo.
-Keep the `note*.sav` files when updating the port.
+data. The notebook saves Harry's health, equipment, ammunition, pickups and
+story progress, including the Picture Card door, west-hall latch and phone call.
+Earlier development saves appear as “Old save version.” Start a new game with B
+and choose whether to reuse an old slot the next time you save.

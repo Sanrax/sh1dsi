@@ -3,5 +3,5 @@
 #include "checkpoint.h"
 
 typedef enum { NotebookClosed, NotebookLoaded, NotebookMissingArt } NotebookResult;
-NotebookResult notebookMenu(const char *dir, bool loading, Checkpoint *point);
+NotebookResult notebookMenu(const char *dir, bool loading, GameState *point);
 #endif

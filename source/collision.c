@@ -3,7 +3,7 @@
 #include <limits.h>
 #include <nds.h>
 #include "collision.h"
-#include "checkpoint.h"
+#include "game_state.h"
 #include "inspection.h"
 #include "boiler_gate.h"
 #include "drawbridge.h"

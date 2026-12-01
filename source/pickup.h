@@ -21,6 +21,7 @@ bool schoolDoorStart(DoorMessage message, unsigned flag);
 unsigned schoolDoorFlags(void);
 void schoolDoorRestore(unsigned flags);
 bool westLatchUnlocked(void);
+void westLatchRestore(bool unlocked);
 bool towerDoorLoad(FILE *file);
 bool lobbyFanLoad(FILE *file);
 void lobbyFanStart(void);
