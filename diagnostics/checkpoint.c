@@ -4,16 +4,28 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static void truncateCopy(const char *name, size_t keep)
 {
-    unsigned char bytes[36];
+    unsigned char *bytes = malloc(keep ? keep : 1);
+    assert(bytes);
     FILE *f = fopen(name, "rb");
     assert(f && fread(bytes, 1, keep, f) == keep);
     assert(fclose(f) == 0);
     f = fopen(name, "wb");
     assert(f && fwrite(bytes, 1, keep, f) == keep);
     assert(fclose(f) == 0);
+    free(bytes);
+}
+
+static size_t copySize(const char *name)
+{
+    FILE *file = fopen(name, "rb");
+    assert(file && fseek(file, 0, SEEK_END) == 0);
+    long size = ftell(file);
+    assert(size > 0 && fclose(file) == 0);
+    return (size_t)size;
 }
 
 static void writeLegacy(const Checkpoint *point)
@@ -49,7 +61,7 @@ int main(void)
     Checkpoint second = first, loaded;
     second.saves++;
     second.ticks += 600;
-    second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld;
+    second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags;
 
     for (unsigned i = 0; i < SaveSlots; i++) {
         assert(checkpointRead(".", i, &loaded) == SlotEmpty);
@@ -61,7 +73,8 @@ int main(void)
     assert(!checkpointWrite(".", SaveSlots, &first));
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
-    for (size_t length = 0; length < 36; length++) {
+    size_t recordSize = copySize("note02a.sav");
+    for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
         assert(same(&loaded, &second));
@@ -75,7 +88,9 @@ int main(void)
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
     assert(same(&loaded, &second));
 
-    second.flags |= 512;
+    second.flags = MoonPlaced;
+    assert(!checkpointWrite(".", 0, &second));
+    second.flags = SunPlaced | ChemicalTaken | HandOpened;
     assert(!checkpointWrite(".", 0, &second));
     second.flags = GoldHeld | ChemicalTaken;
     assert(!checkpointWrite(".", 0, &second));
@@ -84,6 +99,6 @@ int main(void)
     second.flags = SilverHeld;
     assert(!checkpointWrite(".", 0, &second));
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
-    puts("Verified 11 slots, mixed SHC1/SHC2 records, repair and flag validation.");
+    printf("Verified 11 slots, every truncation through %zu bytes, repair and flag validation.\n", recordSize);
     return 0;
 }
