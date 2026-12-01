@@ -50,13 +50,13 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
        RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
-       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, ToneCount };
+       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
 };
 static Tone tones[ToneCount];
-static uint8_t samples[608 * 1024] __attribute__((aligned(32)));
+static uint8_t samples[612 * 1024] __attribute__((aligned(32)));
 static unsigned toneCount;
 static unsigned schoolDirectoryFlags;
 static bool churchFilmSeen;
@@ -173,7 +173,7 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEFGHIJK";
+    static const char versions[] = "123456789ABCDEFGHIJKL";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
                  !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
     const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
@@ -182,7 +182,7 @@ static bool loadPiano(void)
         static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
                                           BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
                                           DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, UseKeySound,
-                                          LandingDoorOpen, AlleyGateOpen, ToneCount};
+                                          LandingDoorOpen, AlleyGateOpen, DoorJammed, ToneCount};
         toneCount = counts[version-versions];
         valid = loadTones(file, toneCount);
     }
@@ -639,6 +639,12 @@ int main(void)
     Medallion medal = {0};
     Checkpoint point = {0};
     bool hasRoom = startSchool(&piano, &medal, &point, false);
+    FILE *jammed = openAsset("jammeddoors");
+    if (jammed) {
+        bool valid = playerLoadJammedDoors(jammed) && jammedDoorMessageLoad(jammed);
+        fclose(jammed);
+        if (!valid) stop("Invalid jammed door data.");
+    }
     bool inRoom = hasRoom;
     int previousImage = -1;
     bool enteringRoom = false;
@@ -1048,7 +1054,9 @@ int main(void)
                             boilerStart();
                         else if (roomCurrent() == MusicRoom && !piano.solved && playerFacingPiano())
                             inRoom = false;
-                        else if (roomCurrent() != MusicRoom || phase == MedalFinished)
+                        else if (playerFacingJammedDoor()) {
+                            if (schoolDoorStart(DoorJammedMessage, 0)) sound = DoorJammed;
+                        } else if (roomCurrent() != MusicRoom || phase == MedalFinished)
                             pickupStart();
                     }
                 }

@@ -142,4 +142,6 @@ def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(otherworld_vab, [(1, 84, 87), (1, 85, 87)], samples))
     # MAP2_S00's alley gate uses SFX_PAIRS[11], effects 1396 and 1397.
     tones.extend(convert_tones(town_vab, [(1, 51, 127), (1, 52, 127)], samples))
+    # MapEvent_DoorJammed plays BASE.VAB effect 1334 at half volume.
+    tones.extend(convert_tones(base_vab, [(1, 72, 64)], samples))
     return tones + struct.pack("<HH", starts[0], repeat) + samples

@@ -69,6 +69,27 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Re-extracted wall decorations with more clearance in both courtyards,
+  the music room and its corridor, the south and north halls, the
+  infirmary, the tower passage and the Otherworld lobby and east hall.
+  The music corridor loaded and rendered through a door entry and turn
+  in melonDS. The full decoration sweep still needs a hardware retest.
+- Replayed both 2F east and north hall door directions in the USA 1.1
+  PS1 game and melonDS 1.1 DSi mode. Harry stayed at the arrival position
+  until input, his head was visible at rest, and turning changed the view.
+  The DSi camera uses extra clearance for its near plane. The music-room
+  corridor uses the sampled settle road and responds to turning at the door.
+  The Otherworld 1F east hall camera followed from behind in the tested
+  southbound walk on both platforms.
+- Restored authored wall and fence edges in the normal school. Nine
+  collision probes passed in melonDS 1.1 DSi mode across the 2F east
+  hall, 1F east landing, basement stairs, south hall and courtyard.
+- The Rubber Ball uses a close inspection projection. In melonDS 1.1 DSi
+  mode it stayed in front of the storage room desk at two rotations.
+- The school uses the original jammed-door facing triggers, message and
+  handle sound from the USA 1.1 disc. A melonDS 1.1 DSi run over virtual
+  console SD opened and dismissed the notice twice at the 1F east
+  landing. The door stayed closed.
 - A melonDS 1.1 DSi replay walked from Balkan Church along Bloch Street
   and up the Orridge stairs over virtual console SD. It streamed four
   sector changes and entered the room at the PS1 position and heading.
@@ -391,12 +412,14 @@ lighting comparisons, with reproduction notes in the diagnostics worktree.
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes
 and audio, and the remaining save points. School lighting and collision
-have targeted PS1 comparisons. Whole-map coverage and hardware pacing remain
-unverified.
+have targeted PS1 comparisons. The first hardware report also identified
+stair cameras, courtyard seam specks and slight foot clipping at the
+tower. These still need focused reproduction. Hardware pacing has yet to
+be measured.
 
-1. Stream the far side of Orridge Bridge and link the crossing to Central Silent Hill.
-2. Connect the Central Silent Hill route to Alchemilla Hospital.
-3. Add the original outdoor snowfall, music layers and enemy encounters.
+1. Check the stair camera corners and courtyard seams against the PS1.
+2. Stream the far side of Orridge Bridge and link the crossing to Central Silent Hill.
+3. Connect the Central Silent Hill route to Alchemilla Hospital.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

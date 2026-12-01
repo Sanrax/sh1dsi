@@ -155,18 +155,22 @@ def collision_edges(ipd, room):
         if room == 32 and not (floor in (1, 2, 3, 4, 5, 6) or
                                i in (36, 37, 49, 50, 51)):
             continue
-        # SCFE01 includes the locker banks, stair ramp and landing.
-        # Leave the shared walkable edges open.
-        if room == 31 and (floor == 14 or other != 255):
+        # SCFE01's inner shell supplies the walls behind the lockers and
+        # the stair rail. Plane 13 is the floor and plane 14 starts outside.
+        if room == 31 and (floor == 13 or (floor == 14 and i < 63) or other != 255):
             continue
         # The upper and basement stair flights share this first-floor chunk.
-        if room == 12 and (floor in (0, 1, 2, 10, 11) or other != 255):
+        # Retain the divider, back walls, and the end-wall door in the shell.
+        if room == 12 and (other != 255 or floor in (10, 11) or
+                           (floor < 3 and i not in (0, 1, 2, 5, 13, 17, 18))):
             continue
         # The boiler obstacles have shared internal splits. The basement
         # ramp meets the flat floor at edge zero, with a ceiling above both.
         if room == 2 and other != 255:
             continue
-        if room == 3 and (i == 0 or floor == 3 or other != 255):
+        # SC01FF's floor footprint does not follow the cellar alcoves.
+        # Its inner shell starts at edge 16.
+        if room == 3 and (i == 0 or 8 <= i < 16 or other != 255):
             continue
         # SU01FF has a descending flight and a corridor around its low end.
         if room == 47 and not (i < 4 or 11 <= i <= 15 or 22 <= i <= 24 or i >= 29):
@@ -192,7 +196,7 @@ def collision_edges(ipd, room):
             continue
         # SC0300's inside walls and door jambs are part of the shell
         # above the ground. Keep its hall-facing outline.
-        if room == 13 and (floor == 3 or (floor == 4 and not 29 <= i <= 45)):
+        if room == 13 and (floor == 3 or (floor == 4 and i < 21)):
             continue
         # The alternate southern hallway's inside walls and the lockers.
         if room == 11 and not (i in (0, 4) or 7 <= i <= 14 or i >= 23):
@@ -239,9 +243,10 @@ def collision_edges(ipd, room):
         # The infirmary walls meet at shared splits. Keep their exposed faces.
         if room == 9 and other != 255:
             continue
-        # Keep the tower perimeter, raised planters, trees and posts.
+        # Keep the inner wall around both vestibules and the short fence.
         # The entrance and tower ramps remain traversable.
-        if room == 23 and (floor in (1, 30, 37, 38, 39, 40) or 50 <= floor < 60 or other != 255):
+        if room == 23 and ((floor == 1 and i < 9) or floor in (37, 38, 39, 40) or
+                           50 <= floor < 60 or other != 255):
             continue
         # The alternate courtyard includes two entrance ramps and the
         # diagonal tower ramp. Their surfaces belong to the floor query.
@@ -452,6 +457,23 @@ def vertical_rectangle(points):
         side = 1 if (winding > 0) == (axis == 0) else -1
         return (axis, points[0][axis], side), (*horizontal, *vertical)
     return None
+
+
+def wall_decal(room, name, mesh, face, material, clut):
+    # These decorations share the backing geometry's depth, including
+    # cutouts whose texture has STP set. Keep joined pieces offset together.
+    if name == b"NULL_NEA":
+        if room == 39:
+            return material == 2 and (mesh == 0 and face >= 2 or mesh == 1 and 40 <= face <= 47)
+        if room == 9:
+            return mesh == 1 and face in (5, 6)
+        if room in (23, 24):
+            return mesh == 0 and face in (32, 33)
+        if room == 28:
+            return (material, clut) == (1, 3)
+    if room == 26:
+        return name == b"NULL2_NE" and (material, clut) == (0, 6)
+    return room == 22 and name == b"NULL1_NE"
 
 
 def smoke_atlas(disc):
@@ -667,7 +689,6 @@ def school_room(disc, room=39, *, boiler_return=False):
     normals = defaultdict(bytearray)
     walls = defaultdict(list)
     decorations = []
-    music_decorations = []
     layout = ROOM_LAYOUTS.get(room)
     if boiler_return:
         layout = ROOM_NORMALS
@@ -754,6 +775,13 @@ def school_room(disc, room=39, *, boiler_return=False):
                 group = groups[key]
                 start = len(group)
                 points = []
+                decal = not state and item_page is None and wall_decal(room, name, j, k, mat, row)
+                if decal:
+                    source = [vertices[face[12+i]-base] for i in (0, 1, 3, 2)]
+                    surface = vertical_bounds(source, 4*vertex_scale)
+                    if surface is None:
+                        raise ValueError(f"wall decoration has no vertical plane: {name!r} {j}:{k}")
+                    (axis, _, side), _ = surface
                 for corner in (0, 1, 3, 2):  # PS1 quad strip to DS perimeter
                     idx = face[12+corner] - base
                     if not 0 <= idx < nverts:
@@ -770,6 +798,9 @@ def school_room(disc, room=39, *, boiler_return=False):
                         if not 0 <= u-u_offset < 64 or not valid_v:
                             raise ValueError("common item UV outside atlas")
                     point = vertices[idx]
+                    if decal:
+                        point = tuple(n + (side*16*vertex_scale if a == axis else 0)
+                                      for a, n in enumerate(point))
                     group.extend(struct.pack("<3hBB", *point, u-u_offset, v+v_offset))
                     if lit:
                         index = face[16+corner]
@@ -777,26 +808,16 @@ def school_room(disc, room=39, *, boiler_return=False):
                             raise ValueError("LM normal refers to a different lighting vertex")
                         normals[key].extend(corner_normals[index])
                     points.append(point)
-                if not state and item_page is None and not flags & 1:
-                    music = room == 39
-                    poster = name == b"NULL_NEA" and mat == 2 and (j == 0 or (j == 1 and 40 <= k <= 47))
-                    if music and poster:
-                        face = vertical_bounds(points, 2*vertex_scale)
-                        if face:
-                            music_decorations.append((*face, group, start))
-                        continue
+                if not decal and not state and item_page is None and not flags & 1:
                     # Stairwell wall panels can be trapezoids along the slope.
-                    if room == 12 or (music and name in (b"NULL1", b"W5_FAR")):
+                    if room == 12:
                         surface = vertical_bounds(points, 0)
                     else:
                         surface = vertical_rectangle(points)
                     if surface is not None:
                         plane, bounds = surface
                         if name == b"NULL_NEA":
-                            # The tower plaques share a plane with several
-                            # masonry triangles from SC1FSE1.
-                            plaque = room == 23 and j == 0 and k in (32, 33)
-                            decorations.append((plane, bounds, group, start, plaque))
+                            decorations.append((plane, bounds, group, start))
                         else:
                             walls[plane].append(bounds)
 
@@ -813,37 +834,24 @@ def school_room(disc, room=39, *, boiler_return=False):
 
     # The PS1 ordering table layers wall decorations over their backing
     # faces. Posters in these rooms need more clearance at shallow angles.
-    gap = (16 if room in (9, 10, 12, 16) else 2) * vertex_scale
-    for (axis, depth, side), bounds, group, start, plaque in decorations:
+    gap = (24 if room == 16 else 16 if room in (9, 10, 12, 13, 32) else 2) * vertex_scale
+    for (axis, depth, side), bounds, group, start in decorations:
         left, right, bottom, top = bounds
         # Some posters are authored one or two Q8 units off their wall.
         if room == 12:
             depths = (depth, depth-side*vertex_scale)
+        elif room in (13, 32):
+            depths = (depth + offset*vertex_scale for offset in (0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5))
         elif room in (9, 10, 16):
             depths = tuple(depth + offset*vertex_scale for offset in (0, -1, 1, -2, 2))
         else:
             depths = (depth,)
         for wall in depths:
-            if plaque or any(bounds != b and b[0] <= left and b[1] >= right and b[2] <= bottom and b[3] >= top
-                             for b in walls[axis, wall, side]):
+            if any(bounds != b and b[0] <= left and b[1] >= right and b[2] <= bottom and b[3] >= top
+                   for b in walls[axis, wall, side]):
                 for offset in range(start+2*axis, start+32, 8):
                     struct.pack_into("<h", group, offset, wall+side*gap)
                 break
-
-    # The music-room walls can still win depth tests with a two-Q8-unit
-    # gap at oblique views. Clamp the posters to a larger clearance,
-    # keeping shared corners together across their triangles.
-    for (axis, depth, side), bounds, group, start in music_decorations:
-        left, right, bottom, top = bounds
-        for delta in range(-2*vertex_scale, 2*vertex_scale+1, vertex_scale):
-            wall = depth+delta
-            if not any(b[0] <= left and b[1] >= right and b[2] <= bottom and b[3] >= top
-                       for b in walls[axis, wall, side]):
-                continue
-            minimum = side*wall + 12*vertex_scale
-            for offset in range(start+2*axis, start+32, 8):
-                coord, = struct.unpack_from("<h", group, offset)
-                struct.pack_into("<h", group, offset, side*max(side*coord, minimum))
 
     if room == 38:
         # MAP1_S03 animates both leaves of the former cat locker in unison.

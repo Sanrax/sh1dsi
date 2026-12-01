@@ -1103,7 +1103,7 @@ void roomDraw(const Medallion *medal)
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || (valve && border > 6) ? 376 :
                          arena ? 224+(152*arenaCameraBlend() >> 12) : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
-    const int near = 1024; // 0.25 scene units, Q12.
+    const int near = playerDoorCameraActive() ? 512 : 1024; // Q12 scene units.
     int horizontal = 160 * near / distance;
     int vertical = (120-(5*border+2)/4)*near/distance;
     glFrustumf32(-horizontal, horizontal, -vertical, vertical, near, inttof32(street ? 9 : 16));

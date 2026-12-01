@@ -31,6 +31,8 @@ bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);
 bool playerFacingPoint(int worldX, int worldZ);
+bool playerLoadJammedDoors(FILE *file);
+bool playerFacingJammedDoor(void);
 void playerWarpForMedal(void);
 void playerWarpForPour(void);
 bool playerLoadPour(FILE *file);
@@ -91,6 +93,7 @@ typedef struct {
 } RoomExit;
 RoomExit playerDestination(bool action);
 void playerEnterRoom(SchoolRoom from, RoomExit exit);
+bool playerDoorCameraActive(void);
 int playerSetCamera(void);
 void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);
