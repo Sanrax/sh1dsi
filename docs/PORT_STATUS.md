@@ -69,6 +69,9 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Restored authored wall and fence edges in the normal school. Nine
+  collision probes passed in melonDS 1.1 DSi mode across the 2F east
+  hall, 1F east landing, basement stairs, south hall and courtyard.
 - The Rubber Ball uses a close inspection projection. In melonDS 1.1 DSi
   mode it stayed in front of the storage room desk at two rotations.
 - The school uses the original jammed-door facing triggers, message and

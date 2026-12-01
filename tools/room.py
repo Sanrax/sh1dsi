@@ -155,18 +155,22 @@ def collision_edges(ipd, room):
         if room == 32 and not (floor in (1, 2, 3, 4, 5, 6) or
                                i in (36, 37, 49, 50, 51)):
             continue
-        # SCFE01 includes the locker banks, stair ramp and landing.
-        # Leave the shared walkable edges open.
-        if room == 31 and (floor == 14 or other != 255):
+        # SCFE01's inner shell supplies the walls behind the lockers and
+        # the stair rail. Plane 13 is the floor and plane 14 starts outside.
+        if room == 31 and (floor == 13 or (floor == 14 and i < 63) or other != 255):
             continue
         # The upper and basement stair flights share this first-floor chunk.
-        if room == 12 and (floor in (0, 1, 2, 10, 11) or other != 255):
+        # Retain the divider, back walls, and the end-wall door in the shell.
+        if room == 12 and (other != 255 or floor in (10, 11) or
+                           (floor < 3 and i not in (0, 1, 2, 5, 13, 17, 18))):
             continue
         # The boiler obstacles have shared internal splits. The basement
         # ramp meets the flat floor at edge zero, with a ceiling above both.
         if room == 2 and other != 255:
             continue
-        if room == 3 and (i == 0 or floor == 3 or other != 255):
+        # SC01FF's floor footprint does not follow the cellar alcoves.
+        # Its inner shell starts at edge 16.
+        if room == 3 and (i == 0 or 8 <= i < 16 or other != 255):
             continue
         # SU01FF has a descending flight and a corridor around its low end.
         if room == 47 and not (i < 4 or 11 <= i <= 15 or 22 <= i <= 24 or i >= 29):
@@ -192,7 +196,7 @@ def collision_edges(ipd, room):
             continue
         # SC0300's inside walls and door jambs are part of the shell
         # above the ground. Keep its hall-facing outline.
-        if room == 13 and (floor == 3 or (floor == 4 and not 29 <= i <= 45)):
+        if room == 13 and (floor == 3 or (floor == 4 and i < 21)):
             continue
         # The alternate southern hallway's inside walls and the lockers.
         if room == 11 and not (i in (0, 4) or 7 <= i <= 14 or i >= 23):
@@ -239,9 +243,10 @@ def collision_edges(ipd, room):
         # The infirmary walls meet at shared splits. Keep their exposed faces.
         if room == 9 and other != 255:
             continue
-        # Keep the tower perimeter, raised planters, trees and posts.
+        # Keep the inner wall around both vestibules and the short fence.
         # The entrance and tower ramps remain traversable.
-        if room == 23 and (floor in (1, 30, 37, 38, 39, 40) or 50 <= floor < 60 or other != 255):
+        if room == 23 and ((floor == 1 and i < 9) or floor in (37, 38, 39, 40) or
+                           50 <= floor < 60 or other != 255):
             continue
         # The alternate courtyard includes two entrance ramps and the
         # diagonal tower ramp. Their surfaces belong to the floor query.
