@@ -93,6 +93,7 @@ typedef struct {
 } RoomExit;
 RoomExit playerDestination(bool action);
 void playerEnterRoom(SchoolRoom from, RoomExit exit);
+bool playerDoorCameraActive(void);
 int playerSetCamera(void);
 void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);

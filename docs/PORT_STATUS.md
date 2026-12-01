@@ -69,6 +69,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Replayed both 2F east and north hall door directions in the USA 1.1
+  PS1 game and melonDS 1.1 DSi mode. Harry stayed at the arrival position
+  until input, his head was visible at rest, and turning changed the view.
+  The DSi camera uses extra clearance for its near plane. The music-room
+  corridor uses the sampled settle road and responds to turning at the door.
+  The Otherworld 1F east hall camera followed from behind in the tested
+  southbound walk on both platforms.
 - Restored authored wall and fence edges in the normal school. Nine
   collision probes passed in melonDS 1.1 DSi mode across the 2F east
   hall, 1F east landing, basement stairs, south hall and courtyard.
