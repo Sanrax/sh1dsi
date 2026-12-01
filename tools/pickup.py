@@ -5,6 +5,36 @@ import struct
 from notebook import font_advance
 
 
+def jammed_doors(disc):
+    output = bytearray(b"SHJD")
+    base = 0x800c9578
+    for scene in (0, 1, 2, 3, 6):
+        overlay = disc.read(f"VIN/MAP1_S{scene:02d}.BIN")
+        points, callbacks, events = struct.unpack_from("<3I", overlay, 0x20)
+        doors = []
+        while True:
+            required, trigger, point, flags = struct.unpack_from("<h2xBB2xI", overlay, events-base)
+            events += 12
+            if trigger & 15 == 15:  # EventTriggerType_EndOfArray
+                break
+            # Button / TouchObbFacing / EventCallback 0 (MapEvent_DoorJammed).
+            if trigger != 0x23 or flags & 0x1fff != 10:
+                continue
+            offset = 12*point
+            if required or points+offset+12 > callbacks:
+                raise ValueError("unexpected jammed door prerequisite or point")
+            x, params, z = struct.unpack_from("<iIi", overlay, points-base+offset)
+            angle, width = (params >> 16) & 255, params >> 24
+            if angle % 64 or not width:
+                raise ValueError("unsupported jammed door trigger")
+            doors.append(struct.pack("<iiBB2x", x, z, angle//64, width))
+        output.extend(struct.pack("<I", len(doors)))
+        output.extend(b"".join(doors))
+    # These school overlays use the same USA MapMsgIdx_DoorJammed text.
+    output.extend(prompt_data(disc, 11, choices=False, map_bearings=True))
+    return output
+
+
 def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=False, subtitle=False,
                 otherworld=False, rooftop=False, boiler_return=False, old_town=False, church=False):
     scene = 6 if boiler_return else 3 if rooftop else 2 if subtitle or otherworld else 0 if first_floor else 1

@@ -247,6 +247,8 @@ bool gordonDoorLoad(FILE *file)
     return loadDoorMessage(file, GordonKeyMessage) && loadDoorMessage(file, SchoolFinishedMessage);
 }
 
+bool jammedDoorMessageLoad(FILE *file) { return loadDoorMessage(file, DoorJammedMessage); }
+
 bool schoolDoorStart(DoorMessage message, unsigned flag)
 {
     if (!schoolDoorCount[message] || pickupActive()) return false;

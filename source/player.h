@@ -31,6 +31,8 @@ bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);
 bool playerFacingPoint(int worldX, int worldZ);
+bool playerLoadJammedDoors(FILE *file);
+bool playerFacingJammedDoor(void);
 void playerWarpForMedal(void);
 void playerWarpForPour(void);
 bool playerLoadPour(FILE *file);

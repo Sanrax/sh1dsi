@@ -69,6 +69,10 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The school uses the original jammed-door facing triggers, message and
+  handle sound from the USA 1.1 disc. A melonDS 1.1 DSi run over virtual
+  console SD opened and dismissed the notice twice at the 1F east
+  landing. The door stayed closed.
 - A melonDS 1.1 DSi replay walked from Balkan Church along Bloch Street
   and up the Orridge stairs over virtual console SD. It streamed four
   sector changes and entered the room at the PS1 position and heading.

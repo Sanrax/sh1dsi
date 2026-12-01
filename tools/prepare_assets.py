@@ -12,7 +12,7 @@ from harry import card_slot_frames
 from notebook import notebook_data
 from movie import movie_data
 from phone import phone_data
-from pickup import church_pickups, prompt_data
+from pickup import church_pickups, jammed_doors, prompt_data
 from vab import convert_tones, school_bank
 from room import school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
@@ -170,12 +170,13 @@ def prepare(cue):
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
         tables = overlay[offset:offset+11] + overlay[offset+12:offset+17]
-        data = (b"SHPK" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
+        data = (b"SHPL" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
                 + background(disc.read("TIM/PIANO2.TIM"))
                 + school_bank(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                               disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                               disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB")))
+        jammed = jammed_doors(disc)
         notebook = notebook_data(disc, background)
         game_over = game_over_data(disc)
         tower = tower_data(disc)
@@ -283,6 +284,7 @@ def prepare(cue):
     write_asset(OUTPUT.with_name("bridgecontrol.dat"), bridge)
     write_asset(OUTPUT.with_name("bridgepanel.dat"), panel)
     write_asset(OUTPUT.with_name("gordondoor.dat"), gordon_door)
+    write_asset(OUTPUT.with_name("jammeddoors.dat"), jammed)
     write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
     write_asset(OUTPUT.with_name("north.dat"), north)
     write_asset(OUTPUT.with_name("uppernorth.dat"), upper_north)

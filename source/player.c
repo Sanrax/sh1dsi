@@ -1089,6 +1089,66 @@ static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz)
     return abs(along) <= halfWidth * reach;
 }
 
+static struct {
+    unsigned count;
+    struct { int x, z; uint8_t axis, width; } points[24];
+} jammedDoors[5];
+
+bool playerLoadJammedDoors(FILE *file)
+{
+    char magic[4];
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHJD", 4)) return false;
+    for (unsigned i = 0; i < sizeof jammedDoors/sizeof jammedDoors[0]; i++) {
+        unsigned count;
+        if (fread(&count, sizeof count, 1, file) != 1 ||
+            count > sizeof jammedDoors[i].points/sizeof jammedDoors[i].points[0] ||
+            fread(jammedDoors[i].points, sizeof jammedDoors[i].points[0], count, file) != count)
+            return false;
+        for (unsigned j = 0; j < count; j++)
+            if (jammedDoors[i].points[j].axis > 3 || !jammedDoors[i].points[j].width)
+                return false;
+        jammedDoors[i].count = count;
+    }
+    return true;
+}
+
+bool playerFacingJammedDoor(void)
+{
+    unsigned scene;
+    switch (roomCurrent()) {
+    case SchoolLobby: case FirstFloor: case SouthHall: case NorthHall: case Infirmary:
+    case Courtyard: case BasementStair: case BoilerRoom: case ClockTower: case FarClockTower: case TowerPassage:
+        scene = arenaCleared() ? 4 : 0;
+        break;
+    case MusicRoom: case SchoolCorridor: case EastCorridor: case UpperNorthHall: case EquipmentRoom: case ChemistryLab:
+        scene = 1;
+        break;
+    case OtherworldCourtyard: case OtherworldLobby: case OtherworldNorthHall: case OtherworldSouthHall:
+    case OtherworldReception: case OtherworldSideHall: case OtherworldEastHall: case OtherworldEastLanding:
+    case NorthClassroom: case SouthClassroom: case OtherworldStorage: case TeachersSouth: case TeachersNorth:
+    case OtherworldWestHall: case OtherworldRestroom: case OtherworldMensRestroom:
+    case OtherworldBasementStair: case OtherworldBasementStorage: case OtherworldBoilerRoom:
+        scene = 2;
+        break;
+    case OtherworldUpperNorthHall: case OtherworldUpperSouthHall: case OtherworldUpperEastHall:
+    case OtherworldUpperRestroom: case OtherworldUpperWestHall: case OtherworldLockerRoom: case RoofStairs:
+    case SchoolRooftop: case OtherworldLibrary: case OtherworldLibraryReserve: case OtherworldWestClassroomNorth:
+    case OtherworldWestClassroomSouth: case OtherworldEastClassroomNorth: case OtherworldEastClassroomSouth:
+        scene = 3;
+        break;
+    default:
+        return false;
+    }
+    // The point heading faces inward. Test the ray from the room toward the door.
+    static const int8_t nx[] = {0, -1, 0, 1}, nz[] = {-1, 0, 1, 0};
+    for (unsigned i = 0; i < jammedDoors[scene].count; i++) {
+        unsigned axis = jammedDoors[scene].points[i].axis;
+        if (facingEdge(jammedDoors[scene].points[i].x, jammedDoors[scene].points[i].z,
+                       256*jammedDoors[scene].points[i].width, nx[axis], nz[axis])) return true;
+    }
+    return false;
+}
+
 bool playerFacingLocker(void)
 {
     return roomCurrent() == OtherworldLockerRoom && facingEdge(-240844, 74956, 1536, 1, 0);
