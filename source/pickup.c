@@ -60,6 +60,30 @@ static const struct {
     [Flauros] = {0, 0, FlaurosTaken, flaurosCorners, sizeof flaurosCorners/sizeof(Corner)},
     [DrawbridgeKey] = {0, 0, DrawbridgeKeyTaken, drawbridgeKeyCorners, sizeof drawbridgeKeyCorners/sizeof(Corner)},
 };
+// Original item IDs and Event_CommonItemTake quantities. Each pickup
+// keeps its own world flag even when several pickups stack in one slot.
+static const ItemStack rewards[] = {
+    [SilverMedallion] = {ItemSilverMedallion, 1},
+    [HealthDrink] = {ItemHealthDrink, 1},
+    [FirstAidKit] = {ItemFirstAidKit, 1},
+    [Chemical] = {ItemChemical, 1},
+    [GoldMedallion] = {ItemGoldMedallion, 1},
+    [LobbyKit] = {ItemFirstAidKit, 1},
+    [LobbyBullets] = {ItemHandgunBullets, 15},
+    [PictureCard] = {ItemPictureCard, 1},
+    [RubberBall] = {ItemRubberBall, 1},
+    [ClassroomKey] = {ItemClassroomKey, 1},
+    [LibraryReserveKey] = {ItemLibraryReserveKey, 1},
+    [BasementAmpoule] = {ItemAmpoule, 1},
+    [BasementShells] = {ItemShotgunShells, 6},
+    [BasementSpareShells] = {ItemShotgunShells, 6},
+    [RestroomShotgun] = {ItemShotgun, 1},
+    [GordonKey] = {ItemGordonKey, 1},
+    [Flauros] = {ItemFlauros, 1},
+    [DrawbridgeKey] = {ItemDrawbridgeKey, 1},
+};
+_Static_assert(sizeof rewards/sizeof rewards[0] == sizeof pickups/sizeof pickups[0],
+               "each room pickup has an inventory reward");
 static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
 static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, LatchNotice,
@@ -552,6 +576,8 @@ PickupSound pickupTick(unsigned pressed)
             if (previous != selected) flash = 0;
             if (pressed & (KEY_A|KEY_B)) {
                 bool accept = (pressed & KEY_A) && !selected && !(pressed & KEY_B);
+                const ItemStack *reward = &rewards[activeItem];
+                if (accept) accept = inventoryAdd(reward->id, reward->count);
                 if (accept) {
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
@@ -559,7 +585,7 @@ PickupSound pickupTick(unsigned pressed)
                     else if (activeItem == Flauros || activeItem == DrawbridgeKey) churchItems |= pickups[activeItem].flag;
                     else if (activeItem >= BasementAmpoule) {
                         supplies |= pickups[activeItem].flag;
-                        if (activeItem != BasementAmpoule) shotgunCollect(activeItem == RestroomShotgun);
+                        if (activeItem == RestroomShotgun) shotgunCollect();
                     }
                     else collected |= pickups[activeItem].flag;
                 }

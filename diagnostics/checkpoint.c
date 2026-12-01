@@ -55,9 +55,10 @@ static bool same(const GameState *a, const GameState *b)
            a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks &&
            a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
            a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
-           a->shotgunReserve == b->shotgunReserve && a->equippedWeapon == b->equippedWeapon &&
+           a->equippedWeapon == b->equippedWeapon &&
            a->playerHealth == b->playerHealth && a->difficulty == b->difficulty &&
-           !memcmp(a->eventFlags, b->eventFlags, sizeof a->eventFlags);
+           !memcmp(a->eventFlags, b->eventFlags, sizeof a->eventFlags) &&
+           !memcmp(&a->inventory, &b->inventory, sizeof a->inventory);
 }
 
 int main(void)
@@ -71,10 +72,13 @@ int main(void)
     second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags | PictureCardHeld;
     second.playerHealth = 41*4096;
     second.difficulty = DifficultyHard;
-    second.equippedWeapon = WeaponShotgun;
+    second.equippedWeapon = ItemShotgun;
     second.schoolFlags = ShotgunTaken | ShotgunStallOpen | BasementShellsTaken;
     second.shotgunLoaded = 2;
-    second.shotgunReserve = 5;
+    second.inventory = (Inventory){.slots = {
+        {ItemHealthDrink, 1}, {ItemFirstAidKit, 2}, {ItemShotgunShells, 5},
+        {ItemShotgun, 1}, {ItemPictureCard, 1}
+    }};
     second.lockerFlags = CatLockerOpened | LockerBodyFell;
     gameSetEvent(&second, PhoneCallCompleted, true);
     gameSetEvent(&second, CardSlotInspected, true);
@@ -91,7 +95,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
-    assert(recordSize == 260);
+    assert(recordSize == 340);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -121,7 +125,10 @@ int main(void)
     invalid.playerHealth = 0;
     assert(!checkpointWrite(".", 0, &invalid));
     invalid = first;
-    invalid.equippedWeapon = WeaponShotgun;
+    invalid.equippedWeapon = ItemShotgun;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid = second;
+    invalid.inventory.slots[1] = invalid.inventory.slots[0];
     assert(!checkpointWrite(".", 0, &invalid));
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
     assert(same(&loaded, &second));
@@ -143,6 +150,13 @@ int main(void)
     assert(fputc(last ^ 1, file) != EOF && fclose(file) == 0);
     assert(checkpointRead(".", 0, &loaded) == SlotReady);
     assert(same(&loaded, &second));
-    printf("Verified 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
+    inventoryRestore(&second.inventory);
+    assert(inventoryAmount(ItemFirstAidKit) == 2);
+    assert(inventoryAdd(ItemFirstAidKit, 1) && inventoryAmount(ItemFirstAidKit) == 3);
+    assert(!inventoryAdd(ItemFirstAidKit, 255) && inventoryAmount(ItemFirstAidKit) == 3);
+    assert(inventoryRemove(ItemFirstAidKit, 3) && inventoryAmount(ItemFirstAidKit) == 0);
+    assert(inventoryAmount(ItemShotgunShells) == 5 && inventoryValid(inventoryCurrent()));
+    assert(!inventoryRemove(ItemShotgunShells, 6) && inventoryAmount(ItemShotgunShells) == 5);
+    printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
     return 0;
 }

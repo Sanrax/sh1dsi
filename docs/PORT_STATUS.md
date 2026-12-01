@@ -62,7 +62,7 @@ two boxes of shells.
 The first-floor west hall connects to the men's restroom, where the stall
 scene reveals the shotgun.
 
-Checkpoint saves restore Harry’s pose, pickups, story flags and ammo at
+Checkpoint saves restore Harry’s pose, health, inventory, equipment and story flags at
 the infirmary, Gordon house, Balkan Church or Orridge Bridge.
 The diagnostic room inspector on `diagnostics/dsi` uses the normal room
 loader and keeps its own notebook files.
@@ -70,16 +70,17 @@ loader and keeps its own notebook files.
 ## Latest verification
 
 - The versioned game-state save replaces the SHCD format. It stores health,
-  equipment, difficulty, ammo and an event bitmap using original flags for
+  equipment, difficulty, inventory and an event bitmap using original IDs for
   the Picture Card door, west-hall latch and phone call. The notebook labels
   older development saves and can reuse their slots.
-- The host fixture recovered the previous A/B copy across all 260 partial
-  write lengths and rejected a corrupted checksum. The production build
-  cold-loaded a synthetic infirmary save in melonDS 1.1 DSi mode over
-  virtual DLDI, overwrote the slot, and cold-loaded the new generation.
-  Harry kept 41 HP, the equipped shotgun, two loaded and five reserve shells,
-  and all three school events. Virtual console SD loaded the same state.
-  Its overwrite did not produce a replacement copy in this replay.
+- The host fixture recovered the previous A/B copy across all 340 partial
+  write lengths and rejected a corrupted checksum. In melonDS 1.1 DSi mode
+  over virtual DLDI, accepting the infirmary Health Drink added it to the
+  inventory. A separate save loaded with 41 HP, two first-aid kits, and the
+  three school events. Readying the shotgun transferred four of five spare
+  shells to the magazine. The new amounts survived an overwrite and cold
+  reload. Virtual console SD loaded the preceding schema during bring-up.
+  Its overwrite did not produce a replacement copy in that replay.
 - Map messages now average the original glyph coverage when scaling to
   256 pixels. The hand inspection in melonDS preserved the small strokes in
   “old man's hand” with the original font and spacing.
@@ -437,10 +438,10 @@ specks and slight foot clipping at the tower. These still need focused
 reproduction. Hardware pacing has yet to be measured.
 
 Campaign expansion is on hold at Orridge Bridge while the engine work is in
-progress. The save schema is current. The live gameplay modules still own
-pickup and puzzle state, with capture and restore coordinated in one place.
+progress. Shared inventory tracks quantities separately from whether a world
+pickup has been collected. Existing puzzles still use their own event flags.
 
-1. Add the shared inventory and migrate item acquisition and consumption.
+1. Route item use, healing and equipment through the inventory and add touch controls.
 2. Extract original PS1 camera roads and bring up the common evaluator.
 3. Validate saves, both traversal directions and camera handoffs on the
    existing route before expanding the campaign.

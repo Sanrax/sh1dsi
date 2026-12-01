@@ -372,7 +372,7 @@ prod=$PWD
 diag=/path/to/diagnostics-worktree
 scratch=$(mktemp -d)
 cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" "$prod/source/checkpoint.c" \
-    "$diag/diagnostics/checkpoint.c" -o "$scratch/checkpoint"
+    "$prod/source/inventory.c" "$diag/diagnostics/checkpoint.c" -o "$scratch/checkpoint"
 (cd "$scratch" && ./checkpoint)
 ```
 

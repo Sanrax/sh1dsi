@@ -10,7 +10,7 @@
 #endif
 
 // Bump the version whenever semantics or offsets in the on-card state change.
-enum { SaveVersion = 1 };
+enum { SaveVersion = 2 };
 typedef struct {
     char magic[4];
     uint16_t version, stateBytes;
@@ -18,8 +18,8 @@ typedef struct {
     GameState state;
     uint32_t checksum;
 } Record;
-_Static_assert(sizeof(GameState) == 244 && sizeof(Record) == 260 &&
-               offsetof(Record, state) == 12 && offsetof(Record, checksum) == 256,
+_Static_assert(sizeof(GameState) == 324 && sizeof(Record) == 340 &&
+               offsetof(Record, state) == 12 && offsetof(Record, checksum) == 336,
                "save record layout");
 
 static uint32_t checksum(const Record *r, size_t length)
@@ -54,8 +54,10 @@ static bool valid(const GameState *p)
     return (atInfirmary || atGordon || atChurch || atBridge) && p->yaw < 4096 && p->saves &&
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
            p->difficulty >= DifficultyEasy && p->difficulty <= DifficultyHard &&
-           (p->equippedWeapon == WeaponUnequipped ||
-            (p->equippedWeapon == WeaponShotgun && (p->schoolFlags & ShotgunTaken))) &&
+           (p->equippedWeapon == ItemNone ||
+            (p->equippedWeapon == ItemShotgun && inventoryStoredAmount(&p->inventory, ItemShotgun))) &&
+           inventoryValid(&p->inventory) &&
+           (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) && !p->reserved &&
            (!gameEvent(p, PictureCardDoorOpened) || (p->flags & PictureCardHeld)) &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
@@ -74,7 +76,7 @@ static bool valid(const GameState *p)
            (!(p->schoolFlags & DrawbridgePowered) || (p->schoolFlags & DrawbridgeKeyTaken)) &&
            (!(p->schoolFlags & DrawbridgeLowered) || (p->schoolFlags & DrawbridgePowered)) &&
            !(p->lockerFlags & ~LockerFlags) &&
-           p->shotgunLoaded <= initialAmmo && p->shotgunReserve <= shellSupply(p->schoolFlags) &&
+           p->shotgunLoaded <= initialAmmo && inventoryStoredAmount(&p->inventory, ItemShotgunShells) <= shellSupply(p->schoolFlags) &&
            (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
            (!(p->lockerFlags & LockerBodyFell) || (p->lockerFlags & CatLockerOpened)) &&
            (!(p->lockerFlags & LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&

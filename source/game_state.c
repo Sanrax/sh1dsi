@@ -16,6 +16,7 @@ void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
     playerSavePose(state);
     state->playerHealth = playerHealth();
     shotgunSave(state);
+    state->inventory = *inventoryCurrent();
     state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |
                    pickupFlags() | statueFlags() | towerFlags() |
                    (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);
@@ -45,6 +46,7 @@ void gameStateRestore(const GameState *state)
     boilerGateRestore(state->schoolFlags & BasementGateOpen);
     shotgunStallRestore(state->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(state->schoolFlags);
+    inventoryRestore(&state->inventory);
     shotgunRestore(state);
     arenaRestore(state->campaignFlags & SplitHeadCleared);
     pickupRestoreGordonKey(state->campaignFlags & GordonKeyTaken);

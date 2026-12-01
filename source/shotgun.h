@@ -11,7 +11,7 @@ typedef struct {
 } ShotgunPose;
 
 bool shotgunLoad(const char *dir);
-void shotgunCollect(bool weapon);
+void shotgunCollect(void);
 bool shotgunEquipped(void);
 void shotgunSave(GameState *point);
 void shotgunRestore(const GameState *point);

@@ -478,6 +478,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         arenaUnload();
         if (inspectorAmmo) {
             pickupRestoreSupplies(priorArenaAmmo.schoolFlags);
+            inventoryRestore(&priorArenaAmmo.inventory);
             shotgunRestore(&priorArenaAmmo);
             inspectorAmmo = false;
         }
@@ -518,12 +519,17 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         if (picked) {
             if (!inspectorAmmo) {
                 priorArenaAmmo.schoolFlags = pickupSupplyFlags();
+                priorArenaAmmo.inventory = *inventoryCurrent();
                 shotgunSave(&priorArenaAmmo);
                 inspectorAmmo = true;
             }
             pickupRestoreSupplies(priorArenaAmmo.schoolFlags | ShotgunTaken);
-            shotgunRestore(&(GameState){.equippedWeapon = WeaponShotgun, .shotgunLoaded = ShotgunCapacity,
-                                         .shotgunReserve = 2*ShotgunCapacity});
+            inventoryRestore(&priorArenaAmmo.inventory);
+            if (!inventoryAmount(ItemShotgun)) inventoryAdd(ItemShotgun, 1);
+            unsigned reserve = inventoryAmount(ItemShotgunShells);
+            if (reserve < 2*ShotgunCapacity)
+                inventoryAdd(ItemShotgunShells, 2*ShotgunCapacity-reserve);
+            shotgunRestore(&(GameState){.equippedWeapon = ItemShotgun, .shotgunLoaded = ShotgunCapacity});
         }
         arenaEnter(picked);
     }

@@ -2,6 +2,7 @@
 #define SH1_GAME_STATE_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "inventory.h"
 
 enum { PianoSolved = 1, SilverHeld = 2, LatchOpen = 4, NotebookRead = 8 };
 enum { DrinkHeld = 16, KitHeld = 32, ChemicalTaken = 64 };
@@ -40,7 +41,6 @@ enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken |
 // IDs from the USA 1.1 savegame and MAP1_S02.
 enum { PhoneCallCompleted = 98, WestHallUnlatched = 1149,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
-enum { WeaponUnequipped = 0, WeaponShotgun = 162 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
@@ -52,10 +52,11 @@ typedef struct {
     uint32_t schoolFlags;
     uint32_t eventFlags[GameEventWords];
     uint16_t yaw, flags;
-    uint8_t room, lockerFlags, shotgunLoaded, shotgunReserve;
-    uint8_t equippedWeapon;
+    uint8_t room, lockerFlags, shotgunLoaded, equippedWeapon;
     int8_t difficulty;
-    uint8_t campaignFlags, reserved;
+    uint8_t campaignFlags;
+    uint16_t reserved;
+    Inventory inventory;
 } GameState;
 
 static inline bool gameEvent(const GameState *state, unsigned id)
