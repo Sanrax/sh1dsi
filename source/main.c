@@ -846,7 +846,8 @@ int main(void)
                     if (held & KEY_L) {
                         move.sidestep = lateral;
                         move.quickTurn = (held & KEY_DOWN) && (pressed & (KEY_L | KEY_DOWN));
-                        move.walk = 0;
+                        move.search = !lateral && !(held & KEY_DOWN);
+                        if (!move.search) move.walk = 0;
                     } else move.turn = lateral;
                 }
                 if (statueTick(pressed)) {

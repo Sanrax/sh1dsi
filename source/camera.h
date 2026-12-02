@@ -30,9 +30,11 @@ int cameraSelectRoad(const CameraRoads *map, int old, int x, int z, int heading,
 bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
                       int headingSin, int headingCos, CameraPose *out);
 bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY,
-                          int actorSpeed, int angularSpeed, int dt);
+                          int actorSpeed, int angularSpeed, int dt, bool farWatch);
 CameraPose cameraPointWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                             int headingSin, int headingCos);
 void cameraAdvanceEye(CameraMotion *motion, int dt);
+bool cameraFarWatch(const CameraRoad *road, CameraVector actor, int headingSin, int headingCos,
+                    CameraVector *watch);
 
 #endif

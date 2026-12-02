@@ -220,7 +220,7 @@ void cameraAdvanceEye(CameraMotion *motion, int dt)
 }
 
 bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY,
-                          int actorSpeed, int angularSpeed, int dt)
+                          int actorSpeed, int angularSpeed, int dt, bool farWatch)
 {
     CameraVector ideal;
     if (!pointEye(road, topY, &ideal)) {
@@ -231,6 +231,7 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY
         *motion = (CameraMotion){.target = ideal, .eye = ideal, .active = true};
         return true;
     }
+    if (farWatch) motion->target = ideal;
     int dx = ideal.x-motion->target.x, dz = ideal.z-motion->target.z;
     int distance = lengthXZ(dx, dz);
     int limit = multiply(clamp(actorSpeed+4096+abs(angularSpeed)*8, 9011, 6*4096), dt);
@@ -242,5 +243,18 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY
     motion->target.z += dz;
     motion->target.y = ideal.y;
     cameraAdvanceEye(motion, dt);
+    return true;
+}
+
+bool cameraFarWatch(const CameraRoad *road, CameraVector actor, int headingSin, int headingCos,
+                    CameraVector *watch)
+{
+    // The normal View binding looks ahead in chase and settle modes.
+    // Enemy-aware targeting can supply a nearer point when actors share the camera.
+    if ((road->mode >> 4) > 1) return false;
+    const int distance[] = {11468, 22528, 40960, 40960};
+    int reach = distance[road->type & 3];
+    *watch = (CameraVector){actor.x+multiply(reach, headingSin), actor.y-3276,
+                            actor.z+multiply(reach, headingCos)};
     return true;
 }

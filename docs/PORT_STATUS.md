@@ -69,6 +69,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Holding L uses the original look-ahead distances for the current
+  camera road. The music-room USA 1.1 trace held the expected watch
+  target across 90 VBlanks. In melonDS DSi mode, pressing and releasing
+  L changed the view and restored the original framing. Enemy-aware
+  look targets and search-angle smoothing remain open.
+
 - The sector index allocates space from each map's file and prefetches
   adjoining sectors along Harry's movement. The Old Town conversion
   reproduced the previous 21-sector file byte for byte. A 30-sector
@@ -509,8 +515,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Port the general chase bounds, watch rotation and original camera search.
-2. Add the original camera search control and replay school puzzle item use.
+1. Port the general chase bounds, watch rotation and enemy-aware look targets.
+2. Consolidate field-event dispatch and replay school puzzle item use.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

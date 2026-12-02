@@ -27,8 +27,9 @@ existing installation. Copy the generated manifest with the rest of the
 `sh1dsi/` directory. Boot reports a missing or mismatched file by name.
 
 The build starts with Harry standing at Midwich's piano. Up and Down walk forward and backward.
-Left and Right turn him. Hold B with Up to run. Hold L with Left or Right
-to sidestep, or press L and Down for a quick turn. Tap Inventory on the bottom
+Left and Right turn him. Hold B with Up to run. Hold L to look ahead.
+Hold L with Left or Right to sidestep, or press L and Down for a quick turn.
+Tap Inventory on the bottom
 screen during free play to examine items, use medicine or ready the shotgun.
 To use a puzzle item, face its target and select Use from the inventory.
 Press X to open the paper map. Up and Down scroll the page, L and R
