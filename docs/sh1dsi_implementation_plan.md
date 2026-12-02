@@ -82,8 +82,10 @@ handoffs remain open.
 
 **Implemented:** Room descriptors own asset names and PS1 overlay IDs.
 The same descriptors select the restored school overlay and the restored
-boiler-room asset after Split Head. Door and event data and the asset
-manifest remain open.
+boiler-room asset after Split Head. The converter, packager and runtime
+use a shared versioned asset manifest. The packager verifies checksums
+and boot checks file sizes and headers. Door and event metadata, event
+lifecycle and removal of obsolete readers remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 

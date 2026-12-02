@@ -5,6 +5,7 @@ import struct
 import tempfile
 from pathlib import Path
 
+from asset_manifest import NAME as MANIFEST_NAME, manifest_bytes
 from church_bell import church_bell_data
 from disc import open_disc
 from game_over import game_over_data
@@ -22,7 +23,7 @@ from shotgun import shotgun_data
 from split_head import split_head_data
 from xa import restroom_stall_audio, stereo_xa
 
-OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi/piano.dat"
+OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi"
 
 
 def indexed_tim(data, mode):
@@ -264,90 +265,96 @@ def prepare(cue):
         phone = phone_data(disc)
         classroom_north = school_room(disc, 29)
         classroom_south = school_room(disc, 30)
-    write_asset(OUTPUT.with_name("camera.dat"), cameras)
-    write_asset(OUTPUT.with_name("movement.dat"), movement)
-    write_asset(OUTPUT.with_name("notebook.dat"), notebook)
-    write_asset(OUTPUT.with_name("gameover.dat"), game_over)
-    write_asset(OUTPUT.with_name("tower.dat"), tower)
-    write_asset(OUTPUT.with_name("hand.dat"), hand)
-    write_asset(OUTPUT, data)
-    write_asset(OUTPUT.with_name("room.dat"), room)
-    write_asset(OUTPUT.with_name("corridor.dat"), corridor)
-    write_asset(OUTPUT.with_name("east.dat"), east)
-    write_asset(OUTPUT.with_name("firstfloor.dat"), first_floor)
-    write_asset(OUTPUT.with_name("south.dat"), south)
-    write_asset(OUTPUT.with_name("schoollobby.dat"), school_lobby)
-    write_asset(OUTPUT.with_name("schoolstreet.dat"), street)
-    write_asset(OUTPUT.with_name("gordonyard.dat"), yard)
-    write_asset(OUTPUT.with_name("gordonhouse.dat"), house)
-    write_asset(OUTPUT.with_name("balkanchurch.dat"), church)
-    write_asset(OUTPUT.with_name("churchfilm.dat"), church_film)
-    write_asset(OUTPUT.with_name("dahlia.dat"), church_scene)
-    write_asset(OUTPUT.with_name("dahliavoices.dat"), church_voices)
-    write_asset(OUTPUT.with_name("churchitems.dat"), church_items)
-    write_asset(OUTPUT.with_name("bridgecontrol.dat"), bridge)
-    write_asset(OUTPUT.with_name("bridgepanel.dat"), panel)
-    write_asset(OUTPUT.with_name("gordondoor.dat"), gordon_door)
-    write_asset(OUTPUT.with_name("jammeddoors.dat"), jammed)
-    write_asset(OUTPUT.with_name("teacherdirectory.dat"), directory)
-    write_asset(OUTPUT.with_name("north.dat"), north)
-    write_asset(OUTPUT.with_name("uppernorth.dat"), upper_north)
-    write_asset(OUTPUT.with_name("laboratory.dat"), laboratory)
-    write_asset(OUTPUT.with_name("equipment.dat"), equipment)
-    write_asset(OUTPUT.with_name("courtyard.dat"), courtyard)
-    write_asset(OUTPUT.with_name("infirmary.dat"), infirmary)
-    write_asset(OUTPUT.with_name("basement.dat"), basement)
-    write_asset(OUTPUT.with_name("boiler.dat"), boiler)
-    write_asset(OUTPUT.with_name("restoredboiler.dat"), restored_boiler)
-    write_asset(OUTPUT.with_name("boilerreturn.dat"), boiler_return)
-    write_asset(OUTPUT.with_name("churchbell.dat"), church_bell)
-    write_asset(OUTPUT.with_name("clockroom.dat"), clock_room)
-    write_asset(OUTPUT.with_name("passage.dat"), passage)
-    write_asset(OUTPUT.with_name("fartower.dat"), far_tower)
-    write_asset(OUTPUT.with_name("otherworld.dat"), otherworld)
-    write_asset(OUTPUT.with_name("otherworldnorth.dat"), otherworld_north)
-    write_asset(OUTPUT.with_name("otherworldlobby.dat"), otherworld_lobby)
-    write_asset(OUTPUT.with_name("otherworldside.dat"), otherworld_side)
-    write_asset(OUTPUT.with_name("otherworldeast.dat"), otherworld_east)
-    write_asset(OUTPUT.with_name("otherworlduppereast.dat"), otherworld_upper_east)
-    write_asset(OUTPUT.with_name("otherworlduppernorth.dat"), otherworld_upper_north)
-    write_asset(OUTPUT.with_name("otherworlduppersouth.dat"), otherworld_upper_south)
-    write_asset(OUTPUT.with_name("otherworldlocker.dat"), otherworld_locker)
-    write_asset(OUTPUT.with_name("locker.dat"), locker_inspection)
-    write_asset(OUTPUT.with_name("libraryreserve.dat"), library_reserve)
-    write_asset(OUTPUT.with_name("library.dat"), library)
-    write_asset(OUTPUT.with_name("librarylock.dat"), library_lock)
-    write_asset(OUTPUT.with_name("eastclassroomsouth.dat"), east_classroom_south)
-    write_asset(OUTPUT.with_name("eastclassroomnorth.dat"), east_classroom_north)
-    write_asset(OUTPUT.with_name("eastdoor.dat"), east_door)
-    write_asset(OUTPUT.with_name("otherworldbasement.dat"), otherworld_basement)
-    write_asset(OUTPUT.with_name("basementstorage.dat"), basement_storage)
-    write_asset(OUTPUT.with_name("otherworldboiler.dat"), otherworld_boiler)
-    write_asset(OUTPUT.with_name("splitheadarena.dat"), split_head_arena)
-    write_asset(OUTPUT.with_name("splithead.dat"), split_head)
-    write_asset(OUTPUT.with_name("alessa.dat"), alessa)
-    write_asset(OUTPUT.with_name("mensrestroom.dat"), mens_restroom)
-    write_asset(OUTPUT.with_name("shotgunstall.dat"), stall_audio)
-    write_asset(OUTPUT.with_name("shotgun.dat"), shotgun)
-    write_asset(OUTPUT.with_name("westclassroomnorth.dat"), west_classroom_north)
-    write_asset(OUTPUT.with_name("westclassroomsouth.dat"), west_classroom_south)
-    write_asset(OUTPUT.with_name("otherworldsouth.dat"), otherworld_south)
-    write_asset(OUTPUT.with_name("reception.dat"), reception)
-    write_asset(OUTPUT.with_name("cardslot.dat"), slot)
-    write_asset(OUTPUT.with_name("otherworldwest.dat"), otherworld_west)
-    write_asset(OUTPUT.with_name("westlatch.dat"), west_latch)
-    write_asset(OUTPUT.with_name("storageroom.dat"), storage)
-    write_asset(OUTPUT.with_name("roofstairs.dat"), roof_stairs)
-    write_asset(OUTPUT.with_name("rooftop.dat"), rooftop)
-    write_asset(OUTPUT.with_name("roofdrain.dat"), drain)
-    write_asset(OUTPUT.with_name("roofvalve.dat"), valve)
-    write_asset(OUTPUT.with_name("restroom.dat"), restroom)
-    write_asset(OUTPUT.with_name("otherworldupperwest.dat"), otherworld_upper_west)
-    write_asset(OUTPUT.with_name("teacherssouth.dat"), teachers_south)
-    write_asset(OUTPUT.with_name("teachersnorth.dat"), teachers_north)
-    write_asset(OUTPUT.with_name("phone.dat"), phone)
-    write_asset(OUTPUT.with_name("classroomnorth.dat"), classroom_north)
-    write_asset(OUTPUT.with_name("classroomsouth.dat"), classroom_south)
+    assets = {
+        "camera.dat": cameras,
+        "movement.dat": movement,
+        "notebook.dat": notebook,
+        "gameover.dat": game_over,
+        "tower.dat": tower,
+        "hand.dat": hand,
+        "room.dat": room,
+        "corridor.dat": corridor,
+        "east.dat": east,
+        "firstfloor.dat": first_floor,
+        "south.dat": south,
+        "schoollobby.dat": school_lobby,
+        "schoolstreet.dat": street,
+        "gordonyard.dat": yard,
+        "gordonhouse.dat": house,
+        "balkanchurch.dat": church,
+        "churchfilm.dat": church_film,
+        "dahlia.dat": church_scene,
+        "dahliavoices.dat": church_voices,
+        "churchitems.dat": church_items,
+        "bridgecontrol.dat": bridge,
+        "bridgepanel.dat": panel,
+        "gordondoor.dat": gordon_door,
+        "jammeddoors.dat": jammed,
+        "teacherdirectory.dat": directory,
+        "north.dat": north,
+        "uppernorth.dat": upper_north,
+        "laboratory.dat": laboratory,
+        "equipment.dat": equipment,
+        "courtyard.dat": courtyard,
+        "infirmary.dat": infirmary,
+        "basement.dat": basement,
+        "boiler.dat": boiler,
+        "restoredboiler.dat": restored_boiler,
+        "boilerreturn.dat": boiler_return,
+        "churchbell.dat": church_bell,
+        "clockroom.dat": clock_room,
+        "passage.dat": passage,
+        "fartower.dat": far_tower,
+        "otherworld.dat": otherworld,
+        "otherworldnorth.dat": otherworld_north,
+        "otherworldlobby.dat": otherworld_lobby,
+        "otherworldside.dat": otherworld_side,
+        "otherworldeast.dat": otherworld_east,
+        "otherworlduppereast.dat": otherworld_upper_east,
+        "otherworlduppernorth.dat": otherworld_upper_north,
+        "otherworlduppersouth.dat": otherworld_upper_south,
+        "otherworldlocker.dat": otherworld_locker,
+        "locker.dat": locker_inspection,
+        "libraryreserve.dat": library_reserve,
+        "library.dat": library,
+        "librarylock.dat": library_lock,
+        "eastclassroomsouth.dat": east_classroom_south,
+        "eastclassroomnorth.dat": east_classroom_north,
+        "eastdoor.dat": east_door,
+        "otherworldbasement.dat": otherworld_basement,
+        "basementstorage.dat": basement_storage,
+        "otherworldboiler.dat": otherworld_boiler,
+        "splitheadarena.dat": split_head_arena,
+        "splithead.dat": split_head,
+        "alessa.dat": alessa,
+        "mensrestroom.dat": mens_restroom,
+        "shotgunstall.dat": stall_audio,
+        "shotgun.dat": shotgun,
+        "westclassroomnorth.dat": west_classroom_north,
+        "westclassroomsouth.dat": west_classroom_south,
+        "otherworldsouth.dat": otherworld_south,
+        "reception.dat": reception,
+        "cardslot.dat": slot,
+        "otherworldwest.dat": otherworld_west,
+        "westlatch.dat": west_latch,
+        "storageroom.dat": storage,
+        "roofstairs.dat": roof_stairs,
+        "rooftop.dat": rooftop,
+        "roofdrain.dat": drain,
+        "roofvalve.dat": valve,
+        "restroom.dat": restroom,
+        "otherworldupperwest.dat": otherworld_upper_west,
+        "teacherssouth.dat": teachers_south,
+        "teachersnorth.dat": teachers_north,
+        "phone.dat": phone,
+        "classroomnorth.dat": classroom_north,
+        "classroomsouth.dat": classroom_south,
+        "piano.dat": data,
+    }
+    manifest = manifest_bytes(assets)
+    for name, content in assets.items():
+        write_asset(OUTPUT / name, content)
+    write_asset(OUTPUT / MANIFEST_NAME, manifest)
 
 
 def write_asset(output, data):
