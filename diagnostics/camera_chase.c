@@ -19,8 +19,9 @@ static unsigned axisError(CameraVector actual, CameraVector expected)
     return z > worst ? z : worst;
 }
 
-static bool compare(const CameraRoads *map, const char *path, bool fixed)
+static bool compare(const CameraRoads *map, const char *path, unsigned room)
 {
+    const bool checkSwitches = room != 33;
     FILE *file = fopen(path, "r");
     if (!file) {
         perror(path);
@@ -45,7 +46,7 @@ static bool compare(const CameraRoads *map, const char *path, bool fixed)
                            &camera->eye.x, &camera->eye.y, &camera->eye.z, &camera->target.x, &camera->target.y,
                            &camera->target.z, &camera->velocity.x, &camera->velocity.y, &camera->velocity.z,
                            &row.dt, &row.rail) == 12 && frame == row.frame;
-        } else if (!strncmp(line, "vcp ", 4) && row.overlay == CameraNormalSchoolUpper && row.room == (fixed ? 35u : 33u) &&
+        } else if (!strncmp(line, "vcp ", 4) && row.overlay == CameraNormalSchoolUpper && row.room == room &&
                    (unsigned)row.road < map->count && !row.rail) {
             unsigned frame;
             valid = sscanf(line, "vcp %u %*d %d %d %d %d %d", &frame, &actor->position.y, &actor->speed,
@@ -62,7 +63,7 @@ static bool compare(const CameraRoads *map, const char *path, bool fixed)
             if (!memcmp(camera, &previous, sizeof *camera)) continue;
             int last = continuous.road-map->roads;
             int selected = row.road;
-            if (fixed) selected = cameraSelectRoad(map, last, actor->position.x, actor->position.z, actor->heading, false);
+            if (checkSwitches) selected = cameraSelectRoad(map, last, actor->position.x, actor->position.z, actor->heading, false);
             if (selected != row.road) {
                 fprintf(stderr, "frame %u: selected %d, expected %d\n", row.frame, selected, row.road);
                 valid = false;
@@ -91,7 +92,7 @@ static bool compare(const CameraRoads *map, const char *path, bool fixed)
     if (fclose(file)) valid = false;
     printf("%s: %u updates, maximum target error %u and eye error %u Q12 units\n",
            path, samples, targetError, eyeError);
-    if (fixed) {
+    if (checkSwitches) {
         printf("%u switches, maximum fixed watch error %u Q12 units\n", switches, watchError);
         return valid && samples && switches && targetError <= 16 && eyeError <= 64 && watchError <= 48;
     }
@@ -100,10 +101,12 @@ static bool compare(const CameraRoads *map, const char *path, bool fixed)
 
 int main(int argc, char **argv)
 {
-    bool fixed = argc > 1 && !strcmp(argv[1], "--equipment");
-    int first = fixed ? 2 : 1;
+    unsigned room = 33;
+    if (argc > 1 && !strcmp(argv[1], "--equipment")) room = 35;
+    if (argc > 1 && !strcmp(argv[1], "--music")) room = 39;
+    int first = room == 33 ? 1 : 2;
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--equipment] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--equipment|--music] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *file = fopen(argv[first], "rb");
@@ -115,6 +118,6 @@ int main(int argc, char **argv)
     bool valid = cameraLoadRoads(file, CameraNormalSchoolUpper, &map);
     if (fclose(file) || !valid) return 2;
     for (int i = first+1; i < argc; i++)
-        if (!compare(&map, argv[i], fixed)) valid = false;
+        if (!compare(&map, argv[i], room)) valid = false;
     return !valid;
 }
