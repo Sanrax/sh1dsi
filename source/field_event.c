@@ -1,0 +1,278 @@
+#include <nds.h>
+#include "field_event.h"
+#include "arena.h"
+#include "boiler_gate.h"
+#include "boiler_return.h"
+#include "church_bell.h"
+#include "dahlia.h"
+#include "drawbridge.h"
+#include "inspection.h"
+#include "locker_body.h"
+#include "otherworld.h"
+#include "phone.h"
+#include "shotgun.h"
+#include "shotgun_stall.h"
+#include "split_head.h"
+
+typedef struct {
+    unsigned pressed;
+    uint32_t ticks;
+    const FieldEventSounds *sounds;
+    FieldEventResult *result;
+} FieldEventUpdate;
+
+enum { LockFlashlight = 1, OwnEntry = 2 };
+
+typedef struct {
+    bool (*active)(void);
+    void (*update)(FieldEventUpdate *event);
+    void (*draw)(int bg);
+    unsigned flags;
+    int (*border)(void);
+    bool (*overlayVisible)(void);
+} FieldEvent;
+
+static void updateOtherworld(FieldEventUpdate *event)
+{
+    event->result->changed = otherworldTickIntro(event->pressed & KEY_START);
+}
+
+static void updateChurchBell(FieldEventUpdate *event)
+{
+    churchBellTick(event->pressed);
+    if (!churchBellMapActive()) event->result->changed = playerTick(0, 0, PlayerMove);
+    if (!churchBellActive()) {
+        event->result->fade = ChurchBellReturnFade;
+        event->result->changed = true;
+    }
+}
+
+static void updateLockerBody(FieldEventUpdate *event)
+{
+    event->result->changed = lockerBodyTick();
+}
+
+static void updateLocker(FieldEventUpdate *event)
+{
+    event->result->changed = lockerTick(event->pressed);
+    if (!lockerActive()) {
+        event->result->fade = LockerRevealVBlanks;
+        event->result->resetClock = true;
+    }
+}
+
+static void updateRoofDrain(FieldEventUpdate *event)
+{
+    bool reveal;
+    event->result->changed = roofDrainTick(&reveal, event->sounds->drainBall);
+    if (reveal) {
+        event->result->fade = RoofDrainRevealVBlanks;
+        event->result->resetClock = true;
+    }
+}
+
+static void updateRoofValve(FieldEventUpdate *event)
+{
+    event->result->changed = roofValveTick(event->pressed, event->sounds->valve);
+}
+
+static void updateBoilerGate(FieldEventUpdate *event)
+{
+    event->result->changed = boilerGateTick(event->pressed);
+}
+
+static void updateShotgunStall(FieldEventUpdate *event)
+{
+    event->result->changed = shotgunStallTick();
+}
+
+static void updateArenaLift(FieldEventUpdate *event)
+{
+    if (arenaTickLift()) {
+        event->result->destination = SplitHeadArena;
+        event->result->revealRoom = true;
+        event->result->resetClock = true;
+        event->result->changed = true;
+    } else {
+        setBrightness(1, arenaLiftBrightness());
+        event->result->changed = !(event->ticks & 1);
+    }
+}
+
+static bool inArenaIntro(void)
+{
+    return roomCurrent() == SplitHeadArena && arenaIntroActive();
+}
+
+static void updateArenaIntro(FieldEventUpdate *event)
+{
+    arenaTick(event->pressed & KEY_START);
+    event->result->changed = playerTick(0, 0, PlayerMove);
+}
+
+static bool inArenaVictory(void)
+{
+    return roomCurrent() == SplitHeadArena && splitHeadKilled();
+}
+
+static void updateArenaVictory(FieldEventUpdate *event)
+{
+    shotgunInterrupt();
+    event->result->changed = playerTick(0, 0, PlayerMove);
+    event->result->arenaVictory = arenaTickVictory();
+}
+
+static void updateBoilerReturn(FieldEventUpdate *event)
+{
+    event->result->changed = boilerReturnTick(event->pressed & KEY_START);
+}
+
+static void updateDahlia(FieldEventUpdate *event)
+{
+    event->result->audioError = !dahliaTick(event->pressed & KEY_START, event->sounds->churchDoor);
+    event->result->changed = true;
+    if (!dahliaActive()) {
+        event->result->churchSceneFinished = true;
+        event->result->fade = DahliaReturnFade;
+        event->result->blackout = true;
+    }
+}
+
+static void updateDrawbridge(FieldEventUpdate *event)
+{
+    drawbridgeTick(event->pressed);
+    playerTick(0, 0, PlayerMove);
+    event->result->changed = true;
+}
+
+static bool phoneOverlayVisible(void)
+{
+    return roomCurrent() == TeachersNorth;
+}
+
+static void updatePhone(FieldEventUpdate *event)
+{
+    event->result->changed = phoneTick(event->pressed);
+    if (!phoneActive()) {
+        event->result->fade = PhoneReveal;
+        event->result->blackout = true;
+    }
+}
+
+static void updateCardSlot(FieldEventUpdate *event)
+{
+    event->result->changed = slotTick(event->pressed, event->sounds->slot);
+    if (!slotActive()) event->result->fade = SlotRevealVBlanks;
+}
+
+static void updateLadder(FieldEventUpdate *event)
+{
+    SchoolRoom arrival = roomCurrent();
+    event->result->changed = playerLadderTick(event->pressed & KEY_START, &arrival);
+    if (arrival != roomCurrent()) {
+        event->result->destination = arrival;
+        event->result->resetClock = true;
+    }
+    if (!playerLadderActive()) event->result->fade = LadderRevealVBlanks;
+}
+
+static int letterbox(void)
+{
+    return 19;
+}
+
+enum {
+    OtherworldIntro, ChurchBell, LockerBody, Locker, RoofDrain, RoofValve,
+    BoilerGate, ShotgunStall, ArenaLift, ArenaIntro, ArenaVictory, BoilerReturn,
+    DahliaDialogue, DrawbridgePanel, PhoneCall, CardSlot, Ladder
+};
+
+// Update order follows the existing route. Overlay and border can belong to
+// a different event, such as the held phone shot after its update completes.
+static const FieldEvent events[] = {
+    [OtherworldIntro] = {otherworldIntroActive, updateOtherworld, otherworldDrawSubtitle, LockFlashlight | OwnEntry, letterbox, NULL},
+    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, letterbox, NULL},
+    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, NULL},
+    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, NULL},
+    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, NULL, NULL},
+    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, roofValveBorder, NULL},
+    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, NULL, NULL},
+    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, letterbox, NULL},
+    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, arenaLiftBorder, NULL},
+    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, letterbox, NULL},
+    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL},
+    [BoilerReturn] = {boilerReturnActive, updateBoilerReturn, boilerReturnDrawSubtitle, LockFlashlight, letterbox, NULL},
+    [DahliaDialogue] = {dahliaActive, updateDahlia, dahliaDrawSubtitle, OwnEntry, NULL, NULL},
+    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, NULL},
+    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneBorder, phoneOverlayVisible},
+    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, letterbox, NULL},
+    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, NULL, NULL},
+};
+
+static const FieldEvent *activeEvent(void)
+{
+    for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
+        if (events[i].active()) return &events[i];
+    return NULL;
+}
+
+bool fieldEventActive(void)
+{
+    return activeEvent() != NULL;
+}
+
+static bool hasFlag(unsigned flag)
+{
+    for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
+        if ((events[i].flags & flag) && events[i].active()) return true;
+    return false;
+}
+
+bool fieldEventLocksFlashlight(void)
+{
+    return roomCurrent() == SplitHeadArena || hasFlag(LockFlashlight);
+}
+
+bool fieldEventOwnsEntry(void)
+{
+    return hasFlag(OwnEntry);
+}
+
+bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result)
+{
+    const FieldEvent *event = activeEvent();
+    if (!event) return false;
+    *result = (FieldEventResult){.destination = roomCurrent()};
+    FieldEventUpdate update = {pressed, ticks, sounds, result};
+    event->update(&update);
+    return true;
+}
+
+bool fieldEventDraw(int bg)
+{
+    static const unsigned overlayOrder[] = {
+        OtherworldIntro, BoilerReturn, DahliaDialogue, DrawbridgePanel, ChurchBell,
+        PhoneCall, CardSlot, RoofValve, BoilerGate
+    };
+    for (unsigned i = 0; i < sizeof overlayOrder/sizeof overlayOrder[0]; i++) {
+        const FieldEvent *event = &events[overlayOrder[i]];
+        if (event->overlayVisible ? event->overlayVisible() : event->active()) {
+            event->draw(bg);
+            return true;
+        }
+    }
+    return false;
+}
+
+int fieldEventBorder(void)
+{
+    static const unsigned borderOrder[] = {
+        ArenaLift, OtherworldIntro, BoilerReturn, ChurchBell, CardSlot, ShotgunStall,
+        ArenaIntro, RoofValve, PhoneCall
+    };
+    for (unsigned i = 0; i < sizeof borderOrder/sizeof borderOrder[0]; i++) {
+        const FieldEvent *event = &events[borderOrder[i]];
+        if (event->active()) return event->border();
+    }
+    return 6;
+}

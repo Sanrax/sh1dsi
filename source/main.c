@@ -22,6 +22,7 @@
 #include "boiler_return.h"
 #include "church_bell.h"
 #include "dahlia.h"
+#include "field_event.h"
 #include "drawbridge.h"
 #include "inventory_ui.h"
 #include "paper_map.h"
@@ -529,6 +530,21 @@ static void changeRoom(RoomExit exit)
     if (next == BridgeControl) loadDrawbridge();
 }
 
+static void finishArena(void)
+{
+    changeRoom((RoomExit){.room = BoilerRoom});
+    FILE *film = openAsset("alessa");
+    if (!film) stop("Missing alessa.dat.\nRun the asset converter.");
+    bool ok = moviePlay(film);
+    fclose(film);
+    if (!ok) stop("Invalid Alessa movie data.");
+    FILE *scene = openAsset("boilerreturn");
+    if (!scene) stop("Missing boilerreturn.dat.\nRun the asset converter.");
+    ok = boilerReturnStart(scene);
+    fclose(scene);
+    if (!ok) stop("Invalid boiler room dialogue data.");
+}
+
 static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
 {
     churchBellUnloadAudio();
@@ -662,12 +678,7 @@ int main(void)
         pressed |= down;
         unsigned held = keysHeld();
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
-                                  !otherworldIntroActive() && !churchBellActive() && !lockerBodyActive() &&
-                                  !lockerActive() && !roofDrainActive() && !roofValveActive() && !boilerGateActive() &&
-                                  !shotgunStallActive() && !arenaLiftActive() && !arenaIntroActive() &&
-                                  !boilerReturnActive() && !dahliaActive() && !drawbridgeActive() && !phoneActive() &&
-                                  !slotActive() && !playerLadderActive() && !playerArenaLocked() && !shotgunActive() &&
-                                  !(roomCurrent() == SplitHeadArena && splitHeadKilled()) &&
+                                  !fieldEventActive() && !playerArenaLocked() && !shotgunActive() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         bool inventoryWasOpen = inventoryUiActive();
         if (inventoryAvailable && !inventoryWasOpen && (down & KEY_X)) {
@@ -720,111 +731,30 @@ int main(void)
             int sound = -1;
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom && roomHasNormals())
-                roomChanged |= lightingTick((pressed & KEY_Y) && !otherworldIntroActive() && !pickupActive() &&
-                                            !boilerReturnActive() &&
-                                            !slotActive() && !phoneActive() && !roofDrainActive() && !roofValveActive() &&
-                                            !lockerActive() && !lockerBodyActive() && !boilerGateActive() &&
-                                            !shotgunStallActive() && !arenaLiftActive() && roomCurrent() != SplitHeadArena);
-            if (inRoom && otherworldIntroActive()) {
-                roomChanged |= otherworldTickIntro(pressed & KEY_START);
-            } else if (inRoom && churchBellActive()) {
-                churchBellTick(pressed);
-                if (!churchBellMapActive()) roomChanged |= playerTick(0, 0, PlayerMove);
-                if (!churchBellActive()) {
-                    inspectionFadeLength = inspectionFade = ChurchBellReturnFade;
-                    roomChanged = true;
+                roomChanged |= lightingTick((pressed & KEY_Y) && !pickupActive() && !fieldEventLocksFlashlight());
+            static const FieldEventSounds sounds = {playChurchDoor, playDrainSound, playValveSound, playSlotSound};
+            FieldEventResult event;
+            if (inRoom && fieldEventTick(pressed, point.ticks, &sounds, &event)) {
+                if (event.audioError) stop("Could not read church dialogue audio.");
+                if (event.destination != roomCurrent()) {
+                    changeRoom((RoomExit){.room = event.destination});
+                    enteringRoom = event.revealRoom;
                 }
-            } else if (inRoom && lockerBodyActive()) {
-                roomChanged |= lockerBodyTick();
-            } else if (inRoom && lockerActive()) {
-                roomChanged |= lockerTick(pressed);
-                if (!lockerActive()) {
-                    inspectionFadeLength = inspectionFade = LockerRevealVBlanks;
-                    previousTime = systemCounterGetTicks();
-                    debt = step;
+                if (event.arenaVictory) {
+                    finishArena();
+                    event.changed = event.resetClock = true;
                 }
-            } else if (inRoom && roofDrainActive()) {
-                bool reveal;
-                roomChanged |= roofDrainTick(&reveal, playDrainSound);
-                if (reveal) {
-                    inspectionFadeLength = inspectionFade = RoofDrainRevealVBlanks;
-                    previousTime = systemCounterGetTicks();
-                    debt = step;
-                }
-            } else if (inRoom && roofValveActive()) {
-                roomChanged |= roofValveTick(pressed, playValveSound);
-            } else if (inRoom && boilerGateActive()) {
-                roomChanged |= boilerGateTick(pressed);
-            } else if (inRoom && shotgunStallActive()) {
-                roomChanged |= shotgunStallTick();
-            } else if (inRoom && arenaLiftActive()) {
-                if (arenaTickLift()) {
-                    changeRoom((RoomExit){.room = SplitHeadArena});
-                    enteringRoom = true;
-                    previousTime = systemCounterGetTicks();
-                    debt = step;
-                    roomChanged = true;
-                } else {
-                    setBrightness(1, arenaLiftBrightness());
-                    roomChanged |= !(point.ticks & 1);
-                }
-            } else if (inRoom && roomCurrent() == SplitHeadArena && arenaIntroActive()) {
-                arenaTick(pressed & KEY_START);
-                roomChanged |= playerTick(0, 0, PlayerMove);
-            } else if (inRoom && roomCurrent() == SplitHeadArena && splitHeadKilled()) {
-                shotgunInterrupt();
-                roomChanged |= playerTick(0, 0, PlayerMove);
-                if (arenaTickVictory()) {
-                    changeRoom((RoomExit){.room = BoilerRoom});
-                    FILE *film = openAsset("alessa");
-                    if (!film) stop("Missing alessa.dat.\nRun the asset converter.");
-                    bool ok = moviePlay(film);
-                    fclose(film);
-                    if (!ok) stop("Invalid Alessa movie data.");
-                    FILE *scene = openAsset("boilerreturn");
-                    if (!scene) stop("Missing boilerreturn.dat.\nRun the asset converter.");
-                    ok = boilerReturnStart(scene);
-                    fclose(scene);
-                    if (!ok) stop("Invalid boiler room dialogue data.");
-                    roomChanged = true;
-                    previousTime = systemCounterGetTicks();
-                    debt = step;
-                }
-            } else if (inRoom && boilerReturnActive()) {
-                roomChanged |= boilerReturnTick(pressed & KEY_START);
-            } else if (inRoom && dahliaActive()) {
-                if (!dahliaTick(pressed & KEY_START, playChurchDoor))
-                    stop("Could not read church dialogue audio.");
-                roomChanged = true;
-                if (!dahliaActive()) {
+                if (event.fade) inspectionFadeLength = inspectionFade = event.fade;
+                if (event.blackout) setBrightness(1, -16);
+                if (event.churchSceneFinished) {
                     churchSceneSeen = true;
-                    inspectionFadeLength = inspectionFade = DahliaReturnFade;
-                    setBrightness(1, -16);
                     bgHide(bg);
                 }
-            } else if (inRoom && drawbridgeActive()) {
-                drawbridgeTick(pressed);
-                playerTick(0, 0, PlayerMove);
-                roomChanged = true;
-            } else if (inRoom && phoneActive()) {
-                roomChanged |= phoneTick(pressed);
-                if (!phoneActive()) {
-                    inspectionFadeLength = inspectionFade = PhoneReveal;
-                    setBrightness(1, -16);
-                }
-            } else if (inRoom && slotActive()) {
-                roomChanged |= slotTick(pressed, playSlotSound);
-                if (!slotActive()) inspectionFadeLength = inspectionFade = SlotRevealVBlanks;
-            } else if (inRoom && playerLadderActive()) {
-                SchoolRoom arrival = roomCurrent();
-                roomChanged |= playerLadderTick(pressed & KEY_START, &arrival);
-                if (arrival != roomCurrent()) {
-                    changeRoom((RoomExit){.room = arrival});
+                if (event.resetClock) {
                     previousTime = systemCounterGetTicks();
                     debt = step;
                 }
-                if (!playerLadderActive())
-                    inspectionFadeLength = inspectionFade = LadderRevealVBlanks;
+                roomChanged |= event.changed;
             } else if (inRoom) {
                 if (roomCurrent() == SplitHeadArena) arenaTick(false);
                 MedalPhase phase = medal.phase;
@@ -922,8 +852,7 @@ int main(void)
                     } else if (next != roomCurrent()) {
                         inspectionFade = 0;
                         changeRoom(exit);
-                        enteringRoom = !playerLadderActive() && !otherworldIntroActive() &&
-                                       !churchBellActive() && !dahliaActive();
+                        enteringRoom = !fieldEventOwnsEntry();
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
@@ -1037,11 +966,7 @@ int main(void)
                 roomChanged = true;
             }
         }
-        int border = arenaLiftActive() ? arenaLiftBorder() :
-                     otherworldIntroActive() || boilerReturnActive() || churchBellActive() || slotActive() || shotgunStallActive() ||
-                     (roomCurrent() == SplitHeadArena && arenaIntroActive()) ? 19 :
-                     roofValveActive() ? roofValveBorder() : phoneBorder();
-        lightingScreen(inRoom && roomHasNormals(), border);
+        lightingScreen(inRoom && roomHasNormals(), fieldEventBorder());
         int imageIndex = inRoom ? 2 : piano.checking;
         if (inRoom && !churchBellMapActive() && (previousImage != imageIndex || roomChanged)) {
             roomDraw(&medal);
@@ -1054,16 +979,7 @@ int main(void)
             memcpy(BG_PALETTE, image->palette, sizeof image->palette);
         }
         if (inRoom) {
-            if (otherworldIntroActive()) otherworldDrawSubtitle(bg);
-            else if (boilerReturnActive()) boilerReturnDrawSubtitle(bg);
-            else if (dahliaActive()) dahliaDrawSubtitle(bg);
-            else if (drawbridgeActive()) drawbridgeDrawPrompt(bg);
-            else if (churchBellActive()) churchBellDraw(bg);
-            else if (roomCurrent() == TeachersNorth) phoneDrawText(bg);
-            else if (slotActive()) slotDrawPrompt(bg);
-            else if (roofValveActive()) roofValveDrawPrompt(bg);
-            else if (boilerGateActive()) boilerGateDrawPrompt(bg);
-            else pickupDrawPrompt(bg);
+            if (!fieldEventDraw(bg)) pickupDrawPrompt(bg);
             updateBoilerHum();
             churchBellUpdateAudio();
             updateValveWater();
