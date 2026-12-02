@@ -43,8 +43,9 @@ mode. The touch Use action dispatches by item ID and the existing facing trigger
 key consumption rules come from the map event code. The pinned USA 1.1 inventory commands
 cover context-specific Use and Reload. Running uses the original keyframes
 and matches the measured music-room top speed. The overlay data supplies
-the authored speed zones. Remaining movement controls and the end-to-end
-puzzle replay remain open.
+the authored speed zones. Sidestep and quick turn use the original clips and
+had matching speed or closely matching positions in the music-room fixture.
+Map access, camera search and the end-to-end puzzle replay remain open.
 
 ## 3. Original camera system — P0
 

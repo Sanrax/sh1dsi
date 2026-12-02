@@ -21,7 +21,11 @@ void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(bool skipped);
 void playerEnterChurchBell(void);
 bool playerTick(int turn, int walk, PlayerAction action);
-bool playerFreeMove(int turn, int walk, bool run);
+typedef struct {
+    int turn, walk, sidestep;
+    bool run, quickTurn;
+} PlayerMoveInput;
+bool playerFreeMove(PlayerMoveInput input);
 bool playerLoadMovement(FILE *file);
 void playerFireShotgun(void);
 bool playerArenaLocked(void);

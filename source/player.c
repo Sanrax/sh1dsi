@@ -54,25 +54,27 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
-       ChurchCall, ChurchStep, ChurchListen, RunForward };
+       ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
                                       606+ValveFrames, 619+ValveFrames,
-                                      632+ValveFrames, 677+ValveFrames, 699+ValveFrames, 703+ValveFrames};
+                                      632+ValveFrames, 677+ValveFrames, 699+ValveFrames, 703+ValveFrames,
+                                      723+ValveFrames, 748+ValveFrames, 773+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
-                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4, 20};
+                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
+                                      20, 25, 25, 12};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20,
-                                    [RunForward] = 30};
+                                    [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
-                                    [RunForward] = 20};
-static int8_t frames[723+ValveFrames][156];
+                                    [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50};
+static int8_t frames[785+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -99,7 +101,8 @@ static int musicRoad = CameraNoRoad;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed;
 static unsigned roomVersion;
-static bool ready, halfFrame, runReady;
+static bool ready, halfFrame, runReady, extraMoves, quickTurnRequested;
+static int quickTurnTarget;
 
 static int roadEyeX, roadEyeZ, entryX, entryZ, entryYaw;
 static bool followingRoad, doorRail, throughDoor, roomEntry;
@@ -557,66 +560,101 @@ bool playerLoad(FILE *file, unsigned version)
 bool playerLoadMovement(FILE *file)
 {
     char magic[4];
-    runReady = fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM1", 4) &&
-               fread(frames+firstFrame[RunForward], sizeof frames[0], frameCount[RunForward], file) ==
-               frameCount[RunForward] && fgetc(file) == EOF && !ferror(file);
+    if (fread(magic, 4, 1, file) != 1 || memcmp(magic, "SHM", 3) ||
+        (magic[3] != '1' && magic[3] != '2')) return false;
+    extraMoves = magic[3] == '2';
+    unsigned end = extraMoves ? QuickTurn : RunForward;
+    unsigned count = firstFrame[end]+frameCount[end]-firstFrame[RunForward];
+    runReady = fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
+               fgetc(file) == EOF && !ferror(file);
     return runReady;
 }
 
-// Digital Player_LowerBodyUpdate with the native collision query.
-static unsigned locomotion(int turn, int walk, bool run, int dt)
+static int approachSpeed(int target, int amount)
 {
-    int direction = clip == WalkForward || clip == RunForward ? 1 : clip == WalkBackward ? -1 : 0;
+    if (speed < target) return speed+amount < target ? speed+amount : target;
+    return speed-amount > target ? speed-amount : target;
+}
+
+static void stepPlayer(int heading, int dt)
+{
+    int sx = sinLerp(heading*8), sz = cosLerp(heading*8);
+    int vx = (speed*sx) >> 12, vz = (speed*sz) >> 12;
+    Floor floor = collisionFloor(x, z);
+    if (floor.slopeX) {
+        // Player_Control applies cos(gradient/8) twice before computing speed.
+        int alpha = cosLerp((floor.slopeX/8)*8);
+        vx = (((vx*alpha) >> 12)*alpha) >> 12;
+    }
+    if (floor.slopeZ) {
+        int alpha = cosLerp((floor.slopeZ/8)*8);
+        vz = (((vz*alpha) >> 12)*alpha) >> 12;
+    }
+    unsigned square = vx*vx + vz*vz;
+    // SquareRoot0 indexes its table with a normalized eight-bit value.
+    if (square >= 256) {
+        unsigned shift = 24 - (__builtin_clz(square) & ~1u);
+        square = (square >> shift) << shift;
+    }
+    int distance = ((int)sqrt32(square)*dt) >> 12;
+    collisionMove(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
+}
+
+// Digital Player_LowerBodyUpdate with the native collision query.
+static unsigned locomotion(PlayerMoveInput input, int dt)
+{
+    int turn = input.turn, walk = input.walk;
+    unsigned frame = frameQ12 >> 12;
     int acceleration = dt * 1638 / 136;
-    run = runReady && run && walk > 0;
+    if (clip == QuickTurn) {
+        if (yaw != quickTurnTarget) {
+            speed = approachSpeed(0, dt*2048/136);
+        }
+        if (!blendQ12 && yaw != quickTurnTarget) {
+            unsigned delta = (dt*24) >> 4;
+            unsigned remaining = (quickTurnTarget-yaw)&4095;
+            yaw = (yaw+(remaining < delta ? remaining : delta))&4095;
+            if (yaw == quickTurnTarget) speed = 5734;
+        }
+        if (frame < 11 || yaw != quickTurnTarget) {
+            if (speed) stepPlayer(yaw, dt);
+            return QuickTurn;
+        }
+    } else if (quickTurnRequested && extraMoves) {
+        quickTurnRequested = false;
+        quickTurnTarget = (yaw+2048)&4095;
+        return QuickTurn;
+    }
+    if (clip == StepLeft || clip == StepRight) {
+        if (frame < 22 || input.sidestep == (clip == StepLeft ? -1 : 1)) {
+            if (speed > 5120 || (frame >= 5 && frame <= 16)) speed = approachSpeed(5120, acceleration);
+            else if (frame >= 17) speed = approachSpeed(0, acceleration);
+            if (speed) stepPlayer(yaw+(clip == StepLeft ? -1024 : 1024), dt);
+            return clip;
+        }
+    }
+    if (extraMoves && input.sidestep)
+        return input.sidestep < 0 ? StepLeft : StepRight;
+    int direction = clip == WalkForward || clip == RunForward ? 1 : clip == WalkBackward ? -1 : 0;
+    bool run = runReady && input.run && walk > 0;
     if (direction && walk == direction) {
         int limit = run ? mapRunSpeed(roomOverlay(roomCurrent()), x, z) : direction > 0 ? 5734 : 4710;
         if (run) {
-            if (speed > limit) {
-                speed -= acceleration;
-                if (speed < limit) speed = limit;
-            } else {
-                speed += speed < 14336 ? dt * 3072 / 136 : dt/4;
-                if (speed > limit) speed = limit;
-            }
+            int change = speed < 14336 ? dt * 3072 / 136 : dt/4;
+            speed = approachSpeed(limit, speed > limit ? acceleration : change);
         } else if (speed > limit) {
-            speed -= acceleration;
-            if (speed < limit) speed = limit;
+            speed = approachSpeed(limit, acceleration);
         } else if (!speed || direction < 0 || frameQ12 >= 4096) {
             speed += acceleration;
             if (speed > limit) speed = limit;
         }
     } else if (speed) {
-        speed -= 2*acceleration;
-        if (speed < 0) speed = 0;
+        speed = approachSpeed(0, 2*acceleration);
     }
     if (speed) walk = direction;
     int turnRate = run ? 4 : walk > 0 ? 5 : walk < 0 ? -4 : 7;
     yaw = (yaw + ((turn * turnRate * dt) >> 4)) & 4095;
-    if (speed) {
-        int heading = yaw*8 + (walk < 0 ? 16384 : 0);
-        int sx = sinLerp(heading), sz = cosLerp(heading);
-        int vx = (speed*sx) >> 12, vz = (speed*sz) >> 12;
-        Floor floor = collisionFloor(x, z);
-        if (floor.slopeX) {
-            // Player_Control applies cos(gradient/8) twice before computing speed.
-            int alpha = cosLerp((floor.slopeX/8)*8);
-            vx = (((vx*alpha) >> 12)*alpha) >> 12;
-        }
-        if (floor.slopeZ) {
-            int alpha = cosLerp((floor.slopeZ/8)*8);
-            vz = (((vz*alpha) >> 12)*alpha) >> 12;
-        }
-        unsigned square = vx*vx + vz*vz;
-        // SquareRoot0 indexes its table with a normalized eight-bit value.
-        // Preserve that quantization when using the ARM9 square-root unit.
-        if (square >= 256) {
-            unsigned shift = 24 - (__builtin_clz(square) & ~1u);
-            square = (square >> shift) << shift;
-        }
-        int distance = ((int)sqrt32(square)*dt) >> 12;
-        collisionMove(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
-    }
+    if (speed) stepPlayer(yaw+(walk < 0 ? 2048 : 0), dt);
     if (run) return RunForward;
     if (walk) return walk > 0 ? WalkForward : WalkBackward;
     return turn < 0 ? TurnLeft : turn > 0 ? TurnRight : Idle;
@@ -756,9 +794,10 @@ bool playerGameOverReady(void)
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
-static bool tickPlayer(int turn, int walk, PlayerAction action, bool run)
+static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
 {
     if (!ready) return false;
+    if (input.quickTurn && extraMoves && clip != QuickTurn) quickTurnRequested = true;
     halfFrame = !halfFrame;
     if (halfFrame) return false;
     tickFraction += 33366 * 4096;
@@ -780,8 +819,9 @@ static bool tickPlayer(int turn, int walk, PlayerAction action, bool run)
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
         hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && harryHealth > 0) {
-        next = action == PlayerMove ?
-            locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, run, dt) : scripted[action];
+        if (roomVersion < 3) input.turn = 0;
+        if (roomVersion < 4) input.walk = input.sidestep = 0;
+        next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
     }
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
         splitHeadTick(x, z, dt);
@@ -816,7 +856,7 @@ static bool tickPlayer(int turn, int walk, PlayerAction action, bool run)
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
         frameQ12 += dt * frameRate[clip] - (clip == LookAround ? dt/10 : 0);
-        if (clip < Kneel || clip == RunForward)
+        if (clip < Kneel || (clip >= RunForward && clip <= StepRight))
             frameQ12 %= frameCount[clip]*4096;
         else if (frameQ12 >= (frameCount[clip]-1)*4096)
             frameQ12 = (frameCount[clip]-1)*4096;
@@ -826,12 +866,13 @@ static bool tickPlayer(int turn, int walk, PlayerAction action, bool run)
 
 bool playerTick(int turn, int walk, PlayerAction action)
 {
-    return tickPlayer(turn, walk, action, false);
+    quickTurnRequested = false;
+    return tickPlayer((PlayerMoveInput){.turn = turn, .walk = walk}, action);
 }
 
-bool playerFreeMove(int turn, int walk, bool run)
+bool playerFreeMove(PlayerMoveInput input)
 {
-    return tickPlayer(turn, walk, PlayerMove, run);
+    return tickPlayer(input, PlayerMove);
 }
 
 void playerScriptedPose(int worldX, int worldZ, int heading)
@@ -845,6 +886,7 @@ static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
     musicRoad = CameraNoRoad;
+    quickTurnRequested = false;
     speed = 0;
     chancelView = false;
     throughDoor = roomEntry = false;

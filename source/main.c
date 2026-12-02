@@ -807,7 +807,7 @@ int main(void)
                 if (roomCurrent() == SplitHeadArena) arenaTick(false);
                 MedalPhase phase = medal.phase;
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
-                int turn = 0, walk = 0;
+                PlayerMoveInput move = {0};
                 bool wasActive = pickupActive() || statueActive();
                 bool playerFree = !wasActive && !playerArenaLocked() && (medal.phase == MedalHanging || medal.phase == MedalFinished);
                 bool aim = playerFree && (held & KEY_R) && shotgunEquipped();
@@ -818,16 +818,21 @@ int main(void)
                     if (shotgunTick(aim, (pressed | held) & KEY_A)) playerFireShotgun();
                 }
                 if (playerFree) {
-                    turn = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
-                    walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
+                    int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
+                    move.walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
+                    move.run = !combat && (held & KEY_B);
+                    if (held & KEY_L) {
+                        move.sidestep = lateral;
+                        move.quickTurn = (held & KEY_DOWN) && (pressed & (KEY_L | KEY_DOWN));
+                        move.walk = 0;
+                    } else move.turn = lateral;
                 }
                 if (statueTick(pressed)) {
                     inspectionFadeLength = inspectionFade = StatueRevealVBlanks;
                     roomChanged = true;
                 }
                 PlayerAction action = statueCamera() ? PlayerPour : pickupAction();
-                if (playerFree ? playerFreeMove(turn, walk, !combat && (held & KEY_B)) :
-                                 playerTick(turn, walk, action)) {
+                if (playerFree ? playerFreeMove(move) : playerTick(0, 0, action)) {
                     roomTick();
                     roomChanged = true;
                 }
