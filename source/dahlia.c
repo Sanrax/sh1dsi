@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "dahlia.h"
+#include "actor.h"
 #include "glyph.h"
 
 enum { Lines = 20, DmsFrames = 254, MotionFrames = 227,
@@ -16,11 +17,7 @@ enum { Lines = 20, DmsFrames = 254, MotionFrames = 227,
 
 typedef struct { int16_t x, y, z, yaw; } Actor;
 typedef struct { int16_t camera[7]; Actor harry, dahlia; } SceneFrame;
-typedef struct { int16_t xyz[3]; } Position;
-typedef struct { uint16_t vertex; uint8_t u, v; } Corner;
-typedef struct { uint8_t palette, sides; uint16_t count; } Batch;
-_Static_assert(sizeof(SceneFrame) == 30 && sizeof(Position) == 6 &&
-               sizeof(Corner) == 4 && sizeof(Batch) == 4, "Dahlia asset layout");
+_Static_assert(sizeof(SceneFrame) == 30 && sizeof(ActorPosition) == 6, "Dahlia asset layout");
 
 static const uint16_t cueStart[Lines] = {
     27, 198, 576, 744, 930, 1131, 1242, 1401, 1629, 1812,
@@ -33,9 +30,9 @@ static const uint16_t cueEnd[Lines] = {
 static struct { uint16_t palette[16]; Glyph letters[80]; unsigned count; } subtitle[Lines];
 static SceneFrame sequence[DmsFrames];
 static uint16_t vertexCount, batchCount;
-static Position *poses;
-static Batch batches[24];
-static Corner corners[1700];
+static ActorPosition *poses;
+static ActorBatch batches[24];
+static ActorCorner corners[1700];
 
 static FILE *speech;
 static uint32_t voiceBytes[Lines], voiceRead;
@@ -114,7 +111,7 @@ static bool loadScene(FILE *file)
     if (!poses || fread(poses, sizeof *poses, count, file) != count) return false;
     unsigned total = 0;
     for (unsigned i = 0; i < header.batches; i++) {
-        Batch *b = &batches[i];
+        ActorBatch *b = &batches[i];
         if (fread(b, sizeof *b, 1, file) != 1 || (b->palette & ~(FlaurosMesh|EmptyHandMesh)) >= SkinPalettes ||
             (b->sides != 3 && b->sides != 4) || !b->count || b->count%b->sides ||
             b->count > header.corners-total ||
@@ -268,7 +265,7 @@ bool dahliaFlaurosPlaced(void) { return age >= 3900 && !holdsFlauros; }
 ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
 {
     if (age >= SideDoorClose) return;
-    static Position points[384];
+    static ActorPosition points[384];
     unsigned first = (dahliaFrame >> 12)*vertexCount;
     unsigned next = dahliaNext*vertexCount, mix = dahliaFrame&4095;
     for (unsigned i = 0; i < vertexCount; i++)
@@ -282,22 +279,8 @@ ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
                      (TEXTURE_SIZE_128 << 23) | (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     glColor(color);
-    const Corner *c = corners;
-    for (unsigned i = 0; i < batchCount; i++) {
-        const Batch *b = &batches[i];
-        if (b->palette & (holdsFlauros ? EmptyHandMesh : FlaurosMesh)) {
-            c += b->count;
-            continue;
-        }
-        GFX_PAL_FORMAT = 2*(ActorFirstPalette+(b->palette&15));
-        glBegin(b->sides == 3 ? GL_TRIANGLES : GL_QUADS);
-        for (unsigned j = 0; j < b->count; j++, c++) {
-            const int16_t *p = points[c->vertex].xyz;
-            glTexCoord2t16(c->u << 4, c->v << 4);
-            glVertex3v16(p[0],p[1],p[2]);
-        }
-        glEnd();
-    }
+    actorSubmitMesh(points, corners, batches, batchCount, ActorFirstPalette, 15,
+                    holdsFlauros ? EmptyHandMesh : FlaurosMesh);
     glPopMatrix(1);
 }
 

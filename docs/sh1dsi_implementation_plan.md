@@ -103,6 +103,12 @@ lifecycle and removal of obsolete readers remain open.
 
 **Done when:** Multiple weapons and enemy types can use common mechanics, and existing Split Head behavior remains consistent with the measured PS1 reference.
 
+**Implemented:** Harry and Split Head use the same fixed-point skeletal
+interpolation and hierarchy. Split Head and Dahlia share mesh submission.
+Harry retains packed DMA submission. The host pose fixture covers parent
+transforms and weapon layering. The Split Head and Dahlia scenes ran in
+melonDS DSi mode. Shared combat and additional enemies remain open.
+
 ## 6. Resource management and world streaming — P1
 
 **Files:** `room.c`, `tools/old_town.py`, rendering and audio modules

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "arena.h"
+#include "actor.h"
 #include "collision.h"
 #include "split_head.h"
 
@@ -20,23 +21,17 @@ enum {
     RoarHealth = 24000, ShotRange = 12*4096
 };
 enum { FootstepTone, LungeTone, RoarTone, BiteTone, DefeatTone, BiteContactTone, HurtTone, ToneCount };
-typedef struct { int8_t parent, rotation, translation, offset[3]; } Bone;
-typedef struct { int16_t xyz[3]; uint16_t bone; } Vertex;
-typedef struct { uint16_t vertex; uint8_t u, v; } Corner;
-typedef struct { uint8_t palette, sides; uint16_t count; } Batch;
-typedef struct { int16_t r[3][3]; int t[3]; } Matrix;
 typedef struct { int x, y, z; } Point;
 typedef struct { uint32_t offset, bytes; uint16_t rate; uint8_t volume, pan; } Tone;
 typedef enum { Waiting, Circling, Approaching, Lunging, Pausing, Roaring, Biting,
                Recoiling, Falling, Defeated, Seizing } BossState;
-_Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 && sizeof(Corner) == 4 &&
-               sizeof(Batch) == 4 && sizeof(Tone) == 12, "Split Head asset layout");
+_Static_assert(sizeof(Tone) == 12, "Split Head tone layout");
 
-static Bone bones[Bones];
+static ActorBone bones[Bones];
 static int8_t motion[202][FrameStride];
-static Vertex vertices[294];
-static Corner corners[1550];
-static Batch batches[15];
+static ActorVertex vertices[294];
+static ActorCorner corners[1550];
+static ActorBatch batches[15];
 static unsigned vertexCount, batchCount;
 static Tone tones[ToneCount];
 // Sound channels read from ARM9 memory even after a diagnostic room jump.
@@ -47,7 +42,7 @@ static int first, last, bossFrame, blendFrom, blend, pauseAge;
 static int health;
 static uint32_t pelletRng;
 static bool detouring, enraged, wounded;
-static Matrix pose[Bones];
+static ActorMatrix pose[Bones];
 static bool poseDirty, hurtSound;
 
 bool splitHeadKilled(void) { return vertexCount && health == 0; }
@@ -68,14 +63,14 @@ bool splitHeadLoad(const char *directory)
                  fread(bones, sizeof bones, 1, file) == 1 && fread(motion, sizeof motion, 1, file) == 1 &&
                  fread(vertices, sizeof vertices[0], h.vertices, file) == h.vertices;
     for (unsigned i = 1; valid && i < Bones; i++) {
-        const Bone *b = &bones[i];
+        const ActorBone *b = &bones[i];
         valid = b->parent >= 0 && b->parent < i && b->rotation >= 0 && b->rotation < 25 &&
                 b->translation >= -1 && b->translation < 3;
     }
     for (unsigned i = 0; valid && i < h.vertices; i++) valid = vertices[i].bone < Bones;
     unsigned offset = 0;
     for (unsigned i = 0; valid && i < h.batches; i++) {
-        Batch *b = &batches[i];
+        ActorBatch *b = &batches[i];
         valid = fread(b, sizeof *b, 1, file) == 1 &&
                 (b->palette < 4 || (b->palette & ~3) == ClosedMesh || (b->palette & ~3) == OpenMesh) &&
                 (b->sides == 3 || b->sides == 4) &&
@@ -316,12 +311,7 @@ void splitHeadTick(int x, int z, int dt)
     poseDirty = true;
 }
 
-static int dot(const int16_t row[3], const int16_t vector[3])
-{
-    return (row[0]*vector[0]+row[1]*vector[1]+row[2]*vector[2]) >> 12;
-}
-
-static const Matrix *skeleton(void)
+static const ActorMatrix *skeleton(void)
 {
     if (!poseDirty) return pose;
     poseDirty = false;
@@ -330,34 +320,18 @@ static const Matrix *skeleton(void)
     const int8_t *a = motion[blend ? blendFrom : key];
     const int8_t *b = motion[blend ? first : next];
     int mix = blend ? 4096-blend : bossFrame & 4095;
-    pose[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
-    for (unsigned i = 1; i < Bones; i++) {
-        const Bone *bone = &bones[i];
-        const Matrix *parent = &pose[(unsigned)bone->parent];
-        int16_t columns[3][3], t[3];
-        for (unsigned j = 0; j < 3; j++) {
-            int pos = 3*bone->translation + (int)j;
-            t[j] = bone->translation < 0 ? 4*bone->offset[j] : 4*a[pos]+((b[pos]-a[pos])*mix >> 10);
-            for (unsigned k = 0; k < 3; k++) {
-                int n = 9+9*bone->rotation+3*k+j;
-                columns[j][k] = 32*a[n]+((b[n]-a[n])*mix >> 7);
-            }
-        }
-        for (unsigned j = 0; j < 3; j++) {
-            pose[i].t[j] = parent->t[j]+dot(parent->r[j],t);
-            for (unsigned k = 0; k < 3; k++) pose[i].r[j][k] = dot(parent->r[j],columns[k]);
-        }
-    }
+    const ActorRig rig = {bones, Bones, 9, 0};
+    actorBuildPose(pose, &rig, (ActorFrame){a, b, mix}, NULL);
     return pose;
 }
 
-static Point landmark(const Matrix *m, int c, int s, int16_t x, int16_t y, int16_t z)
+static Point landmark(const ActorMatrix *m, int c, int s, int16_t x, int16_t y, int16_t z)
 {
     int16_t offset[] = {x, y, z};
-    int localX = m->t[0] + dot(m->r[0],offset);
-    int localZ = m->t[2] + dot(m->r[2],offset);
+    int localX = m->t[0] + actorDot(m->r[0],offset);
+    int localZ = m->t[2] + actorDot(m->r[2],offset);
     return (Point){bossX+((c*localX+s*localZ) >> 8),
-                   16*(m->t[1]+dot(m->r[1],offset)),
+                   16*(m->t[1]+actorDot(m->r[1],offset)),
                    bossZ+((c*localZ-s*localX) >> 8)};
 }
 
@@ -399,7 +373,7 @@ SplitHeadContact splitHeadContact(int *x, int *z)
         return hit;
     }
 
-    const Matrix *rig = skeleton();
+    const ActorMatrix *rig = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
     Point left = landmark(&rig[19],c,s,-36,5,113);
     Point right = landmark(&rig[23],c,s,36,5,113);
@@ -496,7 +470,7 @@ void splitHeadShot(int x, int z, int yaw)
     if (!vertexCount || !health || arenaIntroActive() ||
         abs(x-bossX) > ShotRange+BossRadius || abs(z-bossZ) > ShotRange+BossRadius) return;
 
-    const Matrix *pose = skeleton();
+    const ActorMatrix *pose = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
     // The throat and jaw tips define the opening seen from Harry's position.
     Point throat = landmark(&pose[2],c,s,0,-69,251);
@@ -596,14 +570,14 @@ void splitHeadShot(int x, int z, int yaw)
 ARM_CODE void splitHeadDraw(unsigned color)
 {
     if (!vertexCount) return;
-    const Matrix *world = skeleton();
-    static int16_t positions[sizeof vertices/sizeof vertices[0]][3];
+    const ActorMatrix *world = skeleton();
+    static ActorPosition positions[sizeof vertices/sizeof vertices[0]];
     for (unsigned i = 0; i < vertexCount; i++) {
-        const Vertex *v = &vertices[i];
-        const Matrix *m = &world[v->bone];
-        positions[i][0] = 8*(m->t[0]+dot(m->r[0],v->xyz));
-        positions[i][1] = -8*(m->t[1]+dot(m->r[1],v->xyz));
-        positions[i][2] = -8*(m->t[2]+dot(m->r[2],v->xyz));
+        const ActorVertex *v = &vertices[i];
+        const ActorMatrix *m = &world[v->bone];
+        positions[i].xyz[0] = 8*(m->t[0]+actorDot(m->r[0],v->xyz));
+        positions[i].xyz[1] = -8*(m->t[1]+actorDot(m->r[1],v->xyz));
+        positions[i].xyz[2] = -8*(m->t[2]+actorDot(m->r[2],v->xyz));
     }
     RoomOrigin origin = roomOrigin();
     glPushMatrix();
@@ -616,21 +590,6 @@ ARM_CODE void splitHeadDraw(unsigned color)
     bool open = first == Roar || first == Bite || first == HoldBite || first == FallOpen ||
                 (first == Recoil && blend) || (first == FallClosed && blend);
     unsigned hiddenMesh = open ? ClosedMesh : OpenMesh;
-    const Corner *c = corners;
-    for (unsigned i = 0; i < batchCount; i++) {
-        const Batch *b = &batches[i];
-        if (b->palette & hiddenMesh) {
-            c += b->count;
-            continue;
-        }
-        GFX_PAL_FORMAT = 2*(ActorFirstPalette+(b->palette & 3));
-        glBegin(b->sides == 3 ? GL_TRIANGLES : GL_QUADS);
-        for (unsigned j = 0; j < b->count; j++, c++) {
-            const int16_t *p = positions[c->vertex];
-            glTexCoord2t16(c->u << 4,c->v << 4);
-            glVertex3v16(p[0],p[1],p[2]);
-        }
-        glEnd();
-    }
+    actorSubmitMesh(positions, corners, batches, batchCount, ActorFirstPalette, 3, hiddenMesh);
     glPopMatrix(1);
 }
