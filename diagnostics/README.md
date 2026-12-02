@@ -424,3 +424,33 @@ flashlight off and on with Circle, then turns right and walks forward.
 Stderr reports the applied environment and lamp values. The five
 `reference-otherworld-light-*.ppm` files show the initial lit view, the fog
 with the flashlight off, the relit view, the turn and the new position.
+
+## Camera tracking and combat fixtures
+
+Use the same local USA 1.1 reference frontend and disc as the road
+selection checks. Set `SH_CAMERA_TRACE=1` for the `camerawall` probes.
+The Upper North Hall walk uses `SH_CAMERA_WALK=1` and
+`SH_CAMERA_POSE='4 33 -128000 784384 1024 0'`. The reverse walk uses
+`SH_CAMERA_POSE='4 33 -70000 784384 3072 0'`. For a stationary turn,
+unset `SH_CAMERA_WALK` and use `SH_CAMERA_POSE='4 33 -102400 784384 1024 62'`.
+For search and release at the same position, use
+`SH_CAMERA_POSE='4 33 -102400 784384 1024 95'` and
+`SH_CAMERA_MOTION=view`. The `split-head-search` mode prepares a private
+arena slot and replays the original fight's search control.
+
+Run these commands from the diagnostics worktree. Store binaries and
+reference logs in a local scratch directory.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_chase.c source/camera.c -lm -o "$scratch/chase"
+"$scratch/chase" dist/sh1dsi/camera.dat "$scratch/east.log" "$scratch/west.log" "$scratch/turn.log"
+
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_aim.c source/camera.c -lm -o "$scratch/aim"
+"$scratch/aim" "$scratch/turn.log" "$scratch/search.log"
+
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_enemy.c source/camera.c -lm -o "$scratch/enemy"
+"$scratch/enemy" dist/sh1dsi/camera.dat "$scratch/split-head-search.log"
+
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs diagnostics/combat.c source/combat.c -lm -o "$scratch/combat"
+"$scratch/combat"
+```
