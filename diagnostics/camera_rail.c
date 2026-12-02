@@ -1,0 +1,116 @@
+// Compare doorway camera and chase handoff with the USA 1.1 camera trace.
+#include "camera.h"
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    unsigned frame, overlay, room, rail;
+    int road, dt, pitch, yaw;
+    CameraSubject actor;
+    CameraMotion motion;
+    CameraVector watch;
+} Sample;
+
+static unsigned error(CameraVector a, CameraVector b)
+{
+    unsigned x = abs(a.x-b.x), y = abs(a.y-b.y), z = abs(a.z-b.z);
+    if (y > x) x = y;
+    return z > x ? z : x;
+}
+
+static bool compare(const CameraRoads *roads, FILE *file)
+{
+    char line[512];
+    Sample row = {0}, previous = {0};
+    CameraDoorRail rail = {0};
+    CameraMotion motion = {0};
+    unsigned railFrames = 0, handoff = 0, visits = 0, handoffError = 0, targetError = 0, eyeError = 0, watchError = 0, aimError = 0;
+    while (fgets(line, sizeof line, file)) {
+        CameraSubject *actor = &row.actor;
+        CameraMotion *expected = &row.motion;
+        if (!strncmp(line, "vc ", 3)) {
+            if (sscanf(line, "vc %u %u %u %d %d %*d %*d %d %*d %*d %*d %d %d %d %d %*d %d",
+                       &row.frame, &row.overlay, &row.room, &actor->position.x, &actor->position.z,
+                       &row.road, &row.watch.x, &row.watch.y, &row.watch.z, &actor->topY, &actor->heading) != 11)
+                return false;
+        } else if (row.frame && !strncmp(line, "vcm ", 4)) {
+            unsigned frame;
+            if (sscanf(line, "vcm %u %*d %d %d %d %d %d %d %d %d %d %d %u", &frame,
+                       &expected->eye.x, &expected->eye.y, &expected->eye.z, &expected->target.x, &expected->target.y,
+                       &expected->target.z, &expected->velocity.x, &expected->velocity.y, &expected->velocity.z,
+                       &row.dt, &row.rail) != 12) return false;
+            if (row.frame != frame) row.frame = 0;
+        } else if (row.frame && !strncmp(line, "vcp ", 4)) {
+            unsigned frame;
+            if (sscanf(line, "vcp %u %*d %d %d %d %*d %*d %d %d", &frame, &actor->position.y, &actor->speed,
+                       &actor->angularSpeed, &row.pitch, &row.yaw) != 6 || frame != row.frame) return false;
+            if (row.overlay != CameraNormalSchoolUpper || row.room != 33 || (unsigned)row.road >= roads->count) {
+                rail = (CameraDoorRail){0};
+                motion = (CameraMotion){0};
+                previous = (Sample){0};
+                continue;
+            }
+            if (!motion.active) {
+                if (!row.rail) continue;
+                cameraStartDoorRail(&rail, actor->position, actor->heading);
+                visits++;
+            } else if (row.rail == previous.rail && !error(expected->eye, previous.motion.eye) &&
+                       !error(expected->target, previous.motion.target) && !error(expected->velocity, previous.motion.velocity) &&
+                       actor->heading == previous.actor.heading) continue;
+
+            CameraPose watch;
+            const CameraRoad *road = &roads->roads[row.road];
+            bool onRail = cameraTickDoorRail(&rail, &motion, road, actor, NULL, row.dt, false, &watch);
+            if (onRail != !!row.rail) {
+                fprintf(stderr, "rail mismatch at %u, pose (%d,%d), heading %d\n", frame, actor->position.x, actor->position.z, actor->heading);
+                return false;
+            }
+            if (!onRail) {
+                if (!cameraTickRoad(&motion, roads, row.road, actor, row.dt, false)) return false;
+                handoff++;
+            } else {
+                unsigned diff = error((CameraVector){watch.watchX, watch.watchY, watch.watchZ}, row.watch);
+                if (diff > watchError) watchError = diff;
+                cameraTrackAim(&motion.aim, watch, actor, false, row.dt);
+                unsigned p = abs(motion.aim.pitch-row.pitch), y = abs(motion.aim.yaw-row.yaw);
+                if (y > 2048) y = 4096-y;
+                if (p > aimError) aimError = p;
+                if (y > aimError) aimError = y;
+                railFrames++;
+            }
+            unsigned target = error(expected->target, motion.target), eye = error(expected->eye, motion.eye);
+            if (onRail) {
+                if (target > targetError) targetError = target;
+                if (eye > eyeError) eyeError = eye;
+            } else if (eye > handoffError) handoffError = eye;
+            previous = row;
+        }
+    }
+    printf("%u entries, %u rail updates, %u chase updates, maximum Q12 errors:\n"
+           "rail target %u, rail eye %u, rail watch %u, rail aim %u, chase eye %u\n",
+           visits, railFrames, handoff, targetError, eyeError, watchError, aimError, handoffError);
+    return !ferror(file) && visits && railFrames > 15 && targetError <= 16 && eyeError <= 16 &&
+           watchError <= 512 && aimError <= 16 && handoffError <= 96;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 3) {
+        fprintf(stderr, "Usage: %s camera.dat trace.log [trace.log ...]\n", argv[0]);
+        return 2;
+    }
+    FILE *data = fopen(argv[1], "rb");
+    if (!data) return 2;
+    CameraRoads roads;
+    bool valid = cameraLoadRoads(data, CameraNormalSchoolUpper, &roads);
+    fclose(data);
+    if (!valid) return 2;
+    for (int i = 2; i < argc; i++) {
+        FILE *trace = fopen(argv[i], "r");
+        if (!trace) return 2;
+        printf("%s\n", argv[i]);
+        if (!compare(&roads, trace)) valid = false;
+        fclose(trace);
+    }
+    return !valid;
+}

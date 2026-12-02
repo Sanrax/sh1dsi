@@ -445,6 +445,8 @@ with `SH_CAMERA_POSE='4 39 -417792 95437 2048 0'` at the door and
 `SH_CAMERA_POSE='4 39 -418300 98100 2048 0'` from farther back.
 Run the frontend in `equipment` mode with `SH_CAMERA_TRACE=1` to
 capture the first camera update at the actual Equipment Room spawn.
+The same equipment trace and a `labroute` trace with `SH_CAMERA_TRACE=1`
+cover all three Upper North Hall rails and two handoffs back to chase.
 
 Run these commands from the diagnostics worktree. Store binaries and
 reference logs in a local scratch directory.
@@ -455,6 +457,9 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_chase.c source
 "$scratch/chase" --equipment dist/sh1dsi/camera.dat "$scratch/north.log" "$scratch/south.log"
 "$scratch/chase" --equipment-entry dist/sh1dsi/camera.dat "$scratch/equipment-entry.log"
 "$scratch/chase" --music dist/sh1dsi/camera.dat "$scratch/music-arrival.log" "$scratch/music-return.log"
+
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/camera.c -lm -o "$scratch/rail"
+"$scratch/rail" dist/sh1dsi/camera.dat "$scratch/labroute.log" "$scratch/equipment-entry.log"
 
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_aim.c source/camera.c -lm -o "$scratch/aim"
 "$scratch/aim" "$scratch/turn.log" "$scratch/search.log"
