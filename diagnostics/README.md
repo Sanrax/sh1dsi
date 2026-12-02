@@ -361,6 +361,27 @@ one receptacle. After the original facing test registers the item, the
 fixture supplies the selection, records the placement and exercises the
 filled-slot inspection. Both items remain present and the boiler stays off.
 
+## Camera road comparison
+
+Generate the local data from the verified CUE. Set `SH_CAMERA_TRACE=1` and
+run `walk`, `stairs`, `courtyard`, `otherworld-restroom-roundtrip` and
+`otherworld-east-hall` in separate private directories. Capture stderr
+to each route's `run.log`. The linear log records the overlay, room,
+character position and headings, nearest-enemy status, selected road
+index, eye position and watch point from `vcWork`.
+
+Compile the comparison against the production camera module. Pass the
+`walk` log first so the stationary music-room camera comparison uses the
+dedicated turn and walk route.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -I"$prod/source" \
+    "$prod/source/camera.c" "$diag/diagnostics/camera_roads.c" -lm -o "$scratch/camera-roads"
+"$scratch/camera-roads" "$prod/dist/sh1dsi/camera.dat" \
+    "$scratch/walk/run.log" "$scratch/stairs/run.log" "$scratch/courtyard/run.log" \
+    "$scratch/otherworld-restroom-roundtrip/run.log" "$scratch/otherworld-east-hall/run.log"
+```
+
 ## Native checkpoint recovery
 
 From the production checkout, run the host fixture using the diagnostics

@@ -269,7 +269,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward;
+    bool trace, forward, running;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
 static unsigned roofEvent;
@@ -312,6 +312,11 @@ static bool cameraWallInput(const uint8_t *ram)
         if (age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn))
             buttons = 1u << (cameraPose.forward ? RETRO_DEVICE_ID_JOYPAD_UP :
                              cameraPose.turn > 0 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+        if (cameraPose.running && age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn)) {
+            buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_Y;
+            fprintf(stderr, "run %u speed %d frame %d status %u\n", age,
+                    word(ram, player+0x38), (int16_t)word(ram, player+0xc), ram[player+4]);
+        }
         if (age == 150 || age == cameraPose.last)
             captureName = age == 150 ? "camera-start.ppm" : "camera-end.ppm";
         return age > cameraPose.last && captureName == NULL;
@@ -2352,6 +2357,11 @@ int main(int argc, char **argv)
             cameraPose.forward = true;
             cameraPose.turn = 230;
             cameraPose.last = 430;
+            if (getenv("SH_CAMERA_RUN")) {
+                cameraPose.running = true;
+                cameraPose.turn = 76;
+                cameraPose.last = 300;
+            }
         }
     }
     enum NorthRoute northRoute = NorthFogSchool;
