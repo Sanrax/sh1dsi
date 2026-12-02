@@ -69,6 +69,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- PCM playback uses per-playback handles and tracks the owning sample
+  buffers. Buffer release waits for the ARM7 stop commands. The host
+  fixture checks channel reuse and stereo stops. In melonDS 1.1 DSi
+  mode, the phone and Dahlia scenes skipped back into play, and the
+  shotgun stall finished and released its samples.
 - The piano loader uses the current converter format and validates the
   full tone table at startup. In melonDS 1.1 DSi mode the current package
   opened the music room. A legacy piano header stopped at the invalid
@@ -537,7 +542,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Port the general chase bounds, watch rotation and enemy-aware look targets.
-2. Track audio channel ownership and stop playback before releasing samples.
+2. Share weapon and enemy damage handling while retaining Split Head's attack phases.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

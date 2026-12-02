@@ -1,5 +1,6 @@
 #include <fat.h>
 #include <nds.h>
+#include "audio.h"
 #include <stdio.h>
 #include <string.h>
 #include "asset_manifest.h"
@@ -138,7 +139,7 @@ static void playTone(int id)
 {
     if (id < 0 || (unsigned)id >= ToneCount) return;
     const Tone *tone = &tones[id];
-    soundPlaySample(samples + tone->offset, SoundFormat_16Bit, tone->bytes,
+    audioPlay(samples + tone->offset, tone->bytes,
                     tone->rate, tone->volume, tone->pan, false, 0);
 }
 
@@ -193,12 +194,12 @@ static void playValveSound(ValveSound sound)
         return;
     }
     if (waterChannel >= 0) {
-        soundKill(waterChannel);
+        audioStop(waterChannel);
         waterChannel = -1;
     }
     if (sound == ValveStartWater) {
         const Tone *tone = &tones[ValveWaterSound];
-        waterChannel = soundPlaySample(samples + tone->offset, SoundFormat_16Bit, tone->bytes-2u*waterLoop,
+        waterChannel = audioPlay(samples + tone->offset, tone->bytes-2u*waterLoop,
                                        tone->rate, 0, tone->pan, true, waterLoop/2);
     }
 }
@@ -211,7 +212,7 @@ static void updateValveWater(void)
         return;
     }
     unsigned volume = roofValveVolume()*tones[ValveWaterSound].volume/4096;
-    if (volume != previous) soundSetVolume(waterChannel, volume);
+    if (volume != previous) audioSetVolume(waterChannel, volume);
     previous = volume;
 }
 
@@ -226,14 +227,14 @@ static void updateBoilerHum(void)
     static unsigned previousVolume;
     unsigned volume = boilerVolume()*tones[BoilerHum].volume/127;
     if (!volume) {
-        if (channel >= 0) soundKill(channel);
+        if (channel >= 0) audioStop(channel);
         channel = -1;
     } else if (channel < 0) {
         const Tone *tone = &tones[BoilerHum];
-        channel = soundPlaySample(samples + tone->offset, SoundFormat_16Bit, tone->bytes-2u*humLoop,
+        channel = audioPlay(samples + tone->offset, tone->bytes-2u*humLoop,
                                   tone->rate, volume, tone->pan, true, humLoop/2);
     } else if (previousVolume != volume) {
-        soundSetVolume(channel, volume);
+        audioSetVolume(channel, volume);
     }
     previousVolume = volume;
 }

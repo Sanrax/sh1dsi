@@ -2,6 +2,7 @@
 // Adapted from MAP1_S02 event 18 and Map_WorldObjectsUpdate.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,9 +69,9 @@ bool boilerGateLoad(FILE *file)
 
 void boilerGateUnload(void)
 {
-    if (motorChannel >= 0) soundKill(motorChannel);
+    if (motorChannel >= 0) audioStop(motorChannel);
     motorChannel = -1;
-    free(samples);
+    audioFree(samples);
     samples = NULL;
     gatePhase = GateIdle;
     watching = false;
@@ -101,8 +102,7 @@ bool boilerGateView(CameraPose *view)
 static void gateSound(bool turning)
 {
     const GateTone *tone = &tones[turning];
-    int ch = soundPlaySample(samples+tone->offset, SoundFormat_16Bit,
-                             tone->bytes-(turning ? 2*repeat : 0), tone->rate,
+    int ch = audioPlayOwned(samples, samples+tone->offset, tone->bytes-(turning ? 2*repeat : 0), tone->rate,
                              turning ? 0 : tone->volume, tone->pan, turning, turning ? repeat : 0);
     if (turning) motorChannel = ch;
 }
@@ -122,9 +122,9 @@ static void turnGate(void)
     moved[1] += half;
     angles[majorLeaf] = (angles[majorLeaf]+(left ? 4096-step : step)) & 4095;
     angles[majorLeaf^1] = (angles[majorLeaf^1]+(left ? 4096-half : half)) & 4095;
-    if (motorChannel >= 0) soundSetVolume(motorChannel, (speed/8)*tones[1].volume/127);
+    if (motorChannel >= 0) audioSetVolume(motorChannel, (speed/8)*tones[1].volume/127);
     if (moved[0] == 2048 && moved[1] == 1024) {
-        if (motorChannel >= 0) soundKill(motorChannel);
+        if (motorChannel >= 0) audioStop(motorChannel);
         motorChannel = -1;
         opened = angles[0] == 2048 && angles[1] == 2048;
         gatePhase = GateMenu;

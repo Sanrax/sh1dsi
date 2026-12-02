@@ -1,5 +1,6 @@
 // MAP1_S02 courtyard event, timing checked against the NTSC-U intro.
 #include <nds.h>
+#include "audio.h"
 #include "glyph.h"
 #include "otherworld.h"
 
@@ -100,7 +101,7 @@ bool otherworldIntroActive(void)
 static void stopVoices(void)
 {
     for (unsigned i = 0; i < 2; i++) {
-        if (channels[i] >= 0) soundKill(channels[i]);
+        if (channels[i] >= 0) audioStop(channels[i]);
         channels[i] = -1;
     }
 }
@@ -115,7 +116,7 @@ bool otherworldTickIntro(bool skip)
 {
     if (++introAge >= IntroEnd || (skip && introAge > 7 && introAge < 1543)) {
         stopVoices();
-        free(voiceSamples);
+        audioFree(voiceSamples);
         voiceSamples = NULL;
         playerFinishOtherworld(skip && introAge < IntroEnd);
         introAge = -1;
@@ -127,8 +128,8 @@ bool otherworldTickIntro(bool skip)
         if (introAge != subtitles[i].begin) continue;
         stopVoices();
         unsigned size = dialogue[i].channelBytes;
-        channels[0] = soundPlaySample(dialogue[i].pcm, SoundFormat_16Bit, size, 37800, 84, 0, false, 0);
-        channels[1] = soundPlaySample(dialogue[i].pcm+size/2, SoundFormat_16Bit, size, 37800, 84, 127, false, 0);
+        channels[0] = audioPlayOwned(voiceSamples, dialogue[i].pcm, size, 37800, 84, 0, false, 0);
+        channels[1] = audioPlayOwned(voiceSamples, dialogue[i].pcm+size/2, size, 37800, 84, 127, false, 0);
     }
     PlayerAction action = PlayerMove;
     if (introAge >= DescendRamp && introAge < StopWalking) {

@@ -4,6 +4,7 @@
 #include "vram_layout.h"
 #include <math.h>
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "arena.h"
@@ -90,6 +91,7 @@ bool splitHeadLoad(const char *directory)
         valid = tone->bytes && tone->rate && tone->volume <= 127 && tone->pan <= 127 &&
                 !((tone->offset|tone->bytes)&3) && tone->offset <= h.bytes && tone->bytes <= h.bytes-tone->offset;
     }
+    if (valid) audioStopOwner(samples);
     valid = valid && fread(samples, h.bytes, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (valid)
@@ -121,7 +123,7 @@ bool splitHeadLoad(const char *directory)
 static void sound(unsigned id)
 {
     const Tone *t = &tones[id];
-    soundPlaySample(samples+t->offset, SoundFormat_16Bit, t->bytes, t->rate, t->volume, t->pan, false, 0);
+    audioPlayOwned(samples, samples+t->offset, t->bytes, t->rate, t->volume, t->pan, false, 0);
 }
 
 static int direction(int dx, int dz)

@@ -1,4 +1,5 @@
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "lighting.h"
@@ -78,7 +79,6 @@ bool moviePlay(FILE *file)
         bgSetPriority(bg,0);
         uint16_t *screen = bgGetGfxPtr(bg);
         dmaFillHalfWords(0x8000,screen,Width*192*2);
-        int channels[2] = {-1,-1};
         uint32_t start = 0;
         const uint32_t frameTicks = systemCounterUsecsToTicks(1000000/MovieRate);
         for (uint32_t index = 0; index < info.frames; index++) {
@@ -106,19 +106,17 @@ bool moviePlay(FILE *file)
                 bgShow(bg);
                 setBrightness(1,0);
                 for (unsigned side = 0; side < 2; side++)
-                    channels[side] = soundPlaySample(audio+side*info.audioBytes,SoundFormat_16Bit,
-                                                     info.audioBytes,37800,100,127*side,false,0);
+                    audioPlayOwned(audio, audio+side*info.audioBytes, info.audioBytes,
+                                   37800, 100, 127*side, false, 0);
             }
             if (index+1 == info.frames) waitFrame(start+info.frames*frameTicks);
         }
-        for (unsigned side = 0; side < 2; side++)
-            if (channels[side] >= 0) soundKill(channels[side]);
         setBrightness(1,-16);
         bgInitHidden(3,BgType_Bmp8,BgSize_B8_256x256,0,0);
         bgSetPriority(bg,0);
     }
     free(pixels);
     free(pack);
-    free(audio);
+    audioFree(audio);
     return ok;
 }

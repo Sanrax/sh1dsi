@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP1_S06 event 4. Original event copyright (C) 2026 shdecompilations.
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "boiler_return.h"
@@ -51,7 +52,7 @@ bool boilerReturnStart(FILE *file)
     unsigned bytes = 2*(voices[0].channelBytes+voices[1].channelBytes);
     voiceSamples = malloc(bytes);
     if (!voiceSamples || fread(voiceSamples, bytes, 1, file) != 1 || fgetc(file) != EOF || ferror(file)) {
-        free(voiceSamples);
+        audioFree(voiceSamples);
         voiceSamples = NULL;
         return false;
     }
@@ -76,7 +77,7 @@ CameraPose boilerReturnView(void)
 static void stopVoices(void)
 {
     for (unsigned side = 0; side < 2; side++) {
-        if (channels[side] >= 0) soundKill(channels[side]);
+        if (channels[side] >= 0) audioStop(channels[side]);
         channels[side] = -1;
     }
 }
@@ -86,7 +87,7 @@ bool boilerReturnTick(bool skip)
     // VBlank intervals measured from the start of MAP1_S06's event.
     if (++returnAge >= ReturnEnd || (skip && returnAge >= Reveal)) {
         stopVoices();
-        free(voiceSamples);
+        audioFree(voiceSamples);
         voiceSamples = NULL;
         playerScriptedPose(87859, -62504, 2048);
         lightingEnableFlashlight();
@@ -104,8 +105,7 @@ bool boilerReturnTick(bool skip)
         unsigned bytes = voices[i].channelBytes;
         const uint8_t *pcm = voiceSamples+i*2*voices[0].channelBytes;
         for (unsigned side = 0; side < 2; side++)
-            channels[side] = soundPlaySample(pcm+side*bytes, SoundFormat_16Bit,
-                                             bytes, 37800, 84, 127*side, false, 0);
+            channels[side] = audioPlayOwned(voiceSamples, pcm+side*bytes, bytes, 37800, 84, 127*side, false, 0);
     }
     return playerTick(0, 0, PlayerMove) || returnAge == SecondShot;
 }

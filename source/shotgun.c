@@ -2,6 +2,7 @@
 // Keyframes and aim, attack and reload transitions from Player_UpperBodyUpdate.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "lighting.h"
@@ -106,7 +107,7 @@ void shotgunRestore(const GameState *point)
 static void playEffect(unsigned id)
 {
     const Tone *effect = &effects[id];
-    soundPlaySample(samples+effect->offset, SoundFormat_16Bit, effect->bytes,
+    audioPlay(samples+effect->offset, effect->bytes,
                     effect->rate, effect->volume, effect->pan, false, 0);
 }
 

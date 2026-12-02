@@ -2,6 +2,7 @@
 // MAP1_S02 event 14, timed against the original USA 1.1 room replay.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "glyph.h"
@@ -92,14 +93,15 @@ bool phoneLoad(const char *directory)
 
 void phoneUnload(void)
 {
-    free(phoneSamples);
+    audioFree(phoneSamples);
+    voiceChannels[0] = voiceChannels[1] = effectChannel = -1;
     phoneSamples = NULL;
 }
 
 static void stopVoice(void)
 {
     for (unsigned i = 0; i < 2; i++) {
-        if (voiceChannels[i] >= 0) soundKill(voiceChannels[i]);
+        if (voiceChannels[i] >= 0) audioStop(voiceChannels[i]);
         voiceChannels[i] = -1;
     }
 }
@@ -109,15 +111,15 @@ static void playVoice(unsigned clip)
     stopVoice();
     const uint8_t *pcm = phoneSamples+(clip ? 2*header.voiceBytes[0] : 0);
     unsigned bytes = header.voiceBytes[clip];
-    voiceChannels[0] = soundPlaySample(pcm, SoundFormat_16Bit, bytes, 37800, 84, 0, false, 0);
-    voiceChannels[1] = soundPlaySample(pcm+bytes, SoundFormat_16Bit, bytes, 37800, 84, 127, false, 0);
+    voiceChannels[0] = audioPlayOwned(phoneSamples, pcm, bytes, 37800, 84, 0, false, 0);
+    voiceChannels[1] = audioPlayOwned(phoneSamples, pcm+bytes, bytes, 37800, 84, 127, false, 0);
 }
 
 static void playEffect(unsigned id)
 {
     const Tone *tone = &effects[id];
     const uint8_t *pcm = phoneSamples+2*(header.voiceBytes[0]+header.voiceBytes[1])+tone->offset;
-    effectChannel = soundPlaySample(pcm, SoundFormat_16Bit, tone->size, tone->rate,
+    effectChannel = audioPlayOwned(phoneSamples, pcm, tone->size, tone->rate,
                                     tone->volume, tone->pan, false, 0);
 }
 
@@ -176,7 +178,7 @@ static bool phoneApproach(void)
 static void finish(bool skip)
 {
     stopVoice();
-    if (effectChannel >= 0) soundKill(effectChannel);
+    if (effectChannel >= 0) audioStop(effectChannel);
     effectChannel = -1;
     playerFinishPhone(skip);
     phoneCompleted = true;
