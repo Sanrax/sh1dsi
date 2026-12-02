@@ -69,6 +69,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The music room, Chemistry Lab and Upper North Hall now follow PS1
+  look-angle acceleration and framing. Given the original eye and
+  watch targets, the port matched yaw and stayed within one Q12 angle
+  unit in pitch across 120 updates, including a held search and release.
+  In the production ROM on melonDS 1.1 DSi mode, the music-room search
+  eased from yaw 650 to 873 and returned to 650 without moving Harry.
+  The two lab switches also passed with the new framing.
 - Upper North Hall uses the original chase bounds and character
   exclusion radius. In 350 USA 1.1 camera updates, the largest per-axis
   target error was 48 Q12 units and the largest eye error was 22 Q12
@@ -548,7 +555,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Port watch rotation and enemy-aware look targets, then migrate more rooms to the chase evaluator.
+1. Port enemy-aware look targets and migrate more rooms to the chase evaluator.
 2. Share weapon and enemy damage handling while retaining Split Head's attack phases.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.

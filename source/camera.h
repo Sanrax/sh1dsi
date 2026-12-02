@@ -21,10 +21,15 @@ enum { CameraMaxRoads = 99, CameraNoRoad = -1, CameraNormalSchoolUpper = 4 };
 typedef struct { unsigned count; CameraRoad roads[CameraMaxRoads]; } CameraRoads;
 typedef struct { int x, y, z; } CameraVector;
 typedef struct {
+    int pitch, yaw, pitchSpeed, yawSpeed;
+    bool active;
+} CameraAim;
+typedef struct {
     CameraVector target, eye, velocity;
     const CameraRoad *road;
     bool active;
     int idealHeading, exclusionRadius;
+    CameraAim aim;
 } CameraMotion;
 
 typedef struct {
@@ -44,6 +49,9 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, i
 CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                            int headingSin, int headingCos);
 void cameraAdvanceEye(CameraMotion *motion, int dt);
+void cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                    bool frameActor, int dt);
+CameraPose cameraAimView(CameraVector eye, const CameraAim *aim);
 bool cameraFarWatch(const CameraRoad *road, CameraVector actor, int headingSin, int headingCos,
                     CameraVector *watch);
 

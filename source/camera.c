@@ -164,16 +164,19 @@ static int direction(int x, int z)
 #endif
 }
 
-static CameraVector offsetHeading(CameraVector origin, int angle, int distance)
+static int angleSin(int angle)
 {
 #ifdef ARM9
-    int sine = sinLerp(angle*8), cosine = cosLerp(angle*8);
+    return sinLerp(angle*8);
 #else
-    double radians = angle*(3.141592653589793/2048.0);
-    int sine = lround(sin(radians)*4096), cosine = lround(cos(radians)*4096);
+    return lround(sin(angle*(3.141592653589793/2048.0))*4096);
 #endif
-    origin.x += multiply(distance, sine);
-    origin.z += multiply(distance, cosine);
+}
+
+static CameraVector offsetHeading(CameraVector origin, int angle, int distance)
+{
+    origin.x += multiply(distance, angleSin(angle));
+    origin.z += multiply(distance, angleSin(angle+1024));
     return origin;
 }
 
@@ -344,10 +347,62 @@ bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
     if (warp) {
         motion->eye = target;
         motion->velocity = (CameraVector){0};
+        motion->aim.active = false;
     } else {
         cameraAdvanceEye(motion, dt);
     }
     return true;
+}
+
+// vwRetNewVelocityToTargetVal also governs the look angles after the target
+// rotation has been converted to the shortest signed angular difference.
+static int approachSpeed(int speed, int delta, int acceleration, int maximum, int brake, int dt)
+{
+    int change = multiply(acceleration, dt);
+    speed = clamp(speed+(delta < 0 ? -change : change), -maximum, maximum);
+    int limit = multiply(brake, abs(delta));
+    if (delta < 0 && speed < -limit) return -limit;
+    if (delta >= 0 && speed > limit) return limit;
+    return speed;
+}
+
+void cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                    bool frameActor, int dt)
+{
+    int dx = (wanted.watchX-wanted.x) >> 4, dz = (wanted.watchZ-wanted.z) >> 4;
+    int pitch = direction((wanted.y-wanted.watchY+15) >> 4, lengthXZ(dx, dz));
+    int yaw = direction(dx, dz);
+    if (frameActor) {
+        // USA 1.1 gameplay screen angles at projection 224.
+        const int horizontal = 313, vertical = 256;
+        dx = (subject->position.x-wanted.x) >> 4;
+        dz = (subject->position.z-wanted.z) >> 4;
+        int distance = lengthXZ(dx, dz);
+        int actorYaw = normalizeAngle(direction(dx, dz)-yaw);
+        yaw += actorYaw-clamp(actorYaw, -horizontal, horizontal);
+
+        int bottom = normalizeAngle(direction((wanted.y-subject->position.y+15) >> 4, distance)-pitch);
+        int top = normalizeAngle(direction((wanted.y-subject->topY+15) >> 4, distance)-pitch);
+        int adjust = bottom < -vertical ? bottom+vertical : 0;
+        if (top-adjust > vertical) adjust = top-vertical;
+        pitch += clamp(adjust, -341, 341);
+    }
+    if (!aim->active) {
+        *aim = (CameraAim){.pitch = normalizeAngle(pitch), .yaw = normalizeAngle(yaw), .active = true};
+        return;
+    }
+    int yawAcceleration = 9011+clamp(subject->speed, 0, 8192);
+    aim->pitchSpeed = approachSpeed(aim->pitchSpeed, normalizeAngle(pitch-aim->pitch), 4915, 901, 8*4915, dt);
+    aim->yawSpeed = approachSpeed(aim->yawSpeed, normalizeAngle(yaw-aim->yaw), yawAcceleration, 2867, 3*yawAcceleration, dt);
+    aim->pitch = normalizeAngle(aim->pitch+multiply(aim->pitchSpeed, dt));
+    aim->yaw = normalizeAngle(aim->yaw+multiply(aim->yawSpeed, dt));
+}
+
+CameraPose cameraAimView(CameraVector eye, const CameraAim *aim)
+{
+    CameraVector watch = offsetHeading(eye, aim->yaw, angleSin(aim->pitch+1024));
+    watch.y -= angleSin(aim->pitch);
+    return (CameraPose){eye.x, eye.y, eye.z, watch.x, watch.y, watch.z};
 }
 
 // vcMakeIdealCamPosUseVC_ROAD_DATA clamps the position inside the movement

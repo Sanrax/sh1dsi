@@ -77,8 +77,11 @@ also ran in melonDS DSi mode. Upper North Hall now uses the general
 chase bounds, exclusion radius and eye interpolation. Across 350 PS1
 camera updates, the maximum eye error was 22 Q12 units (0.0054 m).
 The doorway handoff, walking, backtracking and stationary turning ran
-in melonDS DSi mode. Angular smoothing, the other road modes and
-remaining room migrations are open.
+in melonDS DSi mode. The three migrated rooms also use the original
+look-angle acceleration, braking and character framing. Across 120
+PS1 updates driven by the recorded eye and watch targets, yaw matched
+and pitch differed by at most one Q12 angle unit. The other road modes
+and remaining room migrations are open.
 
 ## 4. Map, event and asset architecture — P1
 
