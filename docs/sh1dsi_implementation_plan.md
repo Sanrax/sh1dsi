@@ -116,8 +116,11 @@ lifecycle and removal of obsolete readers remain open.
 
 **Implemented:** VRAM bank sizes, palette regions and the church texture
 allocations are shared by the room renderer and bounded actor uploads.
-Split Head and Dahlia were exercised in melonDS DSi mode. Audio ownership,
-world streaming and atmosphere work remain open.
+Split Head and Dahlia were exercised in melonDS DSi mode. The streaming
+index uses per-map capacity, computes adjoining sectors and prefetches
+along movement. A 30-sector host fixture and a two-way Bloch Street
+replay passed. The current Old Town coverage follows the same route.
+Audio ownership, larger-map verification and atmosphere work remain open.
 
 ## 7. Verification throughout implementation
 

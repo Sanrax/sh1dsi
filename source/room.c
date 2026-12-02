@@ -21,6 +21,7 @@
 #include "arena.h"
 #include "split_head.h"
 #include "vram_layout.h"
+#include "sector_index.h"
 
 typedef struct {
     uint32_t offset;
@@ -966,97 +967,85 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     return true;
 }
 
-typedef struct {
-    int minX, minZ, maxX, maxZ; // Q12 playable rectangle.
-    uint32_t offset, size;
-} StreetSection;
-enum { MaxStreetSections = 24 };
-static StreetSection streetSections[MaxStreetSections];
-static unsigned streetCount, streetActive, streetPending;
+static SectorIndex streetIndex;
+static unsigned streetPending = NoSector, streetRead;
 static uint8_t *streetBuffer;
-static unsigned streetRead;
+static int previousStreetX, previousStreetZ;
+static int streetDirectionX, streetDirectionZ;
+static unsigned streetIdle;
+static bool knowStreetPosition;
 
 void roomStreetRelease(void)
 {
+    sectorIndexRelease(&streetIndex);
     free(streetBuffer);
     streetBuffer = NULL;
-    streetCount = streetRead = 0;
-    streetPending = MaxStreetSections;
+    streetRead = 0;
+    streetPending = NoSector;
+    knowStreetPosition = false;
+    streetDirectionX = streetDirectionZ = 0;
+    streetIdle = 0;
 }
-
-static int streetMargin(const StreetSection *section, int x, int z);
 
 bool roomLoad(FILE *file, SchoolRoom room, const Door *arrival)
 {
-    if (!roomUsesSector(room)) return loadRoom(file, room, true, 0, NULL);
     roomStreetRelease();
-    struct { char magic[4]; uint32_t count; } list;
-    if (fread(&list, sizeof list, 1, file) != 1 || memcmp(list.magic, "SHST", 4) ||
-        !list.count || list.count > MaxStreetSections ||
-        fread(streetSections, sizeof *streetSections, list.count, file) != list.count)
-        return false;
-    long start = ftell(file);
-    if (start < 0) return false;
-    long end = roomFileSize(file, start);
-    if (end < start) return false;
-    uint32_t offset = start;
-    for (unsigned i = 0; i < list.count; i++) {
-        const StreetSection *s = &streetSections[i];
-        int64_t width = (int64_t)s->maxX-s->minX, depth = (int64_t)s->maxZ-s->minZ;
-        bool shape = (width == 40*4096 && (depth == 40*4096 || depth == 80*4096)) ||
-                     (width == 80*4096 && depth == 40*4096);
-        if (s->offset != offset || !s->size || s->size > 512*1024u ||
-            s->size > (uint32_t)end-offset || !shape ||
-            s->minX < -1024*4096 || s->minZ < -1024*4096 ||
-            s->maxX > 1024*4096 || s->maxZ > 1024*4096)
-            return false;
-        offset += s->size;
-    }
-    if (offset != (uint32_t)end) return false;
-    streetCount = list.count;
-    streetActive = 0;
-    if (arrival) {
-        int best = -1;
-        for (unsigned i = 0; i < streetCount; i++) {
-            int margin = streetMargin(&streetSections[i], arrival->x, arrival->z);
-            if (margin > best) {
-                streetActive = i;
-                best = margin;
-            }
-        }
-        if (best < 0) return false;
-    }
-    const StreetSection *first = &streetSections[streetActive];
-    if (first->offset != (uint32_t)start && fseek(file, first->offset, SEEK_SET)) return false;
+    if (!roomUsesSector(room)) return loadRoom(file, room, true, 0, NULL);
+    long bytes = roomFileSize(file, 0);
+    if (!sectorIndexLoad(&streetIndex, file, bytes)) return false;
+    unsigned active = arrival ? sectorIndexFind(&streetIndex, arrival->x, arrival->z) : 0;
+    if (active == NoSector) return false;
+    sectorIndexActivate(&streetIndex, active);
+    const WorldSector *first = &streetIndex.sectors[active];
+    if (ftell(file) != (long)first->offset && fseek(file, first->offset, SEEK_SET)) return false;
     return loadRoom(file, room, true, first->offset+first->size, NULL);
-}
-
-static int streetMargin(const StreetSection *section, int x, int z)
-{
-    // A negative margin places the actor outside this sector.
-    int west = x-section->minX, east = section->maxX-x;
-    int south = z-section->minZ, north = section->maxZ-z;
-    int spanX = west < east ? west : east;
-    int spanZ = south < north ? south : north;
-    return spanX < spanZ ? spanX : spanZ;
 }
 
 int roomStreetUpdate(FILE *file, int x, int z)
 {
-    unsigned next = MaxStreetSections;
-    int margin = -1;
-    for (unsigned i = 0; i < streetCount; i++) {
-        if (i == streetActive) continue;
-        int distance = streetMargin(&streetSections[i], x, z);
-        if (distance > margin) {
-            next = i;
-            margin = distance;
+    int dx = knowStreetPosition ? x-previousStreetX : 0;
+    int dz = knowStreetPosition ? z-previousStreetZ : 0;
+    previousStreetX = x;
+    previousStreetZ = z;
+    knowStreetPosition = true;
+    if (dx || dz) {
+        streetDirectionX = dx;
+        streetDirectionZ = dz;
+        streetIdle = 0;
+    } else if (++streetIdle >= 4) {
+        streetDirectionX = streetDirectionZ = 0;
+        streetIdle = 4;
+    }
+
+    int margin;
+    unsigned next = sectorIndexNeighbor(&streetIndex, x, z, &margin);
+    int activeMargin = sectorMargin(&streetIndex.sectors[streetIndex.active], x, z);
+    if (next == NoSector && activeMargin < 0) {
+        // Scripted warps can land beyond all of the loaded sector's neighbors.
+        next = sectorIndexFind(&streetIndex, x, z);
+        if (next != NoSector) margin = sectorMargin(&streetIndex.sectors[next], x, z);
+    }
+    int threshold = activeMargin < 2*4096 ? 0 : 4*4096;
+    bool canSwitch = next != NoSector && margin > activeMargin+threshold;
+    dx = streetDirectionX;
+    dz = streetDirectionZ;
+    if (!canSwitch && (dx || dz)) {
+        // Look ahead along actual movement and keep the current collision
+        // active until the player enters the adjoining sector.
+        int size = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
+        if (size <= 1024) {
+            int aheadX = x+dx*(8*4096)/size, aheadZ = z+dz*(8*4096)/size;
+            int predictedMargin;
+            unsigned predicted = sectorIndexNeighbor(&streetIndex, aheadX, aheadZ, &predictedMargin);
+            if (predicted != NoSector &&
+                predictedMargin >= sectorMargin(&streetIndex.sectors[streetIndex.active], aheadX, aheadZ)) {
+                next = predicted;
+                margin = sectorMargin(&streetIndex.sectors[next], x, z);
+            }
         }
     }
-    if (next == MaxStreetSections) return 0;
-    int activeMargin = streetMargin(&streetSections[streetActive], x, z);
-    if (margin+8*4096 < activeMargin) return 0;
-    const StreetSection *target = &streetSections[next];
+    if (next == NoSector || margin+8*4096 < activeMargin) return 0;
+    const WorldSector *target = &streetIndex.sectors[next];
     if (next != streetPending) {
         uint8_t *buffer = realloc(streetBuffer, target->size);
         if (!buffer) return -1;
@@ -1065,17 +1054,15 @@ int roomStreetUpdate(FILE *file, int x, int z)
         streetRead = 0;
         streetPending = next;
     }
-    // Prefetch in small reads while both sectors cover Harry.
     unsigned n = target->size-streetRead;
     if (n) {
         if (n > 8192) n = 8192;
         if (fread(streetBuffer+streetRead, 1, n, file) != n) return -1;
         streetRead += n;
     }
-    int threshold = activeMargin < 2*4096 ? 0 : 4*4096;
-    if (streetRead != target->size || margin <= activeMargin+threshold) return 0;
+    if (!canSwitch || streetRead != target->size) return 0;
     if (!loadRoom(NULL, current, true, target->size, streetBuffer)) return -1;
-    streetActive = next;
+    sectorIndexActivate(&streetIndex, next);
     return 1;
 }
 
