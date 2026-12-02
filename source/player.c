@@ -80,7 +80,7 @@ static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
 static MapOverlay cameraOverlay;
 static bool cameraSearch;
-static CameraMotion musicCamera;
+static CameraMotion pointCamera;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
 static unsigned roomVersion;
@@ -201,7 +201,7 @@ static const DoorView doorViews[] = {
 };
 static const CameraPose *doorView;
 static const CameraPose otherworldArrival = {-72982, -14626, -228551, -77354, -3034, -252059};
-static bool eastLabRoad, northPassageRoad;
+static bool northPassageRoad;
 enum { PassageRoadSplit = -243712 }; // Q4(-59.5 m), converted to Q12.
 enum { EquipmentAisleSplit = -407552 };
 
@@ -394,11 +394,14 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadZ = z;
         sampledRoadHeading = heading;
     }
-    if (room == MusicRoom) {
-        if (!roomEntry && (roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad))
-            cameraTickPointChase(&musicCamera, &roads->roads[roadIndex], collisionFloor(x, z).height-6963,
+    if (room == ChemistryLab ||
+        (room == MusicRoom && !roomEntry && (roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad))) {
+        if (roadIndex != CameraNoRoad)
+            cameraTickPointChase(&pointCamera, &roads->roads[roadIndex], x, z, collisionFloor(x, z).height-6963,
                                  speed, yawDelta*4096/dt, dt, cameraSearch);
-        else musicCamera.active = false;
+        else pointCamera.active = false;
+    } else {
+        pointCamera.active = false;
     }
     if (room == SchoolStreet) {
         if (nearSchoolDoors()) {
@@ -431,12 +434,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
         updateInfirmaryCamera();
         return;
     }
-    if (room == ChemistryLab) {
-        // MAP1_S01 switches between two stationary chase roads in the lab.
-        int split = -246784;
-        eastLabRoad = x > split + (eastLabRoad ? -1433 : 1433);
-        return;
-    }
     if (room == TowerPassage) {
         northPassageRoad = z > PassageRoadSplit + (northPassageRoad ? -1433 : 1433);
         // MAP1_S00 uses a west-side rail and a stationary road at the
@@ -449,7 +446,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         roadEyeZ += limitToRoad((target-roadEyeZ)/7, -288, 288);
         return;
     }
-    if (room == MusicRoom || room == ClockTower || room == FarClockTower ||
+    if (room == MusicRoom || room == ChemistryLab || room == ClockTower || room == FarClockTower ||
         room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom || room == SplitHeadArena ||
         roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
@@ -891,7 +888,7 @@ static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
     roadIndex = CameraNoRoad;
-    musicCamera.active = false;
+    pointCamera.active = false;
     cameraSearch = false;
     quickTurnRequested = false;
     speed = 0;
@@ -1195,7 +1192,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         roadEyeX = x+5324*d->nx;
         roadEyeZ = z+5324*d->nz;
     }
-    if (to == ChemistryLab) eastLabRoad = false;
     // Samples nearly on top of Harry need the shallow doorway rail.
     throughDoor = doorRail && abs(x-roadEyeX) < 1300 && abs(z-roadEyeZ) < 1300;
     if (throughDoor) {
@@ -1901,8 +1897,8 @@ int playerSetCamera(void)
         static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
         return setEntryView(view, origin, originZ, ground, true);
     }
-    if (room == MusicRoom && musicCamera.active) {
-        CameraPose view = cameraPointWatch(&cameraRoads[cameraOverlay].roads[roadIndex], musicCamera.eye,
+    if (pointCamera.active) {
+        CameraPose view = cameraPointWatch(pointCamera.road, pointCamera.eye,
                                           x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
         return setEntryView(view, origin, originZ, ground, false);
     }
@@ -1914,8 +1910,8 @@ int playerSetCamera(void)
         eyeHeight = -r->eyeY*128;
         targetHeight = (-r->watchY*256-ground)/2;
     } else if (lab) {
-        eyeX = eastLabRoad ? -251392 : -254720;
-        eyeZ = eastLabRoad ? 402176 : 419328;
+        eyeX = -254720;
+        eyeZ = 419328;
         eyeHeight = 4608;
         targetHeight = 1408;
     } else if (corridor || stairwell || courtyard || equipment || boiler) {

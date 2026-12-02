@@ -69,9 +69,12 @@ difference was 47 Q12 units (0.012 m). The same road ran in melonDS DSi
 mode through stationary turning, walking and a switch to the adjacent
 road. The two music-room roads use the original eye acceleration and
 damping rules, with 89 PS1 updates agreeing within 2 Q12 units per
-axis. Native traversal exercised smoothing in both directions. The
-other road movement modes, angular smoothing and arrival handoffs
-remain open.
+axis. Native traversal exercised smoothing in both directions. Chemistry
+Lab uses the same evaluator with the original warp flags. Two PS1
+replays matched the selected road and horizontal eye position across
+864 samples. The maximum vertical error was 2 Q12 units. Both switches
+also ran in melonDS DSi mode. The other road movement modes, angular
+smoothing and arrival handoffs remain open.
 
 ## 4. Map, event and asset architecture — P1
 
