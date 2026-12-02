@@ -799,7 +799,6 @@ bool playerLoadChurchAnimation(FILE *file)
     return fread(frames+firstFrame[ChurchCall], sizeof frames[0], 71, file) == 71;
 }
 
-    cameraSearch = input.search;
 void playerChurchFrame(unsigned animation, unsigned frame)
 {
     clip = animation == 745 ? ChurchListen : animation == 723 ? ChurchStep : ChurchCall;
@@ -821,6 +820,7 @@ bool playerGameOverReady(void)
 static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
 {
     if (!ready) return false;
+    cameraSearch = input.search;
     if (input.quickTurn && extraMoves && clip != QuickTurn) quickTurnRequested = true;
     halfFrame = !halfFrame;
     if (halfFrame) return false;
@@ -892,7 +892,6 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
 
 bool playerTick(int turn, int walk, PlayerAction action)
 {
-    cameraSearch = false;
     quickTurnRequested = false;
     return tickPlayer((PlayerMoveInput){.turn = turn, .walk = walk}, action);
 }
@@ -914,6 +913,7 @@ static void warp(int worldX, int worldZ, int heading)
     playerScriptedPose(worldX, worldZ, heading);
     roadIndex = CameraNoRoad;
     musicCamera.active = false;
+    cameraSearch = false;
     quickTurnRequested = false;
     speed = 0;
     chancelView = false;
@@ -1581,15 +1581,6 @@ bool playerFacingPoint(int worldX, int worldZ)
     // tan(30 degrees) in Q12. The cross product is the lateral component.
     return along > 0 && abs(dx*sz-dz*sx) <= (int)(((int64_t)along*2365) >> 12);
 }
-    CameraVector search;
-    if (cameraSearch && roadIndex != CameraNoRoad &&
-        cameraFarWatch(&cameraRoads[cameraOverlay].roads[roadIndex], (CameraVector){x, ground, z},
-                       sinLerp(yaw*8), cosLerp(yaw*8), &search)) {
-        view.watchX = search.x;
-        view.watchY = search.y;
-        view.watchZ = search.z;
-        return setCameraPose(&view, origin, originZ);
-    }
 
 static int setCameraPose(const CameraPose *view, int origin, int originZ)
 {
@@ -1611,6 +1602,15 @@ static int cameraAngle(int side, int forward)
 
 static int setEntryView(CameraPose view, int origin, int originZ, int ground, bool sampled)
 {
+    CameraVector search;
+    if (cameraSearch && roadIndex != CameraNoRoad &&
+        cameraFarWatch(&cameraRoads[cameraOverlay].roads[roadIndex], (CameraVector){x, ground, z},
+                       sinLerp(yaw*8), cosLerp(yaw*8), &search)) {
+        view.watchX = search.x;
+        view.watchY = search.y;
+        view.watchZ = search.z;
+        return setCameraPose(&view, origin, originZ);
+    }
     if (!roomEntry) return setCameraPose(&view, origin, originZ);
     if (sampled) {
         // Keep the sample's composition at rest and move its watch
@@ -1906,7 +1906,7 @@ int playerSetCamera(void)
             watchZ += dz*extra/distance;
         }
         CameraPose view = {roadEyeX, ground-7987, roadEyeZ, watchX, ground-2100, watchZ};
-        return setEntryView(view, origin, originZ, ground, false);
+        return setCameraPose(&view, origin, originZ);
     }
     if (doorView && !followingRoad) return setEntryView(*doorView, origin, originZ, ground, true);
     if (equipment && x < EquipmentAisleSplit) {
@@ -1925,7 +1925,7 @@ int playerSetCamera(void)
     if (room == MusicRoom && musicCamera.active) {
         CameraPose view = cameraPointWatch(&cameraRoads[cameraOverlay].roads[roadIndex], musicCamera.eye,
                                           x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
     if (infirmary) {
