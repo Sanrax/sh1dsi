@@ -570,11 +570,15 @@ static unsigned locomotion(int turn, int walk, bool run, int dt)
     int acceleration = dt * 1638 / 136;
     run = runReady && run && walk > 0;
     if (direction && walk == direction) {
-        int limit = run ? 14336 : direction > 0 ? 5734 : 4710;
+        int limit = run ? mapRunSpeed(roomOverlay(roomCurrent()), x, z) : direction > 0 ? 5734 : 4710;
         if (run) {
-            // Player_LowerBodyUpdate reaches 3.5 m/s in the default speed zone.
-            speed += dt * 3072 / 136;
-            if (speed > limit) speed = limit;
+            if (speed > limit) {
+                speed -= acceleration;
+                if (speed < limit) speed = limit;
+            } else {
+                speed += speed < 14336 ? dt * 3072 / 136 : dt/4;
+                if (speed > limit) speed = limit;
+            }
         } else if (speed > limit) {
             speed -= acceleration;
             if (speed < limit) speed = limit;

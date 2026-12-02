@@ -74,66 +74,8 @@ static FILE *openAsset(const char *name)
 
 static FILE *openRoom(SchoolRoom room)
 {
-    const char *name;
-    switch (room) {
-    case MusicRoom: name = "room"; break;
-    case SchoolCorridor: name = "corridor"; break;
-    case EastCorridor: name = "east"; break;
-    case FirstFloor: name = "firstfloor"; break;
-    case SouthHall: name = "south"; break;
-    case SchoolLobby: name = "schoollobby"; break;
-    case SchoolStreet: name = "schoolstreet"; break;
-    case GordonYard: name = "gordonyard"; break;
-    case GordonHouse: name = "gordonhouse"; break;
-    case BalkanChurch: name = "balkanchurch"; break;
-    case BridgeControl: name = "bridgecontrol"; break;
-    case NorthHall: name = "north"; break;
-    case UpperNorthHall: name = "uppernorth"; break;
-    case ChemistryLab: name = "laboratory"; break;
-    case EquipmentRoom: name = "equipment"; break;
-    case Infirmary: name = "infirmary"; break;
-    case Courtyard: name = "courtyard"; break;
-    case ClockTower: name = "clockroom"; break;
-    case FarClockTower: name = "fartower"; break;
-    case OtherworldCourtyard: name = "otherworld"; break;
-    case OtherworldNorthHall: name = "otherworldnorth"; break;
-    case OtherworldLobby: name = "otherworldlobby"; break;
-    case OtherworldSideHall: name = "otherworldside"; break;
-    case OtherworldEastHall:
-    case OtherworldEastLanding: name = "otherworldeast"; break;
-    case OtherworldUpperEastHall: name = "otherworlduppereast"; break;
-    case OtherworldUpperNorthHall: name = "otherworlduppernorth"; break;
-    case OtherworldUpperSouthHall: name = "otherworlduppersouth"; break;
-    case OtherworldLockerRoom: name = "otherworldlocker"; break;
-    case OtherworldLibraryReserve: name = "libraryreserve"; break;
-    case OtherworldLibrary: name = "library"; break;
-    case OtherworldEastClassroomNorth: name = "eastclassroomnorth"; break;
-    case OtherworldEastClassroomSouth: name = "eastclassroomsouth"; break;
-    case OtherworldSouthHall: name = "otherworldsouth"; break;
-    case OtherworldReception: name = "reception"; break;
-    case OtherworldWestHall: name = "otherworldwest"; break;
-    case OtherworldRestroom:
-    case OtherworldUpperRestroom: name = "restroom"; break;
-    case OtherworldUpperWestHall: name = "otherworldupperwest"; break;
-    case TeachersSouth: name = "teacherssouth"; break;
-    case TeachersNorth: name = "teachersnorth"; break;
-    case OtherworldStorage: name = "storageroom"; break;
-    case RoofStairs: name = "roofstairs"; break;
-    case SchoolRooftop: name = "rooftop"; break;
-    case NorthClassroom: name = "classroomnorth"; break;
-    case SouthClassroom: name = "classroomsouth"; break;
-    case OtherworldWestClassroomNorth: name = "westclassroomnorth"; break;
-    case OtherworldWestClassroomSouth: name = "westclassroomsouth"; break;
-    case TowerPassage: name = "passage"; break;
-    case BasementStair: name = "basement"; break;
-    case OtherworldBasementStair: name = "otherworldbasement"; break;
-    case OtherworldBasementStorage: name = "basementstorage"; break;
-    case OtherworldBoilerRoom: name = "otherworldboiler"; break;
-    case SplitHeadArena: name = "splitheadarena"; break;
-    case OtherworldMensRestroom: name = "mensrestroom"; break;
-    case BoilerRoom: name = arenaCleared() ? "restoredboiler" : "boiler"; break;
-    default: return NULL;
-    }
+    const char *name = roomAssetName(room);
+    if (!name) return NULL;
     FILE *file = openAsset(name);
     if (file) setvbuf(file, NULL, _IOFBF, 16*1024);
     return file;

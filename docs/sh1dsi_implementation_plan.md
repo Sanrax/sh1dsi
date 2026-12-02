@@ -42,8 +42,9 @@ and can be examined. Medicine and shotgun equip/reload actions were exercised in
 mode. The touch Use action dispatches by item ID and the existing facing triggers. The original
 key consumption rules come from the map event code. The pinned USA 1.1 inventory commands
 cover context-specific Use and Reload. Running uses the original keyframes
-and matches the measured music-room top speed. The authored speed zones,
-remaining movement controls and end-to-end puzzle replay remain open.
+and matches the measured music-room top speed. The overlay data supplies
+the authored speed zones. Remaining movement controls and the end-to-end
+puzzle replay remain open.
 
 ## 3. Original camera system — P0
 
@@ -77,6 +78,11 @@ handoffs remain open.
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.
 
 **Done when:** Adding a typical room or event primarily involves map data and its own implementation, with minimal edits to shared runtime files.
+
+**Implemented:** Room descriptors own asset names and PS1 overlay IDs.
+The same descriptors select the restored school overlay and the restored
+boiler-room asset after Split Head. Door and event data and the asset
+manifest remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 

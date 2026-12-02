@@ -20,6 +20,14 @@ typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYa
                OtherworldRestroom = 14, OtherworldUpperRestroom = 15, OtherworldUpperWestHall = 17, RoofStairs = 18, OtherworldStorage = 19,
                TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } SchoolRoom;
 
+// USA 1.1 overlay IDs. A room may use a different overlay after Split Head.
+typedef enum { MapNoOverlay, MapSchoolGround = 3, MapSchoolUpper, MapOtherworldGround,
+               MapOtherworldUpper, MapSchoolBoss = 8, MapSchoolRestored, MapOldTown,
+               MapChurch, MapOverlayCount } MapOverlay;
+const char *roomAssetName(SchoolRoom room);
+MapOverlay roomOverlay(SchoolRoom room);
+int mapRunSpeed(MapOverlay map, int x, int z);
+
 static inline bool roomIsOldTown(SchoolRoom room)
 {
     return room == SchoolStreet || room == GordonYard || room == GordonHouse || room == BridgeControl;
