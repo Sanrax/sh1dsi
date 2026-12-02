@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include "vram_layout.h"
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "locker_body.h"
@@ -81,9 +82,9 @@ bool lockerBodyLoad(FILE *file)
 
 void lockerBodyUnload(void)
 {
-    if (soundChannel >= 0) soundKill(soundChannel);
+    if (soundChannel >= 0) audioStop(soundChannel);
     soundChannel = -1;
-    free(samples);
+    audioFree(samples);
     samples = NULL;
     bodyAge = 0;
 }
@@ -104,10 +105,10 @@ bool lockerBodyActive(void) { return bodyAge != 0; }
 
 static void playBodySound(unsigned i)
 {
-    if (soundChannel >= 0) soundKill(soundChannel);
+    if (soundChannel >= 0) audioStop(soundChannel);
     const BodyTone *tone = &tones[i];
-    soundChannel = soundPlaySample(samples+tone->offset, SoundFormat_16Bit,
-                                   tone->bytes, tone->rate, tone->volume, tone->pan, false, 0);
+    soundChannel = audioPlayOwned(samples, samples+tone->offset, tone->bytes, tone->rate,
+                                  tone->volume, tone->pan, false, 0);
 }
 
 bool lockerBodyTick(void)
@@ -129,7 +130,7 @@ bool lockerBodyTick(void)
     if (age == BodyImpactAge) playBodySound(2);
     if (age == SceneEnd) {
         lockerSetFlags(LockerBodyFell);
-        if (soundChannel >= 0) soundKill(soundChannel);
+        if (soundChannel >= 0) audioStop(soundChannel);
         soundChannel = -1;
         bodyAge = 0;
         return true;

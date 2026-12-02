@@ -135,7 +135,10 @@ Split Head and Dahlia were exercised in melonDS DSi mode. The streaming
 index uses per-map capacity, computes adjoining sectors and prefetches
 along movement. A 30-sector host fixture and a two-way Bloch Street
 replay passed. The current Old Town coverage follows the same route.
-Audio ownership, larger-map verification and atmosphere work remain open.
+Audio handles protect reused channels. Scene-owned buffers wait for
+ARM7 to stop playback before release or reuse. The release paths ran
+in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
+Physical DSi verification, larger maps and atmosphere work remain open.
 
 ## 7. Verification throughout implementation
 

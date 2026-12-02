@@ -2,6 +2,7 @@
 // MAP2_S01 event 3 and CHRC.DMS playback. Copyright (C) 2026 shdecompilations.
 #include "vram_layout.h"
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "dahlia.h"
@@ -47,7 +48,7 @@ static bool holdsFlauros;
 static void stopVoices(void)
 {
     for (unsigned side = 0; side < 2; side++) {
-        if (channels[side] >= 0) soundKill(channels[side]);
+        if (channels[side] >= 0) audioStop(channels[side]);
         channels[side] = -1;
     }
 }
@@ -57,8 +58,8 @@ static void release(void)
     stopVoices();
     if (speech) fclose(speech);
     speech = NULL;
-    free(voiceBuffer[0]);
-    free(voiceBuffer[1]);
+    audioFree(voiceBuffer[0]);
+    audioFree(voiceBuffer[1]);
     voiceBuffer[0] = voiceBuffer[1] = NULL;
     free(poses);
     poses = NULL;
@@ -222,6 +223,7 @@ static bool streamVoice(void)
     unsigned bytes = voiceBytes[nextVoice], remaining = 2*bytes-voiceRead;
     uint8_t *buffer = voiceBuffer[nextVoice&1];
     if (remaining) {
+        if (!voiceRead) audioStopOwner(buffer);
         unsigned block = minimum(remaining, 16*1024);
         if (fread(buffer+voiceRead, 1, block, speech) != block) return false;
         voiceRead += block;
@@ -231,8 +233,7 @@ static bool streamVoice(void)
     stopVoices();
     DC_FlushRange(buffer, 2*bytes);
     for (unsigned side = 0; side < 2; side++)
-        channels[side] = soundPlaySample(buffer+side*bytes, SoundFormat_16Bit,
-                                         bytes, 37800, 84, 127*side, false, 0);
+        channels[side] = audioPlayOwned(buffer, buffer+side*bytes, bytes, 37800, 84, 127*side, false, 0);
     nextVoice++;
     voiceRead = 0;
     return true;

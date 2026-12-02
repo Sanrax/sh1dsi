@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP2_S00 events 21, 22 and 29. Copyright (C) 2026 shdecompilations.
 #include <nds.h>
+#include "audio.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,7 +44,7 @@ static bool fastFade, panelLoaded;
 
 static void stopChannel(int *channel)
 {
-    if (*channel >= 0) soundKill(*channel);
+    if (*channel >= 0) audioStop(*channel);
     *channel = -1;
 }
 
@@ -51,7 +52,7 @@ void drawbridgeUnload(void)
 {
     for (unsigned i = 0; i < LoopCount; i++) {
         stopChannel(&playing[i]);
-        free(loopsPcm[i]);
+        audioFree(loopsPcm[i]);
         loopsPcm[i] = NULL;
     }
     panelLoaded = false;
@@ -76,6 +77,7 @@ static bool loadPanel(FILE *file)
         if (!t->rate || !t->bytes || ((t->offset | t->bytes) & 3) || t->volume > 127 ||
             t->pan > 127 || t->offset > h.bytes || t->bytes > h.bytes-t->offset) return false;
     }
+    audioStopOwner(effects);
     if (fread(effects, h.bytes, 1, file) != 1) return false;
     DC_FlushRange(effects, h.bytes);
     for (unsigned i = 0; i < LoopCount; i++) {
@@ -93,14 +95,14 @@ static bool loadPanel(FILE *file)
 static void sound(unsigned id)
 {
     const Tone *t = &tones[id];
-    soundPlaySample(effects+t->offset, SoundFormat_16Bit, t->bytes, t->rate, t->volume, t->pan, false, 0);
+    audioPlayOwned(effects, effects+t->offset, t->bytes, t->rate, t->volume, t->pan, false, 0);
 }
 
 static void startLoop(unsigned id, unsigned volume)
 {
     const Loop *loop = &loops[id];
     stopChannel(&playing[id]);
-    playing[id] = soundPlaySample(loopsPcm[id], SoundFormat_16Bit, loop->bytes-2*loop->repeat,
+    playing[id] = audioPlayOwned(loopsPcm[id], loopsPcm[id], loop->bytes-2*loop->repeat,
                                   loop->rate, volume, 64, true, loop->repeat);
 }
 
@@ -152,7 +154,7 @@ void drawbridgeTick(unsigned pressed)
 {
     ++ticks;
     if (panelPhase == StartingMotor) {
-        if (playing[Hum] >= 0) soundSetVolume(playing[Hum], loops[Hum].volume*ticks/240);
+        if (playing[Hum] >= 0) audioSetVolume(playing[Hum], loops[Hum].volume*ticks/240);
         if (ticks == SpinUp) {
             panelPhase = Ask;
             message = SwitchQuestion;
@@ -179,7 +181,7 @@ void drawbridgeTick(unsigned pressed)
         spanAngle = Raised + (int)(ticks*136/60);
         unsigned volume = (fastFade ? 15u : 60u);
         unsigned fade = ticks < volume ? volume-ticks : 0;
-        if (playing[Motor] >= 0) soundSetVolume(playing[Motor], loops[Motor].volume*fade/volume);
+        if (playing[Motor] >= 0) audioSetVolume(playing[Motor], loops[Motor].volume*fade/volume);
         if (spanAngle >= 0) {
             spanAngle = 0;
             stateFlags |= DrawbridgeLowered;

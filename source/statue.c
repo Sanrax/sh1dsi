@@ -2,6 +2,7 @@
 // Adapted from MAP1_S01 event 6 and the original smoke parameters.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include "statue.h"
 #include "player.h"
 #include "pickup.h"
@@ -34,6 +35,7 @@ bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette)
         (audio.loop & 1) || 2u*audio.loop >= audio.bytes || audio.volume > 127 || audio.pan > 127 ||
         audio.reserved)
         return false;
+    audioStopOwner(samples);
     // Keep the sample in the room stream's read-ahead window.
     for (unsigned offset = 0; offset < audio.bytes;) {
         unsigned bytes = audio.bytes-offset;
@@ -75,7 +77,7 @@ static void startSmoke(void)
                                   i*period/(sizeof particles/sizeof particles[0]), period, (random >> 24)%3};
     }
     // The repeat point is in words. The length register covers the loop only.
-    channel = soundPlaySample(samples, SoundFormat_16Bit, audio.bytes-2u*audio.loop, audio.rate,
+    channel = audioPlayOwned(samples, samples, audio.bytes-2u*audio.loop, audio.rate,
                               audio.volume, audio.pan, true, audio.loop/2);
 }
 
@@ -85,7 +87,7 @@ bool statueTick(unsigned pressed)
     ++age;
     if (!fadeStart && (age == FadeAge || (pressed & KEY_START))) {
         fadeStart = age;
-        if (channel >= 0) soundKill(channel);
+        if (channel >= 0) audioStop(channel);
         channel = -1;
     }
     if (fadeStart) {

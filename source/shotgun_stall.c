@@ -2,6 +2,7 @@
 // Adapted from MAP1_S02 event 15.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "shotgun_stall.h"
@@ -29,8 +30,8 @@ bool shotgunStallStart(const char *dir)
     }
     stallAudio = audio;
     DC_FlushRange(audio, header.bytes*2);
-    soundPlaySample(audio, SoundFormat_16Bit, header.bytes, 37800, 84, 0, false, 0);
-    soundPlaySample(audio+header.bytes, SoundFormat_16Bit, header.bytes, 37800, 84, 127, false, 0);
+    audioPlayOwned(audio, audio, header.bytes, 37800, 84, 0, false, 0);
+    audioPlayOwned(audio, audio+header.bytes, header.bytes, 37800, 84, 127, false, 0);
     stallAge = stallAngle = 0;
     return true;
 }
@@ -55,8 +56,7 @@ bool shotgunStallTick(void)
 {
     unsigned age = ++stallAge;
     if (age >= StallEndAge) {
-        // Each channel takes 7.68 seconds and has finished before this step.
-        free(stallAudio);
+        audioFree(stallAudio);
         stallAudio = NULL;
         stallOpened = true;
         stallAge = -1;

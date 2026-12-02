@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP1_S06 event 6 and paper map projection. Copyright (C) 2026 shdecompilations.
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "boiler_return.h"
@@ -37,9 +38,9 @@ bool churchBellHasAudio(void) { return bellSamples != NULL; }
 
 void churchBellUnloadAudio(void)
 {
-    if (bellChannel >= 0) soundKill(bellChannel);
+    if (bellChannel >= 0) audioStop(bellChannel);
     bellChannel = -1;
-    free(bellSamples);
+    audioFree(bellSamples);
     bellSamples = NULL;
 }
 
@@ -87,11 +88,11 @@ void churchBellUpdateAudio(void)
     // puts most of the source on the right in the original stereo mix.
     int pan = room == FirstFloor ? 92 : 64;
     if (bellChannel < 0) {
-        bellChannel = soundPlaySample(bellSamples, SoundFormat_16Bit, bell.bytes-2u*bell.repeat,
+        bellChannel = audioPlayOwned(bellSamples, bellSamples, bell.bytes-2u*bell.repeat,
                                       bell.rate, volume, pan, true, bell.repeat/2);
     } else {
-        if (volume != bellVolume) soundSetVolume(bellChannel, volume);
-        if (pan != bellPan) soundSetPan(bellChannel, pan);
+        if (volume != bellVolume) audioSetVolume(bellChannel, volume);
+        if (pan != bellPan) audioSetPan(bellChannel, pan);
     }
     bellVolume = volume;
     bellPan = pan;

@@ -2,6 +2,7 @@
 // Adapted from the school inspections and the MAP1_S02 and MAP1_S03 events.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -693,7 +694,7 @@ bool lockerStart(const char *dir)
     ok = ok && fread(lockerArt->samples, 1, bytes, file) == bytes && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!ok) {
-        free(lockerArt);
+        audioFree(lockerArt);
         lockerArt = NULL;
         return false;
     }
@@ -704,10 +705,10 @@ bool lockerStart(const char *dir)
 
 static void playLockerSound(unsigned sound)
 {
-    if (lockerChannel >= 0) soundKill(lockerChannel);
+    if (lockerChannel >= 0) audioStop(lockerChannel);
     const LockerTone *tone = &lockerArt->sounds[sound];
-    lockerChannel = soundPlaySample(lockerArt->samples+tone->offset, SoundFormat_16Bit,
-                                    tone->bytes, tone->rate, tone->volume, tone->pan, false, 0);
+    lockerChannel = audioPlayOwned(lockerArt, lockerArt->samples+tone->offset, tone->bytes,
+                                  tone->rate, tone->volume, tone->pan, false, 0);
 }
 
 bool lockerView(CameraPose *out)
@@ -721,9 +722,9 @@ static void finishLocker(bool first)
 {
     if (first) playerBeginLocker();
     lockerSetFlags(CatLockerOpened);
-    if (lockerChannel >= 0) soundKill(lockerChannel);
+    if (lockerChannel >= 0) audioStop(lockerChannel);
     lockerChannel = -1;
-    free(lockerArt);
+    audioFree(lockerArt);
     lockerArt = NULL;
     setBrightness(1, -16);
 }

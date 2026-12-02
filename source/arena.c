@@ -2,6 +2,7 @@
 // MAP1_S02 event 19 and MAP1_S05 event 2.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "audio.h"
 #include <stdlib.h>
 #include "arena.h"
 #include "player.h"
@@ -29,9 +30,9 @@ static bool clearedArena;
 
 static void unload(Loop *loop)
 {
-    if (loop->channel >= 0) soundKill(loop->channel);
+    if (loop->channel >= 0) audioStop(loop->channel);
     loop->channel = -1;
-    free(loop->pcm);
+    audioFree(loop->pcm);
     loop->pcm = NULL;
 }
 
@@ -54,7 +55,7 @@ static bool load(FILE *file, Loop *loop)
 static void play(Loop *loop, unsigned volume)
 {
     const LoopHeader *h = &loop->format;
-    loop->channel = soundPlaySample(loop->pcm, SoundFormat_16Bit, h->bytes,
+    loop->channel = audioPlayOwned(loop->pcm, loop->pcm, h->bytes,
                                     h->rate, volume, 64, true, h->repeat);
 }
 
@@ -81,10 +82,10 @@ void arenaUnload(void)
     unload(&fireSound);
     unload(&victorySound);
     for (unsigned i = 0; i < 2; i++) {
-        if (deathChannels[i] >= 0) soundKill(deathChannels[i]);
+        if (deathChannels[i] >= 0) audioStop(deathChannels[i]);
         deathChannels[i] = -1;
     }
-    free(deathPcm);
+    audioFree(deathPcm);
     deathPcm = NULL;
     arenaIntroAge = IntroEnd;
     victoryAge = -1;
@@ -93,7 +94,7 @@ void arenaUnload(void)
 void arenaPlayDeath(void)
 {
     for (unsigned i = 0; i < 2; i++)
-        deathChannels[i] = soundPlaySample(deathPcm+i*DeathBytes, SoundFormat_16Bit, DeathBytes,
+        deathChannels[i] = audioPlayOwned(deathPcm, deathPcm+i*DeathBytes, DeathBytes,
                                           37800, 84, 127*i, false, 0);
 }
 bool arenaLiftActive(void) { return liftAge >= 0; }
@@ -111,7 +112,7 @@ bool arenaTickLift(void)
     ++liftAge;
     playerTick(0, 0, liftAge < LiftPose ? PlayerMove : PlayerBoilerDescent);
     if (liftAge <= 28 && liftSound.channel >= 0)
-        soundSetVolume(liftSound.channel, liftSound.format.volume*(28+liftAge)/112);
+        audioSetVolume(liftSound.channel, liftSound.format.volume*(28+liftAge)/112);
     return liftAge >= LiftEnd;
 }
 
@@ -160,7 +161,7 @@ void arenaTick(bool skip)
     fireClock = (fireClock+1)&4095;
     if ((fireClock & 15) == 0 && fireSound.channel >= 0) {
         int light = arenaLight();
-        soundSetVolume(fireSound.channel, fireSound.format.volume*(light > 5670 ? 5670 : light)/11340);
+        audioSetVolume(fireSound.channel, fireSound.format.volume*(light > 5670 ? 5670 : light)/11340);
     }
 }
 
@@ -189,7 +190,7 @@ bool arenaTickVictory(void)
     if (++victoryAge == VictoryHold) play(&victorySound, victorySound.format.volume/5);
     int light = arenaLight();
     if (victorySound.channel >= 0)
-        soundSetVolume(victorySound.channel, victorySound.format.volume*light/(5*(victoryBase+1229)));
+        audioSetVolume(victorySound.channel, victorySound.format.volume*light/(5*(victoryBase+1229)));
     int fade = victoryAge-VictoryHold-VictoryDrain;
     if (fade > 0) setBrightness(1, -16*fade/VictoryFade);
     if (fade < VictoryFade) return false;

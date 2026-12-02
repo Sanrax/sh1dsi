@@ -1,0 +1,19 @@
+#ifndef SH1_AUDIO_H
+#define SH1_AUDIO_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+int audioPlay(const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
+              bool loop, uint16_t repeat);
+int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume,
+                   uint8_t pan, bool loop, uint16_t repeat);
+void audioStop(int handle);
+void audioSetVolume(int handle, uint8_t volume);
+void audioSetPan(int handle, uint8_t pan);
+
+// Call before freeing or overwriting any PCM owned by this buffer.
+void audioStopOwner(const void *owner);
+void audioFree(void *buffer);
+
+#endif
