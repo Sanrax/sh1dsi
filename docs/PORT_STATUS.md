@@ -103,6 +103,11 @@ loader and keeps its own notebook files.
   error was 51 Q12 units and the fixed watch vector matched. The
   production ROM made the round trip through the corridor in melonDS
   1.1 DSi mode and eased into the chase view after reentry.
+- All three arrivals into Upper North Hall use the original camera
+  rail. In 175 USA 1.1 updates the target matched, and the eye stayed
+  within 6 Q12 units. The chase handoff retained the rail eye, velocity
+  and look angles. The range and turn exits passed in melonDS 1.1 DSi
+  mode. The original head-pose contribution near Harry is pending.
 - The music room, Chemistry Lab and Upper North Hall now follow PS1
   look-angle acceleration and framing. Given the original eye and
   watch targets, the port matched yaw and stayed within one Q12 angle
@@ -589,7 +594,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Port the doorway rail lifecycle and verify its handoff to the authored road.
+1. Extend the original doorway rail to other rooms using the PS1 transition flags.
 2. Add a second weapon and representative school enemy using the shared combat path.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.

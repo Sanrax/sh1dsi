@@ -42,11 +42,20 @@ typedef struct {
 } CameraSubject;
 
 typedef struct { int distance, watchY; } CameraFocus;
+typedef struct {
+    CameraVector anchor;
+    int heading, elapsed;
+    bool active;
+} CameraDoorRail;
 
 bool cameraLoadRoads(FILE *file, unsigned map, CameraRoads *out);
 int cameraSelectRoad(const CameraRoads *map, int old, int x, int z, int heading, bool nearEnemy);
 bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
                     const CameraSubject *subject, int dt, bool farWatch);
+void cameraStartDoorRail(CameraDoorRail *rail, CameraVector ground, int heading);
+bool cameraTickDoorRail(CameraDoorRail *rail, CameraMotion *motion, const CameraRoad *road,
+                        const CameraSubject *subject, const CameraFocus *focus,
+                        int dt, bool farWatch, CameraPose *watch);
 bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
                       int headingSin, int headingCos, CameraPose *out);
 bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
