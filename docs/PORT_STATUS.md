@@ -69,6 +69,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Holding B with Up runs using the original Harry animation. In the music
+  room, melonDS DSi mode reached the same 3.5 m/s speed as USA 1.1.
+  Walking reached 1.4 m/s and releasing both controls let Harry stop.
+  Authored speed zones and the remaining lower-body transitions still
+  need to be ported.
+
 - Extracted the USA 1.1 camera roads for the school's six overlays, Old
   Town and Balkan Church into a local 13,192-byte file. Across five PS1
   replays the shared selector matched 7,353 VBlank samples and all 12

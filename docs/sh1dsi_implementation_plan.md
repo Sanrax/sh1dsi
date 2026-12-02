@@ -41,7 +41,9 @@ updated inventory and equipment. Console SD writes and the broader progression r
 and can be examined. Medicine and shotgun equip/reload actions were exercised in melonDS DSi
 mode. The touch Use action dispatches by item ID and the existing facing triggers. The original
 key consumption rules come from the map event code. The pinned USA 1.1 inventory commands
-cover context-specific Use and Reload. Movement controls and an end-to-end puzzle replay remain open.
+cover context-specific Use and Reload. Running uses the original keyframes
+and matches the measured music-room top speed. The authored speed zones,
+remaining movement controls and end-to-end puzzle replay remain open.
 
 ## 3. Original camera system — P0
 

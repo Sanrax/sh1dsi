@@ -26,7 +26,10 @@ generated game data on your own devices. Rerun the converter when updating an
 existing installation.
 
 The build starts with Harry standing at Midwich's piano. Up and Down walk forward and backward.
-Left and Right turn him. Face the keys and press A to inspect the piano, then A again
+Left and Right turn him. Hold B with Up to run. Tap Inventory on the bottom
+screen during free play to examine items, use medicine or ready the shotgun.
+To use a puzzle item, face its target and select Use from the inventory.
+Face the keys and press A to inspect the piano, then A again
 to examine the keyboard. Move the cursor with the D-pad and
 press A to strike a key. B backs out one view at a time. Solving the puzzle
 starts the silver medallion cutscene. Start skips back to the room camera.

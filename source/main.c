@@ -645,6 +645,12 @@ int main(void)
         fclose(cameras);
         if (!valid) stop("Invalid camera data.\nRun the asset converter.");
     }
+    FILE *movement = openAsset("movement");
+    if (movement) {
+        bool valid = playerLoadMovement(movement);
+        fclose(movement);
+        if (!valid) stop("Invalid movement data.\nRun the asset converter.");
+    }
 
     videoSetMode(MODE_5_3D);
     glInit();
@@ -877,7 +883,9 @@ int main(void)
                     inspectionFadeLength = inspectionFade = StatueRevealVBlanks;
                     roomChanged = true;
                 }
-                if (playerTick(turn, walk, statueCamera() ? PlayerPour : pickupAction())) {
+                PlayerAction action = statueCamera() ? PlayerPour : pickupAction();
+                if (playerFree ? playerFreeMove(turn, walk, !combat && (held & KEY_B)) :
+                                 playerTick(turn, walk, action)) {
                     roomTick();
                     roomChanged = true;
                 }

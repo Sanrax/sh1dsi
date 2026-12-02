@@ -54,23 +54,25 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
-       ChurchCall, ChurchStep, ChurchListen };
+       ChurchCall, ChurchStep, ChurchListen, RunForward };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
                                       606+ValveFrames, 619+ValveFrames,
-                                      632+ValveFrames, 677+ValveFrames, 699+ValveFrames};
+                                      632+ValveFrames, 677+ValveFrames, 699+ValveFrames, 703+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
-                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4};
+                                      ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4, 20};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
-                                    [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20};
+                                    [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20,
+                                    [RunForward] = 30};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
-                                    [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10};
-static int8_t frames[703+ValveFrames][156];
+                                    [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
+                                    [RunForward] = 20};
+static int8_t frames[723+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -97,7 +99,7 @@ static int musicRoad = CameraNoRoad;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed;
 static unsigned roomVersion;
-static bool ready, halfFrame;
+static bool ready, halfFrame, runReady;
 
 static int roadEyeX, roadEyeZ, entryX, entryZ, entryYaw;
 static bool followingRoad, doorRail, throughDoor, roomEntry;
@@ -552,22 +554,40 @@ bool playerLoad(FILE *file, unsigned version)
     return true;
 }
 
-// Digital, unarmed Player_LowerBodyUpdate on a level floor.
-static unsigned locomotion(int turn, int walk, int dt)
+bool playerLoadMovement(FILE *file)
 {
-    int direction = clip == WalkForward ? 1 : clip == WalkBackward ? -1 : 0;
+    char magic[4];
+    runReady = fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM1", 4) &&
+               fread(frames+firstFrame[RunForward], sizeof frames[0], frameCount[RunForward], file) ==
+               frameCount[RunForward] && fgetc(file) == EOF && !ferror(file);
+    return runReady;
+}
+
+// Digital Player_LowerBodyUpdate with the native collision query.
+static unsigned locomotion(int turn, int walk, bool run, int dt)
+{
+    int direction = clip == WalkForward || clip == RunForward ? 1 : clip == WalkBackward ? -1 : 0;
     int acceleration = dt * 1638 / 136;
+    run = runReady && run && walk > 0;
     if (direction && walk == direction) {
-        int limit = direction > 0 ? 5734 : 4710;
-        if (!speed || direction < 0 || frameQ12 >= 4096)
+        int limit = run ? 14336 : direction > 0 ? 5734 : 4710;
+        if (run) {
+            // Player_LowerBodyUpdate reaches 3.5 m/s in the default speed zone.
+            speed += dt * 3072 / 136;
+            if (speed > limit) speed = limit;
+        } else if (speed > limit) {
+            speed -= acceleration;
+            if (speed < limit) speed = limit;
+        } else if (!speed || direction < 0 || frameQ12 >= 4096) {
             speed += acceleration;
-        if (speed > limit) speed = limit;
+            if (speed > limit) speed = limit;
+        }
     } else if (speed) {
         speed -= 2*acceleration;
         if (speed < 0) speed = 0;
     }
     if (speed) walk = direction;
-    int turnRate = walk > 0 ? 5 : walk < 0 ? -4 : 7;
+    int turnRate = run ? 4 : walk > 0 ? 5 : walk < 0 ? -4 : 7;
     yaw = (yaw + ((turn * turnRate * dt) >> 4)) & 4095;
     if (speed) {
         int heading = yaw*8 + (walk < 0 ? 16384 : 0);
@@ -593,6 +613,7 @@ static unsigned locomotion(int turn, int walk, int dt)
         int distance = ((int)sqrt32(square)*dt) >> 12;
         collisionMove(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
     }
+    if (run) return RunForward;
     if (walk) return walk > 0 ? WalkForward : WalkBackward;
     return turn < 0 ? TurnLeft : turn > 0 ? TurnRight : Idle;
 }
@@ -722,7 +743,7 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 
 bool playerArenaLocked(void)
 {
-    return roomCurrent() == SplitHeadArena && clip >= ArenaDeath;
+    return roomCurrent() == SplitHeadArena && clip >= ArenaDeath && clip <= HurtLeft;
 }
 
 bool playerGameOverReady(void)
@@ -731,7 +752,7 @@ bool playerGameOverReady(void)
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
-bool playerTick(int turn, int walk, PlayerAction action)
+static bool tickPlayer(int turn, int walk, PlayerAction action, bool run)
 {
     if (!ready) return false;
     halfFrame = !halfFrame;
@@ -756,7 +777,7 @@ bool playerTick(int turn, int walk, PlayerAction action)
         hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && harryHealth > 0) {
         next = action == PlayerMove ?
-            locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, dt) : scripted[action];
+            locomotion(roomVersion >= 3 ? turn : 0, roomVersion >= 4 ? walk : 0, run, dt) : scripted[action];
     }
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
         splitHeadTick(x, z, dt);
@@ -791,12 +812,22 @@ bool playerTick(int turn, int walk, PlayerAction action)
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
         frameQ12 += dt * frameRate[clip] - (clip == LookAround ? dt/10 : 0);
-        if (clip < Kneel)
+        if (clip < Kneel || clip == RunForward)
             frameQ12 %= frameCount[clip]*4096;
         else if (frameQ12 >= (frameCount[clip]-1)*4096)
             frameQ12 = (frameCount[clip]-1)*4096;
     }
     return true;
+}
+
+bool playerTick(int turn, int walk, PlayerAction action)
+{
+    return tickPlayer(turn, walk, action, false);
+}
+
+bool playerFreeMove(int turn, int walk, bool run)
+{
+    return tickPlayer(turn, walk, PlayerMove, run);
 }
 
 void playerScriptedPose(int worldX, int worldZ, int heading)
