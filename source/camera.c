@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from vcSetNearRoadAryByCharaPos, vcGetBestNewCurNearRoad,
-// vcSetCurNearRoadInVC_WORK and vcGetXZSumDistFromLimArea.
+// vcSetCurNearRoadInVC_WORK, vcGetXZSumDistFromLimArea and vcRenewalCamData.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
 #include <limits.h>
@@ -119,39 +119,128 @@ int cameraSelectRoad(const CameraRoads *map, int old, int x, int z, int heading,
     return oldDistance < 0 && angle < 227 ? old : next;
 }
 
+static unsigned lengthXZ(int x, int z)
+{
+    unsigned greatest = abs(x) > abs(z) ? abs(x) : abs(z);
+    unsigned shift = greatest > 32767 ? 17-__builtin_clz(greatest) : 0;
+    x >>= shift;
+    z >>= shift;
+    unsigned squared = x*x+z*z;
+#ifdef ARM9
+    return sqrt32(squared) << shift;
+#else
+    return (unsigned)sqrt(squared) << shift;
+#endif
+}
+
+static int clamp(int value, int min, int max)
+{
+    return value < min ? min : value > max ? max : value;
+}
+
+static int multiply(int a, int b)
+{
+    return (int)((int64_t)a*b >> 12);
+}
+
 // vcMakeIdealCamPosUseVC_ROAD_DATA clamps the position inside the movement
 // area with a one-metre inset. A narrow box on both axes always uses its centre.
-bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
-                      int headingSin, int headingCos, CameraPose *out)
+static bool pointEye(const CameraRoad *road, int topY, CameraVector *out)
 {
     const CameraArea *area = &road->movement;
     if ((road->mode >> 4) != 0 || (road->type >> 5) != 3 ||
         area->maxX-area->minX > 32 || area->maxZ-area->minZ > 32)
         return false;
+    *out = (CameraVector){(area->minX+area->maxX)*128, clamp(topY-1638, road->minY*256, road->maxY*256),
+                          (area->minZ+area->maxZ)*128};
+    return true;
+}
 
-    int eyeX = (area->minX+area->maxX)*128;
-    int eyeZ = (area->minZ+area->maxZ)*128;
-    int eyeY = topY-1638;
-    if (eyeY < road->minY*256) eyeY = road->minY*256;
-    if (eyeY > road->maxY*256) eyeY = road->maxY*256;
-
+CameraPose cameraPointWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
+                            int headingSin, int headingCos)
+{
     int watchRadius = (road->type & 3) < 2 ? 4096 : 10240;
     int reach = watchRadius == 4096 ? 4*4096 : 8*4096;
-    int dx = x-eyeX, dz = z-eyeZ, distance = 0;
-    if (abs(dx) < reach && abs(dz) < reach) {
-        unsigned squared = dx*dx+dz*dz;
-#ifdef ARM9
-        distance = sqrt32(squared);
-#else
-        distance = (int)sqrt(squared);
-#endif
-    }
+    int dx = x-eye.x, dz = z-eye.z;
+    int distance = lengthXZ(dx, dz);
     int watchX = x+(watchRadius*headingSin >> 12);
     int watchZ = z+(watchRadius*headingCos >> 12);
     if (distance && distance < reach) {
         watchX += dx*(reach-distance)/distance;
         watchZ += dz*(reach-distance)/distance;
     }
-    *out = (CameraPose){eyeX, eyeY, eyeZ, watchX, bottomY+road->watchY*256, watchZ};
+    return (CameraPose){eye.x, eye.y, eye.z, watchX, bottomY+road->watchY*256, watchZ};
+}
+
+bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
+                      int headingSin, int headingCos, CameraPose *out)
+{
+    CameraVector eye;
+    if (!pointEye(road, topY, &eye)) return false;
+    *out = cameraPointWatch(road, eye, x, z, bottomY, headingSin, headingCos);
+    return true;
+}
+
+// vwRenewalXZVelocityToTargetPos accelerates along the camera ray,
+// limits the forward speed near the target, and damps lateral velocity.
+void cameraAdvanceEye(CameraMotion *motion, int dt)
+{
+    CameraVector *eye = &motion->eye, *velocity = &motion->velocity;
+    int dx = motion->target.x-eye->x, dz = motion->target.z-eye->z;
+    int dy = motion->target.y-eye->y;
+    if (!(dx | dy | dz | velocity->x | velocity->y | velocity->z)) return;
+    int distance = lengthXZ(dx, dz);
+    int sx = distance ? (int)((int64_t)dx*4096/distance) : 0;
+    int cz = distance ? (int)((int64_t)dz*4096/distance) : 4096;
+    velocity->x += dt*10*sx >> 12;
+    velocity->z += dt*10*cz >> 12;
+    int speed = lengthXZ(velocity->x, velocity->z);
+    if (speed > 6*4096) {
+        velocity->x = velocity->x*(6*4096)/speed;
+        velocity->z = velocity->z*(6*4096)/speed;
+    }
+    int forwardLimit = distance > 409 ? (distance-409)*4 : 0;
+    int forward = multiply(velocity->x, sx)+multiply(velocity->z, cz);
+    if (forward > forwardLimit) {
+        velocity->x -= multiply(forward-forwardLimit, sx);
+        velocity->z -= multiply(forward-forwardLimit, cz);
+    }
+    int lateral = multiply(velocity->x, cz)-multiply(velocity->z, sx);
+    int change = clamp(lateral, -(forwardLimit/2), forwardLimit/2);
+    change -= clamp(change, -12*dt, 12*dt);
+    velocity->x += multiply(change-lateral, cz);
+    velocity->z -= multiply(change-lateral, sx);
+
+    velocity->y = clamp(velocity->y+(dy < 0 ? -3*dt : 3*dt), -2*4096, 2*4096);
+    if (dy < 0 && velocity->y < dy*3) velocity->y = dy*3;
+    if (dy >= 0 && velocity->y > dy*3) velocity->y = dy*3;
+    eye->x += multiply(velocity->x, dt);
+    eye->y += multiply(velocity->y, dt);
+    eye->z += multiply(velocity->z, dt);
+}
+
+bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY,
+                          int actorSpeed, int angularSpeed, int dt)
+{
+    CameraVector ideal;
+    if (!pointEye(road, topY, &ideal)) {
+        motion->active = false;
+        return false;
+    }
+    if (!motion->active) {
+        *motion = (CameraMotion){.target = ideal, .eye = ideal, .active = true};
+        return true;
+    }
+    int dx = ideal.x-motion->target.x, dz = ideal.z-motion->target.z;
+    int distance = lengthXZ(dx, dz);
+    int limit = multiply(clamp(actorSpeed+4096+abs(angularSpeed)*8, 9011, 6*4096), dt);
+    if (distance > limit) {
+        dx = (int)((int64_t)dx*limit/distance);
+        dz = (int)((int64_t)dz*limit/distance);
+    }
+    motion->target.x += dx;
+    motion->target.z += dz;
+    motion->target.y = ideal.y;
+    cameraAdvanceEye(motion, dt);
     return true;
 }

@@ -95,11 +95,12 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
-enum { MusicRoomChaseRoad = 37 }; // MAP1_S01's stationary piano-room road.
+enum { MusicRoomChaseRoad = 37, MusicRoomEffectRoad = 38 };
 static CameraRoads musicCameraRoads;
 static int musicRoad = CameraNoRoad;
+static CameraMotion musicCamera;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
-static int speed;
+static int speed, moveHeading;
 static unsigned roomVersion;
 static bool ready, halfFrame, runReady, extraMoves, quickTurnRequested;
 static int quickTurnTarget;
@@ -392,13 +393,18 @@ static bool advanceDoorRail(void)
     return true;
 }
 
-static void advanceRoadCamera(void)
+static void advanceRoadCamera(int dt, int yawDelta)
 {
     SchoolRoom room = roomCurrent();
-    if (room == MusicRoom && musicCameraRoads.count)
-        musicRoad = cameraSelectRoad(&musicCameraRoads, musicRoad, x, z, yaw, false);
     if (roomEntry && (abs(x-entryX) > DoorwayDistance || abs(z-entryZ) > DoorwayDistance))
         roomEntry = false;
+    if (room == MusicRoom && musicCameraRoads.count) {
+        musicRoad = cameraSelectRoad(&musicCameraRoads, musicRoad, x, z, speed ? moveHeading : yaw, false);
+        if (!roomEntry && (musicRoad == MusicRoomChaseRoad || musicRoad == MusicRoomEffectRoad))
+            cameraTickPointChase(&musicCamera, &musicCameraRoads.roads[musicRoad],
+                                 collisionFloor(x, z).height-6963, speed, yawDelta*4096/dt, dt);
+        else musicCamera.active = false;
+    }
     if (room == SchoolStreet) {
         if (nearSchoolDoors()) {
             roadEyeX = x-11766;
@@ -578,6 +584,7 @@ static int approachSpeed(int target, int amount)
 
 static void stepPlayer(int heading, int dt)
 {
+    moveHeading = heading;
     int sx = sinLerp(heading*8), sz = cosLerp(heading*8);
     int vx = (speed*sx) >> 12, vz = (speed*sz) >> 12;
     Floor floor = collisionFloor(x, z);
@@ -812,6 +819,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         }
     }
     unsigned next = clip;
+    int previousYaw = yaw;
     bool hurt = playerArenaLocked() && frameQ12 < (frameCount[clip]-1)*4096;
     if (hurt && hurtVelocity) {
         int step = (hurtVelocity*dt) >> 12;
@@ -844,7 +852,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
             }
         }
     }
-    advanceRoadCamera();
+    int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
+    advanceRoadCamera(dt, yawDelta);
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);
         clip = next;
@@ -886,6 +895,7 @@ static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
     musicRoad = CameraNoRoad;
+    musicCamera.active = false;
     quickTurnRequested = false;
     speed = 0;
     chancelView = false;
@@ -1877,11 +1887,10 @@ int playerSetCamera(void)
         static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
         return setEntryView(view, origin, originZ, ground, true);
     }
-    if (room == MusicRoom && musicRoad == MusicRoomChaseRoad && !roomEntry) {
-        CameraPose view;
-        if (cameraPointChase(&musicCameraRoads.roads[musicRoad], x, z, ground, ground-6963,
-                             sinLerp(yaw*8), cosLerp(yaw*8), &view))
-            return setCameraPose(&view, origin, originZ);
+    if (room == MusicRoom && musicCamera.active) {
+        CameraPose view = cameraPointWatch(&musicCameraRoads.roads[musicRoad], musicCamera.eye,
+                                          x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
+        return setCameraPose(&view, origin, originZ);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
     if (infirmary) {
