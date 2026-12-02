@@ -18,7 +18,7 @@ static unsigned error(CameraVector a, CameraVector b)
     return z > x ? z : x;
 }
 
-static bool compare(const CameraRoads *roads, FILE *file)
+static bool compare(const CameraRoads *roads, FILE *file, unsigned room)
 {
     char line[512];
     Sample row = {0}, previous = {0};
@@ -44,7 +44,7 @@ static bool compare(const CameraRoads *roads, FILE *file)
             unsigned frame;
             if (sscanf(line, "vcp %u %*d %d %d %d %*d %*d %d %d", &frame, &actor->position.y, &actor->speed,
                        &actor->angularSpeed, &row.pitch, &row.yaw) != 6 || frame != row.frame) return false;
-            if (row.overlay != CameraNormalSchoolUpper || row.room != 33 || (unsigned)row.road >= roads->count) {
+            if (row.overlay != CameraNormalSchoolUpper || row.room != room || (unsigned)row.road >= roads->count) {
                 rail = (CameraDoorRail){0};
                 motion = (CameraMotion){0};
                 previous = (Sample){0};
@@ -89,27 +89,29 @@ static bool compare(const CameraRoads *roads, FILE *file)
     printf("%u entries, %u rail updates, %u chase updates, maximum Q12 errors:\n"
            "rail target %u, rail eye %u, rail watch %u, rail aim %u, chase eye %u\n",
            visits, railFrames, handoff, targetError, eyeError, watchError, aimError, handoffError);
-    return !ferror(file) && visits && railFrames > 15 && targetError <= 16 && eyeError <= 16 &&
+    return !ferror(file) && visits && railFrames > 15 && (room != 31 || handoff) && targetError <= 16 && eyeError <= 16 &&
            watchError <= 512 && aimError <= 16 && handoffError <= 96;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) {
-        fprintf(stderr, "Usage: %s camera.dat trace.log [trace.log ...]\n", argv[0]);
+    bool east = argc > 1 && !strcmp(argv[1], "--east");
+    int first = east ? 2 : 1;
+    if (argc < first + 2) {
+        fprintf(stderr, "Usage: %s [--east] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
-    FILE *data = fopen(argv[1], "rb");
+    FILE *data = fopen(argv[first], "rb");
     if (!data) return 2;
     CameraRoads roads;
     bool valid = cameraLoadRoads(data, CameraNormalSchoolUpper, &roads);
     fclose(data);
     if (!valid) return 2;
-    for (int i = 2; i < argc; i++) {
+    for (int i = first + 1; i < argc; i++) {
         FILE *trace = fopen(argv[i], "r");
         if (!trace) return 2;
         printf("%s\n", argv[i]);
-        if (!compare(&roads, trace)) valid = false;
+        if (!compare(&roads, trace, east ? 31 : 33)) valid = false;
         fclose(trace);
     }
     return !valid;

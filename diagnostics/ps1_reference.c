@@ -1474,6 +1474,10 @@ static bool labRouteInput(const uint8_t *ram, unsigned frame)
         else buttons = aimOr(yaw, 1024, action);
         break;
     case 4:
+        if (getenv("SH_LAB_RETURN_WALK")) {
+            if (age < 260) buttons = forward;
+            return age > 280;
+        }
         return captureName == NULL;
     }
     return false;
