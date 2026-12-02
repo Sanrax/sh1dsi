@@ -23,7 +23,7 @@ void playerEnterChurchBell(void);
 bool playerTick(int turn, int walk, PlayerAction action);
 typedef struct {
     int turn, walk, sidestep;
-    bool run, quickTurn;
+    bool run, quickTurn, search;
 } PlayerMoveInput;
 bool playerFreeMove(PlayerMoveInput input);
 bool playerLoadMovement(FILE *file);

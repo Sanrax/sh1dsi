@@ -97,8 +97,11 @@ static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
 enum { MusicRoomChaseRoad = 37, MusicRoomEffectRoad = 38 };
-static CameraRoads musicCameraRoads;
-static int musicRoad = CameraNoRoad;
+static CameraRoads cameraRoads[MapOverlayCount];
+static int roadIndex = CameraNoRoad;
+static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
+static MapOverlay cameraOverlay;
+static bool cameraSearch;
 static CameraMotion musicCamera;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
@@ -399,11 +402,24 @@ static void advanceRoadCamera(int dt, int yawDelta)
     SchoolRoom room = roomCurrent();
     if (roomEntry && (abs(x-entryX) > DoorwayDistance || abs(z-entryZ) > DoorwayDistance))
         roomEntry = false;
-    if (room == MusicRoom && musicCameraRoads.count) {
-        musicRoad = cameraSelectRoad(&musicCameraRoads, musicRoad, x, z, speed ? moveHeading : yaw, false);
-        if (!roomEntry && (musicRoad == MusicRoomChaseRoad || musicRoad == MusicRoomEffectRoad))
-            cameraTickPointChase(&musicCamera, &musicCameraRoads.roads[musicRoad],
-                                 collisionFloor(x, z).height-6963, speed, yawDelta*4096/dt, dt);
+    MapOverlay overlay = roomOverlay(room);
+    if (overlay != cameraOverlay) {
+        roadIndex = CameraNoRoad;
+        cameraOverlay = overlay;
+    }
+    const CameraRoads *roads = &cameraRoads[overlay];
+    int heading = speed ? moveHeading : yaw;
+    if (roads->count && (roadIndex == CameraNoRoad || x != sampledRoadX || z != sampledRoadZ ||
+                         heading != sampledRoadHeading)) {
+        roadIndex = cameraSelectRoad(roads, roadIndex, x, z, heading, false);
+        sampledRoadX = x;
+        sampledRoadZ = z;
+        sampledRoadHeading = heading;
+    }
+    if (room == MusicRoom) {
+        if (!roomEntry && (roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad))
+            cameraTickPointChase(&musicCamera, &roads->roads[roadIndex], collisionFloor(x, z).height-6963,
+                                 speed, yawDelta*4096/dt, dt, cameraSearch);
         else musicCamera.active = false;
     }
     if (room == SchoolStreet) {
@@ -805,6 +821,7 @@ bool playerGameOverReady(void)
 static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
 {
     if (!ready) return false;
+    cameraSearch = input.search;
     if (input.quickTurn && extraMoves && clip != QuickTurn) quickTurnRequested = true;
     halfFrame = !halfFrame;
     if (halfFrame) return false;
@@ -895,8 +912,9 @@ void playerScriptedPose(int worldX, int worldZ, int heading)
 static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
-    musicRoad = CameraNoRoad;
+    roadIndex = CameraNoRoad;
     musicCamera.active = false;
+    cameraSearch = false;
     quickTurnRequested = false;
     speed = 0;
     chancelView = false;
@@ -1634,6 +1652,15 @@ static int cameraAngle(int side, int forward)
 
 static int setEntryView(CameraPose view, int origin, int originZ, int ground, bool sampled)
 {
+    CameraVector search;
+    if (cameraSearch && roadIndex != CameraNoRoad &&
+        cameraFarWatch(&cameraRoads[cameraOverlay].roads[roadIndex], (CameraVector){x, ground, z},
+                       sinLerp(yaw*8), cosLerp(yaw*8), &search)) {
+        view.watchX = search.x;
+        view.watchY = search.y;
+        view.watchZ = search.z;
+        return setCameraPose(&view, origin, originZ);
+    }
     if (!roomEntry) return setCameraPose(&view, origin, originZ);
     if (sampled) {
         // Keep the sample's composition at rest and move its watch
@@ -1673,7 +1700,15 @@ bool playerDoorCameraActive(void) { return throughDoor; }
 
 bool playerLoadCameraRoads(FILE *file)
 {
-    return cameraLoadRoads(file, CameraNormalSchoolUpper, &musicCameraRoads);
+    static const MapOverlay overlays[] = {
+        MapSchoolGround, MapSchoolUpper, MapOtherworldGround, MapOtherworldUpper,
+        MapSchoolBoss, MapSchoolRestored, MapOldTown, MapChurch
+    };
+    for (unsigned i = 0; i < sizeof overlays/sizeof overlays[0]; i++) {
+        MapOverlay map = overlays[i];
+        if (fseek(file, 0, SEEK_SET) || !cameraLoadRoads(file, map, &cameraRoads[map])) return false;
+    }
+    return true;
 }
 
 int playerSetCamera(void)
@@ -1938,9 +1973,9 @@ int playerSetCamera(void)
         return setEntryView(view, origin, originZ, ground, true);
     }
     if (room == MusicRoom && musicCamera.active) {
-        CameraPose view = cameraPointWatch(&musicCameraRoads.roads[musicRoad], musicCamera.eye,
+        CameraPose view = cameraPointWatch(&cameraRoads[cameraOverlay].roads[roadIndex], musicCamera.eye,
                                           x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
-        return setCameraPose(&view, origin, originZ);
+        return setEntryView(view, origin, originZ, ground, false);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
     if (infirmary) {
