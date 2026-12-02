@@ -437,6 +437,9 @@ For search and release at the same position, use
 `SH_CAMERA_POSE='4 33 -102400 784384 1024 95'` and
 `SH_CAMERA_MOTION=view`. The `split-head-search` mode prepares a private
 arena slot and replays the original fight's search control.
+For the Equipment Room fixed-angle crossings, set `SH_CAMERA_WALK=1`
+and run `camerawall` with `SH_CAMERA_POSE='4 35 -412000 415900 2048 0'`
+going north and `SH_CAMERA_POSE='4 35 -412000 403500 0 0'` going south.
 
 Run these commands from the diagnostics worktree. Store binaries and
 reference logs in a local scratch directory.
@@ -444,6 +447,7 @@ reference logs in a local scratch directory.
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_chase.c source/camera.c -lm -o "$scratch/chase"
 "$scratch/chase" dist/sh1dsi/camera.dat "$scratch/east.log" "$scratch/west.log" "$scratch/turn.log"
+"$scratch/chase" --equipment dist/sh1dsi/camera.dat "$scratch/north.log" "$scratch/south.log"
 
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_aim.c source/camera.c -lm -o "$scratch/aim"
 "$scratch/aim" "$scratch/turn.log" "$scratch/search.log"
