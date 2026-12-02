@@ -104,6 +104,23 @@ static int32_t word(const uint8_t *ram, unsigned offset)
     return value;
 }
 
+static void sampleCameraRoad(const uint8_t *ram, unsigned frame, unsigned map, unsigned room)
+{
+    const unsigned vcWork = 0xb9cd0;
+    int roads = word(ram, vcWork+4);
+    int road = word(ram, vcWork+0x2b8);
+    if ((unsigned)roads != 0x800c9948) return;
+    int offset = road-roads;
+    int index = offset >= 0 && offset < 100*24 && !(offset%24) ? offset/24 : -1;
+    fprintf(stderr, "vc %u %u %u %d %d %d %u %d %d %d %d %d %d %d %d %d %d\n",
+            frame, map, room, word(ram, vcWork+0x114), word(ram, vcWork+0x11c),
+            (int16_t)word(ram, vcWork+0x140), !!word(ram, vcWork+0x2dc), index,
+            word(ram, vcWork+0x50), word(ram, vcWork+0x54), word(ram, vcWork+0x58),
+            word(ram, vcWork+0x7c), word(ram, vcWork+0x80), word(ram, vcWork+0x84),
+            word(ram, vcWork+0x124), word(ram, vcWork+0x120), (int16_t)word(ram, vcWork+0x144));
+}
+
+
 static void samplePlayer(const uint8_t *ram, const char *view)
 {
     // USA g_SysWork.playerWork / playerBoneCoords and vcWork.
@@ -2422,6 +2439,7 @@ int main(int argc, char **argv)
     uint8_t *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
 
+    bool traceCamera = getenv("SH_CAMERA_TRACE") != NULL;
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
@@ -2705,6 +2723,8 @@ int main(int argc, char **argv)
         int sys = word(ram, SysWork + 8);
         if (state == 11 && sys == 0) gameplay++;
         const uint8_t *save = ram + GameWork + 0x30c;
+        if (traceCamera && state == 11 && sys == 0)
+            sampleCameraRoad(ram, frame, save[0xa4], save[0xa5]);
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));
         if (!clockRoute && !medallionUse && !statue && !chemical && !equipment && !labBench && !labRoute && !cameraWall && !north && !tower && !courtyard && !obstacle && !medical && !school && !walk && gameplay >= 800) finished = true;
