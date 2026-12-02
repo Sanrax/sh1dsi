@@ -92,7 +92,11 @@ loader and keeps its own notebook files.
   target error was 14 Q12 units and the largest eye error was 50.
   In melonDS 1.1 DSi mode, walking both ways from a seeded aisle pose
   reached the corresponding road. Turning and holding search kept
-  each road's authored framing.
+  each road's authored framing. Equipment Room arrival uses the
+  original chase bounds and pullback. The initial eye matched the PS1
+  and the next 87 updates stayed within 26 Q12 units. The native room
+  picker exercised the normal destination spawn, walking away from the
+  entrance and returning through the door to Upper North Hall.
 - The music-room doorway uses the original fixed-angle road and
   shares the chase evaluator with Upper North Hall. Two USA 1.1
   arrivals supplied 183 camera updates. The largest per-axis eye
