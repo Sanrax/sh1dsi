@@ -1,0 +1,99 @@
+// Compare a moving camera road with the original USA 1.1 camera trace.
+#include "camera.h"
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    unsigned frame, overlay, room, rail;
+    int road, dt;
+    CameraSubject actor;
+    CameraMotion camera;
+} Sample;
+
+static unsigned axisError(CameraVector actual, CameraVector expected)
+{
+    unsigned worst = abs(actual.x-expected.x);
+    unsigned y = abs(actual.y-expected.y), z = abs(actual.z-expected.z);
+    if (y > worst) worst = y;
+    return z > worst ? z : worst;
+}
+
+static bool compare(const CameraRoads *map, const char *path)
+{
+    FILE *file = fopen(path, "r");
+    if (!file) {
+        perror(path);
+        return false;
+    }
+
+    char line[512];
+    Sample row = {0};
+    CameraMotion previous = {0}, continuous = {0};
+    unsigned samples = 0, targetError = 0, eyeError = 0;
+    bool valid = true;
+    while (fgets(line, sizeof line, file)) {
+        CameraSubject *actor = &row.actor;
+        CameraMotion *camera = &row.camera;
+        if (!strncmp(line, "vc ", 3)) {
+            valid = sscanf(line, "vc %u %u %u %d %d %*d %*d %d %*d %*d %*d %*d %*d %*d %d %*d %d",
+                           &row.frame, &row.overlay, &row.room, &actor->position.x, &actor->position.z,
+                           &row.road, &actor->topY, &actor->heading) == 8;
+        } else if (!strncmp(line, "vcm ", 4)) {
+            unsigned frame;
+            valid = sscanf(line, "vcm %u %*d %d %d %d %d %d %d %d %d %d %d %u", &frame,
+                           &camera->eye.x, &camera->eye.y, &camera->eye.z, &camera->target.x, &camera->target.y,
+                           &camera->target.z, &camera->velocity.x, &camera->velocity.y, &camera->velocity.z,
+                           &row.dt, &row.rail) == 12 && frame == row.frame;
+        } else if (!strncmp(line, "vcp ", 4) && row.overlay == CameraNormalSchoolUpper && row.room == 33 &&
+                   (unsigned)row.road < map->count && !row.rail) {
+            unsigned frame;
+            valid = sscanf(line, "vcp %u %*d %d %d %d %d %d", &frame, &actor->position.y, &actor->speed,
+                           &actor->angularSpeed, &camera->idealHeading, &camera->exclusionRadius) == 6 &&
+                    frame == row.frame;
+            if (!valid) break;
+            camera->road = &map->roads[row.road];
+            camera->active = true;
+            if (!previous.active) {
+                previous = continuous = *camera;
+                continue;
+            }
+            // VBlanks can include the new player pose before the camera update.
+            if (!memcmp(camera, &previous, sizeof *camera)) continue;
+            if (!cameraTickRoad(&continuous, map, row.road, actor, row.dt, false)) {
+                valid = false;
+                break;
+            }
+            unsigned target = axisError(continuous.target, camera->target);
+            unsigned eye = axisError(continuous.eye, camera->eye);
+            if (target > targetError) targetError = target;
+            if (eye > eyeError) eyeError = eye;
+            previous = *camera;
+            samples++;
+        }
+        if (!valid) break;
+    }
+    if (ferror(file)) valid = false;
+    if (fclose(file)) valid = false;
+    printf("%s: %u updates, maximum target error %u and eye error %u Q12 units\n",
+           path, samples, targetError, eyeError);
+    return valid && samples && targetError <= 64 && eyeError <= 32;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 3) {
+        fprintf(stderr, "Usage: %s camera.dat trace.log [trace.log ...]\n", argv[0]);
+        return 2;
+    }
+    FILE *file = fopen(argv[1], "rb");
+    if (!file) {
+        perror(argv[1]);
+        return 2;
+    }
+    CameraRoads map;
+    bool valid = cameraLoadRoads(file, CameraNormalSchoolUpper, &map);
+    if (fclose(file) || !valid) return 2;
+    for (int i = 2; i < argc; i++)
+        if (!compare(&map, argv[i])) valid = false;
+    return !valid;
+}

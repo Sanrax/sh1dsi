@@ -46,7 +46,7 @@ static bool compare(const CameraRoads *map, const char *path)
         }
         if (road != previous && previous != CameraNoRoad) switches++;
         double angle = eyeHeading * (6.283185307179586 / 4096);
-        CameraPose view = cameraPointWatch(motion.road, motion.eye, x, z, bottom,
+        CameraPose view = cameraRoadWatch(motion.road, motion.eye, x, z, bottom,
                                           lround(sin(angle)*4096), lround(cos(angle)*4096));
         if (view.x != eyeX || view.z != eyeZ) {
             fprintf(stderr, "%s frame %u eye (%d,%d), expected (%d,%d)\n",

@@ -123,6 +123,11 @@ static void sampleCameraRoad(const uint8_t *ram, unsigned frame, unsigned map, u
             word(ram, vcWork+0x44), word(ram, vcWork+0x48), word(ram, vcWork+0x4c),
             word(ram, vcWork+0x60), word(ram, vcWork+0x64), word(ram, vcWork+0x68),
             word(ram, 0xb5cc0), !!ram[vcWork+0x10]);
+    fprintf(stderr, "vcp %u %d %d %d %d %d %d %d %d\n", frame,
+            word(ram, vcWork+0x8), word(ram, vcWork+0x118), word(ram, vcWork+0x13c),
+            (int16_t)word(ram, vcWork+0x142), (int16_t)word(ram, vcWork+0xfe),
+            word(ram, vcWork+0x6c), (int16_t)word(ram, vcWork+0x8e),
+            (int16_t)word(ram, vcWork+0x90));
 
 }
 
