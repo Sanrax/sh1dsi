@@ -86,6 +86,13 @@ loader and keeps its own notebook files.
   USA 1.1. In melonDS 1.1 DSi mode, the search eased to the enemy-aware
   view and returned to the arena view on release. The arena's normal
   camera and introduction still use their existing poses.
+- The Equipment Room's west aisle uses the original fixed angles,
+  height interpolation and road switch boundaries. Both USA 1.1
+  crossings matched the selector. Across 226 updates the largest
+  target error was 14 Q12 units and the largest eye error was 50.
+  In melonDS 1.1 DSi mode, walking both ways from a seeded aisle pose
+  reached the corresponding road. Turning and holding search kept
+  each road's authored framing.
 - The music room, Chemistry Lab and Upper North Hall now follow PS1
   look-angle acceleration and framing. Given the original eye and
   watch targets, the port matched yaw and stayed within one Q12 angle
