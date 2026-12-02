@@ -2,6 +2,7 @@
 // Adapted from vcSetNearRoadAryByCharaPos, vcGetBestNewCurNearRoad,
 // vcSetCurNearRoadInVC_WORK, vcMakeIdealCamPosUseVC_ROAD_DATA,
 // vcMakeIdealCamPosForFixAngCam, vcMakeNormalWatchTgtPos,
+// vcMakeIdealCamPosForThroughDoorCam and vcRetThroughDoorCamEndF,
 // vcAutoRenewalCamTgtPos, vcFlipFromCamExclusionArea and vcRenewalCamData.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
@@ -265,6 +266,11 @@ static CameraVector limitTargetStep(CameraVector current, CameraVector target, i
     return target;
 }
 
+static int maxTargetStep(const CameraSubject *subject, int dt)
+{
+    return multiply(clamp(subject->speed+4096+abs(subject->angularSpeed)*8, 9011, 6*4096), dt);
+}
+
 static const CameraArea *exclusionBounds(const CameraRoads *map, const CameraRoad *road,
                                          const CameraSubject *subject, CameraVector target)
 {
@@ -355,7 +361,7 @@ bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
         motion->target = ideal;
         motion->exclusionRadius = -1;
     }
-    int limit = multiply(clamp(subject->speed+4096+abs(subject->angularSpeed)*8, 9011, 6*4096), dt);
+    int limit = maxTargetStep(subject, dt);
     CameraVector target = limitTargetStep(motion->target, ideal, limit);
     if (cameraRoadMode(road) == CameraChase && !(road->flags & RoadNoExclusion)) {
         target = excludeActor(motion, map, road, subject, target, dt);
@@ -446,28 +452,33 @@ static bool pointEye(const CameraRoad *road, int x, int z, int topY, CameraVecto
     return true;
 }
 
-CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
-                           int headingSin, int headingCos)
+static CameraPose followWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
+                              int headingSin, int headingCos, bool extend)
 {
-    if (cameraRoadMode(road) == CameraFixedAngle) {
-        int pitch = road->pitch*16, yaw = road->yaw*16;
-        int horizontal = multiply(1024, angleSin(pitch+1024));
-        return (CameraPose){eye.x, eye.y, eye.z,
-                            eye.x+16*multiply(horizontal, angleSin(yaw)),
-                            eye.y+16*multiply(-1024, angleSin(pitch)),
-                            eye.z+16*multiply(horizontal, angleSin(yaw+1024))};
-    }
     int watchRadius = (road->type & 3) < 2 ? 4096 : 10240;
     int reach = watchRadius == 4096 ? 4*4096 : 8*4096;
     int dx = x-eye.x, dz = z-eye.z;
     int distance = lengthXZ(dx, dz);
     int watchX = x+(watchRadius*headingSin >> 12);
     int watchZ = z+(watchRadius*headingCos >> 12);
-    if (cameraRoadMode(road) == CameraChase && distance && distance < reach) {
+    if (extend && distance && distance < reach) {
         watchX += dx*(reach-distance)/distance;
         watchZ += dz*(reach-distance)/distance;
     }
     return (CameraPose){eye.x, eye.y, eye.z, watchX, bottomY+road->watchY*256, watchZ};
+}
+
+CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
+                           int headingSin, int headingCos)
+{
+    if (cameraRoadMode(road) != CameraFixedAngle)
+        return followWatch(road, eye, x, z, bottomY, headingSin, headingCos, cameraRoadMode(road) == CameraChase);
+    int pitch = road->pitch*16, yaw = road->yaw*16;
+    int horizontal = multiply(1024, angleSin(pitch+1024));
+    return (CameraPose){eye.x, eye.y, eye.z,
+                        eye.x+16*multiply(horizontal, angleSin(yaw)),
+                        eye.y+16*multiply(-1024, angleSin(pitch)),
+                        eye.z+16*multiply(horizontal, angleSin(yaw+1024))};
 }
 
 bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
@@ -557,13 +568,11 @@ bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, Camera
     return true;
 }
 
-bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,
-                    int headingSin, int headingCos,
-                    CameraVector *watch)
+static CameraVector farWatchTarget(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,
+                                   int headingSin, int headingCos)
 {
     // vcMakeFarWatchTgtPos looks along Harry's heading and uses the nearby
     // enemy's distance and height anchor when available.
-    if ((road->mode >> 4) > 1) return false;
     const int distance[] = {11468, 22528, 40960, 40960};
     int reach = distance[road->type & 3];
     int watchY = actor.y-3276;
@@ -574,7 +583,71 @@ bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocu
         int heightLimit = actor.y+range/2-2048;
         watchY = focus->watchY < heightLimit ? focus->watchY : heightLimit;
     }
-    *watch = (CameraVector){actor.x+multiply(reach, headingSin), watchY,
-                            actor.z+multiply(reach, headingCos)};
+    return (CameraVector){actor.x+multiply(reach, headingSin), watchY,
+                          actor.z+multiply(reach, headingCos)};
+}
+
+bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,
+                    int headingSin, int headingCos, CameraVector *watch)
+{
+    if (cameraRoadMode(road) > CameraSettle) return false;
+    *watch = farWatchTarget(road, actor, focus, headingSin, headingCos);
+    return true;
+}
+
+void cameraStartDoorRail(CameraDoorRail *rail, CameraVector ground, int heading)
+{
+    ground.y -= 7987; // Camera height above the doorway floor is 1.95 m.
+    *rail = (CameraDoorRail){.anchor = ground, .heading = heading, .active = true};
+}
+
+bool cameraTickDoorRail(CameraDoorRail *rail, CameraMotion *motion, const CameraRoad *road,
+                        const CameraSubject *subject, const CameraFocus *focus,
+                        int dt, bool farWatch, CameraPose *watch)
+{
+    enum { MaxDistance = 9420, ReleaseAngle = 796 }; // 2.3 m and 70 degrees.
+    if (!rail->active) return false;
+    CameraVector actor = subject->position;
+    int dx = actor.x-rail->anchor.x, dz = actor.z-rail->anchor.z;
+    int distance = roadLength(dx, 0, dz);
+    int bearing = distance > 2048 ? abs(normalizeAngle(subject->heading-direction(dx, dz))) : 0;
+    rail->elapsed += dt;
+    if (distance > MaxDistance || bearing > ReleaseAngle ||
+        (rail->elapsed > 4915 && focus && focus->distance < 4915)) {
+        rail->active = false;
+        return false;
+    }
+
+    bool initial = !motion->active;
+    int turn = normalizeAngle(subject->heading-rail->heading);
+    int sweep = abs(turn) > 512 ? multiply(abs(turn)-512, 5461) : 0;
+    int forward = initial ? -5324 : 3072+multiply(-2867, angleSin(sweep+1024));
+    int lateral = initial ? 0 : multiply(-2457, angleSin(turn));
+    CameraVector ideal = offsetHeading(rail->anchor, rail->heading, forward);
+    ideal = offsetHeading(ideal, rail->heading+1024, lateral);
+    int farRate = farWatch ? 4096 : 3686-distance*3686/MaxDistance;
+    if (!farWatch) farRate = farRate*(ReleaseAngle-bearing)/ReleaseAngle;
+    if (initial) {
+        *motion = (CameraMotion){.target = ideal, .eye = ideal, .active = true,
+                                 .idealHeading = normalizeAngle(rail->heading+2048), .exclusionRadius = -1};
+    } else {
+        if (farRate) {
+            motion->target = ideal;
+            motion->exclusionRadius = -1;
+        } else {
+            motion->target = limitTargetStep(motion->target, ideal, maxTargetStep(subject, dt));
+        }
+        cameraAdvanceEye(motion, dt);
+    }
+    motion->road = road;
+
+    int sine = angleSin(subject->heading), cosine = angleSin(subject->heading+1024);
+    *watch = followWatch(road, motion->eye, actor.x, actor.z, actor.y, sine, cosine, true);
+    if (farRate) {
+        CameraVector far = farWatchTarget(road, actor, focus, sine, cosine);
+        watch->watchX += multiply(farRate, far.x-watch->watchX);
+        watch->watchY += multiply(farRate, far.y-watch->watchY);
+        watch->watchZ += multiply(farRate, far.z-watch->watchZ);
+    }
     return true;
 }

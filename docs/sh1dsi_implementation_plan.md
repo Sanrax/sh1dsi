@@ -104,6 +104,15 @@ watch vector matched USA 1.1, and the eye stayed within 51 Q12 units
 (0.012 m) across 183 updates in two arrival replays. The production ROM
 left through the corridor and returned in melonDS DSi mode, then eased
 from the fixed doorway view into the chase view as Harry walked in.
+The three arrivals in Upper North Hall use the original rail position,
+distance and turn limits, and watch blend. Across 175 USA 1.1 rail
+updates the target matched and the eye stayed within 6 Q12 units.
+The hall chase retained the rail's motion on release. Two handoffs
+and 595 chase updates stayed within 69 Q12 units. In melonDS DSi mode
+the East Corridor and Chemistry Lab rails released as Harry walked
+clear, and the Equipment Room rail released when he turned after
+walking partway in. The original close-range head-pose contribution
+is pending. The largest rail watch difference was 467 Q12 units.
 
 ## 4. Map, event and asset architecture — P1
 

@@ -82,6 +82,7 @@ static bool sampledNearEnemy;
 static MapOverlay cameraOverlay;
 static bool cameraSearch;
 static CameraMotion roadCamera;
+static CameraDoorRail arrivalRail;
 static CameraAim arenaAim;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
@@ -112,10 +113,7 @@ static const DoorView doorViews[] = {
     {OtherworldNorthHall, OtherworldSideHall, {564838, -8003, 789510, 565091, -3404, 766981}, 0},
     {OtherworldEastHall, OtherworldSideHall, {441548, -8003, 297991, 441777, -3404, 275462}, 0},
     {OtherworldSideHall, OtherworldEastHall, {560912, -8601, 572802, 571566, -2816, 564423}, 0},
-    {UpperNorthHall, EastCorridor, {-62457, -7987, 784384, -84986, -3388, 784129}, 0},
-    {UpperNorthHall, ChemistryLab, {-118374, -7987, 789511, -118145, -3388, 766982}, 0},
     {EastCorridor, UpperNorthHall, {-209115, -7987, 292864, -186584, -3388, 293117}, 0},
-    {UpperNorthHall, EquipmentRoom, {-131481, -7987, 789512, -131252, -3388, 766982}, 0},
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}, 0},
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}, 0},
@@ -424,7 +422,16 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
 static CameraSubject roadSubject(int dt, int yawDelta)
 {
     int ground = collisionFloor(x, z).height;
-    return (CameraSubject){{x, ground, z}, ground-6963, yaw, speed, yawDelta*4096/dt, false};
+    return (CameraSubject){{x, ground, z}, ground-6963, yaw, speed, dt ? yawDelta*4096/dt : 0, false};
+}
+
+static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subject, int dt)
+{
+    CameraPose watch;
+    if (!cameraTickDoorRail(&arrivalRail, &roadCamera, &roads->roads[roadIndex],
+                           subject, NULL, dt, cameraSearch, &watch)) return false;
+    cameraTrackAim(&roadCamera.aim, watch, subject, false, dt);
+    return true;
 }
 
 static bool tickRoad(const CameraRoads *roads, const CameraSubject *subject, int dt)
@@ -460,6 +467,12 @@ static void advanceRoadCamera(int dt, int yawDelta)
         trackArenaAim(roadIndex == CameraNoRoad ? NULL : &roads->roads[roadIndex],
                       nearEnemy ? &focus : NULL, dt);
         return;
+    }
+    if (arrivalRail.active) {
+        const CameraSubject subject = roadSubject(dt, yawDelta);
+        if (roadIndex != CameraNoRoad && tickArrivalRail(roads, &subject, dt)) return;
+        arrivalRail.active = false;
+        followingRoad = true;
     }
     bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
     if (room == MusicRoom || room == EquipmentRoom) {
@@ -979,6 +992,7 @@ static void warp(int worldX, int worldZ, int heading)
     playerScriptedPose(worldX, worldZ, heading);
     roadIndex = CameraNoRoad;
     roadCamera.active = false;
+    arrivalRail.active = false;
     arenaAim.active = false;
     cameraSearch = false;
     quickTurnRequested = false;
@@ -1240,6 +1254,18 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
+    // MAP1_S01 transitions 20, 65 and 67 set the arrival rail flag.
+    if (to == UpperNorthHall) {
+        const CameraRoads *roads = &cameraRoads[MapSchoolUpper];
+        cameraOverlay = MapSchoolUpper;
+        roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);
+        if (roadIndex != CameraNoRoad) {
+            const CameraSubject subject = roadSubject(0, 0);
+            cameraStartDoorRail(&arrivalRail, subject.position, yaw);
+            tickArrivalRail(roads, &subject, 0);
+            return;
+        }
+    }
     if (roomIsOldTown(to)) {
         roadEyeX = x-3*sinLerp(heading*8);
         roadEyeZ = z-3*cosLerp(heading*8);
@@ -1712,7 +1738,7 @@ static int setEntryView(CameraPose view, int origin, int originZ, int ground, bo
     return setCameraPose(&view, origin, originZ);
 }
 
-bool playerDoorCameraActive(void) { return throughDoor; }
+bool playerDoorCameraActive(void) { return throughDoor || arrivalRail.active; }
 
 bool playerLoadCameraRoads(FILE *file)
 {
