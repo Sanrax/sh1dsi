@@ -366,7 +366,7 @@ static int approachSpeed(int speed, int delta, int acceleration, int maximum, in
     return speed;
 }
 
-void cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt)
 {
     int dx = (wanted.watchX-wanted.x) >> 4, dz = (wanted.watchZ-wanted.z) >> 4;
@@ -389,13 +389,15 @@ void cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subj
     }
     if (!aim->active) {
         *aim = (CameraAim){.pitch = normalizeAngle(pitch), .yaw = normalizeAngle(yaw), .active = true};
-        return;
+        return true;
     }
     int yawAcceleration = 9011+clamp(subject->speed, 0, 8192);
     aim->pitchSpeed = approachSpeed(aim->pitchSpeed, normalizeAngle(pitch-aim->pitch), 4915, 901, 8*4915, dt);
     aim->yawSpeed = approachSpeed(aim->yawSpeed, normalizeAngle(yaw-aim->yaw), yawAcceleration, 2867, 3*yawAcceleration, dt);
     aim->pitch = normalizeAngle(aim->pitch+multiply(aim->pitchSpeed, dt));
     aim->yaw = normalizeAngle(aim->yaw+multiply(aim->yawSpeed, dt));
+    // At 30 Hz the braked speed can round to zero within four angle units.
+    return abs(normalizeAngle(pitch-aim->pitch)) <= 4 && abs(normalizeAngle(yaw-aim->yaw)) <= 4;
 }
 
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim)
@@ -517,15 +519,35 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, i
     return true;
 }
 
-bool cameraFarWatch(const CameraRoad *road, CameraVector actor, int headingSin, int headingCos,
+bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, CameraFocus *focus)
+{
+    const int maxDistance = 15*4096;
+    int dx = enemy.x-actor.x, dz = enemy.z-actor.z;
+    if (abs(dx) >= maxDistance || abs(dz) >= maxDistance) return false;
+    int distance = roadLength(dx, 0, dz);
+    if (distance >= maxDistance) return false;
+    *focus = (CameraFocus){distance, watchY};
+    return true;
+}
+
+bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,
+                    int headingSin, int headingCos,
                     CameraVector *watch)
 {
-    // The normal View binding looks ahead in chase and settle modes.
-    // Enemy-aware targeting can supply a nearer point when actors share the camera.
+    // vcMakeFarWatchTgtPos looks along Harry's heading and uses the nearby
+    // enemy's distance and height anchor when available.
     if ((road->mode >> 4) > 1) return false;
     const int distance[] = {11468, 22528, 40960, 40960};
     int reach = distance[road->type & 3];
-    *watch = (CameraVector){actor.x+multiply(reach, headingSin), actor.y-3276,
+    int watchY = actor.y-3276;
+    if (focus) {
+        int range = focus->distance;
+        int offset = range < 6963 ? range*2867/6963 : 2867;
+        reach = clamp(range-offset, 1638, reach);
+        int heightLimit = actor.y+range/2-2048;
+        watchY = focus->watchY < heightLimit ? focus->watchY : heightLimit;
+    }
+    *watch = (CameraVector){actor.x+multiply(reach, headingSin), watchY,
                             actor.z+multiply(reach, headingCos)};
     return true;
 }

@@ -38,6 +38,8 @@ typedef struct {
     bool nearEnemy;
 } CameraSubject;
 
+typedef struct { int distance, watchY; } CameraFocus;
+
 bool cameraLoadRoads(FILE *file, unsigned map, CameraRoads *out);
 int cameraSelectRoad(const CameraRoads *map, int old, int x, int z, int heading, bool nearEnemy);
 bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
@@ -49,10 +51,12 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, i
 CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                            int headingSin, int headingCos);
 void cameraAdvanceEye(CameraMotion *motion, int dt);
-void cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim);
-bool cameraFarWatch(const CameraRoad *road, CameraVector actor, int headingSin, int headingCos,
+bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, CameraFocus *focus);
+bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,
+                    int headingSin, int headingCos,
                     CameraVector *watch);
 
 #endif
