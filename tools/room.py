@@ -50,6 +50,45 @@ def camera_roads(disc):
     return result
 
 
+def map_transitions(disc):
+    # USA 1.1 s_MapOverlayHdr addresses are relative to the overlay's load base.
+    load_base = 0x800C9578
+    record_bytes = 12
+    routes = dict(ROUTE_OVERLAYS)
+    transitions = {}
+    for map_id, name in ROUTE_OVERLAYS:
+        data = disc.read(f"VIN/{name}.BIN")
+        points, functions, events = (p - load_base for p in struct.unpack_from("<III", data, 0x20))
+        if not 0 <= points < functions <= events < len(data) or (functions - points) % record_bytes:
+            raise ValueError(f"invalid map point or event table in {name}")
+        point_count = (functions - points) // record_bytes
+        for offset in range(events, len(data) - record_bytes + 1, record_bytes):
+            trigger, source, _, _, transition = struct.unpack_from("<BBBBI", data, offset + 4)
+            if trigger & 15 == 15:  # EventTriggerType_EndOfArray
+                break
+            state = transition & 31
+            if state not in (5, 6):  # SysState_LoadOverlay or SysState_LoadRoom
+                continue
+            destination = (transition >> 5) & 255
+            destination_map = (transition >> 25) & 63 if state == 5 else map_id
+            if destination_map not in routes:
+                continue
+            if source >= point_count or destination >= point_count:
+                raise ValueError(f"invalid transition point in {name}")
+            sx, _, sz = struct.unpack_from("<iIi", data, points + source * record_bytes)
+            dx, _, dz = struct.unpack_from("<iIi", data, points + destination * record_bytes)
+            key = (sx, sz, dx, dz, map_id, destination_map)
+            rail = (transition >> 24) & 1  # s_EventData.setCameraRail
+            if transitions.setdefault(key, rail) != rail:
+                raise ValueError(f"conflicting arrival camera flags in {name}")
+        else:
+            raise ValueError(f"missing event terminator in {name}")
+    result = bytearray(struct.pack("<4sHH", b"SHTR", 1, len(transitions)))
+    for key, rail in sorted(transitions.items()):
+        result.extend(struct.pack("<4i4B", *key, rail, 0))
+    return result
+
+
 ROOM_LAYOUTS = {
     52: ROOM_WIDE_VERTICES,
     2: ROOM_BOILER_EVENT,
