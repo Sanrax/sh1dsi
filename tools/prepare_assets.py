@@ -8,7 +8,7 @@ from pathlib import Path
 from church_bell import church_bell_data
 from disc import open_disc
 from game_over import game_over_data
-from harry import card_slot_frames
+from harry import card_slot_frames, movement_data
 from notebook import notebook_data
 from movie import movie_data
 from phone import phone_data
@@ -167,6 +167,7 @@ def boiler_return_data(disc):
 def prepare(cue):
     with open_disc(cue) as disc:
         cameras = camera_roads(disc)
+        movement = movement_data(disc)
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
@@ -264,6 +265,7 @@ def prepare(cue):
         classroom_north = school_room(disc, 29)
         classroom_south = school_room(disc, 30)
     write_asset(OUTPUT.with_name("camera.dat"), cameras)
+    write_asset(OUTPUT.with_name("movement.dat"), movement)
     write_asset(OUTPUT.with_name("notebook.dat"), notebook)
     write_asset(OUTPUT.with_name("gameover.dat"), game_over)
     write_asset(OUTPUT.with_name("tower.dat"), tower)

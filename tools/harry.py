@@ -83,6 +83,16 @@ def mesh_geometry(model, classify, palette_count):
     return vertices, groups
 
 
+def movement_data(disc):
+    # HB_BASE stores HarryAnim_RunForward at keyframes 26 through 45.
+    source = disc.read("ANIM/HB_BASE.ANM")
+    offset, _, _, stride = struct.unpack_from("<HBBH", source)
+    frames = source[offset+26*stride:offset+46*stride]
+    if stride != 156 or len(frames) != 20*156:
+        raise ValueError("incomplete running animation")
+    return b"SHM1" + frames
+
+
 def player_data(disc):
     model = disc.read("CHARA/HERO.ILM")
     if struct.unpack_from("<I", model, 8)[0] != 23:

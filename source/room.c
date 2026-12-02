@@ -237,6 +237,91 @@ unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
     return 0;
 }
 
+typedef struct {
+    const char *asset;
+    MapOverlay overlay, restoredOverlay;
+    const char *restoredAsset;
+} RoomDescription;
+
+static const RoomDescription roomDescriptions[] = {
+    [MusicRoom] = {"room", MapSchoolUpper},
+    [SchoolCorridor] = {"corridor", MapSchoolUpper},
+    [EastCorridor] = {"east", MapSchoolUpper},
+    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored},
+    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored},
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored},
+    [SchoolStreet] = {"schoolstreet", MapOldTown},
+    [GordonYard] = {"gordonyard", MapOldTown},
+    [GordonHouse] = {"gordonhouse", MapOldTown},
+    [BalkanChurch] = {"balkanchurch", MapChurch},
+    [BridgeControl] = {"bridgecontrol", MapOldTown},
+    [NorthHall] = {"north", MapSchoolGround},
+    [UpperNorthHall] = {"uppernorth", MapSchoolUpper},
+    [ChemistryLab] = {"laboratory", MapSchoolUpper},
+    [EquipmentRoom] = {"equipment", MapSchoolUpper},
+    [Infirmary] = {"infirmary", MapSchoolGround},
+    [Courtyard] = {"courtyard", MapSchoolGround},
+    [ClockTower] = {"clockroom", MapSchoolGround},
+    [FarClockTower] = {"fartower", MapSchoolGround},
+    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround},
+    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround},
+    [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround},
+    [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
+    [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
+    [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
+    [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper},
+    [OtherworldUpperSouthHall] = {"otherworlduppersouth", MapOtherworldUpper},
+    [OtherworldLockerRoom] = {"otherworldlocker", MapOtherworldUpper},
+    [OtherworldLibraryReserve] = {"libraryreserve", MapOtherworldUpper},
+    [OtherworldLibrary] = {"library", MapOtherworldUpper},
+    [OtherworldEastClassroomNorth] = {"eastclassroomnorth", MapOtherworldUpper},
+    [OtherworldEastClassroomSouth] = {"eastclassroomsouth", MapOtherworldUpper},
+    [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround},
+    [OtherworldReception] = {"reception", MapOtherworldGround},
+    [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround},
+    [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper},
+    [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
+    [TeachersSouth] = {"teacherssouth", MapOtherworldUpper},
+    [TeachersNorth] = {"teachersnorth", MapOtherworldUpper},
+    [OtherworldStorage] = {"storageroom", MapOtherworldUpper},
+    [RoofStairs] = {"roofstairs", MapOtherworldUpper},
+    [SchoolRooftop] = {"rooftop", MapOtherworldUpper},
+    [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
+    [SouthClassroom] = {"classroomsouth", MapOtherworldGround},
+    [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
+    [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
+    [TowerPassage] = {"passage", MapSchoolGround},
+    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored},
+    [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
+    [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround},
+    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround},
+    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss},
+    [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround},
+    [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
+    [OtherworldRestroom] = {"restroom", MapOtherworldGround},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler"},
+};
+
+static const RoomDescription *roomDescription(SchoolRoom room)
+{
+    return (unsigned)room < sizeof roomDescriptions/sizeof roomDescriptions[0] ?
+           &roomDescriptions[room] : NULL;
+}
+
+const char *roomAssetName(SchoolRoom room)
+{
+    const RoomDescription *info = roomDescription(room);
+    if (!info) return NULL;
+    return info->restoredAsset && arenaCleared() ? info->restoredAsset : info->asset;
+}
+
+MapOverlay roomOverlay(SchoolRoom room)
+{
+    const RoomDescription *info = roomDescription(room);
+    if (!info) return MapNoOverlay;
+    return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
+}
+
 SchoolRoom roomCurrent(void) { return current; }
 bool roomHasHand(void) { return current == ChemistryLab && handPresent; }
 bool roomCanDissolveHand(void) { return current == ChemistryLab && handPuzzle; }
