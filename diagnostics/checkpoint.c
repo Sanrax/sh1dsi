@@ -56,7 +56,8 @@ static bool same(const GameState *a, const GameState *b)
            a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
            a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
            a->equippedWeapon == b->equippedWeapon &&
-           a->playerHealth == b->playerHealth && a->difficulty == b->difficulty &&
+           a->playerHealth == b->playerHealth && a->healthSaturation == b->healthSaturation &&
+           a->difficulty == b->difficulty &&
            !memcmp(a->eventFlags, b->eventFlags, sizeof a->eventFlags) &&
            !memcmp(&a->inventory, &b->inventory, sizeof a->inventory);
 }
@@ -71,6 +72,7 @@ int main(void)
     second.ticks += 600;
     second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags | PictureCardHeld;
     second.playerHealth = 41*4096;
+    second.healthSaturation = 123*4096;
     second.difficulty = DifficultyHard;
     second.equippedWeapon = ItemShotgun;
     second.schoolFlags = ShotgunTaken | ShotgunStallOpen | BasementShellsTaken;
@@ -95,7 +97,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
-    assert(recordSize == 340);
+    assert(recordSize == 344);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -123,6 +125,9 @@ int main(void)
     assert(!checkpointWrite(".", 0, &invalid));
     invalid = first;
     invalid.playerHealth = 0;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid = first;
+    invalid.healthSaturation = AmpouleDuration+1;
     assert(!checkpointWrite(".", 0, &invalid));
     invalid = first;
     invalid.equippedWeapon = ItemShotgun;
