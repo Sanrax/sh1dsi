@@ -113,7 +113,6 @@ static const DoorView doorViews[] = {
     {OtherworldNorthHall, OtherworldSideHall, {564838, -8003, 789510, 565091, -3404, 766981}, 0},
     {OtherworldEastHall, OtherworldSideHall, {441548, -8003, 297991, 441777, -3404, 275462}, 0},
     {OtherworldSideHall, OtherworldEastHall, {560912, -8601, 572802, 571566, -2816, 564423}, 0},
-    {EastCorridor, UpperNorthHall, {-209115, -7987, 292864, -186584, -3388, 293117}, 0},
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}, 0},
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}, 0},
@@ -493,7 +492,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         } else roadCamera.active = false;
         return;
     }
-    if (room != UpperNorthHall) {
+    bool followHallRoad = room == UpperNorthHall || (room == EastCorridor && roadCamera.active);
+    if (!followHallRoad) {
         roadCamera.active = false;
     }
     if (room == SchoolStreet) {
@@ -556,7 +556,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         if (room == SchoolCorridor && !doorRail) roadEyeZ += (83807-roadEyeZ)/10;
         return;
     }
-    if (room == UpperNorthHall && roadIndex != CameraNoRoad) {
+    if (followHallRoad && roadIndex != CameraNoRoad) {
         const CameraSubject subject = roadSubject(dt, yawDelta);
         // Carry the arrival eye into the evaluator when the doorway releases control.
         if (!roadCamera.active && !fixed && (doorRail || doorView)) {
@@ -1254,7 +1254,8 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    if (to == UpperNorthHall && roomArrivalUsesRail(from, d)) {
+    bool useArrivalRail = to == UpperNorthHall || (to == EastCorridor && from == UpperNorthHall);
+    if (useArrivalRail && roomArrivalUsesRail(from, d)) {
         const CameraRoads *roads = &cameraRoads[MapSchoolUpper];
         cameraOverlay = MapSchoolUpper;
         roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);

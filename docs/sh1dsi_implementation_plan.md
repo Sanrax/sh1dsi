@@ -113,6 +113,11 @@ the East Corridor and Chemistry Lab rails released as Harry walked
 clear, and the Equipment Room rail released when he turned after
 walking partway in. The original close-range head-pose contribution
 is pending. The largest rail watch difference was 467 Q12 units.
+The East Corridor return uses the same rail in the reverse direction.
+The USA 1.1 target matched across 58 rail updates. The eye stayed
+within 5 Q12 units on the rail and 6 over 32 chase updates. The two-way
+door replay in melonDS DSi mode exercised both rails and the walk
+back into the East Corridor chase road.
 
 ## 4. Map, event and asset architecture — P1
 
@@ -126,8 +131,8 @@ is pending. The largest rail watch difference was 467 Q12 units.
 The converter now reads the original map-point and area-event tables
 for the eight route overlays. It emits 247 directed transitions between
 those overlays, including 99 with the original camera-rail flag. The
-hall's three migrated arrivals use the source and destination map points
-to resolve that flag. The regenerated package passed the native hall
+hall's migrated arrivals and the East Corridor return use the source and
+destination map points to resolve that flag. The regenerated package passed the native hall
 arrival replay and the boot manifest checks. Room links and most other
 event conditions still use the existing runtime tables.
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.

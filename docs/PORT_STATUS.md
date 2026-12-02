@@ -108,6 +108,11 @@ loader and keeps its own notebook files.
   within 6 Q12 units. The chase handoff retained the rail eye, velocity
   and look angles. The range and turn exits passed in melonDS 1.1 DSi
   mode. The original head-pose contribution near Harry is pending.
+- The door between Upper North Hall and East Corridor also uses the
+  original rail on the reverse trip. Across 58 rail updates and 32
+  chase updates in USA 1.1, the largest eye error was 6 Q12 units.
+  A melonDS 1.1 DSi replay used the door in both directions and
+  walked off the rail into East Corridor chase.
 - The converter extracts 247 original transitions between the eight
   route overlays. Their source and destination points select the rail
   flag at the hall doors. The current 86-asset package passed the host
