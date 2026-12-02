@@ -69,6 +69,20 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- In melonDS 1.1 DSi mode using virtual DLDI, touch opened the inventory and
+  examined a Health Drink. It healed Harry from 41 to 81 HP and used one
+  drink. A First Aid Kit capped health at 100 HP and an Ampoule set the
+  recovery timer. Touch unequipped the shotgun, loaded four shells and
+  equipped it again. The infirmary notebook restored the result on a cold
+  load. The host fixture recovered the preceding save at all 344 partial
+  write lengths of the current schema.
+- Touch Use and the existing Select shortcut call the same world item
+  handlers. The USA 1.1 replays retained the Chemical after opening the
+  hand, the Gold Medallion after placement and the Picture Card after
+  unlocking reception. The Library Reserve, classroom and K. Gordon
+  door events consume their keys as in the original map code. The
+  existing route still needs a continuous touch-inventory replay.
+
 - The versioned game-state save replaces the SHCD format. It stores health,
   equipment, difficulty, inventory and an event bitmap using original IDs for
   the Picture Card door, west-hall latch and phone call. The notebook labels
@@ -439,12 +453,12 @@ reproduction. Hardware pacing has yet to be measured.
 
 Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
-pickup has been collected. Existing puzzles still use their own event flags.
+pickup has been collected.
 
-1. Route item use, healing and equipment through the inventory and add touch controls.
-2. Extract original PS1 camera roads and bring up the common evaluator.
-3. Validate saves, both traversal directions and camera handoffs on the
-   existing route before expanding the campaign.
+1. Extract original PS1 camera roads and bring up the common evaluator.
+2. Port the original movement, map and camera controls using their PS1 state transitions.
+3. Replay the school puzzles with touch item use and check saves and reverse
+   traversal through the existing route.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

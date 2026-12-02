@@ -13,6 +13,9 @@ typedef struct {
 bool shotgunLoad(const char *dir);
 void shotgunCollect(void);
 bool shotgunEquipped(void);
+bool shotgunToggleEquip(void);
+unsigned shotgunLoaded(void);
+bool shotgunReload(void);
 void shotgunSave(GameState *point);
 void shotgunRestore(const GameState *point);
 bool shotgunActive(void);

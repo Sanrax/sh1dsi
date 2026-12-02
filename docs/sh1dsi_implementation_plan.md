@@ -1,0 +1,111 @@
+# Silent Hill DSi — Engine improvement plan
+
+**Goal:** Establish a maintainable, PS1-faithful native engine before extending the campaign beyond Orridge Bridge. Prioritize reusable core gameplay mechanics, inventory and item management, and the original camera system.
+
+**Review baseline:** [master (88d9667)](https://github.com/Sanrax/sh1dsi/commit/88d96679a24b434a5e6175a807640f301f68a4a0), [diagnostics/dsi (b9c1e3a)](https://github.com/Sanrax/sh1dsi/commit/b9c1e3a6ce9dbdbe384b41c71bb0e5457b9321c8). Use the [pinned PS1 decompilation](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce) and USA 1.1 reference execution for gameplay behavior.
+
+**Development save policy:** Save formats may change freely until the full port is complete. Discard obsolete development saves and regenerate diagnostic fixtures as needed. Prioritize a clean, maintainable current schema.
+
+## 1. Regression baseline and persistent game state — P0
+
+**Files:** `checkpoint.c/.h`, `main.c`, `diagnostics/checkpoint.c`
+
+- Fix the existing host checkpoint test. It fails at line 79 because flag 512 is now valid (`SunPlaced`). Update the fixture for the new schema and test partial writes through its full record length.
+- Replace the nearly exhausted SHCD bit packing with an explicitly versioned save schema modeled on upstream `s_Savegame`. Use original event and item identifiers where practical.
+- Centralize persistent state for story flags, inventory, health, equipped weapon, ammunition, difficulty, location, puzzle progression and relevant enemy state.
+- Remove obsolete save parsers and migration code. Retain A/B generation and checksum recovery for the current format, and reject obsolete saves cleanly.
+- Persist the Picture Card door, west-hall latch and completed phone event. Currently these reset on load. Health also resets to full.
+
+**Done when:** Current-format saves load correctly; save/reload preserves gameplay state; interrupted writes retain a valid previous save.
+
+**Verified:** Version 3 captures the existing notebook state, including health, equipment,
+ammunition, item quantities, ampoule recovery, the Picture Card door, the west-hall latch and
+the completed phone call. The host fixture checks all 344 partial-write lengths. In melonDS
+1.1 DSi mode, an infirmary notebook overwrite and cold load through virtual DLDI restored the
+updated inventory and equipment. Console SD writes and the broader progression replay remain open.
+
+## 2. Core inventory, item management and controls — P0
+
+**Files:** `pickup.c`, `inspection.c`, `shotgun.c`, `player.c`, `main.c`
+
+- Implement an inventory modeled on original items, quantities, acquisition, use, examination, equipping and combination where supported by the PS1 game.
+- Implement a simple, touch-enabled inventory on the bottom screen with item selection, use, examination, equipping and quantity display. Keep gameplay rendering on the top screen and preserve original item behavior.
+- Separate the touch UI from inventory, player status and map data so the interface can be replaced independently. Defer the polished Silent Hill-themed graphical inventory, status and map screens until the port is further developed.
+- Implement health and medical item consumption, weapon selection, ammunition and reloading. Separate acquired items from door and event flags.
+- Route existing pickups, key-item puzzles and weapon interactions through common inventory APIs. Preserve original item consumption/retention rules and prompt behavior.
+- Implement run, sidestep, quick-turn, map access and camera/search controls using original movement and animation logic. Establish a consistent DSi button mapping based on available buttons and PS1 behavior.
+
+**Done when:** Existing school puzzles can be completed using the touch inventory, healing and equipment work, and the complete existing route remains playable.
+
+**Implemented:** The bottom screen opens a basic inventory in free play. Items show quantities
+and can be examined. Medicine and shotgun equip/reload actions were exercised in melonDS DSi
+mode. The touch Use action dispatches by item ID and the existing facing triggers. The original
+key consumption rules come from the map event code. The pinned USA 1.1 inventory commands
+cover context-specific Use and Reload. Movement controls and an end-to-end puzzle replay remain open.
+
+## 3. Original camera system — P0
+
+**Files:** `player.c`, `tools/room.py`, `diagnostics/ps1_reference.c`
+
+- Extract original `VC_ROAD_DATA` definitions from map overlays and port the upstream camera road evaluator (`vcWork` and related logic) into a dedicated camera module.
+- Implement original road selection, priority, switching boundaries, watch targets, exclusion areas, interpolation and character framing.
+- Integrate doors, stairs, scripted scenes and free movement through the same camera interface.
+- Replace sampled `doorViews[]`, room-specific chase roads and ad hoc corrections incrementally after verifying equivalent behavior.
+- Keep DSi projection, near-plane and aspect adjustments centralized. Preserve genuine authored scripted camera poses.
+
+**Done when:** Existing rooms and new rooms can use extracted camera data with minimal custom code. Compare camera and watch coordinates, switching boundaries, stationary turning, arrival framing and smoothing against PS1 traces in both traversal directions.
+
+## 4. Map, event and asset architecture — P1
+
+**Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
+
+- Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
+- Extract original door/trigger metadata where possible. Replace growing room-specific conditional chains with map data and reusable behavior.
+- Move event orchestration out of the main loop into a shared lifecycle for start, update, draw, completion and cancellation, including control locks and resource ownership.
+- Consolidate generated asset schemas and use a shared versioned manifest for conversion, packaging and runtime loading. Detect stale or partially converted installations at boot.
+- Remove obsolete generated-asset readers once regeneration and compatibility are verified.
+
+**Done when:** Adding a typical room or event primarily involves map data and its own implementation, with minimal edits to shared runtime files.
+
+## 5. Shared actor, enemy and combat systems — P1
+
+**Files:** `player.c`, `split_head.c`, `shotgun.c`, `dahlia.c`
+
+- Reuse skeletal hierarchy, animation and mesh submission code across Harry, enemies and NPCs where their formats permit.
+- Implement shared actor and enemy lifecycle, movement, damage, targeting, attack windows, hit detection, reactions and weapon handling based on upstream game logic.
+- Route Split Head and shotgun behavior through these systems while retaining the boss-specific state machine.
+- Add missing effects and representative existing-area enemy encounters to validate the shared systems.
+
+**Done when:** Multiple weapons and enemy types can use common mechanics, and existing Split Head behavior remains consistent with the measured PS1 reference.
+
+## 6. Resource management and world streaming — P1
+
+**Files:** `room.c`, `tools/old_town.py`, rendering and audio modules
+
+- Centralize VRAM/palette region definitions and validate upload bounds. Existing offsets are scattered across feature modules.
+- Introduce audio channel ownership and ensure playback is stopped before backing buffers are released. Load area-specific banks and transient actor/item data according to lifetime.
+- Measure peak RAM and frame costs before replacing permanent buffers or floating-point routines. Prefer fixed-point math where profiling demonstrates a benefit and trace tests preserve behavior.
+- Generalize the hardcoded 21-sector Old Town route and 24-sector index limit. Use map-specific indexes, sector adjacency, directional prefetch and consistent boundary collision/visibility.
+- Restore original atmospheric systems, including fog, ambient/BGM layers, snowfall and flashlight effects, as the shared infrastructure permits.
+
+**Done when:** The engine can support larger maps and multiple actors without route-specific streaming hacks, resource overlaps or unacceptable stalls.
+
+## 7. Verification throughout implementation
+
+- Keep `master` playable and synchronized with `diagnostics/dsi`. Isolate diagnostic hooks and save naming from production logic.
+- Reuse the existing PS1 reference frontend. Add reproducible native regression runs covering continuous school progression, Split Head, post-boss travel, church and bridge, including reverse transitions and cold loads.
+- Compare original state, inventory, health, positions, animations, collision, camera, event timings and combat. Record any intentional hardware-specific deviations.
+- Measure frame pacing, missed VBlanks, peak RAM, VRAM/geometry usage, SD reads and audio on melonDS and physical DSi/DSpico when available. Investigate the documented console-SD save stall.
+- Keep native 256×192 output and original gameplay timing independent of rendering cadence. Preserve working original asset extraction and hardware rendering optimizations.
+
+## Execution order
+
+1. Repair regression fixtures and establish the new game-state/save schema.
+2. Implement inventory, item management, basic bottom-screen touch UI and core controls alongside the camera module.
+3. Migrate existing rooms and events incrementally to the new camera and map/event architecture.
+4. Establish shared actor/combat and resource/streaming systems.
+5. Resume campaign expansion into Central Silent Hill and Alchemilla Hospital after existing progression passes the regression suite.
+
+Make focused, incremental commits. Avoid duplicating upstream gameplay algorithms with per-room approximations. Use the original implementation wherever practical, adapt hardware-facing code to DSi constraints, and verify behavioral equivalence before deleting working paths.
+
+**Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.

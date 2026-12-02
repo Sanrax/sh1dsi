@@ -69,6 +69,26 @@ void shotgunCollect(void)
 }
 
 bool shotgunEquipped(void) { return equipped; }
+unsigned shotgunLoaded(void) { return magazine; }
+
+bool shotgunToggleEquip(void)
+{
+    if (!inventoryAmount(ItemShotgun)) return false;
+    equipped = !equipped;
+    shotgunInterrupt();
+    return true;
+}
+
+bool shotgunReload(void)
+{
+    if (!inventoryAmount(ItemShotgun)) return false;
+    unsigned amount = ShotgunCapacity-magazine;
+    unsigned reserve = inventoryAmount(ItemShotgunShells);
+    if (amount > reserve) amount = reserve;
+    if (!inventoryRemove(ItemShotgunShells, amount)) return false;
+    magazine += amount;
+    return true;
+}
 
 void shotgunSave(GameState *point)
 {
@@ -115,12 +135,7 @@ bool shotgunTick(bool aim, bool trigger)
     case Lowered:
         if (!aim) return false;
         // The original aim-start transition tops up the loaded weapon.
-        if (magazine < ShotgunCapacity && reserve) {
-            unsigned amount = ShotgunCapacity-magazine;
-            if (amount > reserve) amount = reserve;
-            magazine += amount;
-            inventoryRemove(ItemShotgunShells, amount);
-        }
+        shotgunReload();
         setPhase(Raising);
         break;
     case Raising:
@@ -159,8 +174,7 @@ bool shotgunTick(bool aim, bool trigger)
     case Reloading:
         if (shotgunAge == ReloadSoundAge) playEffect(ReloadSound);
         if (shotgunAge >= 130) {
-            magazine = reserve < ShotgunCapacity ? reserve : ShotgunCapacity;
-            inventoryRemove(ItemShotgunShells, magazine);
+            shotgunReload();
             setPhase(aim ? Aiming : Lowering);
         }
         break;

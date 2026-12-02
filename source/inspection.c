@@ -32,10 +32,10 @@ static unsigned placed;
 unsigned towerFlags(void) { return placed; }
 void towerRestore(unsigned flags) { placed = flags & TowerFlags; }
 
-bool towerCanPlace(TowerPoint point, unsigned items)
+bool towerCanPlace(TowerPoint point)
 {
-    if (point == GoldenSun) return (items & GoldHeld) && !(placed & SunPlaced);
-    if (point == SilverMoon) return (items & SilverHeld) && !(placed & MoonPlaced);
+    if (point == GoldenSun) return inventoryAmount(ItemGoldMedallion) && !(placed & SunPlaced);
+    if (point == SilverMoon) return inventoryAmount(ItemSilverMedallion) && !(placed & MoonPlaced);
     return false;
 }
 
@@ -371,9 +371,9 @@ void roofDrainRestore(unsigned flags) { drainFlags = flags & RoofFlags; }
 void roofDrainSetFlags(unsigned flags) { drainFlags |= flags & RoofFlags; }
 bool roofDrainActive(void) { return drainPhase != DrainIdle; }
 
-bool roofDrainCanPlug(DrainPoint point, unsigned items)
+bool roofDrainCanPlug(DrainPoint point)
 {
-    return point == RubberBallDrain && (items & RubberBallHeld) && !(drainFlags & RoofBallPlugged);
+    return point == RubberBallDrain && inventoryAmount(ItemRubberBall) && !(drainFlags & RoofBallPlugged);
 }
 
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug)
@@ -540,6 +540,7 @@ bool slotActive(void) { return slotPhase != SlotInactive; }
 
 bool slotStart(const char *dir)
 {
+    if (cardDoorOpen || !inventoryAmount(ItemPictureCard)) return false;
     uint32_t offset;
     FILE *file = openSlot(dir, &offset);
     if (!file) return false;

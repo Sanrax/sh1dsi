@@ -14,7 +14,6 @@
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 {
     playerSavePose(state);
-    state->playerHealth = playerHealth();
     shotgunSave(state);
     state->inventory = *inventoryCurrent();
     state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |

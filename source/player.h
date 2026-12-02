@@ -85,6 +85,7 @@ void playerValveFrame(unsigned frame, unsigned blend);
 int playerValveHandAngle(void);
 void playerSavePose(GameState *point);
 int playerHealth(void);
+bool playerUseMedicine(ItemId item);
 void playerRestorePose(const GameState *point);
 typedef struct StairExit StairExit;
 typedef struct {
