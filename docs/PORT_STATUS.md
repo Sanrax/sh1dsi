@@ -69,6 +69,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Active field scenes share update and drawing dispatch, flashlight
+  locks and room-return effects. In melonDS 1.1 DSi mode, movement
+  stayed locked during the arena introduction and Start skipped it.
+  Start also returned from the church-bell map with Balkan Church marked.
+  Dahlia's dialogue finished and returned to the altar.
 - Harry and Split Head share the fixed-point pose evaluator. The host
   fixture covers skeletal transforms and weapon layering. Split Head
   and Dahlia share mesh submission. The room inspector loaded both in
@@ -520,7 +525,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Port the general chase bounds, watch rotation and enemy-aware look targets.
-2. Consolidate field-event dispatch and replay school puzzle item use.
+2. Track audio channel ownership and stop playback before releasing samples.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

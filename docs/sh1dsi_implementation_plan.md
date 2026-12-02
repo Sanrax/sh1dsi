@@ -89,8 +89,11 @@ remain open.
 The same descriptors select the restored school overlay and the restored
 boiler-room asset after Split Head. The converter, packager and runtime
 use a shared versioned asset manifest. The packager verifies checksums
-and boot checks file sizes and headers. Door and event metadata, event
-lifecycle and removal of obsolete readers remain open.
+and boot checks file sizes and headers. A shared event dispatcher
+handles active scene updates, overlays, control locks and completion
+effects. The arena introduction, church-bell map and Dahlia dialogue
+were exercised in melonDS DSi mode. Event start and cancellation
+ownership, door metadata and obsolete asset readers remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 
