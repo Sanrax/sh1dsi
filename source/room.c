@@ -20,6 +20,7 @@
 #include "shotgun_stall.h"
 #include "arena.h"
 #include "split_head.h"
+#include "vram_layout.h"
 
 typedef struct {
     uint32_t offset;
@@ -725,7 +726,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     unsigned itemBytes = classroomKey ? KeyTileBytes+GutterTileBytes : pour ? KeyTileBytes+SmokeTileBytes :
                          (chemical || pictureCard || rubberBall || phoneRoom || libraryKey || restoredBoiler || shotgun) ? KeyTileBytes :
                          infirmaryItems || basementItems ? 64*256/2 : lobby ? SupplyTileBytes : water || arena ? WaterTileBytes : 0;
-    unsigned itemOffset = 128*1024-itemBytes;
+    unsigned itemOffset = TextureBankBytes-itemBytes;
     if (header.textureBytes < itemBytes) return false;
     unsigned sceneBytes = header.textureBytes - itemBytes;
     if (header.pages <= itemPages) return false;
@@ -741,19 +742,19 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     if (hand) magic = "SHL2";
     if (pour) magic = "SHL3";
     if ((corridor ? (memcmp(header.magic, magic, 4) || header.pages != scenePages + itemPages || !playerReady() ||
-                     (!street && sceneBytes > skin.offset) || header.paletteBytes > skin.firstPalette*32u) :
+                     (!street && sceneBytes > skin.offset) || header.paletteBytes > skin.firstPalette*(unsigned)TexturePaletteBytes) :
          !((!memcmp(header.magic, "SHR1", 4) && header.pages == 3) ||
            (!memcmp(header.magic, "SHR", 3) && header.magic[3] >= '2' && header.magic[3] <= '5' && header.pages == 4))) ||
         !header.pages || header.pages > (street ? sizeof pages/sizeof pages[0] : 5) ||
         (street && header.pages <= layout.pageSplit) ||
         header.batches > MaxBatches || !header.batches ||
-        header.textureBytes > (street ? 256u : 128u)*1024 || (header.textureBytes & 7) ||
-        header.paletteBytes > 64*1024 || (header.paletteBytes & 31) ||
+        header.textureBytes > (street ? 2u : 1u)*TextureBankBytes || (header.textureBytes & 7) ||
+        header.paletteBytes > TexturePaletteBankBytes || (header.paletteBytes % TexturePaletteBytes) ||
         roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
     unsigned bankSplit = street ? pages[layout.pageSplit].offset : sceneBytes;
     if (street && (bankSplit > skin.offset || bankSplit > sceneBytes ||
-                   sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : 128*1024))) return false;
+                   sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : TextureBankBytes))) return false;
     for (unsigned i = 0; i < header.pages; i++) {
         const Page *p = &pages[i];
         bool atlas = itemPages && i >= scenePages;
@@ -771,13 +772,13 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
         if ((!atlas && p->width != 128 && p->width != 256) || (p->offset & 7) ||
             (street && i >= layout.pageSplit && p->offset < bankSplit) ||
             p->offset > limit || pageBytes > limit-p->offset ||
-            p->firstPalette > header.paletteBytes/32 ||
-            p->palettes > header.paletteBytes/32 - p->firstPalette)
+            p->firstPalette > header.paletteBytes/TexturePaletteBytes ||
+            p->palettes > header.paletteBytes/TexturePaletteBytes - p->firstPalette)
             return false;
     }
     // On Continue, the saved room will provide its own scenery textures.
     unsigned textureStart = !scenery && header.pages == 4 ? pages[3].offset : 0;
-    if (textureStart && fseek(file, textureStart, SEEK_CUR)) return false;
+    if (textureStart > bankSplit || (textureStart && fseek(file, textureStart, SEEK_CUR))) return false;
     vramSetBankC(VRAM_C_LCD);
     vramSetBankE(VRAM_E_LCD);
     if (!upload(&input, (uint8_t *)VRAM_C + textureStart, bankSplit-textureStart)) return false;
@@ -785,7 +786,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
         vramSetBankD(VRAM_D_LCD);
         if (!upload(&input, VRAM_D, sceneBytes-bankSplit)) return false;
         for (unsigned i = layout.pageSplit; i < header.pages; i++)
-            pages[i].offset += 128*1024-bankSplit;
+            pages[i].offset += TextureBankBytes-bankSplit;
         vramSetBankD(VRAM_D_TEXTURE_SLOT1);
     }
     if (itemPages) {
@@ -799,11 +800,12 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
         // Keep actor CLUTs above the largest streamed scenery palette.
         // The music room file also has item data directly after its skin.
         skin = pages[3];
-        if (skin.palettes != 15 || skin.firstPalette + skin.palettes > 64 ||
-            skin.firstPalette + skin.palettes > header.paletteBytes/32)
+        if (skin.palettes != HarryPaletteRows || skin.firstPalette + skin.palettes > HarryFirstPalette ||
+            skin.firstPalette + skin.palettes > header.paletteBytes/TexturePaletteBytes)
             return false;
-        memcpy((uint8_t *)VRAM_E + 64*32, (uint8_t *)VRAM_E + skin.firstPalette*32, skin.palettes*32);
-        skin.firstPalette = 64;
+        memcpy((uint8_t *)VRAM_E + HarryFirstPalette*TexturePaletteBytes,
+               (uint8_t *)VRAM_E + skin.firstPalette*TexturePaletteBytes, skin.palettes*TexturePaletteBytes);
+        skin.firstPalette = HarryFirstPalette;
     }
     vramSetBankC(VRAM_C_TEXTURE_SLOT0);
     vramSetBankE(VRAM_E_TEX_PALETTE);

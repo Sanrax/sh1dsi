@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP1_S03 event 13 and LockerDeadBody_Update.
 // Copyright (C) 2026 shdecompilations
+#include "vram_layout.h"
 #include <nds.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +9,7 @@
 
 enum {
     PoseCount = 17, Vertices = 152, MaxCorners = 1024, Batches = 4,
-    TextureBytes = 256*128/2, FirstPalette = 79, TextureOffset = 128*1024,
+    TextureBytes = 256*128/2, TextureOffset = TextureBankBytes+SharedActorTextureOffset,
     DoorOpenAge = 3, BodyImpactAge = 45, SceneEnd = 360
 };
 
@@ -67,15 +68,14 @@ bool lockerBodyLoad(FILE *file)
         free(buffer);
         return false;
     }
+    if (!uploadTextureBankD(SharedActorTextureOffset, texture, sizeof texture,
+                            ActorFirstPalette, palettes, sizeof palettes)) {
+        free(buffer);
+        return false;
+    }
     lockerBodyUnload();
     samples = buffer;
     DC_FlushRange(samples, bytes);
-    vramSetBankD(VRAM_D_LCD);
-    vramSetBankE(VRAM_E_LCD);
-    memcpy(VRAM_D, texture, sizeof texture);
-    memcpy((uint16_t *)VRAM_E+16*FirstPalette, palettes, sizeof palettes);
-    vramSetBankE(VRAM_E_TEX_PALETTE);
-    vramSetBankD(VRAM_D_TEXTURE_SLOT1);
     return true;
 }
 
@@ -173,7 +173,7 @@ void lockerBodyDraw(unsigned fog)
     const Corner *c = corners;
     for (unsigned i = 0; i < Batches; i++) {
         const Batch *batch = &batches[i];
-        GFX_PAL_FORMAT = 2*(FirstPalette+batch->row);
+        GFX_PAL_FORMAT = 2*(ActorFirstPalette+batch->row);
         glBegin(batch->sides == 3 ? GL_TRIANGLES : GL_QUADS);
         for (unsigned j = 0; j < batch->count; j++, c++) {
             glTexCoord2t16(c->u << 4, c->v << 4);

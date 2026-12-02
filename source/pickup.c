@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from the school pickup events, Event_ItemTake and Gfx_PickupItemAnimate.
 // Copyright (C) 2026 shdecompilations
+#include "vram_layout.h"
 #include <nds.h>
 #include "arena.h"
 #include <string.h>
@@ -138,22 +139,16 @@ bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned pa
 
 bool pickupLoadChurchItems(FILE *file)
 {
-    enum { TileBytes = 2048, FirstPalette = 90 };
     char magic[4];
-    uint16_t palettes[2][16], tiles[2][TileBytes/2];
+    uint16_t palettes[2][16], tiles[2][ChurchItemTileBytes/2];
     if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHCI", 4) ||
         fread(tiles, sizeof tiles, 1, file) != 1 ||
         fread(palettes, sizeof palettes, 1, file) != 1 ||
-        !pickupLoad(file, Flauros, 128*1024+ChurchItemOffset, FirstPalette) ||
-        !pickupLoad(file, DrawbridgeKey, 128*1024+ChurchItemOffset+TileBytes, FirstPalette+1) ||
+        !pickupLoad(file, Flauros, TextureBankBytes+ChurchItemOffset, ChurchFirstItemPalette) ||
+        !pickupLoad(file, DrawbridgeKey, TextureBankBytes+ChurchItemOffset+ChurchItemTileBytes, ChurchFirstItemPalette+1) ||
         fgetc(file) != EOF || ferror(file)) return false;
-    vramSetBankD(VRAM_D_LCD);
-    vramSetBankE(VRAM_E_LCD);
-    memcpy((uint8_t *)VRAM_D+ChurchItemOffset, tiles, sizeof tiles);
-    memcpy((uint16_t *)VRAM_E+FirstPalette*16, palettes, sizeof palettes);
-    vramSetBankD(VRAM_D_TEXTURE_SLOT1);
-    vramSetBankE(VRAM_E_TEX_PALETTE);
-    return true;
+    return uploadTextureBankD(ChurchItemOffset, tiles, sizeof tiles,
+                              ChurchFirstItemPalette, palettes, sizeof palettes);
 }
 
 static bool loadMessage(FILE *file, Glyph *glyphs, unsigned capacity,

@@ -69,6 +69,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The room renderer and actor loaders share texture-bank and palette
+  boundaries. Split Head, the locker scene, Dahlia and the church altar
+  use the same bounded texture upload. In the melonDS DSi room
+  inspector, Split Head loaded and Dahlia displayed dialogue, then
+  returned control with the altar items visible.
+
 - Asset conversion writes a versioned manifest for all 84 local data
   files. `make sdcard` verifies their full checksums. In melonDS DSi
   mode, the same package opened the music room through virtual console

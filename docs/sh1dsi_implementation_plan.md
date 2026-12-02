@@ -110,6 +110,11 @@ lifecycle and removal of obsolete readers remain open.
 
 **Done when:** The engine can support larger maps and multiple actors without route-specific streaming hacks, resource overlaps or unacceptable stalls.
 
+**Implemented:** VRAM bank sizes, palette regions and the church texture
+allocations are shared by the room renderer and bounded actor uploads.
+Split Head and Dahlia were exercised in melonDS DSi mode. Audio ownership,
+world streaming and atmosphere work remain open.
+
 ## 7. Verification throughout implementation
 
 - Keep `master` playable and synchronized with `diagnostics/dsi`. Isolate diagnostic hooks and save naming from production logic.
