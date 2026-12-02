@@ -69,6 +69,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The sector index allocates space from each map's file and prefetches
+  adjoining sectors along Harry's movement. The Old Town conversion
+  reproduced the previous 21-sector file byte for byte. A 30-sector
+  host fixture passed, and melonDS DSi mode streamed from sector 17 to
+  18 on Bloch Street and back. The Gordon alley warp loaded sector 5.
+
 - X opens the original school or Old Town paper map on the top screen.
   In melonDS DSi mode, the music-room marker appeared on 2F, L opened 1F,
   and the page scrolled. Closing restored the room and Harry's pose.

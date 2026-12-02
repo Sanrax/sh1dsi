@@ -1,6 +1,6 @@
 """Convert Old Town and Balkan Church sectors for the DSi renderer."""
 from collections import defaultdict
-from itertools import combinations
+from itertools import combinations, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
@@ -13,30 +13,12 @@ QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
 FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 38, 39  # Batch states in room.c.
 DRAWBRIDGE_SPAN_BATCH = 40
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
-SCHOOL_ROUTE = (
-    ((-8, -5), (-7, -5)),
-    ((-7, -6), (-7, -5)),
-    ((-7, -6), (-6, -6)),
-    ((-6, -6), (-5, -6)),
-    ((-5, -6), (-5, -5)),
-    ((-5, -5), (-5, -4)),
-    ((-5, -4), (-4, -4)),
+OLD_TOWN_ROUTE = (
+    (-8, -5), (-7, -5), (-7, -6), (-6, -6), (-5, -6), (-5, -5), (-5, -4), (-4, -4),
     # The Levin Street cut forces the route south to Bradbury and up Bachman.
-    ((-4, -5), (-4, -4)),
-    ((-4, -6), (-4, -5)),
-    ((-4, -6), (-3, -6)),
-    ((-3, -6), (-2, -6)),
-    ((-2, -6), (-2, -5)),
-    ((-2, -5), (-2, -4)),
-    ((-2, -4), (-2, -3)),
-    ((-2, -3), (-1, -3)),
-    ((-1, -3), (0, -3)),
+    (-4, -5), (-4, -6), (-3, -6), (-2, -6), (-2, -5), (-2, -4), (-2, -3), (-1, -3),
     # Bloch Street leads east to Orridge Bridge and its control room.
-    ((0, -3), (1, -3)),
-    ((1, -3), (2, -3)),
-    ((2, -3), (3, -3)),
-    ((3, -3), (4, -3)),
-    ((4, -3), (5, -3)),
+    (0, -3), (1, -3), (2, -3), (3, -3), (4, -3), (5, -3),
 )
 
 
@@ -506,7 +488,8 @@ def old_town(disc, room, coordinates, *, prefix="THR"):
 
 
 def school_street(disc):
-    return old_town(disc, 53, SCHOOL_ROUTE)
+    pairs = [tuple(sorted(pair)) for pair in pairwise(OLD_TOWN_ROUTE)]
+    return old_town(disc, 53, pairs)
 
 
 def gordon_yard(disc):
