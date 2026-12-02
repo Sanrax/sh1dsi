@@ -95,6 +95,10 @@ the road switch matched in both directions and the maximum eye error
 was 50 Q12 units (0.012 m). The fixed watch vector matched in settled
 snapshots. Walking through the overlap both ways, turning in place
 and pressing search ran in melonDS DSi mode from a seeded aisle pose.
+The Equipment Room arrival now uses the same evaluator. The first
+eye position matched USA 1.1 and the maximum eye error over the next
+87 updates was 26 Q12 units (0.0063 m). The destination spawn, walking
+and the return door to Upper North Hall ran in melonDS DSi mode.
 The music-room doorway also uses the fixed-angle evaluator. The fixed
 watch vector matched USA 1.1, and the eye stayed within 51 Q12 units
 (0.012 m) across 183 updates in two arrival replays. The production ROM

@@ -115,7 +115,6 @@ static const DoorView doorViews[] = {
     {UpperNorthHall, EastCorridor, {-62457, -7987, 784384, -84986, -3388, 784129}, 0},
     {UpperNorthHall, ChemistryLab, {-118374, -7987, 789511, -118145, -3388, 766982}, 0},
     {EastCorridor, UpperNorthHall, {-209115, -7987, 292864, -186584, -3388, 293117}, 0},
-    {EquipmentRoom, UpperNorthHall, {-402816, -8601, 413736, -403915, -2816, 401473}, 0},
     {UpperNorthHall, EquipmentRoom, {-131481, -7987, 789512, -131252, -3388, 766982}, 0},
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}, 0},
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
@@ -333,7 +332,6 @@ static const ChaseRoad chaseRoads[] = {
     [EastCorridor]  = {-814, -771,   684, 1168, ChaseAlongZ},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
-    [EquipmentRoom] = {-1581, -1566, 1560, 1641, ChaseAlongZ},
     [BasementStair]  = {859, 907, -380, -256, ChaseArea},
     [OtherworldBasementStair] = {859, 907, -380, -256, ChaseArea},
     [OtherworldBasementStorage] = {112, 528, -512, -96, ChaseArea},
@@ -464,9 +462,10 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
-    if (room == MusicRoom) {
-        bool chase = roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad;
-        if (fixed || (chase && (!roomEntry || roadCamera.active))) {
+    if (room == MusicRoom || room == EquipmentRoom) {
+        bool musicChase = roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad;
+        if (roadIndex != CameraNoRoad &&
+            (room == EquipmentRoom || fixed || (musicChase && (!roomEntry || roadCamera.active)))) {
             const CameraSubject subject = roadSubject(dt, yawDelta);
             tickRoad(roads, &subject, dt);
         } else roadCamera.active = false;
@@ -481,7 +480,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         } else roadCamera.active = false;
         return;
     }
-    if (room != UpperNorthHall && room != EquipmentRoom) {
+    if (room != UpperNorthHall) {
         roadCamera.active = false;
     }
     if (room == SchoolStreet) {
@@ -536,7 +535,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
     bool basement = room == BasementStair || room == OtherworldBasementStair;
     int entryHold = basement || room == BoilerRoom ? 3072 : 8192;
-    if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold || (room == EquipmentRoom && fixed))
+    if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold)
         followingRoad = true;
     if (!followingRoad) {
         // From the music room, the settle road slides into place while
@@ -544,7 +543,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         if (room == SchoolCorridor && !doorRail) roadEyeZ += (83807-roadEyeZ)/10;
         return;
     }
-    if ((room == UpperNorthHall || room == EquipmentRoom) && roadIndex != CameraNoRoad) {
+    if (room == UpperNorthHall && roadIndex != CameraNoRoad) {
         const CameraSubject subject = roadSubject(dt, yawDelta);
         // Carry the arrival eye into the evaluator when the doorway releases control.
         if (!roadCamera.active && !fixed && (doorRail || doorView)) {
