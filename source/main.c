@@ -24,6 +24,7 @@
 #include "dahlia.h"
 #include "drawbridge.h"
 #include "inventory_ui.h"
+#include "paper_map.h"
 #include "valve.h"
 
 typedef struct {
@@ -669,6 +670,20 @@ int main(void)
                                   !(roomCurrent() == SplitHeadArena && splitHeadKilled()) &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         bool inventoryWasOpen = inventoryUiActive();
+        if (inventoryAvailable && !inventoryWasOpen && (down & KEY_X)) {
+            inventoryUiHide();
+            lightingScreen(false, 0);
+            GameState pose = {.room = roomCurrent()};
+            playerSavePose(&pose);
+            FILE *map = openAsset("papermap");
+            bool valid = map && paperMapShow(map, bg, &pose);
+            if (map) fclose(map);
+            if (!valid) stop("Invalid paper map data.\nRun the asset converter.");
+            previousImage = -1;
+            previousTime = systemCounterGetTicks();
+            debt = pressed = 0;
+            continue;
+        }
         InventoryView inventoryView = {
             .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
             .loadedShells = shotgunLoaded(), .shotgunEquipped = shotgunEquipped(),

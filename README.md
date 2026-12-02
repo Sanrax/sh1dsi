@@ -31,6 +31,8 @@ Left and Right turn him. Hold B with Up to run. Hold L with Left or Right
 to sidestep, or press L and Down for a quick turn. Tap Inventory on the bottom
 screen during free play to examine items, use medicine or ready the shotgun.
 To use a puzzle item, face its target and select Use from the inventory.
+Press X to open the paper map. Up and Down scroll the page, L and R
+change school floors, and X or B returns to the room.
 Face the keys and press A to inspect the piano, then A again
 to examine the keyboard. Move the cursor with the D-pad and
 press A to strike a key. B backs out one view at a time. Solving the puzzle

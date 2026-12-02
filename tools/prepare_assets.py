@@ -50,6 +50,29 @@ def background(data, uv_height=240):
     return palette + image
 
 
+def paper_map_data(disc):
+    # The original renderer scrolls a 320x240 view over each 320x480 sheet.
+    pages = bytearray(b"SHPM")
+    for name in ("0TOWN", "SCLBF", "SCL1F", "SCL2F", "SCLRF"):
+        palette, pixels, stride, height = indexed_tim(disc.read(f"TIM/MP_{name}.TIM"), 1)
+        if (stride, height) != (320, 480):
+            raise ValueError(f"unexpected paper map size for {name}")
+        colors = struct.unpack("<256H", palette)
+        # Keep two CLUT entries for the player marker and translate any
+        # source pixels using those indices to the closest remaining color.
+        translation = list(range(256))
+        for index in (254, 255):
+            color = colors[index]
+            translation[index] = min(range(254), key=lambda i: sum(
+                ((color >> bit & 31)-(colors[i] >> bit & 31))**2 for bit in (0, 5, 10)))
+        pixels = pixels.translate(bytes(translation))
+        pages.extend(palette)
+        columns = [(2*x+1)*5//8 for x in range(256)]
+        rows = [(2*y+1)*5//8 for y in range(384)]
+        pages.extend(pixels[v*stride+u] for v in rows for u in columns)
+    return pages
+
+
 def piano_cursor(data):
     # Gfx_CursorDraw samples a 32x32 region at UV (0,64) using CLUT row 0.
     palette, pixels, stride, height = indexed_tim(data, 0)
@@ -169,6 +192,7 @@ def prepare(cue):
     with open_disc(cue) as disc:
         cameras = camera_roads(disc)
         movement = movement_data(disc)
+        maps = paper_map_data(disc)
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
@@ -268,6 +292,7 @@ def prepare(cue):
     assets = {
         "camera.dat": cameras,
         "movement.dat": movement,
+        "papermap.dat": maps,
         "notebook.dat": notebook,
         "gameover.dat": game_over,
         "tower.dat": tower,
