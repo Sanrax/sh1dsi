@@ -312,6 +312,51 @@ static void seedCameraWall(uint8_t *ram)
     }
 }
 
+static void seedSplitHeadSearch(uint8_t *ram)
+{
+    seedCourtyard(ram);
+    uint8_t *slot = ram+GameWork+0x90;
+    memset(slot+0xb0, 0xff, 0x164-0xb0);
+    slot[0x263] = 0x10;
+    slot[0xa4] = 8;
+    slot[0xa5] = 51;
+    slot[2] = 162;
+    slot[3] = 2;
+    slot[4] = 194;
+    slot[5] = 24;
+    slot[0xaa] = 162;
+    slot[0xab] = 3;
+    int32_t x = 70656, z = -70451;
+    int16_t yaw = 0;
+    memcpy(slot+0x244, &x, 4);
+    memcpy(slot+0x248, &yaw, 2);
+    memcpy(slot+0x24c, &z, 4);
+}
+
+static bool splitHeadSearchInput(const uint8_t *ram)
+{
+    static unsigned clock, age;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    ++clock;
+    if (clock > 2400) exit(4);
+    if (word(ram, SysWork+8)) {
+        if (word(ram, SysWork+12) >= 3 && clock%21 < 4)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
+        return false;
+    }
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 8) return false;
+    if (++age < 31) return false;
+    const unsigned camera = 0xb9cd0, npc = SysWork+0x1a0;
+    fprintf(stderr, "search %u %d %d %d %d %d %d %d %d %d %d %d %d\n", age,
+            word(ram, camera+0x8), word(ram, camera+0x114), word(ram, camera+0x118),
+            word(ram, camera+0x11c), (int16_t)word(ram, camera+0x144), word(ram, camera+0x2e0),
+            word(ram, camera+0x7c), word(ram, camera+0x80), word(ram, camera+0x84),
+            word(ram, npc+24), word(ram, npc+28), word(ram, npc+32));
+    if (age >= 46 && age < 116) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_L2;
+    return age == 145;
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -2265,7 +2310,8 @@ int main(int argc, char **argv)
     bool northWestWalk = argc == 5 && !strcmp(argv[1], "otherworld-north-west-walk");
     bool westLatch = argc == 5 && !strcmp(argv[1], "otherworld-west-north-latch");
     bool phone = argc == 5 && !strcmp(argv[1], "otherworld-teacher-phone");
-    bool cameraWall = lockerEast || lockerWest || westBarrier || restroomStall || restroomAisle ||
+    bool bossSearch = argc == 5 && !strcmp(argv[1], "split-head-search");
+    bool cameraWall = bossSearch || lockerEast || lockerWest || westBarrier || restroomStall || restroomAisle ||
                       upperBarrier || teachersSouth || teachersNorth || slotInspect || slotUse || phone || westLatch || northLocked || northWestWalk || storage || westStair || roofRoute || roofEvent || (argc == 5 && !strcmp(argv[1], "camerawall"));
     if (lockerEast || lockerWest) {
         cameraPose.map = 5;
@@ -2448,7 +2494,7 @@ int main(int argc, char **argv)
                       strcmp(argv[1], "door") && strcmp(argv[1], "east") &&
                       strcmp(argv[1], "stairs") && strcmp(argv[1], "infirmary") &&
                       strcmp(argv[1], "save") && strcmp(argv[1], "drink") && strcmp(argv[1], "kit") && !obstacle && !courtyard && !tower && !north && !cameraWall && !labRoute && !labBench && !equipment && !chemical && !statue && !medallionUse && !clockRoute)) {
-        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-north-west-locked|otherworld-north-west-walk|otherworld-storage-ball|otherworld-west-stair|otherworld-roof-roundtrip|otherworld-roof-key|otherworld-roof-ball|otherworld-roof-valve|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
+        fprintf(stderr, "Usage: ps1_reference street|school|walk|pickup|door|east|stairs|infirmary|save|drink|kit|obstacle0-3|courtyard|split-head-search|clock|sun|moon|towerstairs|north|north-otherworld|north-otherworld-dark|north-otherworld-lobby|north-otherworld-side-hall|otherworld-east-hall|otherworld-classroom-entry|otherworld-classroom-transfer|otherworld-classroom-exit|otherworld-classroom-door-1..8|otherworld-picture-card|otherworld-lobby-kit|otherworld-lobby-ammo|otherworld-lobby-fan|camerawall|otherworld-south-hall|otherworld-south-return|otherworld-reception|otherworld-reception-return|otherworld-slot-inspect|otherworld-slot-use|otherworld-slot-return|otherworld-west-barrier|otherworld-restroom-entry|otherworld-restroom-roundtrip|otherworld-restroom-stall|otherworld-restroom-aisle|otherworld-upper-west-barrier|otherworld-teacher-door-1..8|otherworld-teacher-phone|otherworld-west-north-latch|otherworld-north-west-locked|otherworld-north-west-walk|otherworld-storage-ball|otherworld-west-stair|otherworld-roof-roundtrip|otherworld-roof-key|otherworld-roof-ball|otherworld-roof-valve|otherworld-teacher-south-wall|otherworld-teacher-north-wall|otherworld-locker-east|otherworld-locker-west|labroute|labbench|equipment|chemical|statue|statue-skip|tower-use-gold|tower-use-silver|clock-passage|clock-return-south|clock-ascend-north|clock-return-far|clock-enter-otherworld|clock-skip-otherworld|clock-otherworld-light cue system_dir scratch_save_dir\n");
         return 2;
     }
     unsigned obstacleNumber = obstacle ? argv[1][8]-'0' : 0;
@@ -2495,7 +2541,8 @@ int main(int argc, char **argv)
         if (state >= 1 && state <= 9 && frame > 300 && frame%48 < 4)
             buttons = 1u << (state == 7 ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_START);
         if ((school || walk || medical || obstacle || courtyard || tower || north || cameraWall || labRoute || labBench || equipment || chemical || statue || medallionUse || clockRoute) && state == 7 && !seeded && word(ram, MenuState) == 1) {
-            if (clockRoute) seedClockPassage(ram);
+            if (bossSearch) seedSplitHeadSearch(ram);
+            else if (clockRoute) seedClockPassage(ram);
             else if (medallionUse) seedTowerUse(ram,silverUse);
             else if (statue) seedStatue(ram);
             else if (chemical) seedChemical(ram);
@@ -2552,6 +2599,7 @@ int main(int argc, char **argv)
         else if (roofEvent) finished = roofEventInput(ram);
         else if (roofRoute) finished = roofRouteInput(ram,frame);
         else if (westStair) finished = westStairInput(ram);
+        else if (bossSearch) finished = splitHeadSearchInput(ram);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
