@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include "player.h"
+#include "actor.h"
 #include "collision.h"
 #include "room.h"
 #include "statue.h"
@@ -22,34 +23,12 @@
 #include <math.h>
 
 typedef struct {
-    int8_t parent, rotation, translation, offset[3];
-} Bone;
-typedef struct {
-    int16_t xyz[3];
-    uint16_t bone;
-} Vertex;
-typedef struct {
-    uint16_t vertex;
-    uint8_t u, v;
-} Corner;
-typedef struct {
     uint32_t commands;
     uint32_t parameters[2][3];
 } VertexPair;
-typedef struct {
-    uint8_t palette, sides;
-    uint16_t count;
-} Batch;
 enum { RightHandBatch = 128 };
-typedef struct {
-    int16_t r[3][3];
-    int t[3];
-} Matrix;
 
-_Static_assert(sizeof(Bone) == 6 && sizeof(Vertex) == 8 &&
-               sizeof(Corner) == 4 && sizeof(Batch) == 4, "player file layout");
-
-static Bone bones[18];
+static ActorBone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
@@ -88,9 +67,9 @@ static int ladderHeight;
 static SchoolRoom ladderTower;
 static bool ladderAscending, ladderAscentReady;
 enum { LadderAscentMotion = 51 };
-static Vertex vertices[384];
-static Corner corners[1500];
-static Batch batches[30];
+static ActorVertex vertices[384];
+static ActorCorner corners[1500];
+static ActorBatch batches[30];
 static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
@@ -544,10 +523,10 @@ bool playerLoad(FILE *file, unsigned version)
         return false;
     unsigned count = firstFrame[clips-1] + frameCount[clips-1];
     if (fread(frames, sizeof frames[0], count, file) != count ||
-        fread(vertices, sizeof(Vertex), vertexCount, file) != vertexCount)
+        fread(vertices, sizeof(ActorVertex), vertexCount, file) != vertexCount)
         return false;
     for (int i = 1; i < 18; i++) {
-        const Bone *b = &bones[i];
+        const ActorBone *b = &bones[i];
         if (b->parent < 0 || b->parent >= i || b->rotation != i-1 ||
             b->translation != ((i == 1 || i == 11) ? 0 : -1))
             return false;
@@ -558,10 +537,10 @@ bool playerLoad(FILE *file, unsigned version)
     }
     unsigned next = 0, mostPairs = 0;
     for (unsigned i = 0; i < batchCount; i++) {
-        Batch *b = &batches[i];
+        ActorBatch *b = &batches[i];
         if (fread(b, sizeof *b, 1, file) != 1 || (b->palette & ~RightHandBatch) >= 15 ||
             (b->sides != 3 && b->sides != 4) || b->count % b->sides ||
-            b->count > 1500-next || fread(corners+next, sizeof(Corner), b->count, file) != b->count)
+            b->count > 1500-next || fread(corners+next, sizeof(ActorCorner), b->count, file) != b->count)
             return false;
         unsigned count = b->count/2;
         if (mostPairs < count) mostPairs = count;
@@ -1988,12 +1967,7 @@ int playerSetCamera(void)
     return setEntryView(view, origin, originZ, ground, false);
 }
 
-static int dot(const int16_t a[3], const int16_t b[3])
-{
-    return (a[0]*b[0] + a[1]*b[1] + a[2]*b[2]) >> 12;
-}
-
-static void skeleton(Matrix world[18])
+static void skeleton(ActorMatrix world[18])
 {
     unsigned index = frameQ12 >> 12;
     int alpha = frameQ12 & 4095;
@@ -2005,42 +1979,20 @@ static void skeleton(Matrix world[18])
         alpha = 4096-blendQ12;
     }
     ShotgunPose weapon = shotgunPose();
-    world[0] = (Matrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
-    for (int i = 1; i < 18; i++) {
-        const Bone *bone = &bones[i];
-        const Matrix *parent = &world[(unsigned)bone->parent];
-        int16_t columns[3][3], t[3];
-        bool armedUpperBody = i <= 10 && weapon.weight;
-        for (unsigned j = 0; j < 3; j++) {
-            // Both hips and torso use translation channel zero for this clip.
-            t[j] = bone->translation == 0 ? 4*a[j] + (((b[j]-a[j])*alpha) >> 10)
-                                              - (j == 1 ? 255 : 0) : 4*bone->offset[j];
-            for (unsigned k = 0; k < 3; k++) {
-                unsigned n = 3 + 9*bone->rotation + 3*k + j;
-                columns[j][k] = 32*a[n] + (((b[n]-a[n])*alpha) >> 7);
-                if (armedUpperBody) {
-                    int sample = 32*weapon.first[n] + (((weapon.next[n]-weapon.first[n])*weapon.fraction) >> 7);
-                    columns[j][k] += ((sample-columns[j][k])*weapon.weight) >> 12;
-                }
-            }
-        }
-        for (unsigned j = 0; j < 3; j++) {
-            world[i].t[j] = parent->t[j] + dot(parent->r[j], t);
-            for (unsigned k = 0; k < 3; k++)
-                world[i].r[j][k] = dot(parent->r[j], columns[k]);
-        }
-    }
+    const ActorRig rig = {bones, 18, 3, 255};
+    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
+    actorBuildPose(world, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL);
 }
 
 int playerValveHandAngle(void)
 {
     // MAP1_S03 transforms this point on Harry's right hand for the valve pivot.
     static const int16_t grip[] = {9, 4, 28};
-    Matrix world[18];
+    ActorMatrix world[18];
     skeleton(world);
-    const Matrix *hand = &world[10];
-    int y = (hand->t[1]+dot(hand->r[1], grip))*16;
-    int forward = hand->t[0]+dot(hand->r[0], grip);
+    const ActorMatrix *hand = &world[10];
+    int y = (hand->t[1]+actorDot(hand->r[1], grip))*16;
+    int forward = hand->t[0]+actorDot(hand->r[0], grip);
     return (int)(atan2f(y+2867, z-forward*16+52920)*651.89865f);
 }
 
@@ -2049,7 +2001,7 @@ typedef struct {
     int32_t z;
 } PackedPosition;
 
-static void attachToHand(const Matrix *hand)
+static void attachToHand(const ActorMatrix *hand)
 {
     const int16_t (*r)[3] = hand->r;
     m4x3 transform = {.m = {
@@ -2064,16 +2016,16 @@ static void attachToHand(const Matrix *hand)
 ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                          unsigned receiverTexture, unsigned receiverPalette, bool visible)
 {
-    Matrix world[18];
+    ActorMatrix world[18];
     static PackedPosition positions[384];
     skeleton(world);
     for (unsigned i = 0; i < vertexCount; i++) {
-        const Vertex *v = &vertices[i];
-        const Matrix *m = &world[v->bone];
+        const ActorVertex *v = &vertices[i];
+        const ActorMatrix *m = &world[v->bone];
         // Pack once per transformed vertex, before the indexed corners reuse it.
-        uint16_t px = (m->t[0] + dot(m->r[0], v->xyz)) * 8;
-        uint16_t py = (m->t[1] + dot(m->r[1], v->xyz)) * -8;
-        int16_t pz = (m->t[2] + dot(m->r[2], v->xyz)) * -8;
+        uint16_t px = (m->t[0] + actorDot(m->r[0], v->xyz)) * 8;
+        uint16_t py = (m->t[1] + actorDot(m->r[1], v->xyz)) * -8;
+        int16_t pz = (m->t[2] + actorDot(m->r[2], v->xyz)) * -8;
         positions[i].xy = px | ((uint32_t)py << 16);
         positions[i].z = pz;
     }
@@ -2085,14 +2037,14 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
         // Game_FlashlightAttribsSet attaches the light origin to the torso
         // and aims it from Harry's root heading, pitched down 15 degrees.
         static const int16_t offset[] = {-21, -72, 30};
-        const Matrix *torso = &world[1];
-        int bx = torso->t[0] + dot(torso->r[0], offset);
-        int bz = torso->t[2] + dot(torso->r[2], offset);
+        const ActorMatrix *torso = &world[1];
+        int bx = torso->t[0] + actorDot(torso->r[0], offset);
+        int bz = torso->t[2] + actorDot(torso->r[2], offset);
         int c = cosLerp(yaw*8), s = sinLerp(yaw*8);
         int pitch = cosLerp(170*8);
         *lamp = (Flashlight){
             .x = (x >> 4)-(origin.x >> 4)+((c*bx+s*bz) >> 12),
-            .y = (height >> 4)+torso->t[1]+dot(torso->r[1], offset),
+            .y = (height >> 4)+torso->t[1]+actorDot(torso->r[1], offset),
             .z = (z >> 4)-(origin.z >> 4)+((c*bz-s*bx) >> 12),
             .dx = (s*pitch) >> 12, .dy = sinLerp(170*8), .dz = (c*pitch) >> 12
         };
@@ -2103,10 +2055,10 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                    ((origin.z >> 4)-(z >> 4))*8);
     glRotateYi(-yaw*8);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
-    const Corner *c = corners;
+    const ActorCorner *c = corners;
     bool armed = shotgunActive();
     for (unsigned i = 0; i < batchCount; i++) {
-        const Batch *b = &batches[i];
+        const ActorBatch *b = &batches[i];
         if (armed && (b->palette & RightHandBatch)) {
             c += b->count;
             continue;
