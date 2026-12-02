@@ -2372,6 +2372,7 @@ int main(int argc, char **argv)
             if (!strcmp(motion, "left")) cameraPose.padOverride = StepLeft;
             else if (!strcmp(motion, "right")) cameraPose.padOverride = StepRight;
             else if (!strcmp(motion, "turn")) cameraPose.padOverride = StepLeft | StepRight;
+            else if (!strcmp(motion, "view")) cameraPose.padOverride = 1u << RETRO_DEVICE_ID_JOYPAD_L2;
             else return 2;
         }
         if (getenv("SH_CAMERA_WALK")) {
