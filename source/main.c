@@ -22,6 +22,7 @@
 #include "church_bell.h"
 #include "dahlia.h"
 #include "drawbridge.h"
+#include "inventory_ui.h"
 #include "valve.h"
 
 typedef struct {
@@ -321,7 +322,7 @@ static int eastDoorNotice(SchoolRoom from, unsigned lock)
 {
     loadSchoolDoor(true);
     if (lock == ClassroomDoorUnlocked && from == OtherworldUpperEastHall &&
-        (roofDrainFlags() & ClassroomKeyTaken))
+        inventoryAmount(ItemClassroomKey))
         return schoolDoorStart(ClassroomKeyMessage, lock) ? UseKeySound : -1;
     if ((lock == ClassroomExitUnlatched && from == OtherworldEastClassroomNorth) ||
         (lock == LowerEastUnlatched && from == OtherworldEastLanding) ||
@@ -358,7 +359,7 @@ static void loadGordonDoor(void)
 
 static int gordonDoorNotice(void)
 {
-    if (pickupGordonKeyTaken()) {
+    if (inventoryAmount(ItemGordonKey)) {
         loadGordonDoor();
         return schoolDoorStart(GordonKeyMessage, GordonDoorUnlocked) ? UseKeySound : -1;
     }
@@ -370,6 +371,77 @@ static int unlatchSchoolDoor(unsigned flag)
 {
     loadSchoolDoor(true);
     return schoolDoorStart(DoorUnlatchedMessage, flag) ? DoorUnlock : -1;
+}
+
+static bool useDoorKey(ItemId item)
+{
+    SchoolRoom from = roomCurrent();
+    RoomExit exit = playerDestination(true);
+    if (item == ItemLibraryReserveKey && from == OtherworldUpperNorthHall &&
+        exit.room == OtherworldLibraryReserve && !(lockerFlags() & LibraryReserveUnlocked)) {
+        loadSchoolDoor(false);
+        if (!schoolDoorStart(LibraryKeyMessage, 0)) return false;
+    } else if (item == ItemClassroomKey && from == OtherworldUpperEastHall &&
+               roomEastDoorLock(from, exit.arrival) == ClassroomDoorUnlocked &&
+               !(schoolDoorFlags() & ClassroomDoorUnlocked)) {
+        loadSchoolDoor(true);
+        if (!schoolDoorStart(ClassroomKeyMessage, ClassroomDoorUnlocked)) return false;
+    } else if (item == ItemGordonKey && from == GordonYard && exit.room == GordonHouse &&
+               !(schoolDoorFlags() & GordonDoorUnlocked)) {
+        loadGordonDoor();
+        if (!schoolDoorStart(GordonKeyMessage, GordonDoorUnlocked)) return false;
+    } else return false;
+    playTone(UseKeySound);
+    return true;
+}
+
+static bool useRoomItem(ItemId item, unsigned *fade)
+{
+    if (!inventoryAmount(item)) return false;
+    *fade = 0;
+    switch (item) {
+    case ItemChemical:
+        if (!statueStart()) return false;
+        setBrightness(1, 0);
+        return true;
+    case ItemPictureCard:
+        if (slotUnlocked() || !playerFacingSlot()) return false;
+        if (!slotStart(assetDir)) stop("Missing or invalid cardslot.dat.");
+        return true;
+    case ItemRubberBall: {
+        DrainPoint drain = playerFacingRoofDrain();
+        if (!roofDrainCanPlug(drain)) return false;
+        if (!roofDrainStart(assetDir, drain, true)) stop("Missing or invalid roofdrain.dat.");
+        setBrightness(1, 0);
+        return true;
+    }
+    case ItemSilverMedallion:
+    case ItemGoldMedallion: {
+        TowerPoint tower = playerFacingTower();
+        if (tower != (item == ItemSilverMedallion ? SilverMoon : GoldenSun) || !towerCanPlace(tower))
+            return false;
+        *fade = towerPlace(assetDir, tower, playTowerSound);
+        if (!*fade) stop("Missing or invalid tower.dat.");
+        return true;
+    }
+    case ItemDrawbridgeKey:
+        return playerFacingDrawbridge() && drawbridgeStart(true);
+    case ItemLibraryReserveKey:
+    case ItemClassroomKey:
+    case ItemGordonKey:
+        return useDoorKey(item);
+    default:
+        return false;
+    }
+}
+
+static bool useNearbyItem(unsigned *fade)
+{
+    const ItemId items[] = { ItemGordonKey, ItemRubberBall, ItemPictureCard, ItemChemical,
+                             ItemGoldMedallion, ItemSilverMedallion, ItemDrawbridgeKey };
+    for (unsigned i = 0; i < sizeof items/sizeof items[0]; i++)
+        if (useRoomItem(items[i], fade)) return true;
+    return false;
 }
 
 static void loadWestLatch(void)
@@ -607,6 +679,7 @@ int main(void)
     for (;;) {
         swiWaitForVBlank();
         if (playerGameOverReady()) {
+            inventoryUiHide();
             arenaUnload();
             if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             inRoom = hasRoom = startSchool(&piano, &medal, &point);
@@ -623,8 +696,45 @@ int main(void)
             setBrightness(1, -(int)(16*--inspectionFade/inspectionFadeLength));
         }
         scanKeys();
-        pressed |= keysDown();
+        unsigned down = keysDown();
+        pressed |= down;
         unsigned held = keysHeld();
+        bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
+                                  !otherworldIntroActive() && !churchBellActive() && !lockerBodyActive() &&
+                                  !lockerActive() && !roofDrainActive() && !roofValveActive() && !boilerGateActive() &&
+                                  !shotgunStallActive() && !arenaLiftActive() && !arenaIntroActive() &&
+                                  !boilerReturnActive() && !dahliaActive() && !drawbridgeActive() && !phoneActive() &&
+                                  !slotActive() && !playerLadderActive() && !playerArenaLocked() && !shotgunActive() &&
+                                  !(roomCurrent() == SplitHeadArena && splitHeadKilled()) &&
+                                  (medal.phase == MedalHanging || medal.phase == MedalFinished);
+        bool inventoryWasOpen = inventoryUiActive();
+        InventoryView inventoryView = {
+            .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
+            .loadedShells = shotgunLoaded(), .shotgunEquipped = shotgunEquipped(),
+            .canReload = shotgunLoaded() < ShotgunCapacity && inventoryAmount(ItemShotgun) &&
+                         inventoryAmount(ItemShotgunShells),
+        };
+        InventoryIntent intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
+        if (inventoryWasOpen || inventoryUiActive()) {
+            const ItemInfo *info = inventoryItemInfo(intent.item);
+            if (intent.action == InventoryUse && info->kind == ItemKey) {
+                unsigned fade;
+                inventoryUiHide();
+                if (useRoomItem(intent.item, &fade)) {
+                    inspectionFadeLength = inspectionFade = fade;
+                    previousImage = -1;
+                } else inventoryUiResult("Can't use it here.", true);
+            } else if (intent.action == InventoryUse && playerUseMedicine(intent.item)) {
+                inventoryUiResult("Used.", false);
+            } else if (intent.action == InventoryEquip && shotgunToggleEquip()) {
+                inventoryUiResult(shotgunEquipped() ? "Equipped." : "Unequipped.", false);
+            } else if (intent.action == InventoryReload && shotgunReload()) {
+                inventoryUiResult("Reloaded.", false);
+            }
+            previousTime = systemCounterGetTicks();
+            pressed = debt = 0;
+            continue;
+        }
         uint32_t now = systemCounterGetTicks();
         uint32_t elapsed = now - previousTime;
         previousTime = now;
@@ -771,22 +881,23 @@ int main(void)
                     sound = 9;
                 bool canInteract = !wasActive && !combat && !playerArenaLocked() && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
+                unsigned useFade;
                 if (canInteract && playerOnBoilerLift()) {
                     if (!arenaStartLift()) stop("Update the boiler room with the asset converter.");
                     roomChanged = true;
                 } else if (canInteract && (phoneStart() || lockerBodyStart())) {
                     roomChanged = true;
+                } else if (canInteract && (pressed & KEY_SELECT) && useNearbyItem(&useFade)) {
+                    inspectionFadeLength = inspectionFade = useFade;
+                    roomChanged = true;
+                    previousTime = systemCounterGetTicks();
+                    debt = step;
                 } else if (canInteract) {
                     SchoolRoom from = roomCurrent();
-                    bool tryKey = (pressed & KEY_SELECT) && from == GordonYard &&
-                                  pickupGordonKeyTaken() && !(schoolDoorFlags() & GordonDoorUnlocked);
-                    RoomExit exit = playerDestination((pressed & KEY_A) || tryKey);
-                    if (tryKey && !(pressed & KEY_A) && exit.room != GordonHouse)
-                        exit = (RoomExit){.room = from};
-                    TowerPoint tower = pressed & (KEY_A | KEY_SELECT) ? playerFacingTower() : NoTowerPoint;
-                    DrainPoint drain = pressed & (KEY_A | KEY_SELECT) ? playerFacingRoofDrain() : NoDrainPoint;
+                    RoomExit exit = playerDestination(pressed & KEY_A);
+                    TowerPoint tower = pressed & KEY_A ? playerFacingTower() : NoTowerPoint;
+                    DrainPoint drain = pressed & KEY_A ? playerFacingRoofDrain() : NoDrainPoint;
                     unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
-                    bool plug = (pressed & KEY_SELECT) && roofDrainCanPlug(drain, pickupFlags());
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower};
                     if (from == GordonHouse && exit.room == GordonYard &&
@@ -818,7 +929,7 @@ int main(void)
                         bool unlock = roomCurrent() == OtherworldWestHall;
                         if (westLatchStart(unlock)) sound = unlock ? DoorUnlock : DoorLocked;
                     } else if ((libraryEntrance || libraryExit) && !(lockerFlags() & LibraryReserveUnlocked)) {
-                        bool unlock = libraryEntrance && (lockerFlags() & LibraryReserveKeyTaken);
+                        bool unlock = libraryEntrance && inventoryAmount(ItemLibraryReserveKey);
                         loadSchoolDoor(false);
                         if (schoolDoorStart(unlock ? LibraryKeyMessage : DoorLockedMessage, 0))
                             sound = unlock ? UseKeySound : DoorLocked;
@@ -835,8 +946,8 @@ int main(void)
                     } else if ((pressed & KEY_A) && playerStartAscent()) {
                         inspectionFade = 0;
                         roomChanged = true;
-                    } else if (plug || ((pressed & KEY_A) && drain != NoDrainPoint)) {
-                        if (!roofDrainStart(assetDir, drain, plug)) stop("Missing or invalid roofdrain.dat.");
+                    } else if (drain != NoDrainPoint) {
+                        if (!roofDrainStart(assetDir, drain, false)) stop("Missing or invalid roofdrain.dat.");
                         inspectionFade = 0;
                         setBrightness(1, 0);
                         roomChanged = true;
@@ -851,23 +962,6 @@ int main(void)
                         debt = step;
                     } else if (boilerValve) {
                         roomChanged |= boilerGateStart(boilerValve);
-                    } else if ((pressed & KEY_SELECT) && !slotUnlocked() && (pickupFlags() & PictureCardHeld) &&
-                               playerFacingSlot()) {
-                        if (!slotStart(assetDir)) stop("Missing or invalid cardslot.dat.");
-                        inspectionFade = 0;
-                        roomChanged = true;
-                        previousTime = systemCounterGetTicks();
-                        debt = step;
-                    } else if ((pressed & KEY_SELECT) && statueStart()) {
-                        inspectionFade = 0;
-                        setBrightness(1, 0);
-                        roomChanged = true;
-                    } else if ((pressed & KEY_SELECT) && towerCanPlace(tower, pickupFlags())) {
-                        inspectionFadeLength = inspectionFade = towerPlace(assetDir, tower, playTowerSound);
-                        if (!inspectionFade) stop("Missing or invalid tower.dat.\nRun the asset converter.");
-                        roomChanged = true;
-                        previousTime = systemCounterGetTicks();
-                        debt = step;
                     } else if ((pressed & KEY_A) && !shotgunStallOpened() && playerFacingShotgunStall()) {
                         if (!shotgunStallStart(assetDir)) stop("Missing or invalid shotgunstall.dat.\nRun the asset converter.");
                         roomChanged = true;
@@ -888,15 +982,15 @@ int main(void)
                         roomChanged = true;
                         previousTime = systemCounterGetTicks();
                         debt = step;
-                    } else if ((pressed & (KEY_A | KEY_SELECT)) && playerFacingDrawbridge()) {
-                        if (pressed & KEY_A) drawbridgeStart(false);
-                        else if (pickupChurchFlags() & DrawbridgeKeyTaken) drawbridgeStart(true);
+                    } else if ((pressed & KEY_A) && playerFacingDrawbridge()) {
+                        drawbridgeStart(false);
                         roomChanged = true;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
                         unsigned townFlags = schoolDirectoryFlags |
                                              (churchFilmSeen ? ChurchFilmSeen : 0) |
                                              (churchSceneSeen ? DahliaSeen : 0);
                         gameStateCapture(&point, piano.solved, townFlags);
+                        inventoryUiHide();
                         if (notebookMenu(assetDir, false, &point) == NotebookMissingArt)
                             stop("Missing notebook.dat");
                         roomChanged = true;

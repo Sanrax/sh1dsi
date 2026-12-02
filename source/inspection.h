@@ -8,7 +8,7 @@ typedef enum { NoTowerPoint, TowerDoor, GoldenSun, SilverMoon } TowerPoint;
 
 // Returns the final room fade length in VBlanks, or zero on an asset error.
 unsigned towerInspect(const char *dir, TowerPoint point);
-bool towerCanPlace(TowerPoint point, unsigned items);
+bool towerCanPlace(TowerPoint point);
 unsigned towerPlace(const char *dir, TowerPoint point, void (*playSound)(bool chime));
 unsigned towerFlags(void);
 void towerRestore(unsigned flags);
@@ -40,7 +40,7 @@ enum { RoofDrainRevealVBlanks = 27 };
 unsigned roofDrainFlags(void);
 void roofDrainRestore(unsigned flags);
 void roofDrainSetFlags(unsigned flags);
-bool roofDrainCanPlug(DrainPoint point, unsigned items);
+bool roofDrainCanPlug(DrainPoint point);
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug);
 bool roofDrainActive(void);
 bool roofDrainTick(bool *revealRoom, void (*playSound)(void));

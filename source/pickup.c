@@ -274,9 +274,21 @@ bool gordonDoorLoad(FILE *file)
 
 bool jammedDoorMessageLoad(FILE *file) { return loadDoorMessage(file, DoorJammedMessage); }
 
+static ItemId doorKey(DoorMessage message)
+{
+    switch (message) {
+    case LibraryKeyMessage: return ItemLibraryReserveKey;
+    case ClassroomKeyMessage: return ItemClassroomKey;
+    case GordonKeyMessage: return ItemGordonKey;
+    default: return ItemNone;
+    }
+}
+
 bool schoolDoorStart(DoorMessage message, unsigned flag)
 {
     if (!schoolDoorCount[message] || pickupActive()) return false;
+    ItemId key = doorKey(message);
+    if (key != ItemNone && !inventoryAmount(key)) return false;
     doorMessage = message;
     pendingDoorFlag = flag;
     phase = SchoolDoorNotice;
@@ -502,6 +514,7 @@ PickupSound pickupTick(unsigned pressed)
             if (latch) unlocked = true;
             if (phase == WestLatchNotice) westLatchOpen = true;
             if (schoolDoor) {
+                inventoryRemove(doorKey(doorMessage), 1);
                 if (doorMessage == LibraryKeyMessage) lockerSetFlags(LibraryReserveUnlocked);
                 openSchoolDoors |= pendingDoorFlag;
             }

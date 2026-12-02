@@ -132,7 +132,7 @@ bool drawbridgeStart(bool useKey)
 {
     if (!panelLoaded || panelPhase != Free) return false;
     bool powered = (stateFlags & DrawbridgePowered) != 0;
-    if (useKey && powered) return false;
+    if (useKey && (powered || !inventoryAmount(ItemDrawbridgeKey))) return false;
     fastFade = useKey;
     selected = shown = ticks = oldShown = 0;
     oldSelection = 2;
