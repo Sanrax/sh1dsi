@@ -14,7 +14,7 @@ from movie import movie_data
 from phone import phone_data
 from pickup import church_pickups, jammed_doors, prompt_data
 from vab import convert_tones, school_bank
-from room import school_room
+from room import camera_roads, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
@@ -166,6 +166,7 @@ def boiler_return_data(disc):
 
 def prepare(cue):
     with open_disc(cue) as disc:
+        cameras = camera_roads(disc)
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
@@ -262,6 +263,7 @@ def prepare(cue):
         phone = phone_data(disc)
         classroom_north = school_room(disc, 29)
         classroom_south = school_room(disc, 30)
+    write_asset(OUTPUT.with_name("camera.dat"), cameras)
     write_asset(OUTPUT.with_name("notebook.dat"), notebook)
     write_asset(OUTPUT.with_name("gameover.dat"), game_over)
     write_asset(OUTPUT.with_name("tower.dat"), tower)

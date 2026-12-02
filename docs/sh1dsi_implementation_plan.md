@@ -55,6 +55,15 @@ cover context-specific Use and Reload. Movement controls and an end-to-end puzzl
 
 **Done when:** Existing rooms and new rooms can use extracted camera data with minimal custom code. Compare camera and watch coordinates, switching boundaries, stationary turning, arrival framing and smoothing against PS1 traces in both traversal directions.
 
+**Verified:** The converter extracts all eight overlays used by the route.
+The shared road selector matched 7,353 sampled USA 1.1 VBlanks and 12
+switches across five replays. For the music room's stationary road, the
+eye position matched in 1,020 samples and the largest watch-coordinate
+difference was 47 Q12 units (0.012 m). The same road ran in melonDS DSi
+mode through stationary turning, walking and a switch to the adjacent
+road. The other road movement modes, camera smoothing and arrival
+handoffs remain open.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
