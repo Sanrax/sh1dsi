@@ -69,6 +69,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Shotgun hit geometry, aim, pellet spread and damage run through
+  the shared combat evaluator. The previous evaluator and the shared
+  version agreed on damage and RNG state across 10,000 host cases.
+  In melonDS 1.1 DSi mode, the wheel blocked the first shot and body
+  hits registered. The first fight replay ended in Harry's death after
+  a vulnerable hit. A separate replay seeded Split Head at 4,751 HP
+  and verified the open-jaw hit and collapse.
 - The arena search uses Split Head's distance and original character
   height anchor. The target matched all 56 active search samples in
   USA 1.1. In melonDS 1.1 DSi mode, the search eased to the enemy-aware
@@ -561,7 +568,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Migrate more rooms to the chase evaluator and port fixed-angle and doorway road behavior.
-2. Share weapon and enemy damage handling while retaining Split Head's attack phases.
+2. Add a second weapon and representative school enemy using the shared combat path.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

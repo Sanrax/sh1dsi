@@ -11,6 +11,7 @@
 #include "actor.h"
 #include "collision.h"
 #include "split_head.h"
+#include "shotgun.h"
 
 enum {
     Bones = 25, FrameStride = 234, TextureBytes = 8192,
@@ -19,7 +20,7 @@ enum {
     ClosedMesh = 64, OpenMesh = 128,
     Roar = 0, Bite = 14, Lunge = 41, Recoil = 51,
     HoldBite = 34, FallClosed = 94, FallOpen = 115, Rest = 162, Walk = 172,
-    RoarHealth = 24000, ShotRange = 12*4096
+    RoarHealth = 24000
 };
 enum { FootstepTone, LungeTone, RoarTone, BiteTone, DefeatTone, BiteContactTone, HurtTone, ToneCount };
 typedef struct { int x, y, z; } Point;
@@ -133,11 +134,6 @@ static void sound(unsigned id)
     audioPlayOwned(samples, samples+t->offset, t->bytes, t->rate, t->volume, t->pan, false, 0);
 }
 
-static int direction(int dx, int dz)
-{
-    return (int)(atan2f(dx,dz)*(4096.0f/(2*3.141592653589793f))) & 4095;
-}
-
 static int angleDifference(int a, int b) { return ((a-b+2048)&4095)-2048; }
 
 static bool wheelBlocks(int fromX, int fromZ, int x, int z, int radius)
@@ -177,7 +173,7 @@ static void chooseCourse(int x, int z, int toward)
     int ahead = dx*dx+dz*dz-clearance*clearance;
     int side = bossX > WheelX+512 ? -1 : 1;
     int tangent = ahead > 0 ? (int)(atan2f(clearance,sqrt32(ahead))*651.89865f) : 1024;
-    heading = (direction(WheelX-bossX,WheelZ-bossZ)+side*tangent)&4095;
+    heading = (combatDirection(WheelX-bossX,WheelZ-bossZ)+side*tangent)&4095;
 }
 
 static int follow(int value, int goal, int amount)
@@ -193,7 +189,7 @@ void splitHeadTick(int x, int z, int dt)
     if (!vertexCount || bossState == Defeated) return;
     int dx = (x-bossX)/16, dz = (z-bossZ)/16;
     int distance = sqrt32(dx*dx+dz*dz)*16;
-    int toward = distance ? direction(dx,dz) : bossYaw;
+    int toward = distance ? combatDirection(dx,dz) : bossYaw;
     int facing = abs(angleDifference(toward,bossYaw));
     int rate = 6, turnRate = 341, accel = 3277, targetSpeed = 0;
     bool exposedPath = !wheelBlocks(bossX,bossZ,x,z,WheelRadius/16);
@@ -367,9 +363,9 @@ static int distanceSquared(Point a, int x, int z)
 
 static bool mouthExposed(Point throat, Point left, Point right, int x, int z)
 {
-    int view = direction(x-throat.x,z-throat.z);
-    int leftAngle = angleDifference(direction(left.x-throat.x,left.z-throat.z),view);
-    int rightAngle = angleDifference(direction(right.x-throat.x,right.z-throat.z),view);
+    int view = combatDirection(x-throat.x,z-throat.z);
+    int leftAngle = angleDifference(combatDirection(left.x-throat.x,left.z-throat.z),view);
+    int rightAngle = angleDifference(combatDirection(right.x-throat.x,right.z-throat.z),view);
     return leftAngle >= -64 && leftAngle < 1024 && rightAngle <= 64 &&
            rightAngle > -1024 && leftAngle-rightAngle >= 114;
 }
@@ -461,23 +457,22 @@ SplitHeadContact splitHeadContact(int *x, int *z)
     hit.damage = force*(force > 84 ? 4 : 64);
     hit.stagger = force > 55;
     if (hit.stagger) {
-        hit.pushYaw = direction(pushX,pushZ);
+        hit.pushYaw = combatDirection(pushX,pushZ);
         if (!hurtSound) sound(HurtTone);
         hurtSound = true;
     } else hurtSound = false;
     return hit;
 }
 
-static unsigned randomQ12(void)
+static bool wheelBlocksShot(int fromX, int fromZ, int toX, int toZ)
 {
-    pelletRng = pelletRng*1664525u+1013904223u;
-    return pelletRng >> 20;
+    return wheelBlocks(fromX, fromZ, toX, toZ, WheelRadius/16);
 }
 
 void splitHeadShot(int x, int z, int yaw)
 {
     if (!vertexCount || !health || arenaIntroActive() ||
-        abs(x-bossX) > ShotRange+BossRadius || abs(z-bossZ) > ShotRange+BossRadius) return;
+        abs(x-bossX) > shotgunFirearm.range+BossRadius || abs(z-bossZ) > shotgunFirearm.range+BossRadius) return;
 
     const ActorMatrix *pose = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
@@ -518,54 +513,11 @@ void splitHeadShot(int x, int z, int yaw)
         }
     }
 
-    // Start around Harry's hands at the PS1 firing keyframe. Auto-aim
-    // acquires the same cylinder the pellets test.
-    int dx = (top.x-x)/16, dz = (top.z-z)/16;
-    int distance = sqrt32(dx*dx+dz*dz)*16;
-    int angle = direction(dx,dz);
-    bool locked = distance < 40960 && abs(angleDifference(angle,yaw)) <= 569 &&
-                  !wheelBlocks(x,z,top.x,top.z,WheelRadius/16);
-    if (locked) yaw = angle;
-    enum { MuzzleY = -5440, MuzzleAhead = 768, RingStep = 341 };
-    x += (sinLerp(yaw*8)*MuzzleAhead) >> 12;
-    z += (cosLerp(yaw*8)*MuzzleAhead) >> 12;
-    dx = (top.x-x)/16;
-    dz = (top.z-z)/16;
-    int pitch = locked ? direction((top.y+bottom.y)/2-MuzzleY,distance-MuzzleAhead) : 0;
-
-    // The original normal-difficulty shotgun uses twelve rays in a
-    // 15-degree spread, and randomized damage of 87.5 to 112.5 percent.
-    unsigned damageQ12 = 0;
-    for (int pellet = 0; pellet < 12; pellet++) {
-        int offset = (170*randomQ12()) >> 12;
-        int ring = pellet*5*RingStep+((RingStep*((int)randomQ12()-2048)) >> 12);
-        int heading = yaw+((offset*sinLerp(ring*8)) >> 12);
-        int elevation = pitch+((offset*cosLerp(ring*8)) >> 12);
-        int sx = sinLerp(heading*8), sz = cosLerp(heading*8);
-        int center = (dx*sx+dz*sz) >> 8;
-        int lateral = abs((dx*sz-dz*sx) >> 8);
-        if (center <= 0 || lateral >= radius) continue;
-        int halfWidth = sqrt32(radius*radius-lateral*lateral);
-        int along = center-halfWidth;
-        if (along < 0) along = 0;
-        int vertical = sinLerp(elevation*8);
-        int y = MuzzleY+((along*vertical) >> 12);
-        if (y < top.y || y > bottom.y) {
-            if (!vertical) continue;
-            // A ray that missed the cylinder side can enter a cap.
-            int cap = y < top.y ? top.y : bottom.y;
-            along = (cap-MuzzleY)*4096/vertical;
-            if (along < center-halfWidth || along > center+halfWidth || along < 0) continue;
-        }
-        if (along > ShotRange) continue;
-        int hitX = x+((along*sx) >> 12), hitZ = z+((along*sz) >> 12);
-        if (wheelBlocks(x,z,hitX,hitZ,WheelRadius/16)) continue;
-        damageQ12 += 50*(18432-randomQ12())/4;
-    }
-    int damage = damageQ12 >> 12;
+    const CombatCylinder target = {top.x, top.z, top.y, bottom.y, radius};
+    int damage = combatFire(&shotgunFirearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng);
     if (!damage) return;
     if (vulnerable) damage *= 32;
-    health = follow(health,0,damage);
+    health = combatRemainingHealth(health, damage);
     wounded |= vulnerable;
     if (health == 0) {
         bool mouthOpen = bossState == Biting;

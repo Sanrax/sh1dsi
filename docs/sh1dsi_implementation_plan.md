@@ -125,7 +125,13 @@ readers remain open.
 interpolation and hierarchy. Split Head and Dahlia share mesh submission.
 Harry retains packed DMA submission. The host pose fixture covers parent
 transforms and weapon layering. The Split Head and Dahlia scenes ran in
-melonDS DSi mode. Shared combat and additional enemies remain open.
+melonDS DSi mode. Split Head uses the shared firearm evaluator for aim,
+pellet spread, hit tests and damage. Harry and Split Head share the
+health update. The boss still supplies its animated hit cylinder and
+attack phases. The shared evaluator matched the previous damage and
+RNG sequence across 10,000 host cases. Separate melonDS DSi replays
+exercised wheel obstruction, body damage, open-jaw damage and collapse.
+Additional weapons, enemies and combat effects remain open.
 
 ## 6. Resource management and world streaming — P1
 
