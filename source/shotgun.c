@@ -10,6 +10,13 @@
 
 enum { FirstFrame = 570, LastFrame = 641, FireAge = 36, RepeatFireAge = 2, ReloadSoundAge = 85 };
 enum { Shot, ReloadSound, EmptyClick, EffectCount };
+// The normal-difficulty shotgun profile uses twelve rays with a 15-degree spread.
+const CombatFirearm shotgunFirearm = {
+    .range = 12*4096, .aimRange = 10*4096, .aimAngle = 569,
+    .muzzleY = -5440, .muzzleAhead = 768,
+    .pellets = 12, .spread = 170, .ringStep = 341, .ringAdvance = 5*341, .pelletDamage = 50
+};
+
 typedef enum { Lowered, Raising, Aiming, Firing, Recovering, Reloading, Lowering, Repeating } ShotgunPhase;
 typedef struct {
     uint32_t offset, bytes;

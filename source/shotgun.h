@@ -1,6 +1,7 @@
 #ifndef SH1_SHOTGUN_H
 #define SH1_SHOTGUN_H
 
+#include "combat.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "game_state.h"
@@ -23,5 +24,7 @@ void shotgunInterrupt(void);
 bool shotgunTick(bool aim, bool trigger);
 ShotgunPose shotgunPose(void);
 void shotgunDraw(unsigned firstPalette, unsigned fog);
+
+extern const CombatFirearm shotgunFirearm;
 
 #endif

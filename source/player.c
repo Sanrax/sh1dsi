@@ -901,7 +901,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         splitHeadTick(x, z, dt);
         if (harryHealth > 0) {
             SplitHeadContact contact = splitHeadContact(&x,&z);
-            harryHealth -= contact.damage;
+            harryHealth = combatRemainingHealth(harryHealth, contact.damage);
             if (contact.fatal || harryHealth <= 0) {
                 harryHealth = 0;
                 next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
