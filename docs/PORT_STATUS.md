@@ -69,6 +69,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The arena search uses Split Head's distance and original character
+  height anchor. The target matched all 56 active search samples in
+  USA 1.1. In melonDS 1.1 DSi mode, the search eased to the enemy-aware
+  view and returned to the arena view on release. The arena's normal
+  camera and introduction still use their existing poses.
 - The music room, Chemistry Lab and Upper North Hall now follow PS1
   look-angle acceleration and framing. Given the original eye and
   watch targets, the port matched yaw and stayed within one Q12 angle
@@ -555,7 +560,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Port enemy-aware look targets and migrate more rooms to the chase evaluator.
+1. Migrate more rooms to the chase evaluator and port fixed-angle and doorway road behavior.
 2. Share weapon and enemy damage handling while retaining Split Head's attack phases.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.

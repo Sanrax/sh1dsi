@@ -48,6 +48,13 @@ static bool poseDirty, hurtSound;
 
 bool splitHeadKilled(void) { return vertexCount && health == 0; }
 
+bool splitHeadCameraFocus(int x, int z, CameraFocus *focus)
+{
+    // The Split Head character entry uses position Y plus Q8(-0.7 m).
+    return vertexCount && health > 0 &&
+           cameraFocusEnemy((CameraVector){x, 0, z}, (CameraVector){bossX, 0, bossZ}, -2864, focus);
+}
+
 bool splitHeadLoad(const char *directory)
 {
     char path[64];

@@ -47,7 +47,8 @@ the authored speed zones. Sidestep and quick turn use the original clips and
 had matching speed or closely matching positions in the music-room fixture.
 The native paper map uses the original art with floor selection, panning
 and Harry's location. Holding L uses the original camera lookup and
-look-ahead distances. Enemy-aware search and the end-to-end puzzle replay remain open.
+look-ahead distances, including the live Split Head distance and height
+anchor. The end-to-end puzzle replay remains open.
 
 ## 3. Original camera system — P0
 
@@ -80,8 +81,10 @@ The doorway handoff, walking, backtracking and stationary turning ran
 in melonDS DSi mode. The three migrated rooms also use the original
 look-angle acceleration, braking and character framing. Across 120
 PS1 updates driven by the recorded eye and watch targets, yaw matched
-and pitch differed by at most one Q12 angle unit. The other road modes
-and remaining room migrations are open.
+and pitch differed by at most one Q12 angle unit. The enemy-aware search
+target matched 56 PS1 samples with Split Head active. The search and
+return to the arena view ran in melonDS DSi mode. The full arena road,
+other road modes and remaining room migrations are open.
 
 ## 4. Map, event and asset architecture — P1
 

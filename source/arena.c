@@ -204,6 +204,13 @@ int arenaCameraBlend(void)
     return remaining*remaining/4;
 }
 
+bool arenaSearchAvailable(void)
+{
+    // The original event camera inhibits far watch through the 62 VBlanks
+    // after control returns.
+    return !arenaIntroActive() && viewAge >= 62;
+}
+
 int arenaPropAngle(bool sphere)
 {
     return sphere ? -propClock*32768/240 : propClock*32768/1440;

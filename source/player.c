@@ -78,9 +78,11 @@ enum { MusicRoomChaseRoad = 37, MusicRoomEffectRoad = 38 };
 static CameraRoads cameraRoads[MapOverlayCount];
 static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
+static bool sampledNearEnemy;
 static MapOverlay cameraOverlay;
 static bool cameraSearch;
 static CameraMotion roadCamera;
+static CameraAim arenaAim;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
 static unsigned roomVersion;
@@ -375,6 +377,36 @@ static bool advanceDoorRail(void)
     return true;
 }
 
+static CameraPose arenaView(void)
+{
+    if (arenaIntroActive())
+        return (CameraPose){80773, -21299, -113049, 80773, -13516, -98304};
+    int blend = arenaCameraBlend();
+    int eyeZ = limitToRoad(z-7936-(9322*blend >> 12), -114688, -71270);
+    return (CameraPose){x-1465+(1436*blend >> 12), -9630-(10938*blend >> 12), eyeZ,
+                        x+1511-(1511*blend >> 12), -6400-(1549*blend >> 12),
+                        z+12279-(8183*blend >> 12)};
+}
+
+static void trackArenaAim(const CameraRoad *road, const CameraFocus *focus, int dt)
+{
+    if (arenaIntroActive() || (!arenaAim.active && !cameraSearch)) return;
+    CameraPose wanted = arenaView();
+    const CameraSubject subject = {{x, 0, z}, -6963, yaw, speed, 0, focus != NULL};
+    CameraVector search;
+    bool lookingAhead = cameraSearch && road && arenaSearchAvailable() &&
+        cameraFarWatch(road, subject.position, focus, sinLerp(yaw*8), cosLerp(yaw*8), &search);
+    if (!arenaAim.active && !lookingAhead) return;
+    if (!arenaAim.active) cameraTrackAim(&arenaAim, wanted, &subject, false, 0);
+    if (lookingAhead) {
+        wanted.watchX = search.x;
+        wanted.watchY = search.y;
+        wanted.watchZ = search.z;
+    }
+    if (cameraTrackAim(&arenaAim, wanted, &subject, false, dt) && !lookingAhead)
+        arenaAim.active = false;
+}
+
 static void trackRoadAim(const CameraSubject *subject, int dt)
 {
     if (!roadCamera.active || (roadCamera.road->mode >> 4) != 0) return;
@@ -382,7 +414,7 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     int sine = sinLerp(subject->heading*8), cosine = cosLerp(subject->heading*8);
     CameraPose wanted = cameraRoadWatch(roadCamera.road, roadCamera.eye, actor.x, actor.z, actor.y, sine, cosine);
     CameraVector search;
-    bool lookingAhead = cameraSearch && cameraFarWatch(roadCamera.road, actor, sine, cosine, &search);
+    bool lookingAhead = cameraSearch && cameraFarWatch(roadCamera.road, actor, NULL, sine, cosine, &search);
     if (lookingAhead) {
         wanted.watchX = search.x;
         wanted.watchY = search.y;
@@ -403,12 +435,20 @@ static void advanceRoadCamera(int dt, int yawDelta)
     }
     const CameraRoads *roads = &cameraRoads[overlay];
     int heading = speed ? moveHeading : yaw;
+    CameraFocus focus;
+    bool nearEnemy = room == SplitHeadArena && !arenaIntroActive() && splitHeadCameraFocus(x, z, &focus);
     if (roads->count && (roadIndex == CameraNoRoad || x != sampledRoadX || z != sampledRoadZ ||
-                         heading != sampledRoadHeading)) {
-        roadIndex = cameraSelectRoad(roads, roadIndex, x, z, heading, false);
+                         heading != sampledRoadHeading || nearEnemy != sampledNearEnemy)) {
+        roadIndex = cameraSelectRoad(roads, roadIndex, x, z, heading, nearEnemy);
         sampledRoadX = x;
         sampledRoadZ = z;
         sampledRoadHeading = heading;
+        sampledNearEnemy = nearEnemy;
+    }
+    if (room == SplitHeadArena) {
+        trackArenaAim(roadIndex == CameraNoRoad ? NULL : &roads->roads[roadIndex],
+                      nearEnemy ? &focus : NULL, dt);
+        return;
     }
     if (room == ChemistryLab ||
         (room == MusicRoom && !roomEntry && (roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad))) {
@@ -466,7 +506,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (room == MusicRoom || room == ChemistryLab || room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom || room == SplitHeadArena ||
+        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom ||
         roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
@@ -922,6 +962,7 @@ static void warp(int worldX, int worldZ, int heading)
     playerScriptedPose(worldX, worldZ, heading);
     roadIndex = CameraNoRoad;
     roadCamera.active = false;
+    arenaAim.active = false;
     cameraSearch = false;
     quickTurnRequested = false;
     speed = 0;
@@ -1612,7 +1653,7 @@ static int setEntryView(CameraPose view, int origin, int originZ, int ground, bo
 {
     CameraVector search;
     if (cameraSearch && roadIndex != CameraNoRoad &&
-        cameraFarWatch(&cameraRoads[cameraOverlay].roads[roadIndex], (CameraVector){x, ground, z},
+        cameraFarWatch(&cameraRoads[cameraOverlay].roads[roadIndex], (CameraVector){x, ground, z}, NULL,
                        sinLerp(yaw*8), cosLerp(yaw*8), &search)) {
         view.watchX = search.x;
         view.watchY = search.y;
@@ -1807,14 +1848,8 @@ int playerSetCamera(void)
         return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == SplitHeadArena) {
-        CameraPose view = {80773, -21299, -113049, 80773, -13516, -98304};
-        if (!arenaIntroActive()) {
-            int blend = arenaCameraBlend();
-            int eyeZ = limitToRoad(z-7936-(9322*blend >> 12), -114688, -71270);
-            view = (CameraPose){x-1465+(1436*blend >> 12), -9630-(10938*blend >> 12), eyeZ,
-                                x+1511-(1511*blend >> 12), -6400-(1549*blend >> 12),
-                                z+12279-(8183*blend >> 12)};
-        }
+        CameraPose view = arenaView();
+        if (arenaAim.active) view = cameraAimView((CameraVector){view.x, view.y, view.z}, &arenaAim);
         return setCameraPose(&view, origin, originZ);
     }
     if (room == OtherworldMensRestroom) {
