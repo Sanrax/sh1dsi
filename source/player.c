@@ -423,6 +423,19 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     cameraTrackAim(&roadCamera.aim, wanted, subject, frameActor, dt);
 }
 
+static CameraSubject roadSubject(int dt, int yawDelta)
+{
+    int ground = collisionFloor(x, z).height;
+    return (CameraSubject){{x, ground, z}, ground-6963, yaw, speed, yawDelta*4096/dt, false};
+}
+
+static bool tickRoad(const CameraRoads *roads, const CameraSubject *subject, int dt)
+{
+    if (!cameraTickRoad(&roadCamera, roads, roadIndex, subject, dt, cameraSearch)) return false;
+    trackRoadAim(subject, dt);
+    return true;
+}
+
 static void advanceRoadCamera(int dt, int yawDelta)
 {
     SchoolRoom room = roomCurrent();
@@ -450,16 +463,25 @@ static void advanceRoadCamera(int dt, int yawDelta)
                       nearEnemy ? &focus : NULL, dt);
         return;
     }
-    if (room == ChemistryLab ||
-        (room == MusicRoom && !roomEntry && (roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad))) {
+    bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
+    if (room == MusicRoom) {
+        bool chase = roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad;
+        if (fixed || (chase && (!roomEntry || roadCamera.active))) {
+            const CameraSubject subject = roadSubject(dt, yawDelta);
+            tickRoad(roads, &subject, dt);
+        } else roadCamera.active = false;
+        return;
+    }
+    if (room == ChemistryLab) {
         if (roadIndex != CameraNoRoad) {
-            int ground = collisionFloor(x, z).height;
-            const CameraSubject subject = {{x, ground, z}, ground-6963, yaw, speed, yawDelta*4096/dt, false};
+            const CameraSubject subject = roadSubject(dt, yawDelta);
             if (cameraTickPointChase(&roadCamera, &roads->roads[roadIndex], x, z, subject.topY,
                                      speed, subject.angularSpeed, dt, cameraSearch))
                 trackRoadAim(&subject, dt);
         } else roadCamera.active = false;
-    } else if (room != UpperNorthHall && room != EquipmentRoom) {
+        return;
+    }
+    if (room != UpperNorthHall && room != EquipmentRoom) {
         roadCamera.active = false;
     }
     if (room == SchoolStreet) {
@@ -505,7 +527,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         roadEyeZ += limitToRoad((target-roadEyeZ)/7, -288, 288);
         return;
     }
-    if (room == MusicRoom || room == ChemistryLab || room == ClockTower || room == FarClockTower ||
+    if (room == ClockTower || room == FarClockTower ||
         room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom ||
         roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
@@ -514,7 +536,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
     bool basement = room == BasementStair || room == OtherworldBasementStair;
     int entryHold = basement || room == BoilerRoom ? 3072 : 8192;
-    bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
     if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold || (room == EquipmentRoom && fixed))
         followingRoad = true;
     if (!followingRoad) {
@@ -524,18 +545,14 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if ((room == UpperNorthHall || room == EquipmentRoom) && roadIndex != CameraNoRoad) {
-        int ground = collisionFloor(x, z).height;
-        const CameraSubject subject = {{x, ground, z}, ground-6963, yaw, speed, yawDelta*4096/dt, false};
+        const CameraSubject subject = roadSubject(dt, yawDelta);
         // Carry the arrival eye into the evaluator when the doorway releases control.
         if (!roadCamera.active && !fixed && (doorRail || doorView)) {
-            CameraVector arrival = {roadEyeX, doorView ? doorView->y : ground-7987, roadEyeZ};
+            CameraVector arrival = {roadEyeX, doorView ? doorView->y : subject.position.y-7987, roadEyeZ};
             roadCamera = (CameraMotion){.target = arrival, .eye = arrival, .road = &roads->roads[roadIndex],
                                         .active = true, .idealHeading = yaw+2048, .exclusionRadius = -1};
         }
-        if (cameraTickRoad(&roadCamera, roads, roadIndex, &subject, dt, cameraSearch)) {
-            trackRoadAim(&subject, dt);
-            return;
-        }
+        if (tickRoad(roads, &subject, dt)) return;
     }
     int angle = (yaw + 2048 - 136)*8;
     int sx = x + 2*sinLerp(angle), sz = z + 2*cosLerp(angle);
@@ -1953,11 +1970,6 @@ int playerSetCamera(void)
         return setCameraPose(&view, origin, originZ);
     }
     if (doorView && !followingRoad) return setEntryView(*doorView, origin, originZ, ground, true);
-    if (room == MusicRoom && x >= -419840 && x <= -416768 && z >= 94976 && z <= 98304) {
-        // Fixed-angle road looking back through the music-room doorway.
-        static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
-        return setEntryView(view, origin, originZ, ground, true);
-    }
     if (roadCamera.active) {
         if (roadCamera.aim.active) {
             CameraPose view = cameraAimView(roadCamera.eye, &roadCamera.aim);
