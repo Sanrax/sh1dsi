@@ -13,10 +13,6 @@ $(ROM): Makefile $(GAME_ICON)
 
 .PHONY: sdcard
 sdcard: $(ROM)
-	@test -f dist/sh1dsi/camera.dat || { echo "Missing camera.dat. Run tools/prepare_assets.py with your CUE first."; exit 1; }
-	@test -f dist/sh1dsi/movement.dat || { echo "Missing movement.dat. Run tools/prepare_assets.py with your CUE first."; exit 1; }
-	@for data in piano room corridor east firstfloor south schoollobby schoolstreet gordonyard gordonhouse balkanchurch churchfilm dahlia dahliavoices churchitems bridgecontrol bridgepanel gordondoor jammeddoors teacherdirectory north uppernorth laboratory equipment courtyard infirmary notebook gameover tower hand basement boiler restoredboiler boilerreturn churchbell clockroom passage fartower otherworld otherworldnorth otherworldlobby otherworldside otherworldeast otherworlduppereast otherworldsouth reception cardslot otherworldwest westlatch storageroom roofstairs rooftop roofdrain roofvalve restroom otherworldupperwest otherworlduppernorth otherworlduppersouth otherworldlocker locker libraryreserve library librarylock eastclassroomsouth eastclassroomnorth eastdoor otherworldbasement basementstorage otherworldboiler splitheadarena splithead alessa mensrestroom shotgunstall shotgun westclassroomnorth westclassroomsouth teacherssouth teachersnorth phone classroomnorth classroomsouth; do \
-		test -f dist/sh1dsi/$$data.dat || { echo "Missing $$data.dat. Run tools/prepare_assets.py with your CUE first."; exit 1; }; \
-	done
+	@python3 tools/asset_manifest.py dist/sh1dsi
 	@mkdir -p dist
 	cp $(ROM) dist/

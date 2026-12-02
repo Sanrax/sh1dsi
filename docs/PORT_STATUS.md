@@ -69,6 +69,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Asset conversion writes a versioned manifest for all 84 local data
+  files. `make sdcard` verifies their full checksums. In melonDS DSi
+  mode, the same package opened the music room through virtual console
+  SD and DLDI. Removing `eastdoor.dat` stopped boot on both drives and
+  identified the missing file. Boot checks the size and prefix of each
+  file to keep SD reads small.
+
 - The original sidestep and quick-turn clips now run through the shared
   player collision path. In melonDS DSi mode, both sidesteps reached the
   USA 1.1 speed of 1.25 m/s. In the music-room fixture, the left sidestep

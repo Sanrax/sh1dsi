@@ -2,6 +2,7 @@
 #include <nds.h>
 #include <stdio.h>
 #include <string.h>
+#include "asset_manifest.h"
 #include "piano.h"
 #include "room.h"
 #include "player.h"
@@ -581,6 +582,12 @@ int main(void)
         stop("DSi mode required");
     if (!loadPiano())
         stop("Silent Hill\nMissing or invalid game data.\nInstall /sh1dsi/piano.dat");
+    char failedAsset[AssetNameBytes];
+    if (!assetManifestCheck(assetDir, failedAsset)) {
+        char message[100];
+        snprintf(message, sizeof message, "Game data needs updating.\nCheck %s.\nRun the asset converter.", failedAsset);
+        stop(message);
+    }
     FILE *cameras = openAsset("camera");
     if (cameras) {
         bool valid = playerLoadCameraRoads(cameras);

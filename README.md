@@ -23,7 +23,8 @@ python3 tools/prepare_assets.py "/path/to/Silent Hill (USA).cue"
 Run `make sdcard` after conversion. Copy the contents of `dist/` to the
 card root. The directory includes the ROM and its local runtime data. Keep the
 generated game data on your own devices. Rerun the converter when updating an
-existing installation.
+existing installation. Copy the generated manifest with the rest of the
+`sh1dsi/` directory. Boot reports a missing or mismatched file by name.
 
 The build starts with Harry standing at Midwich's piano. Up and Down walk forward and backward.
 Left and Right turn him. Hold B with Up to run. Hold L with Left or Right
