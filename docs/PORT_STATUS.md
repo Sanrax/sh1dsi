@@ -108,6 +108,13 @@ loader and keeps its own notebook files.
   within 6 Q12 units. The chase handoff retained the rail eye, velocity
   and look angles. The range and turn exits passed in melonDS 1.1 DSi
   mode. The original head-pose contribution near Harry is pending.
+- The converter extracts 247 original transitions between the eight
+  route overlays. Their source and destination points select the rail
+  flag at the hall doors. The current 86-asset package passed the host
+  and boot manifest fixtures. In melonDS 1.1 DSi mode, all three hall
+  arrivals activated the rail and the return into Equipment Room ran
+  its regular chase road. Regenerate the asset package for manifest
+  version 3.
 - The music room, Chemistry Lab and Upper North Hall now follow PS1
   look-angle acceleration and framing. Given the original eye and
   watch targets, the port matched yaw and stayed within one Q12 angle

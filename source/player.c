@@ -1254,8 +1254,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    // MAP1_S01 transitions 20, 65 and 67 set the arrival rail flag.
-    if (to == UpperNorthHall) {
+    if (to == UpperNorthHall && roomArrivalUsesRail(from, d)) {
         const CameraRoads *roads = &cameraRoads[MapSchoolUpper];
         cameraOverlay = MapSchoolUpper;
         roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);

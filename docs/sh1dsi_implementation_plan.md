@@ -122,6 +122,14 @@ is pending. The largest rail watch difference was 467 Q12 units.
 - Extract original door/trigger metadata where possible. Replace growing room-specific conditional chains with map data and reusable behavior.
 - Move event orchestration out of the main loop into a shared lifecycle for start, update, draw, completion and cancellation, including control locks and resource ownership.
 - Consolidate generated asset schemas and use a shared versioned manifest for conversion, packaging and runtime loading. Detect stale or partially converted installations at boot.
+
+The converter now reads the original map-point and area-event tables
+for the eight route overlays. It emits 247 directed transitions between
+those overlays, including 99 with the original camera-rail flag. The
+hall's three migrated arrivals use the source and destination map points
+to resolve that flag. The regenerated package passed the native hall
+arrival replay and the boot manifest checks. Room links and most other
+event conditions still use the existing runtime tables.
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.
 
 **Done when:** Adding a typical room or event primarily involves map data and its own implementation, with minimal edits to shared runtime files.

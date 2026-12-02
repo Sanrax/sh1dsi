@@ -598,6 +598,11 @@ int main(void)
         fclose(cameras);
         if (!valid) stop("Invalid camera data.\nRun the asset converter.");
     }
+    FILE *transitions = openAsset("transitions");
+    if (!transitions) stop("Missing transition data.\nRun the asset converter.");
+    bool validTransitions = roomLoadTransitions(transitions);
+    fclose(transitions);
+    if (!validTransitions) stop("Invalid transition data.\nRun the asset converter.");
     FILE *movement = openAsset("movement");
     if (movement) {
         bool valid = playerLoadMovement(movement);
