@@ -95,8 +95,10 @@ use a shared versioned asset manifest. The packager verifies checksums
 and boot checks file sizes and headers. A shared event dispatcher
 handles active scene updates, overlays, control locks and completion
 effects. The arena introduction, church-bell map and Dahlia dialogue
-were exercised in melonDS DSi mode. Event start and cancellation
-ownership, door metadata and obsolete asset readers remain open.
+were exercised in melonDS DSi mode. The piano loader accepts the
+current converter format and rejects its legacy headers. Event start
+and cancellation ownership, door metadata and other legacy asset
+readers remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 

@@ -60,7 +60,6 @@ static const int pickupSounds[] = {
 };
 static Tone tones[ToneCount];
 static uint8_t samples[612 * 1024] __attribute__((aligned(32)));
-static unsigned toneCount;
 static unsigned schoolDirectoryFlags;
 static bool churchFilmSeen;
 static bool churchSceneSeen;
@@ -84,16 +83,16 @@ static FILE *openRoom(SchoolRoom room)
     return file;
 }
 
-static bool loadTones(FILE *file, unsigned count)
+static bool loadTones(FILE *file)
 {
-    if (fread(tones, sizeof(Tone), count, file) != count)
+    if (fread(tones, sizeof tones, 1, file) != 1 ||
+        fread(&humLoop, sizeof humLoop, 1, file) != 1 ||
+        fread(&waterLoop, sizeof waterLoop, 1, file) != 1 ||
+        (humLoop & 1) || 2u*humLoop >= tones[BoilerHum].bytes ||
+        (waterLoop & 1) || 2u*waterLoop >= tones[ValveWaterSound].bytes)
         return false;
-    if (count > BoilerHum && (fread(&humLoop, sizeof humLoop, 1, file) != 1 ||
-                               (humLoop & 1) || 2u*humLoop >= tones[BoilerHum].bytes)) return false;
-    if (count > ValveWaterSound && (fread(&waterLoop, sizeof waterLoop, 1, file) != 1 ||
-                               (waterLoop & 1) || 2u*waterLoop >= tones[ValveWaterSound].bytes)) return false;
     size_t size = fread(samples, 1, sizeof samples, file);
-    for (unsigned i = 0; i < count; i++) {
+    for (unsigned i = 0; i < ToneCount; i++) {
         const Tone *tone = &tones[i];
         if (!tone->rate || !tone->bytes || ((tone->offset | tone->bytes) & 3) ||
             tone->offset > size || tone->bytes > size - tone->offset ||
@@ -118,20 +117,9 @@ static bool loadPiano(void)
     assetDir = cart ? "fat:/sh1dsi" : "sd:/sh1dsi";
     if (!file)
         return false;
-    static const char versions[] = "123456789ABCDEFGHIJKL";
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
-                 !memcmp(assets.magic, "SHP", 3) && assets.magic[3];
-    const char *version = valid ? strchr(versions, assets.magic[3]) : NULL;
-    valid = version != NULL;
-    if (valid && version != versions) {
-        static const unsigned counts[] = {0, 9, 10, 12, 14, 15, InsertMedallion,
-                                          BoilerSwitchSound, TowerOpening, OtherworldDoorOpen, SideHallOpen, CardSlide,
-                                          DoorLocked, RoofDoorOpen, DrainBallSound, ValveCreakSound, UseKeySound,
-                                          LandingDoorOpen, AlleyGateOpen, DoorJammed, ToneCount};
-        toneCount = counts[version-versions];
-        valid = loadTones(file, toneCount);
-    }
-    valid = valid && fgetc(file) == EOF && !ferror(file);
+                 !memcmp(assets.magic, "SHPL", 4) && loadTones(file) &&
+                 fgetc(file) == EOF && !ferror(file);
     fclose(file);
     return valid;
 }
@@ -148,7 +136,7 @@ static void stop(const char *message)
 
 static void playTone(int id)
 {
-    if (id < 0 || (unsigned)id >= toneCount) return;
+    if (id < 0 || (unsigned)id >= ToneCount) return;
     const Tone *tone = &tones[id];
     soundPlaySample(samples + tone->offset, SoundFormat_16Bit, tone->bytes,
                     tone->rate, tone->volume, tone->pan, false, 0);
@@ -200,7 +188,6 @@ static int waterChannel = -1;
 
 static void playValveSound(ValveSound sound)
 {
-    if (toneCount <= ValveWaterSound) return;
     if (sound == ValveCreak || sound == ValveClick) {
         playTone(sound == ValveCreak ? ValveCreakSound : ValveClickSound);
         return;
@@ -237,7 +224,6 @@ static void updateBoilerHum(void)
 {
     static int channel = -1;
     static unsigned previousVolume;
-    if (toneCount <= BoilerHum) return;
     unsigned volume = boilerVolume()*tones[BoilerHum].volume/127;
     if (!volume) {
         if (channel >= 0) soundKill(channel);
@@ -427,32 +413,32 @@ static void changeRoom(RoomExit exit)
     bool roofDoor = from == SchoolRooftop || next == SchoolRooftop;
     bool door = !exit.stairs && next != TowerPassage && from != TowerPassage &&
                 next != SplitHeadArena && from != SplitHeadArena;
-    bool boilerDoor = toneCount > BoilerDoorClose && (next == BoilerRoom || from == BoilerRoom);
+    bool boilerDoor = next == BoilerRoom || from == BoilerRoom;
     int opening = hall ? HallOpen : DoorOpen, closing = hall ? HallClose : DoorClose;
     bool alleyGate = (from == SchoolStreet && next == GordonYard) ||
                      (from == GordonYard && next == SchoolStreet);
-    if (alleyGate && toneCount > AlleyGateClose) {
+    if (alleyGate) {
         opening = AlleyGateOpen;
         closing = AlleyGateClose;
     } else if (towerDoor) {
         opening = TowerOpening;
         closing = -1;
-    } else if (roomUsesEastLandingDoor(from, next) && toneCount > LandingDoorClose) {
+    } else if (roomUsesEastLandingDoor(from, next)) {
         opening = LandingDoorOpen;
         closing = LandingDoorClose;
     } else if (boilerDoor) {
         opening = BoilerDoorOpen;
         closing = BoilerDoorClose;
-    } else if (roofDoor && toneCount > RoofDoorClose) {
+    } else if (roofDoor) {
         opening = RoofDoorOpen;
         closing = RoofDoorClose;
     } else if (slotDoor) {
         opening = HallOpen;
         closing = HallClose;
-    } else if (pair12 && toneCount > SideHallClose) {
+    } else if (pair12) {
         opening = SideHallOpen;
         closing = SideHallClose;
-    } else if (otherworldHall && toneCount > OtherworldDoorClose) {
+    } else if (otherworldHall) {
         opening = OtherworldDoorOpen;
         closing = OtherworldDoorClose;
     }
@@ -634,7 +620,7 @@ int main(void)
     oamSet(&oamMain, 0, 0, 0, 0, 15, SpriteSize_16x16, SpriteColorFormat_Bmp,
            sprite, -1, false, true, false, false, false);
 
-    if (toneCount) soundEnable();
+    soundEnable();
     Piano piano = {0};
     Medallion medal = {0};
     GameState point = {0};

@@ -69,6 +69,10 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The piano loader uses the current converter format and validates the
+  full tone table at startup. In melonDS 1.1 DSi mode the current package
+  opened the music room. A legacy piano header stopped at the invalid
+  game-data screen.
 - The Chemistry Lab camera uses the original road data and warp flags.
   Two USA 1.1 replays matched road selection and horizontal eye
   coordinates across 864 samples. The maximum vertical eye error was
