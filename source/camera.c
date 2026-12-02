@@ -18,6 +18,7 @@
 _Static_assert(sizeof(CameraRoad) == 24, "USA camera road layout");
 
 enum { RoadNormal, RoadEffect, RoadEvent, RoadTypes };
+enum { RoadWarpIn = 2, RoadWarpOut = 4 };
 enum { RoadNoEnemy = 32, RoadNearEnemy = 64, RoadMerge = 128 };
 enum { NearRadius = 20*4096 };
 
@@ -145,14 +146,21 @@ static int multiply(int a, int b)
 
 // vcMakeIdealCamPosUseVC_ROAD_DATA clamps the position inside the movement
 // area with a one-metre inset. A narrow box on both axes always uses its centre.
-static bool pointEye(const CameraRoad *road, int topY, CameraVector *out)
+static bool pointEye(const CameraRoad *road, int x, int z, int topY, CameraVector *out)
 {
     const CameraArea *area = &road->movement;
-    if ((road->mode >> 4) != 0 || (road->type >> 5) != 3 ||
+    unsigned heightMode = road->type >> 5;
+    if ((road->mode >> 4) != 0 || (heightMode != 3 && road->minY != road->maxY) ||
         area->maxX-area->minX > 32 || area->maxZ-area->minZ > 32)
         return false;
     *out = (CameraVector){(area->minX+area->maxX)*128, clamp(topY-1638, road->minY*256, road->maxY*256),
                           (area->minZ+area->maxZ)*128};
+    // vcAdjTgtMvVecYByCurNearRoad narrows chase height near Harry.
+    if (heightMode == 0) {
+        int distance = lengthXZ(x-out->x, z-out->z);
+        int range = distance > 1228 ? (distance-1228)/4 : 0;
+        out->y = clamp(out->y, topY-1024-range, topY-1024+range);
+    }
     return true;
 }
 
@@ -176,7 +184,7 @@ bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int top
                       int headingSin, int headingCos, CameraPose *out)
 {
     CameraVector eye;
-    if (!pointEye(road, topY, &eye)) return false;
+    if (!pointEye(road, x, z, topY, &eye)) return false;
     *out = cameraPointWatch(road, eye, x, z, bottomY, headingSin, headingCos);
     return true;
 }
@@ -219,18 +227,20 @@ void cameraAdvanceEye(CameraMotion *motion, int dt)
     eye->z += multiply(velocity->z, dt);
 }
 
-bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY,
+bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
                           int actorSpeed, int angularSpeed, int dt, bool farWatch)
 {
     CameraVector ideal;
-    if (!pointEye(road, topY, &ideal)) {
+    if (!pointEye(road, x, z, topY, &ideal)) {
         motion->active = false;
         return false;
     }
-    if (!motion->active) {
-        *motion = (CameraMotion){.target = ideal, .eye = ideal, .active = true};
+    if (!motion->active || (motion->road != road &&
+        ((road->flags & RoadWarpIn) || (motion->road->flags & RoadWarpOut)))) {
+        *motion = (CameraMotion){.target = ideal, .eye = ideal, .road = road, .active = true};
         return true;
     }
+    motion->road = road;
     if (farWatch) motion->target = ideal;
     int dx = ideal.x-motion->target.x, dz = ideal.z-motion->target.z;
     int distance = lengthXZ(dx, dz);

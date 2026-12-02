@@ -69,6 +69,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Chemistry Lab camera uses the original road data and warp flags.
+  Two USA 1.1 replays matched road selection and horizontal eye
+  coordinates across 864 samples. The maximum vertical eye error was
+  2 Q12 units. The largest watch error was 167 Q12 units during movement
+  and 47 Q12 units with Harry's position unchanged. Both switches ran
+  in melonDS 1.1 DSi mode with gameplay input from seeded poses.
 - Active field scenes share update and drawing dispatch, flashlight
   locks and room-return effects. In melonDS 1.1 DSi mode, movement
   stayed locked during the arena introduction and Start skipped it.
@@ -477,6 +483,8 @@ PS1 figures are measured buffer changes in Beetle PSX at 59.94 Hz.
 Native figures are instrumented scene or display-loop intervals in
 melonDS DSi mode. Native simulation uses 16.683 ms steps. Hardware
 frame times and I/O timings remain pending.
+Beetle PSX reported that the local firmware used for the latest camera
+traces differs from its expected SCPH-5501 checksum.
 
 | Scene | PS1 mean interval | DSi emulator mean interval |
 | --- | ---: | ---: |

@@ -22,6 +22,7 @@ typedef struct { unsigned count; CameraRoad roads[CameraMaxRoads]; } CameraRoads
 typedef struct { int x, y, z; } CameraVector;
 typedef struct {
     CameraVector target, eye, velocity;
+    const CameraRoad *road;
     bool active;
 } CameraMotion;
 
@@ -29,7 +30,7 @@ bool cameraLoadRoads(FILE *file, unsigned map, CameraRoads *out);
 int cameraSelectRoad(const CameraRoads *map, int old, int x, int z, int heading, bool nearEnemy);
 bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
                       int headingSin, int headingCos, CameraPose *out);
-bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int topY,
+bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
                           int actorSpeed, int angularSpeed, int dt, bool farWatch);
 CameraPose cameraPointWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                             int headingSin, int headingCos);
