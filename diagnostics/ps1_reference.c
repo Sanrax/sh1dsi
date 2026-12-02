@@ -270,6 +270,7 @@ static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
     bool trace, forward, running;
+    unsigned padOverride;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
 static unsigned roofEvent;
@@ -312,6 +313,12 @@ static bool cameraWallInput(const uint8_t *ram)
         if (age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn))
             buttons = 1u << (cameraPose.forward ? RETRO_DEVICE_ID_JOYPAD_UP :
                              cameraPose.turn > 0 ? RETRO_DEVICE_ID_JOYPAD_RIGHT : RETRO_DEVICE_ID_JOYPAD_LEFT);
+        if (cameraPose.padOverride && age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn)) {
+            buttons = cameraPose.padOverride;
+            fprintf(stderr, "motion %u speed %d frame %d status %u heading %d\n", age,
+                    word(ram, player+0x38), (int16_t)word(ram, player+0xc), ram[player+4],
+                    word(ram, player+0x26)&4095);
+        }
         if (cameraPose.running && age >= 151 && age < 151 + (unsigned)abs(cameraPose.turn)) {
             buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_Y;
             fprintf(stderr, "run %u speed %d frame %d status %u\n", age,
@@ -2353,6 +2360,14 @@ int main(int argc, char **argv)
             return 2;
         }
         cameraPose.trace = true;
+        const char *motion = getenv("SH_CAMERA_MOTION");
+        if (motion) {
+            enum { StepLeft = 1u << RETRO_DEVICE_ID_JOYPAD_L, StepRight = 1u << RETRO_DEVICE_ID_JOYPAD_R };
+            if (!strcmp(motion, "left")) cameraPose.padOverride = StepLeft;
+            else if (!strcmp(motion, "right")) cameraPose.padOverride = StepRight;
+            else if (!strcmp(motion, "turn")) cameraPose.padOverride = StepLeft | StepRight;
+            else return 2;
+        }
         if (getenv("SH_CAMERA_WALK")) {
             cameraPose.forward = true;
             cameraPose.turn = 230;
