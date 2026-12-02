@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP2_S01 event 3 and CHRC.DMS playback. Copyright (C) 2026 shdecompilations.
+#include "vram_layout.h"
 #include <nds.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +8,7 @@
 #include "glyph.h"
 
 enum { Lines = 20, DmsFrames = 254, MotionFrames = 227,
-       TextureBytes = 16*1024, FirstPalette = 79, SkinPalettes = 11,
+       TextureBytes = TextureBankBytes-ChurchSkinOffset, SkinPalettes = ChurchActorPaletteRows,
        FlaurosMesh = 16, EmptyHandMesh = 32, VoiceBytesMax = 98*4032, FadeIn = 24,
        HarryApproach = 1704, HarryStops = 1932, DahliaReaches = 3033,
        DahliaSetsDown = 3729, DahliaTurns = 4116, DahliaLeaves = 4446,
@@ -103,14 +104,8 @@ static bool loadScene(FILE *file)
     uint8_t *texture = malloc(TextureBytes);
     bool ok = texture && fread(palettes, sizeof palettes, 1, file) == 1 &&
               fread(texture, TextureBytes, 1, file) == 1;
-    if (ok) {
-        vramSetBankD(VRAM_D_LCD);
-        vramSetBankE(VRAM_E_LCD);
-        memcpy((uint8_t *)VRAM_D+ChurchSkinOffset, texture, TextureBytes);
-        memcpy((uint16_t *)VRAM_E+16*FirstPalette, palettes, sizeof palettes);
-        vramSetBankD(VRAM_D_TEXTURE_SLOT1);
-        vramSetBankE(VRAM_E_TEX_PALETTE);
-    }
+    if (ok) ok = uploadTextureBankD(ChurchSkinOffset, texture, TextureBytes,
+                                    ActorFirstPalette, palettes, sizeof palettes);
     free(texture);
     if (!ok) return false;
 
@@ -283,7 +278,7 @@ ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
     glPushMatrix();
     glTranslatef32(8*pose.dahlia.x-origin.x/2, -8*pose.dahlia.y, origin.z/2-8*pose.dahlia.z);
     glRotateYi(-8*pose.dahlia.yaw);
-    GFX_TEX_FORMAT = ((128*1024+ChurchSkinOffset) >> 3) | (TEXTURE_SIZE_256 << 20) |
+    GFX_TEX_FORMAT = ((TextureBankBytes+ChurchSkinOffset) >> 3) | (TEXTURE_SIZE_256 << 20) |
                      (TEXTURE_SIZE_128 << 23) | (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     glColor(color);
@@ -294,7 +289,7 @@ ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
             c += b->count;
             continue;
         }
-        GFX_PAL_FORMAT = 2*(FirstPalette+(b->palette&15));
+        GFX_PAL_FORMAT = 2*(ActorFirstPalette+(b->palette&15));
         glBegin(b->sides == 3 ? GL_TRIANGLES : GL_QUADS);
         for (unsigned j = 0; j < b->count; j++, c++) {
             const int16_t *p = points[c->vertex].xyz;

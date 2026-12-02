@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // States, hit volumes and frame ranges from MAP1_S05 SplitHead_Control.
 // Copyright (C) 2026 shdecompilations
+#include "vram_layout.h"
 #include <math.h>
 #include <nds.h>
 #include <stdlib.h>
@@ -10,7 +11,7 @@
 #include "split_head.h"
 
 enum {
-    Bones = 25, FrameStride = 234, TextureBytes = 8192, FirstPalette = 79,
+    Bones = 25, FrameStride = 234, TextureBytes = 8192,
     WheelX = 80688, WheelZ = -78240, WheelRadius = 8128,
     BossRadius = 6963, HarryRadius = 1228, ArenaRadius = 2304,
     ClosedMesh = 64, OpenMesh = 128,
@@ -96,14 +97,11 @@ bool splitHeadLoad(const char *directory)
     }
     valid = valid && fread(samples, h.bytes, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
     fclose(file);
+    if (valid)
+        valid = uploadTextureBankD(SharedActorTextureOffset, texture, TextureBytes,
+                                   ActorFirstPalette, palettes, sizeof palettes);
     if (valid) {
         DC_FlushRange(samples, h.bytes);
-        vramSetBankD(VRAM_D_LCD);
-        vramSetBankE(VRAM_E_LCD);
-        memcpy(VRAM_D, texture, TextureBytes);
-        memcpy((uint16_t *)VRAM_E+16*FirstPalette, palettes, sizeof palettes);
-        vramSetBankE(VRAM_E_TEX_PALETTE);
-        vramSetBankD(VRAM_D_TEXTURE_SLOT1);
         vertexCount = h.vertices;
         batchCount = h.batches;
         bossX = 80773;
@@ -611,7 +609,7 @@ ARM_CODE void splitHeadDraw(unsigned color)
     glPushMatrix();
     glTranslatef32((bossX-origin.x)/2,0,(origin.z-bossZ)/2);
     glRotateYi(-bossYaw*8);
-    GFX_TEX_FORMAT = (128*1024 >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
+    GFX_TEX_FORMAT = ((TextureBankBytes+SharedActorTextureOffset) >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
                      (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT);
     glColor(color);
@@ -625,7 +623,7 @@ ARM_CODE void splitHeadDraw(unsigned color)
             c += b->count;
             continue;
         }
-        GFX_PAL_FORMAT = 2*(FirstPalette+(b->palette & 3));
+        GFX_PAL_FORMAT = 2*(ActorFirstPalette+(b->palette & 3));
         glBegin(b->sides == 3 ? GL_TRIANGLES : GL_QUADS);
         for (unsigned j = 0; j < b->count; j++, c++) {
             const int16_t *p = positions[c->vertex];
