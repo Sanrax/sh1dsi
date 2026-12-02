@@ -19,7 +19,7 @@ static unsigned axisError(CameraVector actual, CameraVector expected)
     return z > worst ? z : worst;
 }
 
-static bool compare(const CameraRoads *map, const char *path, unsigned room)
+static bool compare(const CameraRoads *map, const char *path, unsigned room, bool checkArrival)
 {
     const bool checkSwitches = room != 33;
     FILE *file = fopen(path, "r");
@@ -32,6 +32,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room)
     Sample row = {0};
     CameraMotion previous = {0}, continuous = {0};
     unsigned samples = 0, switches = 0, targetError = 0, eyeError = 0, watchError = 0;
+    unsigned arrivalError = 0;
     bool valid = true;
     while (fgets(line, sizeof line, file)) {
         CameraSubject *actor = &row.actor;
@@ -45,8 +46,10 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room)
             valid = sscanf(line, "vcm %u %*d %d %d %d %d %d %d %d %d %d %d %u", &frame,
                            &camera->eye.x, &camera->eye.y, &camera->eye.z, &camera->target.x, &camera->target.y,
                            &camera->target.z, &camera->velocity.x, &camera->velocity.y, &camera->velocity.z,
-                           &row.dt, &row.rail) == 12 && frame == row.frame;
-        } else if (!strncmp(line, "vcp ", 4) && row.overlay == CameraNormalSchoolUpper && row.room == room &&
+                           &row.dt, &row.rail) == 12;
+            // The frontend can log the camera without a valid player pose during a load.
+            if (valid && frame != row.frame) row.frame = 0;
+        } else if (row.frame && !strncmp(line, "vcp ", 4) && row.overlay == CameraNormalSchoolUpper && row.room == room &&
                    (unsigned)row.road < map->count && !row.rail) {
             unsigned frame;
             valid = sscanf(line, "vcp %u %*d %d %d %d %d %d", &frame, &actor->position.y, &actor->speed,
@@ -56,7 +59,12 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room)
             camera->road = &map->roads[row.road];
             camera->active = true;
             if (!previous.active) {
-                previous = continuous = *camera;
+                if (checkArrival) {
+                    valid = cameraTickRoad(&continuous, map, row.road, actor, row.dt, false);
+                    if (!valid) break;
+                    arrivalError = axisError(continuous.eye, camera->eye);
+                } else continuous = *camera;
+                previous = *camera;
                 continue;
             }
             // VBlanks can include the new player pose before the camera update.
@@ -92,6 +100,10 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room)
     if (fclose(file)) valid = false;
     printf("%s: %u updates, maximum target error %u and eye error %u Q12 units\n",
            path, samples, targetError, eyeError);
+    if (checkArrival) {
+        printf("Initial eye error %u Q12 units\n", arrivalError);
+        return valid && samples && arrivalError <= 4 && targetError <= 64 && eyeError <= 32;
+    }
     if (checkSwitches) {
         printf("%u switches, maximum fixed watch error %u Q12 units\n", switches, watchError);
         return valid && samples && switches && targetError <= 16 && eyeError <= 64 && watchError <= 48;
@@ -102,22 +114,23 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room)
 int main(int argc, char **argv)
 {
     unsigned room = 33;
-    if (argc > 1 && !strcmp(argv[1], "--equipment")) room = 35;
+    bool checkArrival = argc > 1 && !strcmp(argv[1], "--equipment-entry");
+    if (checkArrival || (argc > 1 && !strcmp(argv[1], "--equipment"))) room = 35;
     if (argc > 1 && !strcmp(argv[1], "--music")) room = 39;
     int first = room == 33 ? 1 : 2;
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--equipment|--music] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *file = fopen(argv[first], "rb");
     if (!file) {
-        perror(argv[1]);
+        perror(argv[first]);
         return 2;
     }
     CameraRoads map;
     bool valid = cameraLoadRoads(file, CameraNormalSchoolUpper, &map);
     if (fclose(file) || !valid) return 2;
     for (int i = first+1; i < argc; i++)
-        if (!compare(&map, argv[i], room)) valid = false;
+        if (!compare(&map, argv[i], room, checkArrival)) valid = false;
     return !valid;
 }
