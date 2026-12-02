@@ -26,7 +26,8 @@ generated game data on your own devices. Rerun the converter when updating an
 existing installation.
 
 The build starts with Harry standing at Midwich's piano. Up and Down walk forward and backward.
-Left and Right turn him. Hold B with Up to run. Tap Inventory on the bottom
+Left and Right turn him. Hold B with Up to run. Hold L with Left or Right
+to sidestep, or press L and Down for a quick turn. Tap Inventory on the bottom
 screen during free play to examine items, use medicine or ready the shotgun.
 To use a puzzle item, face its target and select Use from the inventory.
 Face the keys and press A to inspect the piano, then A again

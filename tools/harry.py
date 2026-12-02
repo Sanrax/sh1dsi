@@ -84,13 +84,14 @@ def mesh_geometry(model, classify, palette_count):
 
 
 def movement_data(disc):
-    # HB_BASE stores HarryAnim_RunForward at keyframes 26 through 45.
+    # HB_BASE run, sidesteps and right quick-stop turn, in player clip order.
     source = disc.read("ANIM/HB_BASE.ANM")
     offset, _, _, stride = struct.unpack_from("<HBBH", source)
-    frames = source[offset+26*stride:offset+46*stride]
-    if stride != 156 or len(frames) != 20*156:
-        raise ValueError("incomplete running animation")
-    return b"SHM1" + frames
+    clips = ((26, 46), (70, 95), (95, 120), (206, 218))
+    frames = b"".join(source[offset+start*stride:offset+end*stride] for start, end in clips)
+    if stride != 156 or len(frames) != 82*156:
+        raise ValueError("incomplete movement animations")
+    return b"SHM2" + frames
 
 
 def player_data(disc):

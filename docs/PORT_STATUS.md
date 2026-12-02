@@ -69,6 +69,14 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The original sidestep and quick-turn clips now run through the shared
+  player collision path. In melonDS DSi mode, both sidesteps reached the
+  USA 1.1 speed of 1.25 m/s. In the music-room fixture, the left sidestep
+  finished within 8 Q12 units of the PS1 position and the right sidestep
+  met the piano obstacle in both builds. The quick turn reversed Harry's
+  heading from 1024 to 3072 and finished within 1 Q12 unit of the PS1
+  position. L with Left or Right sidesteps. L with Down quick-turns.
+
 - Holding B with Up runs using the original Harry animation. In the music
   room, melonDS DSi mode reached the same 3.5 m/s speed as USA 1.1.
   Walking reached 1.4 m/s and releasing both controls let Harry stop.
@@ -474,7 +482,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Port camera motion and smoothing for the adjacent music-room road.
-2. Port the original movement, map and camera controls using their PS1 state transitions.
+2. Add paper-map access and the original camera search control.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 
