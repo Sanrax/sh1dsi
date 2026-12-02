@@ -45,7 +45,8 @@ cover context-specific Use and Reload. Running uses the original keyframes
 and matches the measured music-room top speed. The overlay data supplies
 the authored speed zones. Sidestep and quick turn use the original clips and
 had matching speed or closely matching positions in the music-room fixture.
-Map access, camera search and the end-to-end puzzle replay remain open.
+The native paper map uses the original art with floor selection, panning
+and Harry's location. Camera search and the end-to-end puzzle replay remain open.
 
 ## 3. Original camera system — P0
 

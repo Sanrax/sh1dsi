@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 typedef struct { char magic[4]; uint16_t version, count; } ManifestHeader;
+enum { ManifestVersion = 2 };
 typedef struct {
     char name[AssetNameBytes];
     uint32_t bytes;
@@ -48,7 +49,7 @@ bool assetManifestCheck(const char *dir, char failed[AssetNameBytes])
     if (!manifest) return false;
     ManifestHeader header;
     bool valid = fread(&header, sizeof header, 1, manifest) == 1 && !memcmp(header.magic, "SHMF", 4) &&
-                 header.version == 1 && header.count && header.count <= 256;
+                 header.version == ManifestVersion && header.count && header.count <= 256;
     char previous[AssetNameBytes] = "";
     for (unsigned i = 0; valid && i < header.count; i++) {
         ManifestEntry entry;

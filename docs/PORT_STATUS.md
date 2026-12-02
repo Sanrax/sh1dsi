@@ -69,6 +69,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- X opens the original school or Old Town paper map on the top screen.
+  In melonDS DSi mode, the music-room marker appeared on 2F, L opened 1F,
+  and the page scrolled. Closing restored the room and Harry's pose.
+  This first viewer shows Harry's position. Puzzle and door annotations
+  still use the specific scenes that already draw them.
+
 - The room renderer and actor loaders share texture-bank and palette
   boundaries. Split Head, the locker scene, Dahlia and the church altar
   use the same bounded texture upload. In the melonDS DSi room
@@ -498,7 +504,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Port the general chase bounds, watch rotation and original camera search.
-2. Add paper-map access and the original camera search control.
+2. Add the original camera search control and replay school puzzle item use.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 
