@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from vcSetNearRoadAryByCharaPos, vcGetBestNewCurNearRoad,
-// vcSetCurNearRoadInVC_WORK, vcGetXZSumDistFromLimArea and vcRenewalCamData.
+// vcSetCurNearRoadInVC_WORK, vcMakeIdealCamPosUseVC_ROAD_DATA,
+// vcAutoRenewalCamTgtPos, vcFlipFromCamExclusionArea and vcRenewalCamData.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
 #include <limits.h>
@@ -18,7 +19,7 @@
 _Static_assert(sizeof(CameraRoad) == 24, "USA camera road layout");
 
 enum { RoadNormal, RoadEffect, RoadEvent, RoadTypes };
-enum { RoadWarpIn = 2, RoadWarpOut = 4 };
+enum { RoadWarpIn = 2, RoadWarpOut = 4, RoadNoExclusion = 8 };
 enum { RoadNoEnemy = 32, RoadNearEnemy = 64, RoadMerge = 128 };
 enum { NearRadius = 20*4096 };
 
@@ -144,6 +145,211 @@ static int multiply(int a, int b)
     return (int)((int64_t)a*b >> 12);
 }
 
+static int normalizeAngle(int angle)
+{
+    return ((angle+2048)&4095)-2048;
+}
+
+static int direction(int x, int z)
+{
+#ifdef ARM9
+    int side = abs(x), forward = abs(z);
+    if (!side && !forward) return 0;
+    int angle = side > forward ? 8192-atanLerp((int64_t)forward*4096/side)
+                               : atanLerp((int64_t)side*4096/forward);
+    if (z < 0) angle = 16384-angle;
+    return normalizeAngle((x < 0 ? -angle : angle)/8);
+#else
+    return normalizeAngle(lround(atan2(x, z)*(2048.0/3.141592653589793)));
+#endif
+}
+
+static CameraVector offsetHeading(CameraVector origin, int angle, int distance)
+{
+#ifdef ARM9
+    int sine = sinLerp(angle*8), cosine = cosLerp(angle*8);
+#else
+    double radians = angle*(3.141592653589793/2048.0);
+    int sine = lround(sin(radians)*4096), cosine = lround(cos(radians)*4096);
+#endif
+    origin.x += multiply(distance, sine);
+    origin.z += multiply(distance, cosine);
+    return origin;
+}
+
+// vwRet3DLength scales in four-bit steps before taking the root.
+static int roadLength(int x, int y, int z)
+{
+    int magnitude = abs(x);
+    if (abs(y) > magnitude) magnitude = abs(y);
+    if (abs(z) > magnitude) magnitude = abs(z);
+    int shift = magnitude < 4*4096 ? 0 : magnitude < 64*4096 ? 4 : magnitude < 1024*4096 ? 8 : 12;
+    x >>= shift;
+    y >>= shift;
+    z >>= shift;
+    unsigned squared = x*x+y*y+z*z;
+#ifdef ARM9
+    return sqrt32(squared) << shift;
+#else
+    return (int)sqrt(squared) << shift;
+#endif
+}
+
+static int insetAxis(int coordinate, int min, int max)
+{
+    if (max-min < 32) return (min+max)*128;
+    return clamp(coordinate, min*256+4096, max*256-4096);
+}
+
+static CameraVector stayInRoad(CameraVector position, const CameraArea *bounds)
+{
+    position.x = insetAxis(position.x, bounds->minX, bounds->maxX);
+    position.z = insetAxis(position.z, bounds->minZ, bounds->maxZ);
+    return position;
+}
+
+static CameraVector idealRoadEye(CameraMotion *motion, const CameraRoad *road, const CameraSubject *subject)
+{
+    static const int defaultDistance[] = {7372, 8192, 10240, 10240};
+    static const int blendMin[] = {179, 179, 179, 512};
+    static const int blendMax[] = {512, 768, 768, 1280};
+    unsigned size = road->type & 3;
+    int behind = subject->heading+2048;
+    int angle = normalizeAngle(motion->idealHeading-behind);
+    if (abs(subject->angularSpeed) > 227) angle = clamp(angle, -136, 136);
+    else angle = angle < 0 ? -136 : 136;
+    motion->idealHeading = normalizeAngle(behind+angle);
+
+    CameraVector actor = subject->position;
+    CameraVector nearest = stayInRoad(actor, &road->movement);
+    int rise = abs(motion->eye.y-actor.y)-6144;
+    int distance = roadLength(nearest.x-actor.x, rise > 0 ? rise : 0, nearest.z-actor.z) >> 4;
+    int reach = defaultDistance[size];
+    if (distance > blendMax[size]) reach = 1638;
+    else if (distance > blendMin[size])
+        reach += (1638-reach)*(distance-blendMin[size])/(blendMax[size]-blendMin[size]);
+
+    CameraVector ideal = offsetHeading(actor, motion->idealHeading, reach);
+    ideal.y = clamp(subject->topY-1638, road->minY*256, road->maxY*256);
+    return stayInRoad(ideal, &road->movement);
+}
+
+static CameraVector limitTargetStep(CameraVector current, CameraVector target, int limit)
+{
+    int dx = target.x-current.x, dz = target.z-current.z;
+    if (roadLength(dx, 0, dz) > limit) {
+        CameraVector limited = offsetHeading(current, direction(dx, dz), limit);
+        limited.y = target.y;
+        return limited;
+    }
+    return target;
+}
+
+static const CameraArea *exclusionBounds(const CameraRoads *map, const CameraRoad *road,
+                                         const CameraSubject *subject, CameraVector target)
+{
+    const CameraArea *bounds = &road->movement;
+    if (!(road->flags & RoadMerge)) return bounds;
+
+    int nearest = 0;
+    int x = subject->position.x, z = subject->position.z;
+    unsigned disabled = subject->nearEnemy ? RoadNoEnemy : RoadNearEnemy;
+    for (unsigned i = 0; i < map->count; i++) {
+        const CameraRoad *candidate = &map->roads[i];
+        if (roadType(candidate) != roadType(road) || !(candidate->flags & RoadMerge) ||
+            (candidate->flags & disabled) ||
+            !(nearby(&candidate->switching, x, z) || nearby(&candidate->movement, x, z)))
+            continue;
+        int distance = areaDistance(&candidate->movement, target.x, target.z, true);
+        if (distance <= nearest) {
+            nearest = distance;
+            bounds = &candidate->movement;
+        }
+    }
+    return bounds;
+}
+
+static CameraVector excludeActor(CameraMotion *motion, const CameraRoads *map, const CameraRoad *road,
+                                 const CameraSubject *subject, CameraVector target, int dt)
+{
+    static const int radii[] = {16384, 16384, 15155, 13107, 11059, 9420, 7782, 6144, 5324};
+    int dx = target.x-subject->position.x, dz = target.z-subject->position.z;
+    int angle = direction(dx, dz);
+    unsigned relative = abs(normalizeAngle(angle-subject->heading));
+    unsigned interval = relative/256;
+    int radius = radii[interval];
+    if (interval < 8)
+        radius += (radii[interval+1]-radius)*(int)(relative%256)/256;
+    unsigned size = road->type & 3;
+    if (size == 0 || size == 3) radius = multiply(radius, 2867);
+    int minimum = motion->exclusionRadius+multiply(dt, -2048);
+    if (motion->exclusionRadius >= 0 && radius < minimum) radius = minimum;
+    motion->exclusionRadius = radius;
+    int overlap = radius-roadLength(dx, 0, dz);
+    if (overlap <= 0) return target;
+    CameraVector adjusted = offsetHeading(target, angle, overlap);
+    return stayInRoad(adjusted, exclusionBounds(map, road, subject, target));
+}
+
+static int roadTargetY(const CameraRoad *road, CameraVector current, const CameraSubject *subject, int y)
+{
+    int distance = roadLength(subject->position.x-current.x, 0, subject->position.z-current.z);
+    int minimum = road->minY*256, maximum = road->maxY*256;
+    switch (road->type >> 5) {
+    case 1:
+    case 2: {
+        int nearRatio = multiply(7*4096-clamp(distance, 4915, 7*4096), 706);
+        if ((road->type >> 5) == 2) nearRatio = 4096-nearRatio;
+        return multiply(minimum, nearRatio)+multiply(maximum, 4096-nearRatio);
+    }
+    case 3:
+        return clamp(y, minimum, maximum);
+    default: {
+        int range = distance > 1228 ? (distance-1228)/4 : 0;
+        return clamp(y, subject->topY-1024-range, subject->topY-1024+range);
+    }
+    }
+}
+
+bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
+                    const CameraSubject *subject, int dt, bool farWatch)
+{
+    if ((unsigned)index >= map->count || (map->roads[index].mode >> 4) > 1) {
+        motion->active = false;
+        return false;
+    }
+    const CameraRoad *road = &map->roads[index];
+    bool initial = !motion->active;
+    bool warp = initial || (motion->road != road &&
+        ((road->flags & RoadWarpIn) || (motion->road->flags & RoadWarpOut)));
+    if (initial) {
+        motion->eye = subject->position;
+        motion->idealHeading = normalizeAngle(subject->heading+2048);
+    }
+    motion->road = road;
+    motion->active = true;
+    CameraVector ideal = idealRoadEye(motion, road, subject);
+    if (warp || farWatch) {
+        motion->target = ideal;
+        motion->exclusionRadius = -1;
+    }
+    int limit = multiply(clamp(subject->speed+4096+abs(subject->angularSpeed)*8, 9011, 6*4096), dt);
+    CameraVector target = limitTargetStep(motion->target, ideal, limit);
+    if (!(road->mode >> 4) && !(road->flags & RoadNoExclusion)) {
+        target = excludeActor(motion, map, road, subject, target, dt);
+        target = limitTargetStep(motion->target, target, limit);
+    }
+    target.y = roadTargetY(road, motion->target, subject, dt || warp || farWatch ? ideal.y : motion->target.y);
+    motion->target = target;
+    if (warp) {
+        motion->eye = target;
+        motion->velocity = (CameraVector){0};
+    } else {
+        cameraAdvanceEye(motion, dt);
+    }
+    return true;
+}
+
 // vcMakeIdealCamPosUseVC_ROAD_DATA clamps the position inside the movement
 // area with a one-metre inset. A narrow box on both axes always uses its centre.
 static bool pointEye(const CameraRoad *road, int x, int z, int topY, CameraVector *out)
@@ -164,8 +370,8 @@ static bool pointEye(const CameraRoad *road, int x, int z, int topY, CameraVecto
     return true;
 }
 
-CameraPose cameraPointWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
-                            int headingSin, int headingCos)
+CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
+                           int headingSin, int headingCos)
 {
     int watchRadius = (road->type & 3) < 2 ? 4096 : 10240;
     int reach = watchRadius == 4096 ? 4*4096 : 8*4096;
@@ -173,7 +379,7 @@ CameraPose cameraPointWatch(const CameraRoad *road, CameraVector eye, int x, int
     int distance = lengthXZ(dx, dz);
     int watchX = x+(watchRadius*headingSin >> 12);
     int watchZ = z+(watchRadius*headingCos >> 12);
-    if (distance && distance < reach) {
+    if (!(road->mode >> 4) && distance && distance < reach) {
         watchX += dx*(reach-distance)/distance;
         watchZ += dz*(reach-distance)/distance;
     }
@@ -185,7 +391,7 @@ bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int top
 {
     CameraVector eye;
     if (!pointEye(road, x, z, topY, &eye)) return false;
-    *out = cameraPointWatch(road, eye, x, z, bottomY, headingSin, headingCos);
+    *out = cameraRoadWatch(road, eye, x, z, bottomY, headingSin, headingCos);
     return true;
 }
 

@@ -80,7 +80,7 @@ static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
 static MapOverlay cameraOverlay;
 static bool cameraSearch;
-static CameraMotion pointCamera;
+static CameraMotion roadCamera;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
 static unsigned roomVersion;
@@ -397,11 +397,11 @@ static void advanceRoadCamera(int dt, int yawDelta)
     if (room == ChemistryLab ||
         (room == MusicRoom && !roomEntry && (roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad))) {
         if (roadIndex != CameraNoRoad)
-            cameraTickPointChase(&pointCamera, &roads->roads[roadIndex], x, z, collisionFloor(x, z).height-6963,
+            cameraTickPointChase(&roadCamera, &roads->roads[roadIndex], x, z, collisionFloor(x, z).height-6963,
                                  speed, yawDelta*4096/dt, dt, cameraSearch);
-        else pointCamera.active = false;
-    } else {
-        pointCamera.active = false;
+        else roadCamera.active = false;
+    } else if (room != UpperNorthHall) {
+        roadCamera.active = false;
     }
     if (room == SchoolStreet) {
         if (nearSchoolDoors()) {
@@ -462,6 +462,17 @@ static void advanceRoadCamera(int dt, int yawDelta)
         // the normal watch target already responds to Harry's heading.
         if (room == SchoolCorridor && !doorRail) roadEyeZ += (83807-roadEyeZ)/10;
         return;
+    }
+    if (room == UpperNorthHall && roadIndex != CameraNoRoad) {
+        int ground = collisionFloor(x, z).height;
+        const CameraSubject subject = {{x, ground, z}, ground-6963, yaw, speed, yawDelta*4096/dt, false};
+        // Carry the arrival eye into the evaluator when the doorway releases control.
+        if (!roadCamera.active && (doorRail || doorView)) {
+            CameraVector arrival = {roadEyeX, doorView ? doorView->y : ground-7987, roadEyeZ};
+            roadCamera = (CameraMotion){.target = arrival, .eye = arrival, .road = &roads->roads[roadIndex],
+                                        .active = true, .idealHeading = yaw+2048, .exclusionRadius = -1};
+        }
+        if (cameraTickRoad(&roadCamera, roads, roadIndex, &subject, dt, cameraSearch)) return;
     }
     int angle = (yaw + 2048 - 136)*8;
     int sx = x + 2*sinLerp(angle), sz = z + 2*cosLerp(angle);
@@ -888,7 +899,7 @@ static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
     roadIndex = CameraNoRoad;
-    pointCamera.active = false;
+    roadCamera.active = false;
     cameraSearch = false;
     quickTurnRequested = false;
     speed = 0;
@@ -1897,8 +1908,8 @@ int playerSetCamera(void)
         static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
         return setEntryView(view, origin, originZ, ground, true);
     }
-    if (pointCamera.active) {
-        CameraPose view = cameraPointWatch(pointCamera.road, pointCamera.eye,
+    if (roadCamera.active) {
+        CameraPose view = cameraRoadWatch(roadCamera.road, roadCamera.eye,
                                           x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
         return setEntryView(view, origin, originZ, ground, false);
     }

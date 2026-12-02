@@ -69,6 +69,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Upper North Hall uses the original chase bounds and character
+  exclusion radius. In 350 USA 1.1 camera updates, the largest per-axis
+  target error was 48 Q12 units and the largest eye error was 22 Q12
+  units. An instrumented melonDS 1.1 DSi run exercised the East
+  Corridor handoff, walking, backtracking and turning in place. The
+  evaluator took 36.88 μs on average and 72.57 μs at peak across 135
+  updates in the emulator.
 - PCM playback uses per-playback handles and tracks the owning sample
   buffers. Buffer release waits for the ARM7 stop commands. The host
   fixture checks channel reuse and stereo stops. In melonDS 1.1 DSi
@@ -541,7 +548,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Port the general chase bounds, watch rotation and enemy-aware look targets.
+1. Port watch rotation and enemy-aware look targets, then migrate more rooms to the chase evaluator.
 2. Share weapon and enemy damage handling while retaining Split Head's attack phases.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
