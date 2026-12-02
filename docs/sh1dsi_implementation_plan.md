@@ -48,7 +48,11 @@ had matching speed or closely matching positions in the music-room fixture.
 The native paper map uses the original art with floor selection, panning
 and Harry's location. Holding L uses the original camera lookup and
 look-ahead distances, including the live Split Head distance and height
-anchor. The end-to-end puzzle replay remains open.
+anchor. In seeded melonDS DSi scenes, touch Use dissolved the hand with
+the Chemical, opened the west hall with the Picture Card, and plugged
+the roof drain with the Rubber Ball. All three items remained in
+inventory, including the ball as confirmed by the USA 1.1 replay.
+The full school puzzle route and cold-load regression remain open.
 
 ## 3. Original camera system — P0
 

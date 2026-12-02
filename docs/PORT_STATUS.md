@@ -69,6 +69,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Touch Use activated the Chemical, Picture Card and Rubber Ball
+  puzzles from seeded poses in melonDS 1.1 DSi mode. The three
+  items remained in inventory. The USA 1.1 rooftop replay confirmed
+  that plugging the drain sets the used-ball flag and leaves
+  one Rubber Ball in inventory.
 - Shotgun hit geometry, aim, pellet spread and damage run through
   the shared combat evaluator. The previous evaluator and the shared
   version agreed on damage and RNG state across 10,000 host cases.
