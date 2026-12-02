@@ -73,8 +73,12 @@ axis. Native traversal exercised smoothing in both directions. Chemistry
 Lab uses the same evaluator with the original warp flags. Two PS1
 replays matched the selected road and horizontal eye position across
 864 samples. The maximum vertical error was 2 Q12 units. Both switches
-also ran in melonDS DSi mode. The other road movement modes, angular
-smoothing and arrival handoffs remain open.
+also ran in melonDS DSi mode. Upper North Hall now uses the general
+chase bounds, exclusion radius and eye interpolation. Across 350 PS1
+camera updates, the maximum eye error was 22 Q12 units (0.0054 m).
+The doorway handoff, walking, backtracking and stationary turning ran
+in melonDS DSi mode. Angular smoothing, the other road modes and
+remaining room migrations are open.
 
 ## 4. Map, event and asset architecture — P1
 
