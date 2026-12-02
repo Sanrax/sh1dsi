@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from vcSetNearRoadAryByCharaPos, vcGetBestNewCurNearRoad,
 // vcSetCurNearRoadInVC_WORK, vcMakeIdealCamPosUseVC_ROAD_DATA,
+// vcMakeIdealCamPosForFixAngCam, vcMakeNormalWatchTgtPos,
 // vcAutoRenewalCamTgtPos, vcFlipFromCamExclusionArea and vcRenewalCamData.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
@@ -237,6 +238,22 @@ static CameraVector idealRoadEye(CameraMotion *motion, const CameraRoad *road, c
     return stayInRoad(ideal, &road->movement);
 }
 
+static CameraVector idealFixedEye(CameraVector eye, const CameraRoad *road, const CameraSubject *subject)
+{
+    const CameraArea *bounds = &road->movement;
+    CameraVector actor = subject->position;
+    int dx = edgeDistance(bounds->minX*256, bounds->maxX*256, actor.x);
+    int dz = edgeDistance(bounds->minZ*256, bounds->maxZ*256, actor.z);
+    int outsideX = dx > 0 ? dx : 0, outsideZ = dz > 0 ? dz : 0;
+    int setback = 6144+(outsideX > outsideZ ? outsideX : outsideZ)/2;
+    int distance = roadLength(actor.x-eye.x, 0, actor.z-eye.z);
+    int forwardRatio = (7*4096-clamp(distance, 6144, 7*4096))*4096/22528;
+    int forward = multiply(forwardRatio, 2867);
+    CameraVector ideal = offsetHeading(actor, subject->heading, forward);
+    ideal = offsetHeading(ideal, road->yaw*16+2048, setback);
+    return stayInRoad(ideal, bounds);
+}
+
 static CameraVector limitTargetStep(CameraVector current, CameraVector target, int limit)
 {
     int dx = target.x-current.x, dz = target.z-current.z;
@@ -317,7 +334,7 @@ static int roadTargetY(const CameraRoad *road, CameraVector current, const Camer
 bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
                     const CameraSubject *subject, int dt, bool farWatch)
 {
-    if ((unsigned)index >= map->count || (map->roads[index].mode >> 4) > 1) {
+    if ((unsigned)index >= map->count || cameraRoadMode(&map->roads[index]) > CameraFixedAngle) {
         motion->active = false;
         return false;
     }
@@ -331,18 +348,20 @@ bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
     }
     motion->road = road;
     motion->active = true;
-    CameraVector ideal = idealRoadEye(motion, road, subject);
-    if (warp || farWatch) {
+    bool fixed = cameraRoadMode(road) == CameraFixedAngle;
+    CameraVector ideal = fixed ? idealFixedEye(motion->eye, road, subject) : idealRoadEye(motion, road, subject);
+    bool warpTarget = warp || (farWatch && !fixed);
+    if (warpTarget) {
         motion->target = ideal;
         motion->exclusionRadius = -1;
     }
     int limit = multiply(clamp(subject->speed+4096+abs(subject->angularSpeed)*8, 9011, 6*4096), dt);
     CameraVector target = limitTargetStep(motion->target, ideal, limit);
-    if (!(road->mode >> 4) && !(road->flags & RoadNoExclusion)) {
+    if (cameraRoadMode(road) == CameraChase && !(road->flags & RoadNoExclusion)) {
         target = excludeActor(motion, map, road, subject, target, dt);
         target = limitTargetStep(motion->target, target, limit);
     }
-    target.y = roadTargetY(road, motion->target, subject, dt || warp || farWatch ? ideal.y : motion->target.y);
+    target.y = roadTargetY(road, motion->target, subject, dt || warpTarget ? ideal.y : motion->target.y);
     motion->target = target;
     if (warp) {
         motion->eye = target;
@@ -430,13 +449,21 @@ static bool pointEye(const CameraRoad *road, int x, int z, int topY, CameraVecto
 CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                            int headingSin, int headingCos)
 {
+    if (cameraRoadMode(road) == CameraFixedAngle) {
+        int pitch = road->pitch*16, yaw = road->yaw*16;
+        int horizontal = multiply(1024, angleSin(pitch+1024));
+        return (CameraPose){eye.x, eye.y, eye.z,
+                            eye.x+16*multiply(horizontal, angleSin(yaw)),
+                            eye.y+16*multiply(-1024, angleSin(pitch)),
+                            eye.z+16*multiply(horizontal, angleSin(yaw+1024))};
+    }
     int watchRadius = (road->type & 3) < 2 ? 4096 : 10240;
     int reach = watchRadius == 4096 ? 4*4096 : 8*4096;
     int dx = x-eye.x, dz = z-eye.z;
     int distance = lengthXZ(dx, dz);
     int watchX = x+(watchRadius*headingSin >> 12);
     int watchZ = z+(watchRadius*headingCos >> 12);
-    if (!(road->mode >> 4) && distance && distance < reach) {
+    if (cameraRoadMode(road) == CameraChase && distance && distance < reach) {
         watchX += dx*(reach-distance)/distance;
         watchZ += dz*(reach-distance)/distance;
     }

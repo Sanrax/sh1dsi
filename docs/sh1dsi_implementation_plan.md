@@ -88,7 +88,13 @@ PS1 updates driven by the recorded eye and watch targets, yaw matched
 and pitch differed by at most one Q12 angle unit. The enemy-aware search
 target matched 56 PS1 samples with Split Head active. The search and
 return to the arena view ran in melonDS DSi mode. The full arena road,
-other road modes and remaining room migrations are open.
+other road modes and remaining room migrations are open. The Equipment
+Room's fixed-angle roads now use their original bounds, pitch, yaw
+and height curves. In 226 camera updates across two USA 1.1 replays,
+the road switch matched in both directions and the maximum eye error
+was 50 Q12 units (0.012 m). The fixed watch vector matched in settled
+snapshots. Walking through the overlap both ways, turning in place
+and pressing search ran in melonDS DSi mode from a seeded aisle pose.
 
 ## 4. Map, event and asset architecture — P1
 

@@ -17,6 +17,9 @@ typedef struct {
     uint8_t mode, pitch, yaw;
 } CameraRoad;
 
+typedef enum { CameraChase, CameraSettle, CameraFixedAngle } CameraRoadMode;
+static inline CameraRoadMode cameraRoadMode(const CameraRoad *road) { return road->mode >> 4; }
+
 enum { CameraMaxRoads = 99, CameraNoRoad = -1, CameraNormalSchoolUpper = 4 };
 typedef struct { unsigned count; CameraRoad roads[CameraMaxRoads]; } CameraRoads;
 typedef struct { int x, y, z; } CameraVector;

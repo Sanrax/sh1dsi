@@ -205,7 +205,6 @@ static const CameraPose *doorView;
 static const CameraPose otherworldArrival = {-72982, -14626, -228551, -77354, -3034, -252059};
 static bool northPassageRoad;
 enum { PassageRoadSplit = -243712 }; // Q4(-59.5 m), converted to Q12.
-enum { EquipmentAisleSplit = -407552 };
 
 static int limitToRoad(int value, int low, int high)
 {
@@ -409,7 +408,7 @@ static void trackArenaAim(const CameraRoad *road, const CameraFocus *focus, int 
 
 static void trackRoadAim(const CameraSubject *subject, int dt)
 {
-    if (!roadCamera.active || (roadCamera.road->mode >> 4) != 0) return;
+    if (!roadCamera.active || cameraRoadMode(roadCamera.road) == CameraSettle) return;
     CameraVector actor = subject->position;
     int sine = sinLerp(subject->heading*8), cosine = cosLerp(subject->heading*8);
     CameraPose wanted = cameraRoadWatch(roadCamera.road, roadCamera.eye, actor.x, actor.z, actor.y, sine, cosine);
@@ -420,7 +419,8 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
         wanted.watchY = search.y;
         wanted.watchZ = search.z;
     }
-    cameraTrackAim(&roadCamera.aim, wanted, subject, !lookingAhead, dt);
+    bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) == CameraChase;
+    cameraTrackAim(&roadCamera.aim, wanted, subject, frameActor, dt);
 }
 
 static void advanceRoadCamera(int dt, int yawDelta)
@@ -459,7 +459,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
                                      speed, subject.angularSpeed, dt, cameraSearch))
                 trackRoadAim(&subject, dt);
         } else roadCamera.active = false;
-    } else if (room != UpperNorthHall) {
+    } else if (room != UpperNorthHall && room != EquipmentRoom) {
         roadCamera.active = false;
     }
     if (room == SchoolStreet) {
@@ -514,19 +514,20 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
     bool basement = room == BasementStair || room == OtherworldBasementStair;
     int entryHold = basement || room == BoilerRoom ? 3072 : 8192;
-    if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold ||
-        (room == EquipmentRoom && x < EquipmentAisleSplit)) followingRoad = true;
+    bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
+    if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold || (room == EquipmentRoom && fixed))
+        followingRoad = true;
     if (!followingRoad) {
         // From the music room, the settle road slides into place while
         // the normal watch target already responds to Harry's heading.
         if (room == SchoolCorridor && !doorRail) roadEyeZ += (83807-roadEyeZ)/10;
         return;
     }
-    if (room == UpperNorthHall && roadIndex != CameraNoRoad) {
+    if ((room == UpperNorthHall || room == EquipmentRoom) && roadIndex != CameraNoRoad) {
         int ground = collisionFloor(x, z).height;
         const CameraSubject subject = {{x, ground, z}, ground-6963, yaw, speed, yawDelta*4096/dt, false};
         // Carry the arrival eye into the evaluator when the doorway releases control.
-        if (!roadCamera.active && (doorRail || doorView)) {
+        if (!roadCamera.active && !fixed && (doorRail || doorView)) {
             CameraVector arrival = {roadEyeX, doorView ? doorView->y : ground-7987, roadEyeZ};
             roadCamera = (CameraMotion){.target = arrival, .eye = arrival, .road = &roads->roads[roadIndex],
                                         .active = true, .idealHeading = yaw+2048, .exclusionRadius = -1};
@@ -1952,14 +1953,6 @@ int playerSetCamera(void)
         return setCameraPose(&view, origin, originZ);
     }
     if (doorView && !followingRoad) return setEntryView(*doorView, origin, originZ, ground, true);
-    if (equipment && x < EquipmentAisleSplit) {
-        // The two fixed-angle roads overlap near the middle of the west aisle.
-        static const CameraPose westAisle[] = {
-            {-409856, -11059, 415744, -415184, -6691, 400864},
-            {-409856, -9622, 403712, -413552, -870, 417040}
-        };
-        return setEntryView(westAisle[z >= 409600], origin, originZ, ground, true);
-    }
     if (room == MusicRoom && x >= -419840 && x <= -416768 && z >= 94976 && z <= 98304) {
         // Fixed-angle road looking back through the music-room doorway.
         static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
