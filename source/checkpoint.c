@@ -10,7 +10,7 @@
 #endif
 
 // Bump the version whenever semantics or offsets in the on-card state change.
-enum { SaveVersion = 2 };
+enum { SaveVersion = 3 };
 typedef struct {
     char magic[4];
     uint16_t version, stateBytes;
@@ -18,8 +18,8 @@ typedef struct {
     GameState state;
     uint32_t checksum;
 } Record;
-_Static_assert(sizeof(GameState) == 324 && sizeof(Record) == 340 &&
-               offsetof(Record, state) == 12 && offsetof(Record, checksum) == 336,
+_Static_assert(sizeof(GameState) == 328 && sizeof(Record) == 344 &&
+               offsetof(Record, state) == 12 && offsetof(Record, checksum) == 340,
                "save record layout");
 
 static uint32_t checksum(const Record *r, size_t length)
@@ -53,6 +53,7 @@ static bool valid(const GameState *p)
                     p->z >= 345*4096 && p->z <= 347*4096;
     return (atInfirmary || atGordon || atChurch || atBridge) && p->yaw < 4096 && p->saves &&
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
+           p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
            p->difficulty >= DifficultyEasy && p->difficulty <= DifficultyHard &&
            (p->equippedWeapon == ItemNone ||
             (p->equippedWeapon == ItemShotgun && inventoryStoredAmount(&p->inventory, ItemShotgun))) &&

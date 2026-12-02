@@ -42,7 +42,7 @@ enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken |
 enum { PhoneCallCompleted = 98, WestHallUnlatched = 1149,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
-enum { MaxPlayerHealth = 100*4096, GameEventWords = 52 };
+enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
 
 typedef struct {
@@ -57,6 +57,7 @@ typedef struct {
     uint8_t campaignFlags;
     uint16_t reserved;
     Inventory inventory;
+    int32_t healthSaturation;
 } GameState;
 
 static inline bool gameEvent(const GameState *state, unsigned id)

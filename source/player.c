@@ -91,7 +91,7 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
-static int harryHealth = MaxPlayerHealth, hurtVelocity, hurtDirection;
+static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed;
 static unsigned roomVersion;
 static bool ready, halfFrame;
@@ -734,6 +734,14 @@ bool playerTick(int turn, int walk, PlayerAction action)
     tickFraction += 33366 * 4096;
     int dt = tickFraction / 1000000;
     tickFraction %= 1000000;
+    // The original controller regenerates one HP per second while saturated.
+    if (harryHealth > 0 && healthSaturation > 0) {
+        healthSaturation = healthSaturation > dt ? healthSaturation-dt : 0;
+        if (healthSaturation) {
+            harryHealth += dt;
+            if (harryHealth > MaxPlayerHealth) harryHealth = MaxPlayerHealth;
+        }
+    }
     unsigned next = clip;
     bool hurt = playerArenaLocked() && frameQ12 < (frameCount[clip]-1)*4096;
     if (hurt && hurtVelocity) {
@@ -1005,7 +1013,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     if (to == SplitHeadArena) {
         // MAP1_S02 overlay exit, MAP1_S05 arrival point 18.
         warp(80773, -94617, 0);
-        harryHealth = MaxPlayerHealth;
         hurtVelocity = 0;
         return;
     }
@@ -1411,9 +1418,27 @@ void playerSavePose(GameState *point)
     point->x = x;
     point->z = z;
     point->yaw = yaw;
+    point->playerHealth = harryHealth;
+    point->healthSaturation = healthSaturation;
 }
 
 int playerHealth(void) { return harryHealth; }
+
+bool playerUseMedicine(ItemId item)
+{
+    int healing;
+    switch (item) {
+    case ItemHealthDrink: healing = 40*4096; break;
+    case ItemFirstAidKit: healing = 80*4096; break;
+    case ItemAmpoule: healing = MaxPlayerHealth; break;
+    default: return false;
+    }
+    if (harryHealth <= 0 || !inventoryRemove(item, 1)) return false;
+    harryHealth += healing;
+    if (harryHealth > MaxPlayerHealth) harryHealth = MaxPlayerHealth;
+    if (item == ItemAmpoule) healthSaturation = AmpouleDuration;
+    return true;
+}
 
 void playerRestorePose(const GameState *point)
 {
@@ -1427,6 +1452,7 @@ void playerStartSchool(const GameState *point)
     doorView = NULL;
     doorRail = followingRoad = false;
     harryHealth = point ? point->playerHealth : MaxPlayerHealth;
+    healthSaturation = point ? point->healthSaturation : 0;
     hurtVelocity = 0;
     if (point) playerRestorePose(point);
     else warp(-409605,81765,1024);
