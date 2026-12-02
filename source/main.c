@@ -639,6 +639,12 @@ int main(void)
         stop("DSi mode required");
     if (!loadPiano())
         stop("Silent Hill\nMissing or invalid game data.\nInstall /sh1dsi/piano.dat");
+    FILE *cameras = openAsset("camera");
+    if (cameras) {
+        bool valid = playerLoadCameraRoads(cameras);
+        fclose(cameras);
+        if (!valid) stop("Invalid camera data.\nRun the asset converter.");
+    }
 
     videoSetMode(MODE_5_3D);
     glInit();

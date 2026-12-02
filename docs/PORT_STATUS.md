@@ -69,6 +69,15 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Extracted the USA 1.1 camera roads for the school's six overlays, Old
+  Town and Balkan Church into a local 13,192-byte file. Across five PS1
+  replays the shared selector matched 7,353 VBlank samples and all 12
+  road switches. The music room's stationary road matched the eye
+  position exactly, and the largest watch-coordinate difference was
+  47 Q12 units (0.012 m). In melonDS DSi mode the build rendered that
+  road through a turn and a walk. Native door handoffs and camera
+  smoothing remain on the earlier implementation.
+
 - In melonDS 1.1 DSi mode using virtual DLDI, touch opened the inventory and
   examined a Health Drink. It healed Harry from 41 to 81 HP and used one
   drink. A First Aid Kit capped health at 100 HP and an Ampoule set the
@@ -455,7 +464,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Extract original PS1 camera roads and bring up the common evaluator.
+1. Port camera motion and smoothing for the adjacent music-room road.
 2. Port the original movement, map and camera controls using their PS1 state transitions.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.

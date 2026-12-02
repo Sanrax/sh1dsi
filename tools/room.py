@@ -24,6 +24,32 @@ ROOM_DOOR_NOTICE = 32
 ROOM_LADDER_ASCENT = 64
 ROOM_NORMALS = 128
 
+# USA 1.1 e_MapIdx values for the overlays used by the current route.
+CAMERA_OVERLAYS = (
+    (3, "MAP1_S00"), (4, "MAP1_S01"), (5, "MAP1_S02"), (6, "MAP1_S03"),
+    (8, "MAP1_S05"), (9, "MAP1_S06"), (10, "MAP2_S00"), (11, "MAP2_S01"),
+)
+
+
+def camera_roads(disc):
+    # USA map images start at 0x800C9578, four bytes before s_MapOverlayHdr.
+    # See s_MapOverlayHdr.cameraPaths and VC_ROAD_DATA in the pinned decompilation.
+    start, record_bytes, max_paths = 0x3D0, 24, 100
+    result = bytearray(struct.pack("<4sHH", b"SHCR", 1, len(CAMERA_OVERLAYS)))
+    for map_id, name in CAMERA_OVERLAYS:
+        data = disc.read(f"VIN/{name}.BIN")
+        roads = data[start:start+record_bytes*max_paths]
+        for count in range(len(roads)//record_bytes):
+            flag = roads[count*record_bytes+0x10]
+            if flag & 1:  # VC_RD_END_DATA_F
+                result.extend(struct.pack("<HH", map_id, count))
+                result.extend(roads[:count*record_bytes])
+                break
+        else:
+            raise ValueError(f"missing camera path terminator in {name}")
+    return result
+
+
 ROOM_LAYOUTS = {
     52: ROOM_WIDE_VERTICES,
     2: ROOM_BOILER_EVENT,

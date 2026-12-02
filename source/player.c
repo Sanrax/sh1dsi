@@ -91,6 +91,9 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
+enum { MusicRoomChaseRoad = 37 }; // MAP1_S01's stationary piano-room road.
+static CameraRoads musicCameraRoads;
+static int musicRoad = CameraNoRoad;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed;
 static unsigned roomVersion;
@@ -387,6 +390,8 @@ static bool advanceDoorRail(void)
 static void advanceRoadCamera(void)
 {
     SchoolRoom room = roomCurrent();
+    if (room == MusicRoom && musicCameraRoads.count)
+        musicRoad = cameraSelectRoad(&musicCameraRoads, musicRoad, x, z, yaw, false);
     if (roomEntry && (abs(x-entryX) > DoorwayDistance || abs(z-entryZ) > DoorwayDistance))
         roomEntry = false;
     if (room == SchoolStreet) {
@@ -804,6 +809,7 @@ void playerScriptedPose(int worldX, int worldZ, int heading)
 static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
+    musicRoad = CameraNoRoad;
     speed = 0;
     chancelView = false;
     throughDoor = roomEntry = false;
@@ -1528,6 +1534,11 @@ static int setEntryView(CameraPose view, int origin, int originZ, int ground, bo
 
 bool playerDoorCameraActive(void) { return throughDoor; }
 
+bool playerLoadCameraRoads(FILE *file)
+{
+    return cameraLoadRoads(file, CameraNormalSchoolUpper, &musicCameraRoads);
+}
+
 int playerSetCamera(void)
 {
     // vcMakeNormalWatchTgtPos / vcSetWatchTgtXzPos, small chase road.
@@ -1788,6 +1799,12 @@ int playerSetCamera(void)
         // Fixed-angle road looking back through the music-room doorway.
         static const CameraPose view = {-420864, -1536, 82688, -414400, -7808, 96368};
         return setEntryView(view, origin, originZ, ground, true);
+    }
+    if (room == MusicRoom && musicRoad == MusicRoomChaseRoad && !roomEntry) {
+        CameraPose view;
+        if (cameraPointChase(&musicCameraRoads.roads[musicRoad], x, z, ground, ground-6963,
+                             sinLerp(yaw*8), cosLerp(yaw*8), &view))
+            return setCameraPose(&view, origin, originZ);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
     if (infirmary) {

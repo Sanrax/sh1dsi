@@ -1,5 +1,6 @@
 #ifndef SH1_PLAYER_H
 #define SH1_PLAYER_H
+#include "camera.h"
 #include "room.h"
 #include "lighting.h"
 #include "game_state.h"
@@ -11,9 +12,7 @@ bool playerReady(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
-typedef struct CameraPose {
-    int x, y, z, watchX, watchY, watchZ;
-} CameraPose;
+bool playerLoadCameraRoads(FILE *file);
 bool playerLoadCourtyardLook(FILE *file);
 bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
