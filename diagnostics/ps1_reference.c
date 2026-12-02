@@ -806,6 +806,13 @@ static bool roofEventInput(uint8_t *ram)
             bool set = (save[0x168+flag/8] >> (flag%8)) & 1;
             if (set == roofValveUnplugged) exit(1);
             fprintf(stderr,"Roof event %u finished at %u VBlanks with flag %u = %d\n",events[roofEvent],clock,flag,set);
+            if (roofEvent == 2) {
+                unsigned balls = 0;
+                for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+                    if (save[4*i] == 99) balls += save[4*i+1];
+                fprintf(stderr, "Rubber Ball quantity after use %u\n", balls);
+                if (balls != 1) exit(1);
+            }
             age = 0;
             last = -1;
             done = true;
