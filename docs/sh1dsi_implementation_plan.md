@@ -65,8 +65,11 @@ switches across five replays. For the music room's stationary road, the
 eye position matched in 1,020 samples and the largest watch-coordinate
 difference was 47 Q12 units (0.012 m). The same road ran in melonDS DSi
 mode through stationary turning, walking and a switch to the adjacent
-road. The other road movement modes, camera smoothing and arrival
-handoffs remain open.
+road. The two music-room roads use the original eye acceleration and
+damping rules, with 89 PS1 updates agreeing within 2 Q12 units per
+axis. Native traversal exercised smoothing in both directions. The
+other road movement modes, angular smoothing and arrival handoffs
+remain open.
 
 ## 4. Map, event and asset architecture — P1
 
