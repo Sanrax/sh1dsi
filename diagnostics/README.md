@@ -489,3 +489,22 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs -I"$scratch" 
   diagnostics/firearms.c "$scratch/shotgun.c" source/firearm.c source/inventory.c -o "$scratch/firearms"
 "$scratch/firearms" dist/sh1dsi "$scratch/handgun.log"
 ```
+
+For the two normal-school courtyard Grey Children, run `camerawall` with
+`SH_ENEMY_FIXTURE=1` and `SH_CAMERA_POSE='3 23 -80691 -275456 0 0'`.
+The fixture sets the original alive bits and holds Up from age 150 through
+359. The `npc` columns are age, actor slot, type, authored spawn slot,
+control state, step, animation status, X/Y/Z, yaw, keyframe, speed and health.
+On Normal the two type 8 actors in spawn slots 2 and 3 pursue Harry and
+use the leg grab and swipe. Keep the trace and capture private.
+
+The actor loader fixture checks malformed animation and mesh streams,
+allocation replacement, and fixed-point skinning. Its optional fixture
+takes the private Grey Child model and all original animation keyframes.
+
+```sh
+python3 diagnostics/grey_child_model.py "$CUE" "$scratch/greychild-model.dat"
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/actor_asset.c \
+  source/actor_asset.c source/actor_pose.c -o "$scratch/actor_asset"
+"$scratch/actor_asset" "$scratch/greychild-model.dat"
+```

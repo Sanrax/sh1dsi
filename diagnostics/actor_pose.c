@@ -12,7 +12,7 @@ int main(void)
     const ActorBone bones[] = {
         {-1, -1, -1, {0}}, {0, 0, 0, {0}}, {1, 1, -1, {0, 8, 0}},
     };
-    const ActorRig harry = {bones, 3, 3, 255};
+    const ActorRig harry = {bones, 3, 3, 2, 255};
     int8_t a[21] = {4, 50, -8}, b[21] = {8, 62, -4}, upper[21] = {0};
     identity(a+3); identity(a+12);
     identity(b+3); identity(b+12);
@@ -29,7 +29,7 @@ int main(void)
     ActorBone bossBones[] = {
         {-1, -1, -1, {0}}, {0, 0, 2, {0}}, {1, 1, 1, {0}},
     };
-    ActorRig boss = {bossBones, 3, 9, 0};
+    ActorRig boss = {bossBones, 3, 9, 2, 0};
     int8_t fat[27] = {0, 0, 0, 4, 8, -4, 10, -8, 4};
     identity(fat+9); identity(fat+18);
     actorBuildPose(pose, &boss, (ActorFrame){fat, fat, 0}, 0);

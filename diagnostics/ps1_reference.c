@@ -284,7 +284,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward, running, handgun;
+    bool trace, forward, running, handgun, schoolEnemy;
     unsigned padOverride;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
@@ -297,6 +297,10 @@ static void seedCameraWall(uint8_t *ram)
     uint8_t *slot = ram + GameWork + 0x90;
     slot[0xa4] = cameraPose.map;
     slot[0xa5] = cameraPose.room;
+    if (cameraPose.schoolEnemy) {
+        // s_Savegame.mapEnemyStates contains 45 overlay masks. Set alive for a fresh route.
+        memset(slot+0xb0, 0xff, 45*sizeof(uint32_t));
+    }
     int16_t yaw = cameraPose.yaw;
     memcpy(slot+0x244, &cameraPose.x, 4);
     memcpy(slot+0x248, &yaw, 2);
@@ -372,6 +376,23 @@ static bool cameraWallInput(const uint8_t *ram)
     const uint8_t *save = ram+GameWork+0x30c;
     if (save[0xa4] != cameraPose.map || save[0xa5] != cameraPose.room) exit(1);
     ++age;
+    if (cameraPose.schoolEnemy) {
+        const unsigned actor = SysWork+0x4c;
+        fprintf(stderr, "hero %u %d %d %d %u\n", age, word(ram, actor+24),
+                word(ram, actor+32), word(ram, actor+0xb0), ram[actor+4]);
+        unsigned active = word(ram, SysWork+0x2290);
+        for (unsigned i = 0; i < 6; i++) {
+            if (!(active & (1u<<i))) continue;
+            const unsigned npc = SysWork+0x1a0+i*0x128;
+            fprintf(stderr, "npc %u %u %u %u %u %u %u %d %d %d %u %d %d %d\n",
+                    age, i, ram[npc], ram[npc+0x40], ram[npc+2], ram[npc+3], ram[npc+4],
+                    word(ram, npc+24), word(ram, npc+28), word(ram, npc+32), word(ram, npc+38)&4095,
+                    (int16_t)word(ram, npc+12), word(ram, npc+0x38), word(ram, npc+0xb0));
+        }
+        if (age >= 150 && age < 360) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
+        if (age == 380) captureName = "enemy-scene.ppm";
+        return age > 500;
+    }
     if (cameraPose.handgun) {
         const unsigned player = SysWork + 0x4c;
         fprintf(stderr, "hg %u %u %u %u %u %d\n", age, save[5], save[9], save[0xaa],
@@ -2450,6 +2471,7 @@ int main(int argc, char **argv)
         }
         cameraPose.trace = true;
         cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
+        cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;
         const char *motion = getenv("SH_CAMERA_MOTION");
         if (motion) {
             enum { StepLeft = 1u << RETRO_DEVICE_ID_JOYPAD_L, StepRight = 1u << RETRO_DEVICE_ID_JOYPAD_R };
