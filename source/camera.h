@@ -26,6 +26,7 @@ typedef struct { int x, y, z; } CameraVector;
 typedef struct {
     int pitch, yaw, pitchSpeed, yawSpeed;
     bool active;
+    int roll, rollSpeed;
 } CameraAim;
 typedef struct {
     CameraVector target, eye, velocity;
@@ -42,6 +43,15 @@ typedef struct {
 } CameraSubject;
 
 typedef struct { int distance, watchY; } CameraFocus;
+typedef enum { CameraHeadOther, CameraHeadIdle, CameraHeadWalk, CameraHeadRun,
+               CameraHeadTurn, CameraHeadLook, CameraHeadFall } CameraHeadMotion;
+typedef struct {
+    CameraVector position;
+    int16_t rotation[3][3];
+    int heading;
+    CameraHeadMotion motion;
+} CameraHead;
+typedef struct { int weight, roll; } CameraHeadWatch;
 typedef struct {
     CameraVector anchor;
     int heading, elapsed;
@@ -65,6 +75,10 @@ CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int 
 void cameraAdvanceEye(CameraMotion *motion, int dt);
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
+int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus);
+CameraHeadWatch cameraBlendDoorHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy);
+void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                        CameraHeadWatch headWatch, int dt);
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim);
 bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, CameraFocus *focus);
 bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,

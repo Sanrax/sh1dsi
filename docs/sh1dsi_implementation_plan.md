@@ -118,8 +118,7 @@ The hall chase retained the rail's motion on release. Two handoffs
 and 595 chase updates stayed within 69 Q12 units. In melonDS DSi mode
 the East Corridor and Chemistry Lab rails released as Harry walked
 clear, and the Equipment Room rail released when he turned after
-walking partway in. The original close-range head-pose contribution
-is pending. The largest rail watch difference was 467 Q12 units.
+walking partway in.
 The East Corridor return uses the same rail in the reverse direction.
 The USA 1.1 target matched across 58 rail updates. The eye stayed
 within 5 Q12 units on the rail and 6 over 32 chase updates. The two-way
@@ -144,8 +143,13 @@ matched over 277 rail updates, and the eye stayed within 7 Q12 units
 on the rail and 46 across 125 chase updates. The three normal-school
 arrivals matched their original eye positions in melonDS DSi mode.
 The infirmary and lobby arrivals in a post-boss replay selected
-the restored MAP1_S06 road. The look target during a close turn at
-the infirmary door still differs by up to 931 Q12 units (0.23 m).
+the restored MAP1_S06 road. The shared rail now blends the animated
+head pose at close range and applies the original aim speed and roll.
+Across 634 blended USA 1.1 updates, the largest watch-target error
+was 279 Q12 units (0.068 m), down from 931 near the infirmary door.
+Pitch and yaw stayed within 3 Q12 angle units and roll within 2.
+The close turn at the infirmary door used the animation and tracked
+roll in melonDS DSi mode while the rail remained active.
 
 ## 4. Map, event and asset architecture — P1
 

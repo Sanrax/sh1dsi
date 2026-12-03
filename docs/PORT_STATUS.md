@@ -74,13 +74,20 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The doorway rail now uses Harry's animated head for the original
+  close-range watch blend, aim speed and roll. Across 634 blended
+  updates in the USA 1.1 courtyard, north, infirmary and lab route
+  replays, the largest watch-target error was 279 Q12 units (0.068 m).
+  The largest pitch or yaw error was 3 Q12 angle units and the roll
+  error stayed within 2. In melonDS DSi mode, the infirmary
+  doorway turn reached a blend weight of 1433 and tracked camera
+  roll while the rail was active. The route still crossed between
+  South Hall, the courtyard, infirmary and First Floor.
 - South Hall now uses the shared doorway rail and chase camera.
   The USA 1.1 courtyard and infirmary replays covered three arrivals
   and 277 rail updates. The target matched and the largest rail-eye
   error was 7 Q12 units. The eye stayed within 46 Q12 units over 125
-  chase updates. The original head-pose watch effect remains pending.
-  During the infirmary-door turn the largest watch-target error was
-  931 Q12 units (0.23 m). In melonDS DSi mode, the courtyard,
+  chase updates. In melonDS DSi mode, the courtyard,
   infirmary and First Floor arrivals matched the PS1 initial eye.
   The two walking replays released into the shared chase camera.
   After the boss, the infirmary and lobby arrivals used MAP1_S06.
@@ -212,7 +219,7 @@ loader and keeps its own notebook files.
   rail. In 175 USA 1.1 updates the target matched, and the eye stayed
   within 6 Q12 units. The chase handoff retained the rail eye, velocity
   and look angles. The range and turn exits passed in melonDS 1.1 DSi
-  mode. The original head-pose contribution near Harry is pending.
+  mode.
 - The door between Upper North Hall and East Corridor also uses the
   original rail on the reverse trip. Across 58 rail updates and 32
   chase updates in USA 1.1, the largest eye error was 6 Q12 units.
@@ -711,11 +718,11 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Port the original head-pose watch effect and compare close
-   doorway turns against the PS1.
-2. Restore the courtyard's original lighting using the map overlay data.
-3. Replay the school puzzles with touch item use and check saves and reverse
+1. Restore the courtyard's original lighting using the map overlay data.
+2. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
+3. Compare the Otherworld North Hall arrivals against the shared rail
+   and chase evaluator.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

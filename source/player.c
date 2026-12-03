@@ -434,13 +434,49 @@ static bool usesSharedChase(SchoolRoom room)
     return room == Courtyard || room == SouthHall || room == NorthHall || room == UpperNorthHall;
 }
 
+static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root);
+
+static CameraHead playerCameraHead(const CameraSubject *subject)
+{
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    CameraVector p = subject->position;
+    ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
+                        .t = {p.x>>4,p.y>>4,p.z>>4}};
+    ActorMatrix pose[3];
+    buildPlayerPose(pose, 3, &root);
+    const ActorMatrix *head = &pose[2];
+    // vcMakeHeroHeadPos samples 0.1 m above the head bone and raises that point another 0.3 m.
+    static const int16_t offset[3] = {0,-25,0};
+    static const CameraHeadMotion animations[RunForward+1] = {
+        [Idle] = CameraHeadIdle, [WalkForward] = CameraHeadWalk, [RunForward] = CameraHeadRun,
+        [TurnLeft] = CameraHeadTurn, [TurnRight] = CameraHeadTurn, [LookAround] = CameraHeadLook
+    };
+    CameraHead result = {
+        .position = {16*(head->t[0]+actorDot(head->r[0],offset)),
+                     16*(head->t[1]+actorDot(head->r[1],offset))-1228,
+                     16*(head->t[2]+actorDot(head->r[2],offset))},
+        .heading = yaw,
+        .motion = clip <= RunForward ? animations[clip] : CameraHeadOther
+    };
+    memcpy(result.rotation, head->r, sizeof result.rotation);
+    return result;
+}
+
 static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subject,
                             const CameraFocus *focus, int dt)
 {
+    CameraHead head;
+    int weight = 0;
+    if (roadCamera.active && ready) {
+        head = playerCameraHead(subject);
+        weight = cameraDoorHeadWeight(roadCamera.eye, &head, focus);
+    }
     CameraPose watch;
     if (!cameraTickDoorRail(&arrivalRail, &roadCamera, &roads->roads[roadIndex],
                            subject, focus, dt, cameraSearch, &watch)) return false;
-    cameraTrackAim(&roadCamera.aim, watch, subject, false, dt);
+    CameraHeadWatch headWatch = weight ? cameraBlendDoorHead(&watch, &head, weight, focus != NULL)
+                                     : (CameraHeadWatch){0};
+    cameraTrackDoorAim(&roadCamera.aim, watch, subject, headWatch, dt);
     return true;
 }
 
@@ -1705,14 +1741,19 @@ bool playerFacingPoint(int worldX, int worldZ)
     return along > 0 && abs(dx*sz-dz*sx) <= (int)(((int64_t)along*2365) >> 12);
 }
 
-static int setCameraPose(const CameraPose *view, int origin, int originZ)
+static int setCameraPoseUp(const CameraPose *view, int origin, int originZ, CameraVector up)
 {
     renderedView = *view;
     int height = -view->y/2;
     gluLookAtf32((view->x-origin)/2, height, (originZ-view->z)/2,
                  (view->watchX-origin)/2, -view->watchY/2,
-                 (originZ-view->watchZ)/2, 0,4096,0);
+                 (originZ-view->watchZ)/2, up.x, up.y, up.z);
     return height;
+}
+
+static int setCameraPose(const CameraPose *view, int origin, int originZ)
+{
+    return setCameraPoseUp(view, origin, originZ, (CameraVector){0,4096,0});
 }
 
 static int cameraAngle(int side, int forward)
@@ -2030,6 +2071,15 @@ int playerSetCamera(void)
     if (roadCamera.active) {
         if (roadCamera.aim.active) {
             CameraPose view = cameraAimView(roadCamera.eye, &roadCamera.aim);
+            if (roadCamera.aim.roll) {
+                int sine = sinLerp(roadCamera.aim.roll*8), cosine = cosLerp(roadCamera.aim.roll*8);
+                int heading = roadCamera.aim.yaw*8, pitch = roadCamera.aim.pitch*8;
+                int tilt = (cosine*sinLerp(pitch))>>12;
+                CameraVector up = {(sine*cosLerp(heading)-tilt*sinLerp(heading))>>12,
+                                   (cosine*cosLerp(pitch))>>12,
+                                   (sine*sinLerp(heading)+tilt*cosLerp(heading))>>12};
+                return setCameraPoseUp(&view, origin, originZ, up);
+            }
             return setCameraPose(&view, origin, originZ);
         }
         CameraPose view = cameraRoadWatch(roadCamera.road, roadCamera.eye,
@@ -2097,7 +2147,7 @@ int playerSetCamera(void)
     return setEntryView(view, origin, originZ, ground, false);
 }
 
-static void skeleton(ActorMatrix world[18])
+static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root)
 {
     unsigned index = frameQ12 >> 12;
     int alpha = frameQ12 & 4095;
@@ -2109,9 +2159,9 @@ static void skeleton(ActorMatrix world[18])
         alpha = 4096-blendQ12;
     }
     FirearmPose weapon = firearmPose();
-    const ActorRig rig = {bones, 18, 3, 2, 255};
+    const ActorRig rig = {bones, count, 3, 2, 255};
     ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
-    actorBuildPose(world, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL);
+    actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
 }
 
 int playerValveHandAngle(void)
@@ -2119,7 +2169,7 @@ int playerValveHandAngle(void)
     // MAP1_S03 transforms this point on Harry's right hand for the valve pivot.
     static const int16_t grip[] = {9, 4, 28};
     ActorMatrix world[18];
-    skeleton(world);
+    buildPlayerPose(world, 18, NULL);
     const ActorMatrix *hand = &world[10];
     int y = (hand->t[1]+actorDot(hand->r[1], grip))*16;
     int forward = hand->t[0]+actorDot(hand->r[0], grip);
@@ -2148,7 +2198,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
 {
     ActorMatrix world[18];
     static PackedPosition positions[384];
-    skeleton(world);
+    buildPlayerPose(world, 18, NULL);
     for (unsigned i = 0; i < vertexCount; i++) {
         const ActorVertex *v = &vertices[i];
         const ActorMatrix *m = &world[v->bone];
