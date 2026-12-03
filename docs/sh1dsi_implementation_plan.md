@@ -151,6 +151,17 @@ Pitch and yaw stayed within 3 Q12 angle units and roll within 2.
 The close turn at the infirmary door used the animation and tracked
 roll in melonDS DSi mode while the rail remained active.
 
+Otherworld North Hall and the lobby use the MAP1_S02 rails and
+chase roads. Room descriptors opt into the shared chase evaluator.
+The storage-room descriptor now identifies MAP1_S02, which lets
+its return door select the authored North Hall rail. Six USA 1.1
+replays covered all five hall arrivals and the lobby arrival.
+Rail targets matched across 666 updates. The maximum eye error
+was 6 Q12 units on the rails and 69 across 255 chase updates.
+In melonDS DSi mode, all five hall arrivals and the lobby arrival
+matched the starting PS1 eye positions. The hall and lobby rails
+released into chase and all five doors also worked in reverse.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -300,5 +311,12 @@ verification, larger maps and atmosphere work remain open.
 5. Resume campaign expansion into Central Silent Hill and Alchemilla Hospital after existing progression passes the regression suite.
 
 Make focused, incremental commits. Avoid duplicating upstream gameplay algorithms with per-room approximations. Use the original implementation wherever practical, adapt hardware-facing code to DSi constraints, and verify behavioral equivalence before deleting working paths.
+
+### Current priorities
+
+1. Finish migrating the playable route to the shared camera. Cover the remaining Midwich rooms, Old Town, Gordon's yard and house, Balkan Church and Orridge Bridge. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
+2. Inventory the room signatures emitted by the current converter, including asset aliases. Regenerate the complete package and use that inventory to remove obsolete room readers.
+3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
+4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.

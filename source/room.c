@@ -292,6 +292,7 @@ typedef struct {
     MapOverlay overlay, restoredOverlay;
     const char *restoredAsset;
     const char *enemyAsset;
+    bool sharedChase;
 } RoomDescription;
 
 static const RoomDescription roomDescriptions[] = {
@@ -299,24 +300,24 @@ static const RoomDescription roomDescriptions[] = {
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored},
-    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored},
+    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored},
     [SchoolStreet] = {"schoolstreet", MapOldTown},
     [GordonYard] = {"gordonyard", MapOldTown},
     [GordonHouse] = {"gordonhouse", MapOldTown},
     [BalkanChurch] = {"balkanchurch", MapChurch},
     [BridgeControl] = {"bridgecontrol", MapOldTown},
-    [NorthHall] = {"north", MapSchoolGround},
-    [UpperNorthHall] = {"uppernorth", MapSchoolUpper},
+    [NorthHall] = {"north", MapSchoolGround, .sharedChase = true},
+    [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .sharedChase = true},
     [ChemistryLab] = {"laboratory", MapSchoolUpper},
     [EquipmentRoom] = {"equipment", MapSchoolUpper},
     [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies"},
+    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies", .sharedChase = true},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround},
-    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround},
-    [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround},
+    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .sharedChase = true},
+    [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround, .sharedChase = true},
     [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
     [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
     [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
@@ -334,7 +335,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
     [TeachersSouth] = {"teacherssouth", MapOtherworldUpper},
     [TeachersNorth] = {"teachersnorth", MapOtherworldUpper},
-    [OtherworldStorage] = {"storageroom", MapOtherworldUpper},
+    [OtherworldStorage] = {"storageroom", MapOtherworldGround},
     [RoofStairs] = {"roofstairs", MapOtherworldUpper},
     [SchoolRooftop] = {"rooftop", MapOtherworldUpper},
     [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
@@ -377,6 +378,12 @@ MapOverlay roomOverlay(SchoolRoom room)
     const RoomDescription *info = roomDescription(room);
     if (!info) return MapNoOverlay;
     return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
+}
+
+bool roomUsesSharedChase(SchoolRoom room)
+{
+    const RoomDescription *info = roomDescription(room);
+    return info && info->sharedChase;
 }
 
 SchoolRoom roomCurrent(void) { return current; }

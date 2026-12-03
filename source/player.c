@@ -108,11 +108,7 @@ typedef struct {
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
     {OtherworldCourtyard, OtherworldNorthHall, {-80691, -10451, -216468, -80438, -5852, -238997}, 0},
-    {OtherworldNorthHall, OtherworldCourtyard, {546816, -8003, 772695, 546561, -3404, 795226}, 0},
-    {OtherworldLobby, OtherworldNorthHall, {409600, -7987, 561752, 409356, -3388, 584283}, 0},
-    {OtherworldNorthHall, OtherworldLobby, {546816, -8003, 789510, 547058, -3404, 766981}, 0},
     {OtherworldSideHall, OtherworldNorthHall, {543744, -8601, 576307, 543976, -2816, 564018}, 0},
-    {OtherworldNorthHall, OtherworldSideHall, {564838, -8003, 789510, 565091, -3404, 766981}, 0},
     {OtherworldEastHall, OtherworldSideHall, {441548, -8003, 297991, 441777, -3404, 275462}, 0},
     {OtherworldSideHall, OtherworldEastHall, {560912, -8601, 572802, 571566, -2816, 564423}, 0},
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}, 0},
@@ -188,10 +184,8 @@ static const DoorView doorViews[] = {
     {TeachersNorth, TeachersSouth, {72704, -8601, 563336, 72934, -2816, 551019}, 0},
     {TeachersSouth, TeachersNorth, {76797, -8601, 425958, 67874, -2816, 435622}, 0},
     {OtherworldWestHall, TeachersNorth, {243902, -8003, 292044, 266433, -3404, 292297}, 0},
-    {OtherworldNorthHall, OtherworldWestHall, {508902, -8003, 784384, 531424, -3319, 784612}, 0},
     {OtherworldWestHall, OtherworldNorthHall, {254174, -8003, 289996, 231639, -3404, 289741}, 0},
     {OtherworldStorage, OtherworldNorthHall, {409088, -11008, 412787, 407044, -4096, 400625}, 0},
-    {OtherworldNorthHall, OtherworldStorage, {512409, -8003, 789521, 512603, -3392, 766986}, 0},
     {OtherworldUpperWestHall, OtherworldWestHall, {-399991, -4873, 309222, -410324, 912, 317009}, 0},
     {OtherworldWestHall, OtherworldUpperWestHall, {250053, -10240, 311239, 240399, -5664, 302278}, 0},
     {RoofStairs, OtherworldUpperWestHall, {-235556, -15631, -71168, -247844, -1440, -70346}, 0},
@@ -308,7 +302,6 @@ static const ChaseRoad chaseRoads[] = {
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [OtherworldCourtyard] = {-436, -196, -1096, -848, ChaseArea},
-    [OtherworldLobby] = {1572, 1572, 2188, 2272, ChaseAlongZ},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [OtherworldStorage] = {1598, 1598, 1560, 1672, ChaseAlongZ},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
@@ -429,11 +422,6 @@ static CameraSubject roadSubject(int dt, int yawDelta)
     return (CameraSubject){{x, ground, z}, ground-6963, yaw, speed, dt ? yawDelta*4096/dt : 0, false};
 }
 
-static bool usesSharedChase(SchoolRoom room)
-{
-    return room == Courtyard || room == SouthHall || room == NorthHall || room == UpperNorthHall;
-}
-
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root);
 
 static CameraHead playerCameraHead(const CameraSubject *subject)
@@ -541,7 +529,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         } else roadCamera.active = false;
         return;
     }
-    bool followSharedRoad = usesSharedChase(room) || (room == EastCorridor && roadCamera.active);
+    bool followSharedRoad = roomUsesSharedChase(room) || (room == EastCorridor && roadCamera.active);
     if (!followSharedRoad) {
         roadCamera.active = false;
     }
@@ -620,7 +608,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     int sx = x + 2*sinLerp(angle), sz = z + 2*cosLerp(angle);
     static const ChaseRoad basementRamp = {913, 913, -331, -284, ChaseAlongZ};
     static const ChaseRoad eastLowerHall = {1710, 1756, 762, 964, ChaseAlongZ};
-    const ChaseRoad *road = &chaseRoads[room == OtherworldNorthHall ? NorthHall : room];
+    const ChaseRoad *road = &chaseRoads[room];
     static const ChaseRoad reserveWest = {-1580, -1580, 2200, 2278, ChaseAlongZ};
     if (room == OtherworldLibraryReserve && x < -99*4096 && z >= 572416 && z < 575744)
         road = &reserveWest;
@@ -1325,7 +1313,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    bool useArrivalRail = usesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
+    bool useArrivalRail = roomUsesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
     if (useArrivalRail && roomArrivalUsesRail(from, d)) {
         cameraOverlay = roomOverlay(to);
         const CameraRoads *roads = &cameraRoads[cameraOverlay];
@@ -2104,7 +2092,7 @@ int playerSetCamera(void)
         bool rail = doorRail && !followingRoad;
         // The authored southern hall road fixes the chase eye at Q4 -27.
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
-        bool highEye = room == OtherworldLobby || room == OtherworldStorage || room == SchoolRooftop || classroom;
+        bool highEye = room == OtherworldStorage || room == SchoolRooftop || classroom;
         if (highEye) chaseHeight = 43*256;
         if (room == OtherworldWestClassroomNorth) chaseHeight = 34*256;
         if (room == SchoolRooftop) chaseHeight = 52*256;

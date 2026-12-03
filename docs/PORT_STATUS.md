@@ -718,11 +718,12 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Restore the courtyard's original lighting using the map overlay data.
-2. Replay the school puzzles with touch item use and check saves and reverse
-   traversal through the existing route.
-3. Compare the Otherworld North Hall arrivals against the shared rail
-   and chase evaluator.
+1. Migrate the Otherworld courtyard camera, including the transition from
+   the intro scene to free movement and the return from North Hall.
+2. Verify and migrate the remaining Midwich, Old Town, Gordon house,
+   Balkan Church and Orridge Bridge gameplay cameras.
+3. Audit the room signatures emitted by the converter before dropping
+   obsolete readers.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
