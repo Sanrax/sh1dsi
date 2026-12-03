@@ -6,6 +6,7 @@
 #include "combat.h"
 
 bool splitHeadLoad(const char *directory);
+void splitHeadUnload(void);
 void splitHeadTick(int playerX, int playerZ, int dt);
 typedef struct {
     int damage, pushYaw;
