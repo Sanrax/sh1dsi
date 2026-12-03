@@ -452,6 +452,9 @@ return through the East Corridor door and capture its chase handoff.
 Run `north` with `SH_CAMERA_TRACE=1` for the normal-school North Hall.
 The replay takes the courtyard door, walks into the hall to release
 the rail and comes back through the same door.
+Set `SH_COURTYARD_RETURN_WALK=1` for the north-side courtyard rail
+and chase handoff. Use the `courtyard` replay with `SH_CAMERA_TRACE=1`
+for the south-side rail and the turn after release.
 
 Run these commands from the diagnostics worktree. Store binaries and
 reference logs in a local scratch directory.
@@ -467,6 +470,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/
 "$scratch/rail" dist/sh1dsi/camera.dat "$scratch/labroute.log" "$scratch/equipment-entry.log"
 "$scratch/rail" --east dist/sh1dsi/camera.dat "$scratch/labroute-return-walk.log"
 "$scratch/rail" --north dist/sh1dsi/camera.dat "$scratch/north.log"
+"$scratch/rail" --courtyard dist/sh1dsi/camera.dat "$scratch/courtyard.log" "$scratch/north.log"
 
 python3 diagnostics/map_transitions.py "$CUE" dist/sh1dsi/transitions.dat
 

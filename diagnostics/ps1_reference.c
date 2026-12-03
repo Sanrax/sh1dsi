@@ -1479,6 +1479,10 @@ static bool northInput(const uint8_t *ram, unsigned frame, enum NorthRoute route
             sampleSchoolEnvironment(ram);
             if (otherworld && ram[0xc4169] != (route == NorthOtherworldDark)) exit(1);
         }
+        if (!otherworld && getenv("SH_COURTYARD_RETURN_WALK")) {
+            if (returned > 105 && returned <= 245) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+            return returned > 260 && captureName == NULL;
+        }
         return returned > 100 && captureName == NULL;
     }
     if (room != 16) exit(1);
