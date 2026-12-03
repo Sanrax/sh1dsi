@@ -397,3 +397,27 @@ void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)
 {
     collisionMoveActor(worldX,worldZ,dx,dz,floorHeight,Radius);
 }
+
+static int64_t sideOf(int dx, int dz, int x, int z)
+{
+    return (int64_t)dx*z-(int64_t)dz*x;
+}
+
+bool collisionBlocksLine(int fromX, int fromZ, int toX, int toZ)
+{
+    int dx = toX-fromX, dz = toZ-fromZ;
+    for (unsigned i = 0; i < edgeCount; i++) {
+        const Edge *e = &edges[i];
+        if ((e->ax > fromX && e->ax > toX && e->bx > fromX && e->bx > toX) ||
+            (e->ax < fromX && e->ax < toX && e->bx < fromX && e->bx < toX) ||
+            (e->az > fromZ && e->az > toZ && e->bz > fromZ && e->bz > toZ) ||
+            (e->az < fromZ && e->az < toZ && e->bz < fromZ && e->bz < toZ)) continue;
+        int64_t a = sideOf(dx, dz, e->ax-fromX, e->az-fromZ);
+        int64_t b = sideOf(dx, dz, e->bx-fromX, e->bz-fromZ);
+        if ((!a && !b) || (a < 0 && b < 0) || (a > 0 && b > 0)) continue;
+        int64_t from = sideOf(e->bx-e->ax, e->bz-e->az, fromX-e->ax, fromZ-e->az);
+        int64_t to = sideOf(e->bx-e->ax, e->bz-e->az, toX-e->ax, toZ-e->az);
+        if ((from < 0 && to >= 0) || (from > 0 && to <= 0)) return true;
+    }
+    return false;
+}

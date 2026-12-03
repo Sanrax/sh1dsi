@@ -6,6 +6,10 @@
 
 typedef struct { int x, y, z; } CombatPoint;
 typedef struct { int x, z, topY, bottomY, radius; } CombatCylinder;
+typedef struct {
+    int damage, pushYaw;
+    bool stagger, fatal;
+} CombatContact;
 
 typedef struct {
     int range, aimRange, aimAngle;

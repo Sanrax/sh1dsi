@@ -83,5 +83,8 @@ static inline void gameSetEvent(GameState *state, unsigned id, bool enabled)
 
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags);
 void gameStateRestore(const GameState *state);
+int gameDifficulty(void);
+bool gameEnemyAlive(unsigned map, unsigned slot);
+void gameEnemyDefeat(unsigned map, unsigned slot);
 
 #endif

@@ -358,9 +358,9 @@ static bool mouthExposed(Point throat, Point left, Point right, int x, int z)
            rightAngle > -1024 && leftAngle-rightAngle >= 114;
 }
 
-SplitHeadContact splitHeadContact(int *x, int *z)
+CombatContact splitHeadContact(int *x, int *z)
 {
-    SplitHeadContact hit = {0};
+    CombatContact hit = {0};
     if (!health || bossState == Seizing || abs(*x-bossX) >= 20480 || abs(*z-bossZ) >= 20480) {
         hurtSound = false;
         return hit;
