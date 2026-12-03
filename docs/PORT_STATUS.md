@@ -74,14 +74,22 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Both normal-school courtyard arrivals now use the original MAP1_S00
+  rail and shared chase road. In two USA 1.1 replays, the rail target
+  matched over 147 updates. The rail eye stayed within 6 Q12 units.
+  Across 116 chase updates the largest eye error was 16 Q12 units.
+  The previous discrepancy came from VBlank samples taken while the
+  camera was updating. In melonDS DSi mode, the south and north
+  doors entered and released their rails while Harry walked or ran.
+  A round trip crossed all four door directions with both Grey
+  Children active in the courtyard.
 - The normal-school North Hall now uses the original MAP1_S00 entry
   rail and chase road. In the USA 1.1 replay, the rail target matched
   over 70 updates. The eye stayed within 4 Q12 units on the rail and
   68 over 80 chase updates. In melonDS DSi mode, the first eye matched
   the PS1 at (546816, -8003, 767590). Walking partway into the hall
   and turning released the rail. The return door reloaded both
-  courtyard actors. The courtyard chase still needs verification
-  before its arrival views can use the same path.
+  courtyard actors.
 - Grey Child swipes and leg grabs now use a shared four-step sweep.
   The knife aims from the animated hand and the swipe starts at the
   authored stride-dependent key. Across six USA 1.1 courtyard
@@ -693,8 +701,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Resolve the courtyard chase handoff error from the south entrance
-   and migrate both courtyard arrivals to the original rails.
+1. Replay the South Hall arrivals and compare the original chase mode
+   before migrating the hall to the shared camera.
 2. Restore the courtyard's original lighting using the map overlay data.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.

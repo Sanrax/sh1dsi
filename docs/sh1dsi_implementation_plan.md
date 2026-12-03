@@ -132,6 +132,13 @@ largest eye error after release was 68 Q12 units over 80 updates.
 In melonDS DSi mode, the first eye position matched USA 1.1 exactly.
 Walking in, turning to release the rail and returning to the
 courtyard all ran through the normal room transitions.
+Both normal-school courtyard entrances now use the same rail and
+the original MAP1_S00 chase road. Over 147 USA 1.1 rail updates
+the target matched and the eye stayed within 6 Q12 units. Across
+116 chase updates, including the south-side turn, the eye stayed
+within 16 Q12 units after the trace excluded incomplete VBlank
+samples. Both rails released into chase in melonDS DSi mode and all
+four door directions ran with the original courtyard encounter active.
 
 ## 4. Map, event and asset architecture — P1
 
