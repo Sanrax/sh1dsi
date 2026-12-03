@@ -49,12 +49,14 @@ static void writeLegacy(const GameState *point)
     assert(file && fwrite(&record, sizeof record, 1, file) == 1 && fclose(file) == 0);
 }
 
-static void markVersionThree(const char *name)
+static void writePrevious(const char *name, unsigned version)
 {
     unsigned char record[344];
     FILE *file = fopen(name, "rb");
     assert(file && fread(record, sizeof record, 1, file) == 1 && fclose(file) == 0);
-    record[4] = 3;
+    record[4] = version;
+    record[6] = 328 & 255;
+    record[7] = 328 >> 8;
     uint32_t checksum = 2166136261u;
     for (unsigned i = 0; i < 340; i++) checksum = (checksum ^ record[i]) * 16777619u;
     memcpy(record+340, &checksum, sizeof checksum);
@@ -73,14 +75,22 @@ static bool same(const GameState *a, const GameState *b)
            a->playerHealth == b->playerHealth && a->healthSaturation == b->healthSaturation &&
            a->difficulty == b->difficulty &&
            !memcmp(a->eventFlags, b->eventFlags, sizeof a->eventFlags) &&
+           !memcmp(a->enemyAlive, b->enemyAlive, sizeof a->enemyAlive) &&
            !memcmp(&a->inventory, &b->inventory, sizeof a->inventory);
 }
 
 int main(void)
 {
-    GameState first = { .x = 250000, .z = 576000, .yaw = 1024, .room = Infirmary, .playerHealth = MaxPlayerHealth,
-                         .flags = PianoSolved | SilverHeld | LatchOpen | NotebookRead,
-                         .saves = 1, .ticks = 3600 };
+    GameState first;
+    gameStateInit(&first);
+    for (unsigned map = 0; map < EnemyMapCount; map++) assert(first.enemyAlive[map] == UINT32_MAX);
+    first.x = 250000;
+    first.z = 576000;
+    first.yaw = 1024;
+    first.room = Infirmary;
+    first.flags = PianoSolved | SilverHeld | LatchOpen | NotebookRead;
+    first.saves = 1;
+    first.ticks = 3600;
     GameState second = first, loaded;
     second.saves++;
     second.ticks += 600;
@@ -88,6 +98,9 @@ int main(void)
     second.playerHealth = 41*4096;
     second.healthSaturation = 123*4096;
     second.difficulty = DifficultyHard;
+    second.enemyAlive[MapSchoolGround] &= ~(1u<<2);
+    second.enemyAlive[MapOtherworldGround] &= ~(1u<<3);
+    second.enemyAlive[EnemyMapCount-1] &= ~(1u<<31);
     second.equippedWeapon = ItemShotgun;
     second.schoolFlags = ShotgunTaken | ShotgunStallOpen | BasementShellsTaken;
     second.shotgunLoaded = 2;
@@ -111,7 +124,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
-    assert(recordSize == 344);
+    assert(recordSize == 524);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -176,8 +189,10 @@ int main(void)
     assert(inventoryRemove(ItemFirstAidKit, 3) && inventoryAmount(ItemFirstAidKit) == 0);
     assert(inventoryAmount(ItemShotgunShells) == 5 && inventoryValid(inventoryCurrent()));
     assert(!inventoryRemove(ItemShotgunShells, 6) && inventoryAmount(ItemShotgunShells) == 5);
-    markVersionThree("note02a.sav");
-    assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &first));
+    writePrevious("note02a.sav", 3);
+    writePrevious("note03a.sav", 4);
+    assert(checkpointRead(".", 1, &loaded) == SlotObsolete);
+    assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
     GameState withHandgun = second;
     withHandgun.inventory.slots[5] = (ItemStack){ItemHandgun, 1};
     withHandgun.inventory.slots[6] = (ItemStack){ItemHandgunBullets, 3};
@@ -188,6 +203,6 @@ int main(void)
     assert(checkpointWrite(".", 1, &withHandgun));
     assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &withHandgun));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
-    puts("Verified migration from version 3 and independent magazines in version 4.");
+    puts("Verified independent magazines and enemy masks in version 5. Versions 3 and 4 are obsolete.");
     return 0;
 }

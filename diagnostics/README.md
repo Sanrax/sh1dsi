@@ -496,7 +496,10 @@ The fixture sets the original alive bits and holds Up from age 150 through
 359. The `npc` columns are age, actor slot, type, authored spawn slot,
 control state, step, animation status, X/Y/Z, yaw, keyframe, speed and health.
 On Normal the two type 8 actors in spawn slots 2 and 3 pursue Harry and
-use the leg grab and swipe. Keep the trace and capture private.
+use the leg grab and swipe. Set `SH_ENEMY_DIFFICULTY=-1` for Easy to see
+only slot 2. On Hard (`SH_ENEMY_DIFFICULTY=1`), both have 600 HP. On
+Normal, `SH_ENEMY_DEFEATED=2` clears bit 2 in the Continue slot and
+only slot 3 spawns. Keep the trace and capture private.
 
 The actor loader fixture checks malformed animation and mesh streams,
 allocation replacement, and fixed-point skinning. Its optional fixture
@@ -508,3 +511,22 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/actor_asset.c \
   source/actor_asset.c source/actor_pose.c -o "$scratch/actor_asset"
 "$scratch/actor_asset" "$scratch/greychild-model.dat"
 ```
+
+
+For a native notebook replay, seed an empty private directory with the
+current production writer.
+
+```sh
+mkdir -p "$scratch/enemy-notebook"
+cc -std=c11 -O2 -Wall -Wextra -Werror -I"$prod/source" "$diag/diagnostics/enemy_notebook.c" \
+  "$prod/source/checkpoint.c" "$prod/source/inventory.c" -o "$scratch/enemy_notebook"
+(cd "$scratch/enemy-notebook" && ../enemy_notebook .)
+```
+
+Copy that notebook into the virtual DLDI card alongside the converted
+assets. Boot the production ROM in melonDS DSi mode, load slot one and
+overwrite it at the infirmary notebook. Cold boot and load slot one
+again. The second copy should be generation 2. The 180 bytes starting
+at file offset 340 hold the same 45 alive masks in the two copies.
+Overlay 3 bit 2 and overlay 44 bit 31 are clear. The fixture also has
+Hard difficulty, 41 HP and magazines of 9 and 4 with the handgun equipped.

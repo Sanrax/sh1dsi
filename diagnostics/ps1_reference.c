@@ -285,6 +285,8 @@ static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
     bool trace, forward, running, handgun, schoolEnemy;
+    int enemyDifficulty;
+    uint32_t enemyMask;
     unsigned padOverride;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
@@ -300,6 +302,8 @@ static void seedCameraWall(uint8_t *ram)
     if (cameraPose.schoolEnemy) {
         // s_Savegame.mapEnemyStates contains 45 overlay masks. Set alive for a fresh route.
         memset(slot+0xb0, 0xff, 45*sizeof(uint32_t));
+        memcpy(slot+0xb0+cameraPose.map*sizeof(uint32_t), &cameraPose.enemyMask, sizeof(uint32_t));
+        slot[0x263] = (slot[0x263] & 15) | ((cameraPose.enemyDifficulty & 15)<<4);
     }
     int16_t yaw = cameraPose.yaw;
     memcpy(slot+0x244, &cameraPose.x, 4);
@@ -2472,6 +2476,21 @@ int main(int argc, char **argv)
         cameraPose.trace = true;
         cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
         cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;
+        if (cameraPose.schoolEnemy) {
+            const char *difficulty = getenv("SH_ENEMY_DIFFICULTY");
+            const char *defeated = getenv("SH_ENEMY_DEFEATED");
+            int slot = -1;
+            char trailing;
+            if (cameraPose.map >= 45 ||
+                (difficulty && (sscanf(difficulty, "%d %c", &cameraPose.enemyDifficulty, &trailing) != 1 ||
+                                cameraPose.enemyDifficulty < -1 || cameraPose.enemyDifficulty > 1)) ||
+                (defeated && (sscanf(defeated, "%d %c", &slot, &trailing) != 1 || slot < 0 || slot >= 32))) {
+                fputs("Enemy fixture expects an original map ID, difficulty -1 to 1, and defeated slot 0 to 31.\n", stderr);
+                return 2;
+            }
+            cameraPose.enemyMask = UINT32_MAX;
+            if (slot >= 0) cameraPose.enemyMask &= ~(1u<<slot);
+        }
         const char *motion = getenv("SH_CAMERA_MOTION");
         if (motion) {
             enum { StepLeft = 1u << RETRO_DEVICE_ID_JOYPAD_L, StepRight = 1u << RETRO_DEVICE_ID_JOYPAD_R };
