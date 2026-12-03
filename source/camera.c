@@ -4,6 +4,7 @@
 // vcMakeIdealCamPosForFixAngCam, vcMakeNormalWatchTgtPos,
 // vcMakeIdealCamPosForThroughDoorCam and vcRetThroughDoorCamEndF,
 // vcAutoRenewalCamTgtPos, vcFlipFromCamExclusionArea, vcRenewalCamData,
+// vcReturnPreAutoCamWork,
 // vcRetSelfViewEffectRate and vcMixSelfViewEffectToWatchTgtPos.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
@@ -438,6 +439,15 @@ bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subj
                     bool frameActor, int dt)
 {
     return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, dt);
+}
+
+void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
+                           const CameraSubject *subject, CameraPose view, CameraVector target)
+{
+    CameraVector eye = {view.x, view.y, view.z};
+    *motion = (CameraMotion){.target = target, .eye = eye, .road = road, .active = true,
+                             .idealHeading = subject->heading+2048, .exclusionRadius = -1};
+    cameraTrackAim(&motion->aim, view, subject, false, 0);
 }
 
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,

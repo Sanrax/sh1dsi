@@ -107,7 +107,6 @@ typedef struct {
 // Measured views at the door and stair arrivals.
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
-    {OtherworldCourtyard, OtherworldNorthHall, {-80691, -10451, -216468, -80438, -5852, -238997}, 0},
     {OtherworldSideHall, OtherworldNorthHall, {543744, -8601, 576307, 543976, -2816, 564018}, 0},
     {OtherworldEastHall, OtherworldSideHall, {441548, -8003, 297991, 441777, -3404, 275462}, 0},
     {OtherworldSideHall, OtherworldEastHall, {560912, -8601, 572802, 571566, -2816, 564423}, 0},
@@ -194,7 +193,6 @@ static const DoorView doorViews[] = {
     {OtherworldUpperWestHall, RoofStairs, {-399719, -10240, 309529, -410531, -5632, 302676}, 0}
 };
 static const CameraPose *doorView;
-static const CameraPose otherworldArrival = {-72982, -14626, -228551, -77354, -3034, -252059};
 static bool northPassageRoad;
 enum { PassageRoadSplit = -243712 }; // Q4(-59.5 m), converted to Q12.
 
@@ -301,7 +299,6 @@ static const ChaseRoad chaseRoads[] = {
     [OtherworldUpperWestHall] = {-1596, -1545, 646, 748, ChaseAlongZ},
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
-    [OtherworldCourtyard] = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [OtherworldStorage] = {1598, 1598, 1560, 1672, ChaseAlongZ},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
@@ -473,6 +470,14 @@ static bool tickRoad(const CameraRoads *roads, const CameraSubject *subject, int
     if (!cameraTickRoad(&roadCamera, roads, roadIndex, subject, dt, cameraSearch)) return false;
     trackRoadAim(subject, dt);
     return true;
+}
+
+static const CameraRoads *selectArrivalRoad(void)
+{
+    cameraOverlay = roomOverlay(roomCurrent());
+    const CameraRoads *roads = &cameraRoads[cameraOverlay];
+    roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);
+    return roads;
 }
 
 static void advanceRoadCamera(int dt, int yawDelta)
@@ -1146,16 +1151,23 @@ void playerFinishPhone(bool skipped)
     followingRoad = doorRail = false;
 }
 
-void playerFinishOtherworld(bool skipped)
+void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget)
 {
     warp(skipped ? -74465 : -74458, skipped ? -254935 : -254955, 3584);
-    doorView = &otherworldArrival;
+    doorView = NULL;
     entryX = x;
     entryZ = z;
-    roadEyeX = doorView->x;
-    roadEyeZ = doorView->z;
-    followingRoad = false;
-    doorRail = true;
+    roadEyeX = x;
+    roadEyeZ = z;
+    followingRoad = true;
+    doorRail = false;
+    const CameraRoads *roads = selectArrivalRoad();
+    if (roadIndex == CameraNoRoad) return;
+    const CameraSubject subject = roadSubject(0, 0);
+    // MAP1_S02 keeps the last scene camera on completion and warps on skip.
+    if (!skipped)
+        cameraResumeFromScene(&roadCamera, &roads->roads[roadIndex], &subject, sceneView, sceneTarget);
+    tickRoad(roads, &subject, 0);
 }
 
 static void warpToLadder(void)
@@ -1315,9 +1327,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     followingRoad = doorRail = false;
     bool useArrivalRail = roomUsesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
     if (useArrivalRail && roomArrivalUsesRail(from, d)) {
-        cameraOverlay = roomOverlay(to);
-        const CameraRoads *roads = &cameraRoads[cameraOverlay];
-        roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);
+        const CameraRoads *roads = selectArrivalRoad();
         if (roadIndex != CameraNoRoad) {
             const CameraSubject subject = roadSubject(0, 0);
             cameraStartDoorRail(&arrivalRail, subject.position, yaw);

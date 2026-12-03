@@ -162,6 +162,19 @@ In melonDS DSi mode, all five hall arrivals and the lobby arrival
 matched the starting PS1 eye positions. The hall and lobby rails
 released into chase and all five doors also worked in reverse.
 
+The Otherworld courtyard uses the same road after the intro and on
+return from North Hall. Both flashlight states matched the PS1 rail
+target across 147 updates. The largest eye error was 3 Q12 units on the
+rail and 7 across 20 chase updates. Skipping the intro matched the
+initial PS1 eye and stayed within 2 Q12 units across 48 updates. After
+the full intro, the evaluator starts from the last scripted view and
+its authored target. The starting eye differed by 14 Q12 units and
+the maximum difference during the next 130 updates was 593 Q12 units
+(0.145 m). The scene still uses its sampled camera motion.
+The full intro, the skip and the North Hall return all reached the
+shared chase road in melonDS DSi mode. Harry could walk after each
+handoff.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -315,7 +328,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 ### Current priorities
 
 1. Finish migrating the playable route to the shared camera. Cover the remaining Midwich rooms, Old Town, Gordon's yard and house, Balkan Church and Orridge Bridge. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
-2. Inventory the room signatures emitted by the current converter, including asset aliases. Regenerate the complete package and use that inventory to remove obsolete room readers.
+2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
 3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
 

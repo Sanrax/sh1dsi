@@ -118,7 +118,9 @@ bool otherworldTickIntro(bool skip)
         stopVoices();
         audioFree(voiceSamples);
         voiceSamples = NULL;
-        playerFinishOtherworld(skip && introAge < IntroEnd);
+        // Final Event_CameraPositionSet target in MAP1_S02.
+        const CameraVector target = {-72867, -20602, -221552};
+        playerFinishOtherworld(skip && introAge < IntroEnd, otherworldIntroView(), target);
         introAge = -1;
         setBrightness(1, 0);
         return true;
