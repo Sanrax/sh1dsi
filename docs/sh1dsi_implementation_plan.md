@@ -212,9 +212,16 @@ handgun hits in a seeded courtyard fight defeated the remaining actor
 and the notebook preserved its spawn bit through a cold boot. The
 unarmed run and return door passed with collision key unloading and
 reloading. The Split Head wheel still blocked the opening shotgun
-shot. The native wall query remains ground-plane based. The original
-melee sweep and frame-by-frame behavior remain open. The four original Grey Child
-voice cues use the MAP1_S00 bank. The scheduler uses the original delays
+shot. The swipe and leg grab use the original reach, hit windows
+and four-step melee sweep. The swipe aims from the knife bone and
+opens its damage window relative to the stride-dependent start key.
+The host matched contact flags in 23 USA 1.1 samples from six
+courtyard replays. The blade aim stayed within two Q12 angle units.
+In melonDS DSi mode, the grab landed, a swipe with a two-key offset
+damaged Harry, and he escaped. The native wall query remains
+ground-plane based. Frame-by-frame enemy movement and reaction
+comparisons remain open. The four original Grey Child voice cues
+use the MAP1_S00 bank. The scheduler uses the original delays
 and priorities, and the shared mixer uses the camera and player distances
 for attenuation. melonDS DSi channel captures matched all four playback
 rates derived from the USA 1.1 SPU pitch. Stereo uses DSi pan quantization

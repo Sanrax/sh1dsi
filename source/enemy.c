@@ -15,7 +15,7 @@
 #include "vram_layout.h"
 
 enum { MaxEnemies = 6, GreyChild = 8, Bones = 16, TextureBytes = 8192, Frames = 507, MaxShapeKeys = 128 };
-enum { PlayerRadius = 1228 };
+enum { PlayerRadius = 1228, PlayerHitRadius = 942, PlayerHitTop = -6553, SwipeHand = 6 };
 typedef enum { AlertVoice, SwipeVoice, PainVoice, GrabVoice, EnemyVoiceCount } VoiceCue;
 typedef struct {
     int time, handle, quiet;
@@ -30,22 +30,30 @@ static const VoiceTiming voiceTimings[EnemyVoiceCount] = {
     [PainVoice] = {819, 7372, 819, 3},
     [GrabVoice] = {819, 12288, 1228, 2}
 };
-typedef enum { Patrol, Pursuit, Swipe, GrabStart, HoldFront, HoldBack, Release, Recoil, Fall, Dead } EnemyAction;
+typedef enum { Patrol, Pursuit, Swipe, GrabStart, HoldFront, HoldBack, Release, Recoil, Fall, Dead,
+               SwipeApproach } EnemyAction;
 typedef struct { int32_t x, z; uint16_t yaw; uint8_t slot, flags; int8_t difficulty; uint8_t pad[3]; } Spawn;
 typedef struct {
     int x, y, z, yaw, speed, health;
     int frame, from, blend, alert, lost, heading, drain, escape;
     EnemyAction action;
-    bool active, struck;
+    bool active;
+    uint8_t swipeOffset;
+    CombatSwing swing;
 } Enemy;
 typedef struct { unsigned first, last, rate, blend; bool loop; } Clip;
 static const Clip clips[] = {
     [Patrol] = {477,506,0,4,true}, [Pursuit] = {477,506,0,4,true},
     [Swipe] = {50,69,24,16,false}, [GrabStart] = {461,476,48,48,false},
     [HoldFront] = {83,95,13,32,true}, [HoldBack] = {70,82,13,32,true},
-    [Release] = {96,106,8,16,false}, [Recoil] = {362,377,12,16,false},
+    [Release] = {96,106,8,16,false}, [Recoil] = {362,377,12,16,false}, [SwipeApproach] = {477,506,0,0,false},
     [Fall] = {395,406,15,16,false}, [Dead] = {360,361,0,16,false}
 };
+// AttackType_Stalker and AttackType_StalkerLegGrab in the USA 1.1 attack table.
+static const CombatMelee swipe = {.rangeMin=2867, .rangeMax=3686, .damage=15,
+                                  .first=62, .last=65, .size={819,819,0}, .slash=true};
+static const CombatMelee grab = {.rangeMin=1228, .rangeMax=2457,
+                                 .first=472, .last=477, .size={1638,1638,0}};
 static ActorAsset model;
 static ActorCollisionKey *shapeKeys;
 static const uint8_t *shapeIndices;
@@ -236,7 +244,25 @@ static void start(Enemy *e, EnemyAction action)
     e->action = action;
     e->frame = clips[action].first*4096;
     e->blend = 4096;
-    e->struck = false;
+    e->swing = (CombatSwing){0};
+    e->swipeOffset = 0;
+}
+
+static void startSwipe(Enemy *e)
+{
+    int stride = e->frame>>12;
+    if (stride >= 493 && stride <= 504) {
+        // StalkerAnim_37 finishes the stride before blending to the slash.
+        e->action = SwipeApproach;
+        return;
+    }
+    // StalkerAnim_7 changes both the blend destination and the attack clock.
+    static const uint8_t entry[] = {0,1,1,1,1,2,2,2,2,2,2,3,3,3,4,4};
+    start(e, Swipe);
+    if (stride >= 477 && stride <= 492) {
+        e->swipeOffset = entry[stride-477];
+        e->frame += e->swipeOffset*4096;
+    }
 }
 
 static unsigned enemyFrame(const Enemy *e, unsigned *first, unsigned *next)
@@ -244,7 +270,7 @@ static unsigned enemyFrame(const Enemy *e, unsigned *first, unsigned *next)
     const Clip *clip = &clips[e->action];
     if (e->blend) {
         *first = e->from;
-        *next = clip->first;
+        *next = e->frame>>12;
         return 4096-e->blend;
     }
     *first = e->frame>>12;
@@ -252,12 +278,23 @@ static unsigned enemyFrame(const Enemy *e, unsigned *first, unsigned *next)
     return e->frame&4095;
 }
 
-static ActorCollision enemyShape(const Enemy *e)
+static ActorFrame enemyPose(const Enemy *e)
 {
     unsigned first, next;
     unsigned fraction = enemyFrame(e, &first, &next);
-    ActorCollisionKey key = actorCollisionBlend(&shapeKeys[shapeIndices[first]],
-                                                &shapeKeys[shapeIndices[next]], fraction);
+    return (ActorFrame){actorKeyframe(&model, first), actorKeyframe(&model, next), fraction};
+}
+
+static ActorCollisionKey enemyShapeKey(const Enemy *e)
+{
+    unsigned first, next;
+    unsigned fraction = enemyFrame(e, &first, &next);
+    return actorCollisionBlend(&shapeKeys[shapeIndices[first]], &shapeKeys[shapeIndices[next]], fraction);
+}
+
+static ActorCollision enemyShape(const Enemy *e)
+{
+    ActorCollisionKey key = enemyShapeKey(e);
     return actorCollisionWorld(&key, (CombatPoint){e->x,e->y,e->z}, e->yaw);
 }
 
@@ -287,6 +324,7 @@ static bool advance(Enemy *e, int dt)
     int rate = clip->rate*4096;
     if (e->action == Patrol || e->action == Pursuit || (e->action == Swipe && e->frame >= 66*4096))
         rate = (speed*125624LL)>>12;
+    if (e->action == SwipeApproach) rate = ((speed > 6144 ? speed : 6144)*125624LL)>>12;
     if (e->action == Swipe && e->frame >= 59*4096 && e->frame < 66*4096) rate = 32*4096;
     e->frame += ((int64_t)rate*dt)>>12;
     if (e->frame < (int)(clip->last+1)*4096) return false;
@@ -333,7 +371,7 @@ static void navigate(Enemy *e, const Spawn *s, int dx, int dz, int heading, int 
     if (canAttack && abs(dx) <= 4096 && abs(dz) <= 4096) {
         bool swipe = grabInProgress || ((roll()&3) != 0) == (s->flags == 11);
         if (swipe && distance < 3686 && (distance > 2867 || !(roll()&3)) && angle < 1024) {
-            start(e, Swipe);
+            startSwipe(e);
             queueVoice(e, SwipeVoice);
             return;
         }
@@ -359,30 +397,59 @@ static void finishFall(Enemy *e, unsigned slot)
     gameEnemyDefeat(overlay, slot);
 }
 
-static CombatContact attack(Enemy *e, unsigned index, int playerYaw, int distance, int heading,
-                            bool visible, bool struggle, bool alive, int dt)
+static CombatCylinder playerHitShape(int x, int z)
+{
+    int y = collisionFloor(x,z).height;
+    return (CombatCylinder){x,z,y+PlayerHitTop,y,PlayerHitRadius};
+}
+
+static CombatAim swipeAim(const Enemy *e)
+{
+    // The original blade aims at a Q8 point attached to the hand bone.
+    static const int16_t blade[3] = {-5,33,37};
+    int sine = sinLerp(e->yaw*8), cosine = cosLerp(e->yaw*8);
+    ActorMatrix root = {.r = {{cosine,0,sine}, {0,4096,0}, {-sine,0,cosine}},
+                         .t = {e->x>>4,e->y>>4,e->z>>4}};
+    ActorMatrix pose[SwipeHand+1];
+    ActorRig rig = model.rig;
+    rig.boneCount = SwipeHand+1;
+    actorBuildPoseFrom(pose, &rig, enemyPose(e), NULL, &root);
+    const ActorMatrix *hand = &pose[SwipeHand];
+    CombatPoint tip = {16*(hand->t[0]+actorDot(hand->r[0], blade)),
+                       16*(hand->t[1]+actorDot(hand->r[1], blade)),
+                       16*(hand->t[2]+actorDot(hand->r[2], blade))};
+    return combatAimAt((CombatPoint){e->x,e->y-2867,e->z}, tip);
+}
+
+static bool grabContact(Enemy *e, int x, int z)
+{
+    CombatCylinder target = playerHitShape(x,z);
+    CombatAim aim = {{e->x,e->y+enemyShapeKey(e).aimY,e->z},e->yaw,1024};
+    return combatMelee(&grab, &e->swing, e->frame, aim, &target,
+                       collisionBlocksLine, &randomState).stagger;
+}
+
+static CombatContact attack(Enemy *e, unsigned index, int x, int z, int playerYaw, int distance,
+                            int heading, bool struggle, bool alive, int dt)
 {
     CombatContact hit = {0};
     int key = e->frame>>12;
-    int angle = abs(angleDelta(heading, e->yaw));
-    if (e->action == Swipe) {
-        if (key >= 50 && key <= 61) {
+    if (e->action == SwipeApproach) {
+        e->speed = approach(e->speed, 0, 6*dt);
+        if (advance(e, dt)) start(e, Swipe);
+    } else if (e->action == Swipe) {
+        if (key < swipe.first) {
             turn(e, heading, dt/12, 6);
-            int target = distance > 3686 ? 2867 : distance < 2867 ? -2867 : 0;
+            int target = distance > swipe.rangeMax ? 2867 : distance < swipe.rangeMin ? -2867 : 0;
             e->speed = approach(e->speed, target, dt*(target ? 1 : 6));
-        } else e->speed = key <= 64 ? 0 : approach(e->speed, 0, 6*dt);
-        if (alive && !e->blend && !e->struck && key >= 62 && key <= 64 && visible && angle < 1024 &&
-            distance <= 3686+PlayerRadius && distance >= 2867-PlayerRadius) {
-            e->struck = true;
-            hit = (CombatContact){15*4096*(85+(int)(roll()%32))/100, e->yaw, true, false};
-        }
+        } else e->speed = key < swipe.last ? 0 : approach(e->speed, 0, 6*dt);
         if (advance(e, dt)) start(e, Patrol);
     } else if (e->action == GrabStart) {
         turn(e, heading, dt/8, 3);
         e->speed = approach(e->speed, 0, 3*dt/2);
-        if (!e->blend && key >= 472 && key <= 476 && alive && grabbed < 0 &&
-            visible && angle < 1024 && distance <= 2457+PlayerRadius && distance >= 1228-PlayerRadius) {
-            bool behind = abs(angleDelta(e->yaw, playerYaw)) <= 1024;
+        if (!e->blend && key >= grab.first && alive && grabbed < 0 && grabContact(e, x, z)) {
+            int facing = (e->yaw-playerYaw)&4095;
+            bool behind = facing < 1024 || facing >= 3072;
             start(e, behind ? HoldBack : HoldFront);
             e->drain = 4096;
             e->escape = 0;
@@ -450,8 +517,9 @@ CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool strugg
         int dx = *x-e->x, dz = *z-e->z;
         int distance = distanceTo(dx, dz);
         int heading = distance ? combatDirection(dx, dz) : e->yaw;
-        bool visible = distance < 15*4096 && !collisionBlocksLine(e->x,e->z,*x,*z);
+        CombatContact hit = {0};
         if (e->action <= Pursuit) {
+            bool visible = distance < 15*4096 && !collisionBlocksLine(e->x,e->z,*x,*z);
             int range = 30720 + 15*(2048-abs(angleDelta(heading, e->yaw)));
             bool noticed = visible && (distance <= range || distance < 4096);
             notice(e, noticed, dt);
@@ -460,11 +528,22 @@ CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool strugg
             grabInProgress |= e->action == GrabStart;
             advance(e, dt);
         } else {
-            CombatContact hit = attack(e, i, yaw, distance, heading, visible, struggle, health > 0, dt);
-            if (hit.stagger) result = (CombatContact){result.damage+hit.damage, hit.pushYaw, true, false};
-            else result.damage += hit.damage;
+            hit = attack(e, i, *x, *z, yaw, distance, heading, struggle, health > 0, dt);
         }
         CombatCylinder body = move(e, (e->speed*dt)>>12);
+        int swipeTime = e->frame-e->swipeOffset*4096;
+        // The blade is only published on keys 60 through 65, even with a later attack clock.
+        if (e->action == Swipe && health > 0 && !e->blend && !e->swing.finished &&
+            swipeTime >= swipe.first*4096 && e->frame < 66*4096) {
+            CombatCylinder target = playerHitShape(*x,*z);
+            hit = combatMelee(&swipe, &e->swing, swipeTime, swipeAim(e), &target,
+                              collisionBlocksLine, &randomState);
+        }
+        result.damage += hit.damage;
+        if (hit.stagger) {
+            result.stagger = true;
+            result.pushYaw = hit.pushYaw;
+        }
         if (!enemyGrabbed() && e->health > 0) {
             int radius = body.radius+PlayerRadius;
             dx = *x-body.x;
@@ -532,14 +611,9 @@ ARM_CODE void enemyDraw(unsigned fog, unsigned color)
     for (unsigned i = 0; i < spawnCount; i++) {
         const Enemy *e = &enemies[i];
         if (!e->active) continue;
-        unsigned first, next;
-        unsigned fraction = enemyFrame(e, &first, &next);
-        ActorFrame pair = {
-            actorKeyframe(&model, first), actorKeyframe(&model, next), fraction
-        };
         ActorMatrix pose[Bones];
         ActorPosition positions[ActorVertexLimit];
-        actorBuildPose(pose, &model.rig, pair, NULL);
+        actorBuildPose(pose, &model.rig, enemyPose(e), NULL);
         actorSkinVertices(positions, pose, model.vertices, model.vertexCount);
         glPushMatrix();
         glTranslatef32((e->x-origin.x)/2,-e->y/2,(origin.z-e->z)/2);

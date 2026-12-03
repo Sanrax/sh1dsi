@@ -74,6 +74,15 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Grey Child swipes and leg grabs now use a shared four-step sweep.
+  The knife aims from the animated hand and the swipe starts at the
+  authored stride-dependent key. Across six USA 1.1 courtyard
+  replays, the host matched 23 attack samples, including 10 swipe and
+  three grab contacts. The maximum blade aim error was two Q12 angle
+  units. In melonDS DSi mode, a grab landed on key 472.21 and a swipe
+  from a two-key offset dealt damage before Harry escaped. The
+  unarmed round trip and the Split Head wheel obstruction passed.
+  The courtyard still uses ground-plane wall checks.
 - The Grey Children now use 107 original collision keys from MAP1_S00.
   The host matched ten fields across 1,866 complete USA 1.1 snapshots,
   including 26 blends. Ten captures interrupted an update, as checked
@@ -86,7 +95,7 @@ loader and keeps its own notebook files.
   full health and reloaded the collision data on return. The Split Head
   wheel blocked the opening shotgun shot.
   Manifest version 7 adds the collision keys to the 88-asset package.
-  The original melee sweep and courtyard lighting remain pending.
+  The original courtyard lighting remains pending.
 - Grey Child alert, swipe, pain and grab voices use the original
   MAP1_S00 bank. The four ARM7 samples played at 4,231, 9,378, 11,230
   and 9,518 Hz in melonDS DSi mode, matching the USA 1.1 SPU pitches.
@@ -634,7 +643,7 @@ traces differs from its expected SCPH-5501 checksum.
 | Piano keyboard | 16.68 ms | 16.715 ms |
 | Silver medallion prompt | 33.37 ms | 33.374 ms |
 | Upstairs north hall | 34.22 ms | 33.374 ms |
-| Normal-school courtyard with Grey Children | 55.06 ms (150 buffer changes) | 33.42 ms (146 submissions, maximum 33.57 ms on the unarmed run) |
+| Normal-school courtyard with Grey Children | 55.06 ms (150 buffer changes) | 33.31 ms (149 submissions, maximum 33.59 ms on the unarmed run) |
 | Roof walking | 35.748 ms | 33.368 ms |
 | Valve water, unplugged | 33.47 ms | 33.34 ms |
 | Valve water, plugged | 50.05 ms | 33.36 ms |
@@ -677,8 +686,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Extend the original doorway rail to other rooms using the PS1 transition flags.
-2. Port the Grey Child melee sweep and compare its hit windows
-   against the PS1 courtyard trace.
+2. Restore the courtyard's original lighting using the map overlay data.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

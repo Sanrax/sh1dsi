@@ -7,9 +7,10 @@
 #include <nds.h>
 ARM_CODE
 #endif
-void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame, const ActorPoseLayer *layer)
+void actorBuildPoseFrom(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame,
+                        const ActorPoseLayer *layer, const ActorMatrix *root)
 {
-    pose[0] = (ActorMatrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
+    pose[0] = root ? *root : (ActorMatrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
     int translationScale = 1 << rig->translationShift;
     for (unsigned i = 1; i < rig->boneCount; i++) {
         const ActorBone *bone = &rig->bones[i];
