@@ -139,6 +139,13 @@ the target matched and the eye stayed within 6 Q12 units. Across
 within 16 Q12 units after the trace excluded incomplete VBlank
 samples. Both rails released into chase in melonDS DSi mode and all
 four door directions ran with the original courtyard encounter active.
+South Hall uses the same rail and chase evaluator. The PS1 targets
+matched over 277 rail updates, and the eye stayed within 7 Q12 units
+on the rail and 46 across 125 chase updates. The three normal-school
+arrivals matched their original eye positions in melonDS DSi mode.
+The infirmary and lobby arrivals in a post-boss replay selected
+the restored MAP1_S06 road. The look target during a close turn at
+the infirmary door still differs by up to 931 Q12 units (0.23 m).
 
 ## 4. Map, event and asset architecture — P1
 
