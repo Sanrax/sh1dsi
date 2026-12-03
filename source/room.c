@@ -310,7 +310,7 @@ static const RoomDescription roomDescriptions[] = {
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper},
     [ChemistryLab] = {"laboratory", MapSchoolUpper},
     [EquipmentRoom] = {"equipment", MapSchoolUpper},
-    [Infirmary] = {"infirmary", MapSchoolGround},
+    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored},
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies"},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},

@@ -74,6 +74,16 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- South Hall now uses the shared doorway rail and chase camera.
+  The USA 1.1 courtyard and infirmary replays covered three arrivals
+  and 277 rail updates. The target matched and the largest rail-eye
+  error was 7 Q12 units. The eye stayed within 46 Q12 units over 125
+  chase updates. The original head-pose watch effect remains pending.
+  During the infirmary-door turn the largest watch-target error was
+  931 Q12 units (0.23 m). In melonDS DSi mode, the courtyard,
+  infirmary and First Floor arrivals matched the PS1 initial eye.
+  The two walking replays released into the shared chase camera.
+  After the boss, the infirmary and lobby arrivals used MAP1_S06.
 - Both normal-school courtyard arrivals now use the original MAP1_S00
   rail and shared chase road. In two USA 1.1 replays, the rail target
   matched over 147 updates. The rail eye stayed within 6 Q12 units.
@@ -701,8 +711,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Replay the South Hall arrivals and compare the original chase mode
-   before migrating the hall to the shared camera.
+1. Port the original head-pose watch effect and compare close
+   doorway turns against the PS1.
 2. Restore the courtyard's original lighting using the map overlay data.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.

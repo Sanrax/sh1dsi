@@ -107,7 +107,6 @@ typedef struct {
 // Measured views at the door and stair arrivals.
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
-    {SouthHall, SchoolLobby, {573440, -7987, 78336, 573196, -3533, 100801}, 0},
     {OtherworldCourtyard, OtherworldNorthHall, {-80691, -10451, -216468, -80438, -5852, -238997}, 0},
     {OtherworldNorthHall, OtherworldCourtyard, {546816, -8003, 772695, 546561, -3404, 795226}, 0},
     {OtherworldLobby, OtherworldNorthHall, {409600, -7987, 561752, 409356, -3388, 584283}, 0},
@@ -432,7 +431,7 @@ static CameraSubject roadSubject(int dt, int yawDelta)
 
 static bool usesSharedChase(SchoolRoom room)
 {
-    return room == Courtyard || room == NorthHall || room == UpperNorthHall;
+    return room == Courtyard || room == SouthHall || room == NorthHall || room == UpperNorthHall;
 }
 
 static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subject,
@@ -1327,16 +1326,12 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         updateInfirmaryCamera();
         roadEyeX = infirmaryRoads[infirmaryRoad].eyeX*256;
         roadEyeZ = infirmaryRoads[infirmaryRoad].eyeZ*256;
-    } else if (from == Infirmary) {
-        roadEyeX = x;
-        roadEyeZ = z-212;
-        doorRail = true;
     } else if (from == Courtyard) {
         roadEyeX = x;
         roadEyeZ = z+206;
         doorRail = true;
-    } else if (to == SouthHall || from == SouthHall) {
-        roadEyeX = to == SouthHall ? 611329 : x-212;
+    } else if (from == SouthHall) {
+        roadEyeX = x-212;
         roadEyeZ = z;
         doorRail = true;
     } else {
