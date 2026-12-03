@@ -18,6 +18,7 @@
 #include "firearm.h"
 #include "arena.h"
 #include "split_head.h"
+#include "enemy.h"
 #include "game_over.h"
 #include "movie.h"
 #include "boiler_return.h"
@@ -133,6 +134,18 @@ static void stop(const char *message)
     consoleInit(&console, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, true, true);
     puts(message);
     for (;;) swiWaitForVBlank();
+}
+
+static void loadRoomEnemies(SchoolRoom room)
+{
+    enemyUnload();
+    const char *name = roomEnemyAsset(room);
+    if (!name) return;
+    FILE *file = openAsset(name);
+    if (!file) stop("Missing enemy encounter data.\nRun the asset converter.");
+    bool valid = enemyLoad(file, roomOverlay(room));
+    fclose(file);
+    if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
 }
 
 static void playTone(int id)
@@ -479,6 +492,7 @@ static void changeRoom(RoomExit exit)
     if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     playerEnterRoom(from, exit);
+    loadRoomEnemies(next);
     if (arenaCleared() && (next == BoilerRoom || next == BasementStair || next == FirstFloor ||
                           next == SouthHall || next == SchoolLobby || next == SchoolStreet)) {
         bool scene = from == BasementStair && next == FirstFloor && !churchBellMarked();
@@ -567,6 +581,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
         medal->phase = piano->solved ? MedalFinished : MedalHanging;
     }
     playerStartSchool(saved ? point : NULL);
+    loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
     churchSceneSeen = (point->schoolFlags & DahliaSeen) != 0;
@@ -672,7 +687,7 @@ int main(void)
         pressed |= down;
         unsigned held = keysHeld();
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
-                                  !fieldEventActive() && !playerArenaLocked() && !firearmActive() &&
+                                  !fieldEventActive() && !playerCombatLocked() && !firearmActive() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         bool inventoryWasOpen = inventoryUiActive();
         if (inventoryAvailable && !inventoryWasOpen && (down & KEY_X)) {
@@ -755,7 +770,8 @@ int main(void)
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
                 PlayerMoveInput move = {0};
                 bool wasActive = pickupActive() || statueActive();
-                bool playerFree = !wasActive && !playerArenaLocked() && (medal.phase == MedalHanging || medal.phase == MedalFinished);
+                bool playerFree = !wasActive && !playerCombatLocked() &&
+                                  (medal.phase == MedalHanging || medal.phase == MedalFinished);
                 ItemId weapon = firearmEquipped();
                 bool aim = playerFree && (held & KEY_R) && weapon;
                 bool combat = aim || firearmActive();
@@ -781,7 +797,9 @@ int main(void)
                     roomChanged = true;
                 }
                 PlayerAction action = statueCamera() ? PlayerPour : pickupAction();
-                if (playerFree ? playerFreeMove(move) : playerTick(0, 0, action)) {
+                bool struggling = enemyGrabbed();
+                move.struggle = held & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B);
+                if (playerFree || struggling ? playerFreeMove(move) : playerTick(0, 0, action)) {
                     roomTick();
                     roomChanged = true;
                 }
@@ -789,7 +807,7 @@ int main(void)
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
                     sound = 9;
-                bool canInteract = !wasActive && !combat && !playerArenaLocked() && phase == medal.phase &&
+                bool canInteract = !wasActive && !combat && !playerCombatLocked() && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
                 unsigned useFade;
                 if (canInteract && playerOnBoilerLift()) {

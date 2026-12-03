@@ -24,14 +24,15 @@ void playerEnterChurchBell(void);
 bool playerTick(int turn, int walk, PlayerAction action);
 typedef struct {
     int turn, walk, sidestep;
-    bool run, quickTurn, search;
+    bool run, quickTurn, search, struggle;
 } PlayerMoveInput;
 bool playerFreeMove(PlayerMoveInput input);
 bool playerLoadMovement(FILE *file);
 void playerFireWeapon(const CombatFirearm *firearm);
-bool playerArenaLocked(void);
+bool playerCombatLocked(void);
 bool playerGameOverReady(void);
 bool playerLoadArenaDamage(FILE *file);
+bool playerLoadEnemyDamage(FILE *file);
 void playerStartSchool(const GameState *point);
 bool playerStopped(void);
 void playerStopMovement(void);

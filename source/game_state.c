@@ -15,6 +15,18 @@
 static uint32_t enemyAlive[EnemyMapCount];
 static int difficulty;
 
+int gameDifficulty(void) { return difficulty; }
+
+bool gameEnemyAlive(unsigned map, unsigned slot)
+{
+    return map < EnemyMapCount && slot < 32 && (enemyAlive[map] & (1u<<slot));
+}
+
+void gameEnemyDefeat(unsigned map, unsigned slot)
+{
+    if (map < EnemyMapCount && slot < 32) enemyAlive[map] &= ~(1u<<slot);
+}
+
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 {
     playerSavePose(state);

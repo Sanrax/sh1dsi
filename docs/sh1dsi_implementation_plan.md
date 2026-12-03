@@ -26,8 +26,10 @@ all spawn bits as alive, as in USA 1.1. Earlier development saves are reported a
 The host fixture checks all 524 partial-write lengths and checksum recovery. In melonDS 1.1
 DSi mode, the production ROM loaded a seeded infirmary notebook, overwrote it through virtual
 DLDI and cold-loaded the result. It restored every mask, difficulty, health, both magazines,
-equipped weapon and school event flags. Enemies still need to update the masks through
-gameplay. Console SD writes and the broader progression replay remain open.
+equipped weapon and school event flags. A seeded courtyard fight wrote a
+newly defeated enemy's bit through the infirmary notebook. A cold reload
+and courtyard re-entry kept that spawn empty. Console SD writes and the
+broader progression replay remain open.
 
 ## 2. Core inventory, item management and controls — P0
 
@@ -191,11 +193,16 @@ belongs to the original café event.
 Split Head uses a shared mesh and animation loader. The loader supports
 the original per-rig translation scale. The host decoded and skinned all
 507 Grey Child keyframes from USA 1.1 and rejected malformed assets
-while preserving the active model. In a USA 1.1 courtyard replay, the
-two Grey Children used MAP1_S00 spawn slots 2 and 3, switched from
-patrol to pursuit, and used leg grabs and swipes. The native encounter
-still needs spawn, movement, attacks and updates to the saved masks. Combat
-effects remain open.
+while preserving the active model. Original MAP1_S00 slots 2 and 3 now
+spawn Grey Children in the normal courtyard. They use the shared actor
+and firearm paths with the original walk, swipe, grab and damage clips.
+USA 1.1 and melonDS DSi replays agreed on the active slots for Normal,
+Easy, Hard and a cleared spawn. The Hard actors had 600 HP. The native
+replays exercised pursuit, grab damage and escape, handgun hits, and
+defeat across a notebook restart. An unarmed replay ran through the
+courtyard to the north hall and back. Detection and gunfire use the
+port's ground-plane edge query and a standing hit cylinder. Frame-by-frame
+behavior, per-pose hit shapes and positional enemy sounds remain open.
 
 ## 6. Resource management and world streaming — P1
 
@@ -221,7 +228,9 @@ in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
 Split Head's animation, mesh and PCM now allocate on arena entry and
 release on exit. The room inspector's static BSS fell by 425,264 bytes.
 A melonDS DSi replay loaded the boss, left the arena, confirmed model
-release and loaded it on return. Peak arena RAM, physical DSi
+release and loaded it on return. The courtyard shares one Grey Child
+mesh and animation allocation across both enemies and releases it at
+the room exit. Peak arena RAM, physical DSi
 verification, larger maps and atmosphere work remain open.
 
 ## 7. Verification throughout implementation

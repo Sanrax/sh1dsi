@@ -12,5 +12,6 @@ typedef struct { int height, slopeX, slopeZ; } Floor;
 Floor collisionFloor(int x, int z);
 void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight);
 void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius);
+bool collisionBlocksLine(int fromX, int fromZ, int toX, int toZ);
 
 #endif

@@ -20,6 +20,7 @@
 #include "shotgun_stall.h"
 #include "arena.h"
 #include "split_head.h"
+#include "enemy.h"
 #include "vram_layout.h"
 #include "sector_index.h"
 
@@ -290,6 +291,7 @@ typedef struct {
     const char *asset;
     MapOverlay overlay, restoredOverlay;
     const char *restoredAsset;
+    const char *enemyAsset;
 } RoomDescription;
 
 static const RoomDescription roomDescriptions[] = {
@@ -309,7 +311,7 @@ static const RoomDescription roomDescriptions[] = {
     [ChemistryLab] = {"laboratory", MapSchoolUpper},
     [EquipmentRoom] = {"equipment", MapSchoolUpper},
     [Infirmary] = {"infirmary", MapSchoolGround},
-    [Courtyard] = {"courtyard", MapSchoolGround},
+    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies"},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround},
@@ -362,6 +364,12 @@ const char *roomAssetName(SchoolRoom room)
     const RoomDescription *info = roomDescription(room);
     if (!info) return NULL;
     return info->restoredAsset && arenaCleared() ? info->restoredAsset : info->asset;
+}
+
+const char *roomEnemyAsset(SchoolRoom room)
+{
+    const RoomDescription *info = roomDescription(room);
+    return info ? info->enemyAsset : NULL;
 }
 
 MapOverlay roomOverlay(SchoolRoom room)
@@ -1280,6 +1288,7 @@ void roomDraw(const Medallion *medal)
                    !lockerBodyActive() && !stall);
     }
     if (arena) splitHeadDraw(lightingActorColor());
+    enemyDraw(fog, litGeometry ? lightingActorColor() : color);
     if (dahlia) dahliaDraw(fog, color);
     if (lit) {
         if (roofValveHidePlayer()) {

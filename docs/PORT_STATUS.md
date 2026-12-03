@@ -10,6 +10,11 @@ medallion slots, the boiler switch, the clock tower and the underground
 passage work. Harry can cross into the Otherworld, watch or skip the arrival
 scene, and use the flashlight.
 
+Grey Children patrol the normal-school courtyard. Harry can evade them
+unarmed or fight them with an equipped firearm. Movement or action input
+breaks a leg grab. Defeated spawn slots persist across room changes and
+notebook loads.
+
 The Otherworld route reaches reception via the north hall, side hall and
 classrooms. The Picture Card opens the west hall. The restroom and west
 stairs connect its floors. Harry can cross the teachers' rooms, hear the
@@ -69,6 +74,18 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The normal courtyard uses the MAP1_S00 Grey Child spawns and the
+  original actor and Harry reaction animations. melonDS 1.1 DSi
+  replays checked Easy, Normal, Hard and a cleared spawn against USA
+  1.1, then exercised a leg grab and escape. A seeded handgun fight
+  cleared the surviving slot. The infirmary overwrite and cold
+  reload kept both slots clear when returning to the courtyard.
+  A separate unarmed replay crossed to the north hall with 73 HP and
+  returned. A fatal grab reached game over and reloaded the infirmary
+  notebook. The Split Head wheel still blocked the opening shotgun
+  shot. Across the two-enemy runs, geometry peaked at 1,314
+  polygons and 4,921 vertices. Positional enemy sounds, per-pose hit
+  shapes and the original courtyard lighting remain pending.
 - Notebook version 5 stores the PS1's 45 per-overlay enemy masks.
   The host fixture checked all 524 partial-write lengths, checksum
   recovery and obsolete-version rejection. In melonDS 1.1 DSi mode,
@@ -598,6 +615,7 @@ traces differs from its expected SCPH-5501 checksum.
 | Piano keyboard | 16.68 ms | 16.715 ms |
 | Silver medallion prompt | 33.37 ms | 33.374 ms |
 | Upstairs north hall | 34.22 ms | 33.374 ms |
+| Normal-school courtyard with Grey Children | 55.06 ms (150 buffer changes) | 33.35 ms (454 submissions, maximum 33.54 ms) |
 | Roof walking | 35.748 ms | 33.368 ms |
 | Valve water, unplugged | 33.47 ms | 33.34 ms |
 | Valve water, plugged | 50.05 ms | 33.36 ms |
@@ -640,8 +658,8 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Extend the original doorway rail to other rooms using the PS1 transition flags.
-2. Port the courtyard Grey Child spawn, pursuit and attacks from MAP1_S00
-   and persist enemy state by map and spawn slot.
+2. Add the original Grey Child positional sounds and compare attack
+   windows and hit shapes against the PS1 courtyard trace.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

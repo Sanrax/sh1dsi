@@ -19,6 +19,7 @@
 #include "firearm.h"
 #include "arena.h"
 #include "split_head.h"
+#include "enemy.h"
 #include "valve.h"
 #include <math.h>
 
@@ -33,27 +34,31 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
-       ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn };
+       ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn,
+       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
                                       606+ValveFrames, 619+ValveFrames,
                                       632+ValveFrames, 677+ValveFrames, 699+ValveFrames, 703+ValveFrames,
-                                      723+ValveFrames, 748+ValveFrames, 773+ValveFrames};
+                                      723+ValveFrames, 748+ValveFrames, 773+ValveFrames,
+                                      785+ValveFrames, 803+ValveFrames, 821+ValveFrames, 839+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
-                                      20, 25, 25, 12};
+                                      20, 25, 25, 12, 18, 18, 18, 18};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20,
-                                    [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28};
+                                    [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
+                                    [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
-                                    [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50};
-static int8_t frames[785+ValveFrames][156];
+                                    [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
+                                    [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8};
+static int8_t frames[857+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -408,7 +413,10 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     int sine = sinLerp(subject->heading*8), cosine = cosLerp(subject->heading*8);
     CameraPose wanted = cameraRoadWatch(roadCamera.road, roadCamera.eye, actor.x, actor.z, actor.y, sine, cosine);
     CameraVector search;
-    bool lookingAhead = cameraSearch && cameraFarWatch(roadCamera.road, actor, NULL, sine, cosine, &search);
+    CameraFocus focus;
+    bool nearEnemy = cameraSearch && enemyCameraFocus(x, z, &focus);
+    bool lookingAhead = cameraSearch &&
+                        cameraFarWatch(roadCamera.road, actor, nearEnemy ? &focus : NULL, sine, cosine, &search);
     if (lookingAhead) {
         wanted.watchX = search.x;
         wanted.watchY = search.y;
@@ -453,7 +461,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
     const CameraRoads *roads = &cameraRoads[overlay];
     int heading = speed ? moveHeading : yaw;
     CameraFocus focus;
-    bool nearEnemy = room == SplitHeadArena && !arenaIntroActive() && splitHeadCameraFocus(x, z, &focus);
+    bool nearEnemy = enemyCameraFocus(x, z, &focus) ||
+                     (room == SplitHeadArena && !arenaIntroActive() && splitHeadCameraFocus(x, z, &focus));
     if (roads->count && (roadIndex == CameraNoRoad || x != sampledRoadX || z != sampledRoadZ ||
                          heading != sampledRoadHeading || nearEnemy != sampledNearEnemy)) {
         roadIndex = cameraSelectRoad(roads, roadIndex, x, z, heading, nearEnemy);
@@ -863,6 +872,7 @@ bool playerActionDone(PlayerAction action)
 void playerFireWeapon(const CombatFirearm *firearm)
 {
     if (roomCurrent() == SplitHeadArena) splitHeadShot(firearm, x, z, yaw);
+    else enemyShot(firearm, x, z, yaw);
 }
 
 void playerStopMovement(void) { speed = hurtVelocity = 0; }
@@ -871,6 +881,13 @@ bool playerLoadArenaDamage(FILE *file)
 {
     unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
     return fread(frames+firstFrame[ArenaDeath], sizeof frames[0], count, file) == count;
+}
+
+bool playerLoadEnemyDamage(FILE *file)
+{
+    unsigned count = firstFrame[GrabReleaseBack]+frameCount[GrabReleaseBack]-firstFrame[GrabFront];
+    return playerLoadArenaDamage(file) &&
+           fread(frames+firstFrame[GrabFront], sizeof frames[0], count, file) == count;
 }
 
 bool playerLoadChurchAnimation(FILE *file)
@@ -885,14 +902,14 @@ void playerChurchFrame(unsigned animation, unsigned frame)
     blendQ12 = 0;
 }
 
-bool playerArenaLocked(void)
+bool playerCombatLocked(void)
 {
-    return roomCurrent() == SplitHeadArena && clip >= ArenaDeath && clip <= HurtLeft;
+    return (clip >= ArenaDeath && clip <= HurtLeft) || clip >= GrabFront;
 }
 
 bool playerGameOverReady(void)
 {
-    return playerArenaLocked() && harryHealth <= 0 &&
+    return (clip == ArenaDeath || clip == ArenaBiteDeath) && harryHealth <= 0 &&
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
@@ -916,36 +933,48 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     }
     unsigned next = clip;
     int previousYaw = yaw;
-    bool hurt = playerArenaLocked() && frameQ12 < (frameCount[clip]-1)*4096;
+    bool wasGrabbed = enemyGrabbed();
+    bool hurt = playerCombatLocked() && frameQ12 < (frameCount[clip]-1)*4096;
     if (hurt && hurtVelocity) {
         int step = (hurtVelocity*dt) >> 12;
         int direction = hurtDirection*8;
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
         hurtVelocity = hurtVelocity*3/4;
-    } else if (!hurt && harryHealth > 0) {
+    } else if (!hurt && !wasGrabbed && harryHealth > 0) {
         if (roomVersion < 3) input.turn = 0;
         if (roomVersion < 4) input.walk = input.sidestep = 0;
         next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
     }
+    CombatContact contact = {0};
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
         splitHeadTick(x, z, dt);
-        if (harryHealth > 0) {
-            SplitHeadContact contact = splitHeadContact(&x,&z);
-            harryHealth = combatRemainingHealth(harryHealth, contact.damage);
-            if (contact.fatal || harryHealth <= 0) {
-                harryHealth = 0;
-                next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
-                hurtVelocity = speed = 0;
-                firearmInterrupt();
-                if (contact.fatal) arenaPlayDeath();
-            } else if (contact.stagger && !hurt) {
-                static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
-                next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
-                hurtDirection = contact.pushYaw;
-                hurtVelocity = 4096;
-                speed = 0;
-                firearmInterrupt();
-            }
+        if (harryHealth > 0) contact = splitHeadContact(&x,&z);
+    } else if (roomCurrent() != SplitHeadArena) {
+        contact = enemyTick(&x,&z,yaw,harryHealth,dt,input.struggle);
+        if (harryHealth > 0 && enemyGrabbed()) {
+            next = enemyGrabFromBehind() ? GrabBack : GrabFront;
+            yaw = enemyGrabFacing(yaw);
+            hurtVelocity = speed = 0;
+            if (!wasGrabbed) firearmInterrupt();
+        } else if (harryHealth > 0 && wasGrabbed) {
+            next = clip == GrabBack ? GrabReleaseBack : GrabReleaseFront;
+        }
+    }
+    if (harryHealth > 0) {
+        harryHealth = combatRemainingHealth(harryHealth, contact.damage);
+        if (contact.fatal || harryHealth <= 0) {
+            harryHealth = 0;
+            next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
+            hurtVelocity = speed = 0;
+            firearmInterrupt();
+            if (contact.fatal) arenaPlayDeath();
+        } else if (contact.stagger && !hurt && !enemyGrabbed() && !wasGrabbed) {
+            static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
+            next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
+            hurtDirection = contact.pushYaw;
+            hurtVelocity = 4096;
+            speed = 0;
+            firearmInterrupt();
         }
     }
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
@@ -961,7 +990,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
         frameQ12 += dt * frameRate[clip] - (clip == LookAround ? dt/10 : 0);
-        if (clip < Kneel || (clip >= RunForward && clip <= StepRight))
+        if (clip < Kneel || (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
             frameQ12 %= frameCount[clip]*4096;
         else if (frameQ12 >= (frameCount[clip]-1)*4096)
             frameQ12 = (frameCount[clip]-1)*4096;
