@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include "arena.h"
 #include "player.h"
+#include "split_head.h"
 
 enum { LiftEnd = 288, LiftPose = 25, Ignition = 106, LightPeak = 721, IntroEnd = 841,
        DeathBytes = 85*4032, VictoryHold = 90, VictoryDrain = 690, VictoryFade = 33 };
@@ -79,6 +80,7 @@ bool arenaLoad(FILE *file)
 void arenaUnloadLift(void) { unload(&liftSound); liftAge = -1; }
 void arenaUnload(void)
 {
+    splitHeadUnload();
     unload(&fireSound);
     unload(&victorySound);
     for (unsigned i = 0; i < 2; i++) {

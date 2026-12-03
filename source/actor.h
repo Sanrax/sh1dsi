@@ -12,7 +12,7 @@ typedef struct { int16_t xyz[3]; } ActorPosition;
 
 typedef struct {
     const ActorBone *bones;
-    unsigned boneCount, rotationOffset;
+    unsigned boneCount, rotationOffset, translationShift;
     int translationYBias;
 } ActorRig;
 typedef struct {
@@ -34,6 +34,8 @@ static inline int actorDot(const int16_t a[3], const int16_t b[3])
 }
 
 void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame, const ActorPoseLayer *layer);
+void actorSkinVertices(ActorPosition *positions, const ActorMatrix *pose,
+                       const ActorVertex *vertices, unsigned count);
 void actorSubmitMesh(const ActorPosition *positions, const ActorCorner *corners,
                      const ActorBatch *batches, unsigned batchCount, unsigned firstPalette,
                      unsigned paletteMask, unsigned hiddenMeshes);

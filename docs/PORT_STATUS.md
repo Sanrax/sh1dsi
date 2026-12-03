@@ -69,6 +69,17 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Split Head uses the shared actor mesh and animation loader. In
+  melonDS 1.1 DSi mode the room inspector loaded the boss, released
+  the model when leaving and loaded it again on return. The inspector's
+  static BSS fell by 425,264 bytes. The arena now owns the boss PCM and
+  model allocations. Peak arena memory and frame times remain unmeasured
+  for this change.
+- A USA 1.1 courtyard replay recorded two Grey Children using MAP1_S00
+  slots 2 and 3, their patrol and pursuit states, and their leg grab
+  and swipe attacks. The host decoded and skinned all 507 original
+  keyframes with the shared loader. The encounter is still pending
+  in the DSi port.
 - The handgun and shotgun use a shared firearm controller and preserve
   their own magazines. Shotgun timing, ammo, effects and poses matched
   the previous controller over 51,200 host ticks. The handgun replay
@@ -621,7 +632,8 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Extend the original doorway rail to other rooms using the PS1 transition flags.
-2. Add a representative school enemy using the shared actor and combat path.
+2. Port the courtyard Grey Child spawn, pursuit and attacks from MAP1_S00
+   and persist enemy state by map and spawn slot.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

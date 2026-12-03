@@ -184,8 +184,16 @@ clicks. The first shot and reload completed one VBlank earlier. Shotgun
 behavior matched the previous controller across 51,200 compared ticks.
 The touch equip, switch and reload controls, handgun firing and a Split
 Head body hit passed in seeded melonDS DSi replays. Handgun acquisition
-belongs to the original café event. Additional enemies and combat effects
-remain open.
+belongs to the original café event.
+
+Split Head uses a shared mesh and animation loader. The loader supports
+the original per-rig translation scale. The host decoded and skinned all
+507 Grey Child keyframes from USA 1.1 and rejected malformed assets
+while preserving the active model. In a USA 1.1 courtyard replay, the
+two Grey Children used MAP1_S00 spawn slots 2 and 3, switched from
+patrol to pursuit, and used leg grabs and swipes. The native encounter
+still needs spawn, movement, attack and save integration. Combat
+effects remain open.
 
 ## 6. Resource management and world streaming — P1
 
@@ -208,7 +216,11 @@ replay passed. The current Old Town coverage follows the same route.
 Audio handles protect reused channels. Scene-owned buffers wait for
 ARM7 to stop playback before release or reuse. The release paths ran
 in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
-Physical DSi verification, larger maps and atmosphere work remain open.
+Split Head's animation, mesh and PCM now allocate on arena entry and
+release on exit. The room inspector's static BSS fell by 425,264 bytes.
+A melonDS DSi replay loaded the boss, left the arena, confirmed model
+release and loaded it on return. Peak arena RAM, physical DSi
+verification, larger maps and atmosphere work remain open.
 
 ## 7. Verification throughout implementation
 

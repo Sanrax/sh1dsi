@@ -2077,7 +2077,7 @@ static void skeleton(ActorMatrix world[18])
         alpha = 4096-blendQ12;
     }
     FirearmPose weapon = firearmPose();
-    const ActorRig rig = {bones, 18, 3, 255};
+    const ActorRig rig = {bones, 18, 3, 2, 255};
     ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
     actorBuildPose(world, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL);
 }

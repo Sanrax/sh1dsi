@@ -10,6 +10,7 @@ ARM_CODE
 void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame, const ActorPoseLayer *layer)
 {
     pose[0] = (ActorMatrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
+    int translationScale = 1 << rig->translationShift;
     for (unsigned i = 1; i < rig->boneCount; i++) {
         const ActorBone *bone = &rig->bones[i];
         const ActorMatrix *parent = &pose[(unsigned)bone->parent];
@@ -19,11 +20,12 @@ void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame, co
         int layerWeight = layer && i <= layer->lastBone ? layer->weight : 0;
         for (unsigned axis = 0; axis < 3; axis++) {
             if (positionOffset < 0) {
-                translation[axis] = 4*bone->offset[axis];
+                translation[axis] = translationScale*bone->offset[axis];
             } else {
                 unsigned n = positionOffset+axis;
-                translation[axis] = 4*frame.first[n]+((frame.next[n]-frame.first[n])*frame.fraction >> 10);
-                if (axis == 1) translation[axis] -= rig->translationYBias;
+                translation[axis] = translationScale*frame.first[n]+
+                                    ((frame.next[n]-frame.first[n])*frame.fraction >> (12-rig->translationShift));
+                if (axis == 1 && !positionOffset) translation[axis] -= rig->translationYBias;
             }
             for (unsigned col = 0; col < 3; col++) {
                 unsigned n = rotationOffset+3*col+axis;
@@ -41,5 +43,20 @@ void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame, co
             for (unsigned col = 0; col < 3; col++)
                 pose[i].r[axis][col] = actorDot(parent->r[axis], columns[col]);
         }
+    }
+}
+
+#ifdef ARM9
+ARM_CODE
+#endif
+void actorSkinVertices(ActorPosition *positions, const ActorMatrix *pose,
+                       const ActorVertex *vertices, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++) {
+        const ActorVertex *v = &vertices[i];
+        const ActorMatrix *m = &pose[v->bone];
+        positions[i].xyz[0] = 8*(m->t[0]+actorDot(m->r[0], v->xyz));
+        positions[i].xyz[1] = -8*(m->t[1]+actorDot(m->r[1], v->xyz));
+        positions[i].xyz[2] = -8*(m->t[2]+actorDot(m->r[2], v->xyz));
     }
 }
