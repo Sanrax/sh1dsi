@@ -3,7 +3,8 @@
 // vcSetCurNearRoadInVC_WORK, vcMakeIdealCamPosUseVC_ROAD_DATA,
 // vcMakeIdealCamPosForFixAngCam, vcMakeNormalWatchTgtPos,
 // vcMakeIdealCamPosForThroughDoorCam and vcRetThroughDoorCamEndF,
-// vcAutoRenewalCamTgtPos, vcFlipFromCamExclusionArea and vcRenewalCamData.
+// vcAutoRenewalCamTgtPos, vcFlipFromCamExclusionArea, vcRenewalCamData,
+// vcRetSelfViewEffectRate and vcMixSelfViewEffectToWatchTgtPos.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
 #include <limits.h>
@@ -391,8 +392,8 @@ static int approachSpeed(int speed, int delta, int acceleration, int maximum, in
     return speed;
 }
 
-bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
-                    bool frameActor, int dt)
+static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                     bool frameActor, CameraHeadWatch head, int dt)
 {
     int dx = (wanted.watchX-wanted.x) >> 4, dz = (wanted.watchZ-wanted.z) >> 4;
     int pitch = direction((wanted.y-wanted.watchY+15) >> 4, lengthXZ(dx, dz));
@@ -413,16 +414,102 @@ bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subj
         pitch += clamp(adjust, -341, 341);
     }
     if (!aim->active) {
-        *aim = (CameraAim){.pitch = normalizeAngle(pitch), .yaw = normalizeAngle(yaw), .active = true};
+        *aim = (CameraAim){.pitch = normalizeAngle(pitch), .yaw = normalizeAngle(yaw),
+                           .roll = head.roll, .active = true};
         return true;
     }
-    int yawAcceleration = 9011+clamp(subject->speed, 0, 8192);
-    aim->pitchSpeed = approachSpeed(aim->pitchSpeed, normalizeAngle(pitch-aim->pitch), 4915, 901, 8*4915, dt);
-    aim->yawSpeed = approachSpeed(aim->yawSpeed, normalizeAngle(yaw-aim->yaw), yawAcceleration, 2867, 3*yawAcceleration, dt);
+    int pitchAcceleration = 4915+multiply(1966, head.weight);
+    int yawAcceleration = 9011+multiply(3605, head.weight)+clamp(subject->speed, 0, 8192);
+    int pitchLimit = 901+multiply(901, head.weight);
+    int yawLimit = 2867+multiply(2867, head.weight);
+    aim->pitchSpeed = approachSpeed(aim->pitchSpeed, normalizeAngle(pitch-aim->pitch),
+                                    pitchAcceleration, pitchLimit, 8*pitchAcceleration, dt);
+    aim->yawSpeed = approachSpeed(aim->yawSpeed, normalizeAngle(yaw-aim->yaw),
+                                  yawAcceleration, yawLimit, 3*yawAcceleration, dt);
+    aim->rollSpeed = approachSpeed(aim->rollSpeed, normalizeAngle(head.roll-aim->roll), 1638, 1638, 12288, dt);
     aim->pitch = normalizeAngle(aim->pitch+multiply(aim->pitchSpeed, dt));
     aim->yaw = normalizeAngle(aim->yaw+multiply(aim->yawSpeed, dt));
+    aim->roll = normalizeAngle(aim->roll+multiply(aim->rollSpeed, dt));
     // At 30 Hz the braked speed can round to zero within four angle units.
     return abs(normalizeAngle(pitch-aim->pitch)) <= 4 && abs(normalizeAngle(yaw-aim->yaw)) <= 4;
+}
+
+bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                    bool frameActor, int dt)
+{
+    return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, dt);
+}
+
+void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                        CameraHeadWatch headWatch, int dt)
+{
+    trackAim(aim, wanted, subject, false, headWatch, dt);
+}
+
+int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus)
+{
+    // vcRetSelfViewEffectRate derives the blend from the eye before it moves.
+    int distance = roadLength((eye.x-head->position.x)>>4, (eye.y-head->position.y)>>4,
+                              (eye.z-head->position.z)>>4);
+    int weight = 1433*(307-clamp(distance,128,307))/179;
+    if (focus) weight = multiply(weight, clamp((focus->distance-8192)/2,0,4096));
+    return weight;
+}
+
+CameraHeadWatch cameraBlendDoorHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy)
+{
+    if (!weight) return (CameraHeadWatch){0};
+    const int16_t (*r)[3] = head->rotation;
+    int pitch = direction(-r[1][2], lengthXZ(r[0][2],r[2][2]));
+    int yaw = direction(r[0][2],r[2][2]);
+    int roll = direction(r[1][0],r[1][1]);
+    if (abs(pitch) == 1024) {
+        int sign = pitch < 0 ? -1 : 1;
+        yaw = direction(sign*r[0][1],sign*r[2][1]);
+        roll = 0;
+    }
+    int headTurn = normalizeAngle(yaw-head->heading);
+    int dx = watch->watchX-watch->x, dy = watch->watchY-watch->y, dz = watch->watchZ-watch->z;
+    int levelPitch = clamp(direction(-dy, roadLength(dx,0,dz)), -796, 796);
+    if (head->motion != CameraHeadRun && head->motion != CameraHeadLook) roll >>= 1;
+    switch (head->motion) {
+    case CameraHeadIdle: {
+        int turn = abs(headTurn);
+        if (turn > 45) turn = 45+((turn-45)>>3);
+        yaw = head->heading+(headTurn < 0 ? -turn : turn);
+        pitch += (levelPitch>>1)-91;
+        break;
+    }
+    case CameraHeadTurn: {
+        int sector = (head->heading>>7)&15;
+        pitch -= 68+(sector == 0 || sector == 5 ? 11 : 0);
+    }
+    // A turn uses the same damped heading correction as a stride.
+    /* fall through */
+    case CameraHeadWalk:
+    case CameraHeadRun:
+        yaw = head->heading+clamp(headTurn>>3,-113,113);
+        pitch += levelPitch>>1;
+        break;
+    case CameraHeadLook:
+        yaw = nearEnemy ? head->heading : yaw+341;
+        pitch = (nearEnemy ? -79 : pitch-91)+(levelPitch>>1);
+        if (nearEnemy) roll = 0;
+        break;
+    default:
+        if (head->motion != CameraHeadFall) yaw = head->heading;
+        pitch = multiply(levelPitch,2867);
+        break;
+    }
+    pitch = clamp(pitch,-910,910);
+    int distance = roadLength(dx,dy,dz), cosine = angleSin(pitch+1024);
+    int newX = multiply(cosine, multiply(distance,angleSin(yaw)));
+    int newY = -multiply(distance,angleSin(pitch));
+    int newZ = multiply(cosine, multiply(distance,angleSin(yaw+1024)));
+    watch->watchX += multiply(newX-dx,weight);
+    watch->watchY += multiply(newY-dy,weight);
+    watch->watchZ += multiply(newZ-dz,weight);
+    return (CameraHeadWatch){weight, multiply(roll,weight)};
 }
 
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim)
