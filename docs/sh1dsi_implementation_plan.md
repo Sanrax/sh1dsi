@@ -125,6 +125,13 @@ The USA 1.1 target matched across 58 rail updates. The eye stayed
 within 5 Q12 units on the rail and 6 over 32 chase updates. The two-way
 door replay in melonDS DSi mode exercised both rails and the walk
 back into the East Corridor chase road.
+The normal-school North Hall now uses the MAP1_S00 rail and
+chase road. In the USA 1.1 North Hall replay, the target matched
+in 70 rail updates and the eye stayed within 4 Q12 units. The
+largest eye error after release was 68 Q12 units over 80 updates.
+In melonDS DSi mode, the first eye position matched USA 1.1 exactly.
+Walking in, turning to release the rail and returning to the
+courtyard all ran through the normal room transitions.
 
 ## 4. Map, event and asset architecture — P1
 
