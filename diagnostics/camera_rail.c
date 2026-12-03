@@ -58,9 +58,15 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
                 // VBlank can see a new heading, rail flag, target or velocity
                 // before the eye moves. On the rail a complete update can
                 // also change the view angles while the eye is stationary.
-                bool railViewChanged = previous.rail && row.rail &&
-                    (error(row.watch, previous.watch) || row.pitch != previous.pitch || row.yaw != previous.yaw);
-                if (!railViewChanged) continue;
+                bool watchMoved = error(row.watch, previous.watch);
+                bool anglesChanged = row.pitch != previous.pitch || row.yaw != previous.yaw;
+                bool railViewChanged = previous.rail && row.rail && (watchMoved || anglesChanged);
+                // A rounded-zero eye step can still update the chase target and exclusion radius.
+                bool stationaryChase = !previous.rail && !row.rail && watchMoved &&
+                    ((expected->velocity.x*row.dt) >> 12) == 0 &&
+                    ((expected->velocity.y*row.dt) >> 12) == 0 &&
+                    ((expected->velocity.z*row.dt) >> 12) == 0;
+                if (!railViewChanged && !stationaryChase) continue;
             }
 
             CameraPose watch;
@@ -94,21 +100,25 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
     printf("%u entries, %u rail updates, %u chase updates, maximum Q12 errors:\n"
            "rail target %u, rail eye %u, rail watch %u, rail aim %u, chase eye %u\n",
            visits, railFrames, handoff, targetError, eyeError, watchError, aimError, handoffError);
-    bool needsHandoff = room == 16 || room == 23 || room == 31;
+    bool south = room == 13;
+    bool needsHandoff = south || room == 16 || room == 23 || room == 31;
+    // The rail position is independent of the original head-pose watch effect.
+    unsigned watchLimit = south ? 960 : 512, aimLimit = south ? 52 : 16;
     return !ferror(file) && visits && railFrames > 15 && (!needsHandoff || handoff) && targetError <= 16 && eyeError <= 16 &&
-           watchError <= 512 && aimError <= 16 && handoffError <= 96;
+           watchError <= watchLimit && aimError <= aimLimit && handoffError <= 96;
 }
 
 int main(int argc, char **argv)
 {
     bool east = argc > 1 && !strcmp(argv[1], "--east");
     bool north = argc > 1 && !strcmp(argv[1], "--north");
+    bool south = argc > 1 && !strcmp(argv[1], "--south");
     bool courtyard = argc > 1 && !strcmp(argv[1], "--courtyard");
-    unsigned overlay = north || courtyard ? 3 : CameraNormalSchoolUpper;
-    unsigned room = courtyard ? 23 : north ? 16 : east ? 31 : 33;
-    int first = east || north || courtyard ? 2 : 1;
+    unsigned overlay = north || south || courtyard ? 3 : CameraNormalSchoolUpper;
+    unsigned room = courtyard ? 23 : north ? 16 : south ? 13 : east ? 31 : 33;
+    int first = east || north || south || courtyard ? 2 : 1;
     if (argc < first + 2) {
-        fprintf(stderr, "Usage: %s [--east|--north|--courtyard] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *data = fopen(argv[first], "rb");

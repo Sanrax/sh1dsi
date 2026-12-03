@@ -252,6 +252,11 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
             samplePlayer(ram, "courtyard-return");
             sampleSchoolEnvironment(ram);
         }
+        if (getenv("SH_SOUTH_HALL_RETURN_WALK")) {
+            if (returnAge > 125 && returnAge < 225) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+            else if (returnAge >= 230 && returnAge < 280) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+            return returnAge > 340 && captureName == NULL;
+        }
         return returnAge > 120 && captureName == NULL;
     }
     outside++;

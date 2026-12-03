@@ -455,6 +455,14 @@ the rail and comes back through the same door.
 Set `SH_COURTYARD_RETURN_WALK=1` for the north-side courtyard rail
 and chase handoff. Use the `courtyard` replay with `SH_CAMERA_TRACE=1`
 for the south-side rail and the turn after release.
+For the South Hall, run `courtyard` with `SH_CAMERA_TRACE=1` and
+`SH_SOUTH_HALL_RETURN_WALK=1`. Harry keeps walking and turns after
+he comes in from the courtyard. Run `infirmary` with
+`SH_CAMERA_TRACE=1` for the arrivals from the First Floor and
+infirmary. The South Hall fixture checks the rail position and
+chase handoff with the same tolerances as the other rooms. It allows
+for the measured watch and look-angle differences during the
+infirmary-door turn, where the PS1 uses the animated head pose.
 
 Run these commands from the diagnostics worktree. Store binaries and
 reference logs in a local scratch directory.
@@ -471,6 +479,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/
 "$scratch/rail" --east dist/sh1dsi/camera.dat "$scratch/labroute-return-walk.log"
 "$scratch/rail" --north dist/sh1dsi/camera.dat "$scratch/north.log"
 "$scratch/rail" --courtyard dist/sh1dsi/camera.dat "$scratch/courtyard.log" "$scratch/north.log"
+"$scratch/rail" --south dist/sh1dsi/camera.dat "$scratch/courtyard-south-hall.log" "$scratch/infirmary.log"
 
 python3 diagnostics/map_transitions.py "$CUE" dist/sh1dsi/transitions.dat
 
