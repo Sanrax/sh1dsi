@@ -133,6 +133,15 @@ static void sampleCameraRoad(const uint8_t *ram, unsigned frame, unsigned map, u
             (int16_t)word(ram, vcWork+0xc0), (int16_t)word(ram, vcWork+0xc2),
             (int16_t)word(ram, vcWork+0x2e), (int16_t)word(ram, vcWork+0x2c));
 
+    if (getenv("SH_CAMERA_HEAD")) {
+        const unsigned player = SysWork+0x4c, head = SysWork+0x890+80*2+36;
+        fprintf(stderr, "vch %u %u %d %u %d %d %d %d %d %d", frame, ram[player+4],
+                (int16_t)word(ram,player+38), !!word(ram,vcWork+0x2dc), word(ram,vcWork+0x2e0),
+                word(ram,vcWork+0x130), word(ram,vcWork+0x134), word(ram,vcWork+0x138),
+                (int16_t)word(ram,vcWork+0x8c), (int16_t)word(ram,vcWork+0x92));
+        for (unsigned n = 0; n < 9; n++) fprintf(stderr, " %d", (int16_t)word(ram,head+2*n));
+        fputc('\n',stderr);
+    }
 }
 
 

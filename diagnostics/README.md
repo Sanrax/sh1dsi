@@ -460,9 +460,11 @@ For the South Hall, run `courtyard` with `SH_CAMERA_TRACE=1` and
 he comes in from the courtyard. Run `infirmary` with
 `SH_CAMERA_TRACE=1` for the arrivals from the First Floor and
 infirmary. The South Hall fixture checks the rail position and
-chase handoff with the same tolerances as the other rooms. It allows
-for the measured watch and look-angle differences during the
-infirmary-door turn, where the PS1 uses the animated head pose.
+chase handoff with the same tolerances as the other rooms.
+Set `SH_CAMERA_HEAD=1` alongside `SH_CAMERA_TRACE=1` to record
+Harry's camera head position and matrix, animation state and the
+original roll targets. Pass `--head` to compare the animated look
+target, angles and roll alongside the position and handoff.
 
 Run these commands from the diagnostics worktree. Store binaries and
 reference logs in a local scratch directory.
@@ -480,6 +482,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/
 "$scratch/rail" --north dist/sh1dsi/camera.dat "$scratch/north.log"
 "$scratch/rail" --courtyard dist/sh1dsi/camera.dat "$scratch/courtyard.log" "$scratch/north.log"
 "$scratch/rail" --south dist/sh1dsi/camera.dat "$scratch/courtyard-south-hall.log" "$scratch/infirmary.log"
+"$scratch/rail" --south --head dist/sh1dsi/camera.dat "$scratch/courtyard-head.log" "$scratch/infirmary-head.log"
 
 python3 diagnostics/map_transitions.py "$CUE" dist/sh1dsi/transitions.dat
 
