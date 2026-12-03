@@ -391,11 +391,11 @@ static void enemyMeleeTrace(const uint8_t *ram, unsigned age, unsigned npc, unsi
         unsigned pos = attack+vectors[i];
         fprintf(stderr, " %d %d %d", word(ram, pos), word(ram, pos+4), word(ram, pos+8));
     }
-    fprintf(stderr, " %d %d %d %d %d %d %d %d %d\n",
+    fprintf(stderr, " %d %d %d %d %d %d %d %d %d %d\n",
             word(ram, actor+24), word(ram, actor+28), word(ram, actor+32),
             (int16_t)word(ram, target+16), (int16_t)word(ram, target+18),
             (int16_t)word(ram, target), (int16_t)word(ram, target+4),
-            (int16_t)word(ram, target+14), word(ram, actor+0xc0));
+            (int16_t)word(ram, target+14), word(ram, actor+0xc0), (int16_t)word(ram, npc+0xfe));
 }
 
 static bool cameraWallInput(const uint8_t *ram)

@@ -586,12 +586,30 @@ Set `SH_ENEMY_MELEE=1` in the unarmed courtyard replay to capture
 the PS1 swipe (attack 48) and leg grab (attack 49). The `melee`
 lines record the gameplay VBlank, authored spawn slot, attack ID,
 attack state, animation time, last checked time, hit flags, current
-and saved yaw and pitch, and Harry's received attack ID. Six Q12
-vectors follow in order: attack origin and the saved origin, then
-the two most recent hit-line starts, then their direction vectors
-scaled by line length. The final columns are Harry's position,
-box X and Z offset, box top and bottom, inner radius and pending
-damage. A hit flag of -1 indicates the attack reached Harry.
-Use distinct animation times to identify checks repeated across
-multiple VBlanks. The attack record remains visible during the
-early stages of recovery.
+and saved yaw and pitch, and Harry's received attack ID. The next
+six Q12 vectors are the current and saved attack origins, the two
+most recent hit-line starts and their line vectors. They are followed
+by Harry's position, box X and Z offset, box top and bottom, inner
+radius, pending damage and the Grey Child's stride-dependent attack
+offset. A hit flag of -1 indicates the attack reached Harry.
+
+Capture the standard courtyard approach at
+`SH_CAMERA_POSE='3 23 -80691 -275456 0 0'` on Normal, Easy and Hard.
+On Normal, the starting positions `-74400 -263000` and
+`-83400 -265000` exercise attack offsets two and three. An isolated
+replay at `-78500 -258000` with `SH_ENEMY_DEFEATED=2` exercises
+the other actor's leg grab. Use empty private directories for the
+replays and keep the traces there.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" -I"$diag/diagnostics/stubs" \
+  "$diag/diagnostics/enemy_melee.c" "$prod/source/combat.c" "$prod/source/actor_pose.c" -lm -o "$scratch/enemy_melee"
+"$scratch/enemy_melee" "$prod/dist/sh1dsi/courtyardenemies.dat" "$scratch"/*/trace.log
+```
+
+The fixture skips duplicate samples and samples captured between
+publishing the animation time and completing the attack check. It
+rebuilds blade aim from the converted skeleton and compares the
+substep sweep against the completed PS1 contact flags. It also
+exercises a hit between two misses, wall obstruction, a vertical
+miss and grab early-out with synthetic data.
