@@ -475,3 +475,17 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_enemy.c source
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs diagnostics/combat.c source/combat.c -lm -o "$scratch/combat"
 "$scratch/combat"
 ```
+
+Run `camerawall` with `SH_HANDGUN_FIXTURE=1` and
+`SH_CAMERA_POSE='4 39 -409605 81765 1024 0'` to record the handgun's
+aim, firing and reload timeline. The fixture seeds two
+loaded rounds, 18 spare rounds and the equipped handgun into a
+private Continue slot. It holds the original R2 and Cross inputs.
+
+```sh
+git show 38bd41b:source/shotgun.c > "$scratch/shotgun.c"
+git show 38bd41b:source/shotgun.h > "$scratch/shotgun.h"
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs -I"$scratch" \
+  diagnostics/firearms.c "$scratch/shotgun.c" source/firearm.c source/inventory.c -o "$scratch/firearms"
+"$scratch/firearms" dist/sh1dsi "$scratch/handgun.log"
+```

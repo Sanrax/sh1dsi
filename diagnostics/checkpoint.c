@@ -49,12 +49,26 @@ static void writeLegacy(const GameState *point)
     assert(file && fwrite(&record, sizeof record, 1, file) == 1 && fclose(file) == 0);
 }
 
+static void markVersionThree(const char *name)
+{
+    unsigned char record[344];
+    FILE *file = fopen(name, "rb");
+    assert(file && fread(record, sizeof record, 1, file) == 1 && fclose(file) == 0);
+    record[4] = 3;
+    uint32_t checksum = 2166136261u;
+    for (unsigned i = 0; i < 340; i++) checksum = (checksum ^ record[i]) * 16777619u;
+    memcpy(record+340, &checksum, sizeof checksum);
+    file = fopen(name, "wb");
+    assert(file && fwrite(record, sizeof record, 1, file) == 1 && fclose(file) == 0);
+}
+
 static bool same(const GameState *a, const GameState *b)
 {
     return a->x == b->x && a->z == b->z && a->yaw == b->yaw && a->room == b->room &&
            a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks &&
            a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
            a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
+           a->handgunLoaded == b->handgunLoaded &&
            a->equippedWeapon == b->equippedWeapon &&
            a->playerHealth == b->playerHealth && a->healthSaturation == b->healthSaturation &&
            a->difficulty == b->difficulty &&
@@ -162,6 +176,18 @@ int main(void)
     assert(inventoryRemove(ItemFirstAidKit, 3) && inventoryAmount(ItemFirstAidKit) == 0);
     assert(inventoryAmount(ItemShotgunShells) == 5 && inventoryValid(inventoryCurrent()));
     assert(!inventoryRemove(ItemShotgunShells, 6) && inventoryAmount(ItemShotgunShells) == 5);
+    markVersionThree("note02a.sav");
+    assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &first));
+    GameState withHandgun = second;
+    withHandgun.inventory.slots[5] = (ItemStack){ItemHandgun, 1};
+    withHandgun.inventory.slots[6] = (ItemStack){ItemHandgunBullets, 3};
+    withHandgun.equippedWeapon = ItemHandgun;
+    withHandgun.handgunLoaded = HandgunCapacity+1;
+    assert(!checkpointWrite(".", 1, &withHandgun));
+    withHandgun.handgunLoaded = 9;
+    assert(checkpointWrite(".", 1, &withHandgun));
+    assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &withHandgun));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
+    puts("Verified migration from version 3 and independent magazines in version 4.");
     return 0;
 }

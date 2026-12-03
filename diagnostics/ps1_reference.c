@@ -284,7 +284,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward, running;
+    bool trace, forward, running, handgun;
     unsigned padOverride;
 } cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
 
@@ -301,6 +301,14 @@ static void seedCameraWall(uint8_t *ram)
     memcpy(slot+0x244, &cameraPose.x, 4);
     memcpy(slot+0x248, &yaw, 2);
     memcpy(slot+0x24c, &cameraPose.z, 4);
+    if (cameraPose.handgun) {
+        slot[4] = 160;
+        slot[5] = 2;
+        slot[8] = 192;
+        slot[9] = 18;
+        slot[0xaa] = 160;
+        slot[0xab] = 3;
+    }
     if (roofEvent >= 2) {
         slot[4] = 99;
         slot[5] = 1;
@@ -364,6 +372,15 @@ static bool cameraWallInput(const uint8_t *ram)
     const uint8_t *save = ram+GameWork+0x30c;
     if (save[0xa4] != cameraPose.map || save[0xa5] != cameraPose.room) exit(1);
     ++age;
+    if (cameraPose.handgun) {
+        const unsigned player = SysWork + 0x4c;
+        fprintf(stderr, "hg %u %u %u %u %u %d\n", age, save[5], save[9], save[0xaa],
+                ram[player+4], (int16_t)word(ram, player+12));
+        if (age >= 120 && age < 1090) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
+        if (age >= 180 && age < 1040) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (age == 162) captureName = "handgun-aim.ppm";
+        return age > 1170;
+    }
     if (cameraPose.trace) {
         const unsigned camera = 0xb9cd0, player = SysWork + 0x4c;
         fprintf(stderr, "cam,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
@@ -2432,6 +2449,7 @@ int main(int argc, char **argv)
             return 2;
         }
         cameraPose.trace = true;
+        cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
         const char *motion = getenv("SH_CAMERA_MOTION");
         if (motion) {
             enum { StepLeft = 1u << RETRO_DEVICE_ID_JOYPAD_L, StepRight = 1u << RETRO_DEVICE_ID_JOYPAD_R };
