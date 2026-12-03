@@ -96,6 +96,7 @@ static bool ready, halfFrame, runReady, extraMoves, quickTurnRequested;
 static int quickTurnTarget;
 
 static int roadEyeX, roadEyeZ, entryX, entryZ, entryYaw;
+static CameraPose renderedView;
 static bool followingRoad, doorRail, throughDoor, roomEntry;
 static bool chancelView;
 typedef struct {
@@ -979,6 +980,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     }
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
+    enemySoundTick(x, z, &renderedView, dt);
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);
         clip = next;
@@ -1705,6 +1707,7 @@ bool playerFacingPoint(int worldX, int worldZ)
 
 static int setCameraPose(const CameraPose *view, int origin, int originZ)
 {
+    renderedView = *view;
     int height = -view->y/2;
     gluLookAtf32((view->x-origin)/2, height, (originZ-view->z)/2,
                  (view->watchX-origin)/2, -view->watchY/2,

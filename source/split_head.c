@@ -23,13 +23,11 @@ enum {
 };
 enum { FootstepTone, LungeTone, RoarTone, BiteTone, DefeatTone, BiteContactTone, HurtTone, ToneCount };
 typedef struct { int x, y, z; } Point;
-typedef struct { uint32_t offset, bytes; uint16_t rate; uint8_t volume, pan; } Tone;
 typedef enum { Waiting, Circling, Approaching, Lunging, Pausing, Roaring, Biting,
                Recoiling, Falling, Defeated, Seizing } BossState;
-_Static_assert(sizeof(Tone) == 12, "Split Head tone layout");
 
 static ActorAsset model;
-static Tone tones[ToneCount];
+static AudioTone tones[ToneCount];
 static uint8_t *samples;
 static BossState bossState;
 static int bossX, bossZ, bossYaw, speed, heading, courseAge;
@@ -71,20 +69,15 @@ bool splitHeadLoad(const char *directory)
     };
     ActorAsset loaded = {0};
     bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHB3", 4) &&
-                 h.bytes && h.bytes <= 369824 && !(h.bytes & 3) &&
+                 h.bytes <= 369824 &&
                  actorReadAsset(file, &loaded, &format, h.vertices, h.batches, h.corners);
     uint16_t palettes[4*16];
-    Tone loadedTones[ToneCount];
+    AudioTone loadedTones[ToneCount];
     uint8_t *texture = valid ? malloc(TextureBytes) : NULL;
     valid = texture && fread(palettes, sizeof palettes, 1, file) == 1 &&
-            fread(texture, TextureBytes, 1, file) == 1 && fread(loadedTones, sizeof loadedTones, 1, file) == 1;
-    for (unsigned i = 0; valid && i < ToneCount; i++) {
-        const Tone *tone = &loadedTones[i];
-        valid = tone->bytes && tone->rate && tone->volume <= 127 && tone->pan <= 127 &&
-                !((tone->offset|tone->bytes)&3) && tone->offset <= h.bytes && tone->bytes <= h.bytes-tone->offset;
-    }
-    uint8_t *pcm = valid ? malloc(h.bytes) : NULL;
-    valid = pcm && fread(pcm, h.bytes, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
+            fread(texture, TextureBytes, 1, file) == 1;
+    uint8_t *pcm = valid ? audioReadBank(file, loadedTones, ToneCount, h.bytes) : NULL;
+    valid = pcm && fgetc(file) == EOF && !ferror(file);
     if (fclose(file)) valid = false;
     if (valid)
         valid = uploadTextureBankD(SharedActorTextureOffset, texture, TextureBytes,
@@ -94,7 +87,6 @@ bool splitHeadLoad(const char *directory)
         model = loaded;
         samples = pcm;
         memcpy(tones, loadedTones, sizeof tones);
-        DC_FlushRange(samples, h.bytes);
         bossX = 80773;
         bossZ = -53657;
         heading = bossYaw = 2048;
@@ -119,7 +111,7 @@ bool splitHeadLoad(const char *directory)
 
 static void sound(unsigned id)
 {
-    const Tone *t = &tones[id];
+    const AudioTone *t = &tones[id];
     audioPlayOwned(samples, samples+t->offset, t->bytes, t->rate, t->volume, t->pan, false, 0);
 }
 

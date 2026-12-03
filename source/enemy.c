@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "actor_asset.h"
+#include "audio.h"
+#include "audio_spatial.h"
 #include "collision.h"
 #include "enemy.h"
 #include "game_state.h"
@@ -13,6 +15,20 @@
 
 enum { MaxEnemies = 6, GreyChild = 8, Bones = 16, TextureBytes = 8192 };
 enum { EnemyRadius = 1024, PlayerRadius = 1228 };
+typedef enum { AlertVoice, SwipeVoice, PainVoice, GrabVoice, EnemyVoiceCount } VoiceCue;
+typedef struct {
+    int time, handle, quiet;
+    unsigned priority;
+    VoiceCue cue;
+    bool heard, played;
+} EnemyVoice;
+typedef struct { int start, end, jitter; unsigned priority; } VoiceTiming;
+static const VoiceTiming voiceTimings[EnemyVoiceCount] = {
+    [AlertVoice] = {2048, 2048, 1228, 2},
+    [SwipeVoice] = {2457, 11468, 1228, 2},
+    [PainVoice] = {819, 7372, 819, 3},
+    [GrabVoice] = {819, 12288, 1228, 2}
+};
 typedef enum { Patrol, Pursuit, Swipe, GrabStart, HoldFront, HoldBack, Release, Recoil, Fall, Dead } EnemyAction;
 typedef struct { int32_t x, z; uint16_t yaw; uint8_t slot, flags; int8_t difficulty; uint8_t pad[3]; } Spawn;
 typedef struct {
@@ -32,10 +48,13 @@ static const Clip clips[] = {
 static ActorAsset model;
 static Spawn spawns[MaxEnemies];
 static Enemy enemies[MaxEnemies];
+static EnemyVoice enemyVoices[MaxEnemies];
+static AudioTone enemyTones[EnemyVoiceCount];
+static uint8_t *enemySamples;
 static unsigned spawnCount;
 static MapOverlay overlay;
 static int grabbed = -1;
-static uint32_t randomState;
+static uint32_t randomState, voiceRandom;
 
 _Static_assert(sizeof(Spawn) == 16, "enemy spawn record");
 
@@ -61,22 +80,32 @@ static int approach(int value, int target, int step)
 void enemyUnload(void)
 {
     actorReleaseAsset(&model);
+    audioFree(enemySamples);
+    enemySamples = NULL;
     spawnCount = 0;
     grabbed = -1;
 }
 
 bool enemyLoad(FILE *file, MapOverlay map)
 {
-    struct { char magic[4]; uint16_t vertices, batches; uint32_t corners; uint16_t count; uint8_t map, type; } h;
+    struct {
+        char magic[4];
+        uint16_t vertices, batches;
+        uint32_t corners;
+        uint16_t count;
+        uint8_t map, type;
+        uint32_t soundBytes;
+    } h;
     static const ActorAssetFormat format = {
         .boneCount = Bones, .rotationCount = 15, .translationCount = 1, .translationShift = 1,
         .frameCount = 507, .frameBytes = 138, .textureWidth = 128, .textureHeight = 128, .paletteMask = 3
     };
-    _Static_assert(sizeof h == 16, "enemy encounter header");
+    _Static_assert(sizeof h == 20, "enemy encounter header");
     Spawn loadedSpawns[MaxEnemies];
     ActorAsset loaded = {0};
-    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHEC", 4) &&
+    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHED", 4) &&
                  h.map == map && h.type == GreyChild && h.count && h.count <= MaxEnemies &&
+                 h.soundBytes <= 128*1024 &&
                  fread(loadedSpawns, sizeof(Spawn), h.count, file) == h.count;
     uint32_t used = 0;
     for (unsigned i = 0; valid && i < h.count; i++) {
@@ -89,25 +118,88 @@ bool enemyLoad(FILE *file, MapOverlay map)
     }
     valid = valid && actorReadAsset(file, &loaded, &format, h.vertices, h.batches, h.corners);
     uint16_t palettes[4*16];
+    AudioTone tones[EnemyVoiceCount];
     uint8_t *texture = valid ? malloc(TextureBytes) : NULL;
     valid = texture && fread(palettes, sizeof palettes, 1, file) == 1 &&
-            fread(texture, TextureBytes, 1, file) == 1 &&
-            playerLoadEnemyDamage(file) && fgetc(file) == EOF && !ferror(file) &&
+            fread(texture, TextureBytes, 1, file) == 1 && playerLoadEnemyDamage(file);
+    uint8_t *pcm = valid ? audioReadBank(file, tones, EnemyVoiceCount, h.soundBytes) : NULL;
+    valid = pcm && fgetc(file) == EOF && !ferror(file) &&
             uploadTextureBankD(SharedActorTextureOffset, texture, TextureBytes,
                                ActorFirstPalette, palettes, sizeof palettes);
     free(texture);
     if (!valid) {
         actorReleaseAsset(&loaded);
+        free(pcm);
         return false;
     }
     enemyUnload();
     model = loaded;
     overlay = map;
     spawnCount = h.count;
+    enemySamples = pcm;
+    memcpy(enemyTones, tones, sizeof tones);
     memcpy(spawns, loadedSpawns, h.count*sizeof(Spawn));
     memset(enemies, 0, sizeof enemies);
+    memset(enemyVoices, 0, sizeof enemyVoices);
     randomState = 0x1624eu;
+    voiceRandom = 0x1624eu;
     return true;
+}
+
+static unsigned voiceRoll(void)
+{
+    voiceRandom = voiceRandom*1664525u+1013904223u;
+    return voiceRandom>>17;
+}
+
+static void queueVoice(Enemy *e, VoiceCue cue)
+{
+    EnemyVoice *voice = &enemyVoices[e-enemies];
+    const VoiceTiming *timing = &voiceTimings[cue];
+    if (voice->priority >= timing->priority) return;
+    audioStop(voice->handle);
+    voice->handle = 0;
+    voice->cue = cue;
+    voice->priority = timing->priority;
+    voice->time = voiceRoll()%timing->jitter;
+    voice->played = false;
+}
+
+static void notice(Enemy *e, bool visible, int dt)
+{
+    EnemyVoice *voice = &enemyVoices[e-enemies];
+    if (visible) {
+        if (!voice->heard) queueVoice(e, AlertVoice);
+        voice->heard = true;
+        voice->quiet = 0;
+    } else if (voice->heard) {
+        voice->quiet += dt;
+        if (voice->quiet > 4915) voice->heard = false;
+    }
+}
+
+void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
+{
+    for (unsigned i = 0; i < spawnCount; i++) {
+        EnemyVoice *voice = &enemyVoices[i];
+        if (!voice->priority) continue;
+        const VoiceTiming *timing = &voiceTimings[voice->cue];
+        voice->time += dt;
+        if (!voice->played && voice->time > timing->start) {
+            voice->played = true;
+            voice->time += 4096;
+            const Enemy *e = &enemies[i];
+            const AudioTone *tone = &enemyTones[voice->cue];
+            if (voice->cue != AlertVoice || (voiceRoll()&7)) {
+                CameraVector player = {playerX, collisionFloor(playerX, playerZ).height, playerZ};
+                SpatialMix mix = audioSpatialMix(view, player, (CameraVector){e->x,e->y,e->z}, tone->volume, 128);
+                if (mix.volume)
+                    voice->handle = audioPlayOwned(enemySamples, enemySamples+tone->offset, tone->bytes,
+                                                   tone->rate, mix.volume, mix.pan, false, 0);
+            }
+        }
+        if (voice->time > timing->end) voice->priority = 0;
+    }
 }
 
 static void start(Enemy *e, EnemyAction action)
@@ -184,6 +276,7 @@ static void navigate(Enemy *e, const Spawn *s, int dx, int dz, int heading, int 
         bool swipe = grabInProgress || ((roll()&3) != 0) == (s->flags == 11);
         if (swipe && distance < 3686 && (distance > 2867 || !(roll()&3)) && angle < 1024) {
             start(e, Swipe);
+            queueVoice(e, SwipeVoice);
             return;
         }
         if (!swipe && distance < 4096 && distance > 2048 && angle < 682) {
@@ -236,6 +329,7 @@ static CombatContact attack(Enemy *e, unsigned index, int playerYaw, int distanc
             e->drain = 4096;
             e->escape = 0;
             grabbed = index;
+            queueVoice(e, GrabVoice);
         } else if (advance(e, dt) || distance > 8192) start(e, Release);
     } else if (e->action == HoldFront || e->action == HoldBack) {
         int escape = e->action == HoldFront ? 1400 : 1600;
@@ -302,6 +396,7 @@ CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool strugg
         if (e->action <= Pursuit) {
             int range = 30720 + 15*(2048-abs(angleDelta(heading, e->yaw)));
             bool noticed = visible && (distance <= range || distance < 4096);
+            notice(e, noticed, dt);
             bool canAttack = health > 0 && abs(collisionFloor(*x,*z).height-e->y) <= 1228;
             navigate(e, s, dx, dz, heading, distance, noticed, dt, canAttack && visible, grabInProgress);
             grabInProgress |= e->action == GrabStart;
@@ -339,6 +434,7 @@ void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
     int damage = combatFire(firearm, (CombatPoint){x, collisionFloor(x,z).height, z}, yaw,
                             &cylinder, collisionBlocksLine, &randomState);
     if (!damage) return;
+    queueVoice(best, PainVoice);
     best->health = combatRemainingHealth(best->health, damage*4096);
     if (grabbed >= 0 && &enemies[grabbed] == best) grabbed = -1;
     best->speed = 0;

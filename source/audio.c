@@ -9,6 +9,27 @@ static struct {
 } channels[Channels];
 static unsigned generation;
 
+_Static_assert(sizeof(AudioTone) == 12, "sound bank tone layout");
+
+uint8_t *audioReadBank(FILE *file, AudioTone *tones, unsigned count, unsigned bytes)
+{
+    if (!bytes || (bytes & 3) || fread(tones, sizeof *tones, count, file) != count) return NULL;
+    for (unsigned i = 0; i < count; i++) {
+        const AudioTone *tone = &tones[i];
+        if (!tone->bytes || !tone->rate || tone->volume > 127 || tone->pan > 127 ||
+            ((tone->offset | tone->bytes)&3) || tone->offset > bytes || tone->bytes > bytes-tone->offset)
+            return NULL;
+    }
+    uint8_t *pcm = malloc(bytes);
+    if (!pcm) return NULL;
+    if (fread(pcm, bytes, 1, file) != 1) {
+        free(pcm);
+        return NULL;
+    }
+    DC_FlushRange(pcm, bytes);
+    return pcm;
+}
+
 int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume,
                    uint8_t pan, bool loop, uint16_t repeat)
 {

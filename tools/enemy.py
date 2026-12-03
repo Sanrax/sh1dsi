@@ -3,6 +3,7 @@ import struct
 
 from arena import damage_frames
 from harry import mesh_geometry
+from vab import convert_tones
 
 
 def spawn_records(overlay, slots, easy_disabled):
@@ -39,8 +40,12 @@ def courtyard_enemies(disc):
             struct.unpack_from("<I4H", tim, 148) != (8204, 0, 0, 32, 128)):
         raise ValueError("unexpected Grey Child skin")
 
-    data = bytearray(struct.pack("<4sHHIHBB", b"SHEC", len(vertices), len(groups),
-                                 sum(len(g)//4 for g in groups.values()), len(slots), 3, 8))
+    # MAP1_S00 ambience task 172 loads MEP100. g_Vab_InfoTable maps
+    # Stalker effects 1363–1366 to program 3, notes 49–52.
+    samples = bytearray()
+    tones = convert_tones(disc.read("SND/MEP100.VAB"), [(3, note, 127) for note in range(49, 53)], samples)
+    data = bytearray(struct.pack("<4sHHIHBBI", b"SHED", len(vertices), len(groups),
+                                 sum(len(g)//4 for g in groups.values()), len(slots), 3, 8, len(samples)))
     data.extend(spawn)
     data.extend(anm[20:20+bones*6])
     data.extend(motion)
@@ -53,4 +58,4 @@ def courtyard_enemies(disc):
     struggle = harry[(801-676)*156:(873-676)*156]
     if len(struggle) != 72*156:
         raise ValueError("incomplete Harry leg-grab animations")
-    return data + tim[20:148] + tim[160:8352] + damage_frames(harry) + struggle
+    return data + tim[20:148] + tim[160:8352] + damage_frames(harry) + struggle + tones + samples

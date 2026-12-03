@@ -202,7 +202,12 @@ replays exercised pursuit, grab damage and escape, handgun hits, and
 defeat across a notebook restart. An unarmed replay ran through the
 courtyard to the north hall and back. Detection and gunfire use the
 port's ground-plane edge query and a standing hit cylinder. Frame-by-frame
-behavior, per-pose hit shapes and positional enemy sounds remain open.
+behavior and per-pose hit shapes remain open. The four original Grey Child
+voice cues use the MAP1_S00 bank. The scheduler uses the original delays
+and priorities, and the shared mixer uses the camera and player distances
+for attenuation. melonDS DSi channel captures matched all four playback
+rates derived from the USA 1.1 SPU pitch. Stereo uses DSi pan quantization
+and the port's current camera.
 
 ## 6. Resource management and world streaming — P1
 
@@ -228,9 +233,11 @@ in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
 Split Head's animation, mesh and PCM now allocate on arena entry and
 release on exit. The room inspector's static BSS fell by 425,264 bytes.
 A melonDS DSi replay loaded the boss, left the arena, confirmed model
-release and loaded it on return. The courtyard shares one Grey Child
-mesh and animation allocation across both enemies and releases it at
-the room exit. Peak arena RAM, physical DSi
+release and loaded it on return. The courtyard shares its Grey Child
+model and 58,128-byte sound bank across both enemies. The bank uses the
+same bounded PCM reader as Split Head. A melonDS DSi replay confirmed
+the courtyard allocation and its owned channels were released on exit,
+then loaded the bank again on return. Peak arena RAM, physical DSi
 verification, larger maps and atmosphere work remain open.
 
 ## 7. Verification throughout implementation

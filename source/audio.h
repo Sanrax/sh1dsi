@@ -3,6 +3,10 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+
+typedef struct { uint32_t offset, bytes; uint16_t rate; uint8_t volume, pan; } AudioTone;
+uint8_t *audioReadBank(FILE *file, AudioTone *tones, unsigned count, unsigned bytes);
 
 int audioPlay(const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
               bool loop, uint16_t repeat);

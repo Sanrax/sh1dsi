@@ -668,6 +668,7 @@ int main(void)
         if (playerGameOverReady()) {
             inventoryUiHide();
             arenaUnload();
+            enemyUnload();
             if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             inRoom = hasRoom = startSchool(&piano, &medal, &point);
             previousImage = -1;
