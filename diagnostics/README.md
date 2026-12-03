@@ -530,3 +530,34 @@ again. The second copy should be generation 2. The 180 bytes starting
 at file offset 340 hold the same 45 alive masks in the two copies.
 Overlay 3 bit 2 and overlay 44 bit 31 are clear. The fixture also has
 Hard difficulty, 41 HP and magazines of 9 and 4 with the handgun equipped.
+
+Set `SH_ENEMY_AUDIO=1` with the courtyard fixture to record new voice IDs,
+SPU pitch and the most recent volume pair. The unarmed replay records
+effects 1363, 1364 and 1366. Add `SH_HANDGUN_FIXTURE=1` for the separate
+approach, aim and firing replay, which records effect 1365. The pitches
+for effects 1363–1366 are 393, 871, 1043 and 884. The optional
+`--encounter` argument to `grey_child_model.py` checks the converted bank
+against those pitches and the authored spawn records.
+
+From the production checkout, run the synthetic audio fixtures against
+the production sources.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" -I"$diag/diagnostics/stubs" \
+  "$prod/source/audio_spatial.c" "$diag/diagnostics/audio_spatial.c" -lm -o "$scratch/spatial"
+"$scratch/spatial"
+cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" -I"$diag/diagnostics/stubs" \
+  "$prod/source/audio.c" "$diag/diagnostics/audio.c" -o "$scratch/audio"
+"$scratch/audio"
+```
+
+In melonDS DSi mode, enter the courtyard from the south hall. Walk toward
+the two actors and release the controls as the grab begins long enough
+to hear the grab and swipe cues. In a separate run use the seeded
+handgun notebook and shoot the remaining actor for the pain cue.
+The SPU section in a local melonDS snapshot can verify the enabled
+channel, timer and pan. Match its source address against the live
+encounter bank and tone offset. Let the weapon lower before opening
+the room inspector. Select the infirmary, check that the old bank
+and its channel ownership have cleared, then select the courtyard
+again. Keep snapshots and audio private.

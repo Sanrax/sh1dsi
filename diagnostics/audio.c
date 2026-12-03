@@ -51,6 +51,28 @@ uint32_t getBatteryLevel(void)
     return 0;
 }
 
+static void checkBank(void)
+{
+    const AudioTone tone = {0,8,37800,84,64};
+    const uint8_t samples[8] = {1,2,3,4,5,6,7,8};
+    for (unsigned fault = 0; fault < 4; fault++) {
+        AudioTone stored = tone, loaded;
+        if (fault == 1) stored.offset = 4;
+        if (fault == 2) stored.rate = 0;
+        FILE *file = tmpfile();
+        assert(file && fwrite(&stored, sizeof stored, 1, file) == 1);
+        assert(fwrite(samples, fault == 3 ? 7 : 8, 1, file) == 1);
+        rewind(file);
+        uint8_t *pcm = audioReadBank(file, &loaded, 1, sizeof samples);
+        if (fault) assert(!pcm);
+        else {
+            assert(pcm && loaded.bytes == sizeof samples && pcm[7] == 8);
+            audioFree(pcm);
+        }
+        assert(fclose(file) == 0);
+    }
+}
+
 int main(void)
 {
     unsigned char *first = calloc(16, 1), *second = calloc(8, 1);
@@ -86,5 +108,6 @@ int main(void)
     assert(audioPlay(second, 8, 37800, 84, 0, false, 0) == -1);
     audioFree(second);
     assert(!playing && !pending);
-    puts("Verified stale handles, owned stereo stops and reuse before release.");
+    checkBank();
+    puts("Verified bank bounds, stale handles and release before reuse.");
 }

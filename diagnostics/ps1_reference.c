@@ -284,7 +284,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward, running, handgun, schoolEnemy;
+    bool trace, forward, running, handgun, schoolEnemy, enemyAudio;
     int enemyDifficulty;
     uint32_t enemyMask;
     unsigned padOverride;
@@ -393,7 +393,28 @@ static bool cameraWallInput(const uint8_t *ram)
                     word(ram, npc+24), word(ram, npc+28), word(ram, npc+32), word(ram, npc+38)&4095,
                     (int16_t)word(ram, npc+12), word(ram, npc+0x38), word(ram, npc+0xb0));
         }
-        if (age >= 150 && age < 360) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
+        if (cameraPose.enemyAudio) {
+            // USA 1.1 g_AudioPlayingIdxList and g_Sd_VabPlayingInfo.
+            static uint16_t previous[24];
+            const unsigned playing = 0xc1698;
+            for (unsigned channel = 0; channel < 24; channel++) {
+                uint16_t id = word(ram, 0xc15f8+2*channel);
+                if (id >= 1363 && id <= 1366 && id != previous[channel]) {
+                    bool last = ram[playing] == channel;
+                    fprintf(stderr, "voice %u %u %u %u %d %d %d\n", age, channel, id,
+                            (uint16_t)word(ram, 0xc1628+2*channel),
+                            last ? (int16_t)word(ram, playing+8) : -1,
+                            last ? (int16_t)word(ram, playing+12) : -1,
+                            last ? (int16_t)word(ram, playing+14) : -1);
+                }
+                previous[channel] = id;
+            }
+        }
+        if (cameraPose.handgun) {
+            if (age >= 150 && age < 210) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
+            if (age >= 210) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_R2;
+            if (age >= 248 && age < 480) buttons |= 1u<<RETRO_DEVICE_ID_JOYPAD_B;
+        } else if (age >= 150 && age < 360) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
         if (age == 380) captureName = "enemy-scene.ppm";
         return age > 500;
     }
@@ -2476,6 +2497,7 @@ int main(int argc, char **argv)
         cameraPose.trace = true;
         cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
         cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;
+        cameraPose.enemyAudio = getenv("SH_ENEMY_AUDIO") != NULL;
         if (cameraPose.schoolEnemy) {
             const char *difficulty = getenv("SH_ENEMY_DIFFICULTY");
             const char *defeated = getenv("SH_ENEMY_DEFEATED");

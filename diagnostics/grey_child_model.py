@@ -34,6 +34,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cue", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--encounter", type=Path, help="compare a converted courtyard encounter")
     args = parser.parse_args()
     with open_disc(args.cue) as disc:
-        args.output.write_bytes(read_model(disc))
+        model = read_model(disc)
+        if args.encounter:
+            data = args.encounter.read_bytes()
+            assert struct.unpack_from("<4sHHIHBBI", data) == (b"SHED", 132, 7, 713, 2, 3, 8, 58128)
+            assert struct.unpack_from("<iiHBBb3x", data, 20) == (-84377, -226508, 2048, 2, 3, -1)
+            assert struct.unpack_from("<iiHBBb3x", data, 36) == (-67584, -237977, 3072, 3, 11, 0)
+            assert model == data[52:52+len(model)]
+            sound = 52+len(model)+4*16*2+8192+164*156
+            assert len(data) == sound+48+58128
+            rows = list(struct.iter_unpack("<IIHBB", data[sound:sound+48]))
+            pitches = (393, 871, 1043, 884)
+            assert [row[2] for row in rows] == [round(44100*pitch/4096) for pitch in pitches]
+            assert rows[-1][0]+rows[-1][1] == 58128
+        args.output.write_bytes(model)
