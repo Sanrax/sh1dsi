@@ -27,6 +27,7 @@ typedef enum { MapNoOverlay, MapSchoolGround = 3, MapSchoolUpper, MapOtherworldG
 const char *roomAssetName(SchoolRoom room);
 const char *roomEnemyAsset(SchoolRoom room);
 MapOverlay roomOverlay(SchoolRoom room);
+bool roomUsesSharedChase(SchoolRoom room);
 int mapRunSpeed(MapOverlay map, int x, int z);
 
 static inline bool roomIsOldTown(SchoolRoom room)
