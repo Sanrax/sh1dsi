@@ -200,9 +200,20 @@ USA 1.1 and melonDS DSi replays agreed on the active slots for Normal,
 Easy, Hard and a cleared spawn. The Hard actors had 600 HP. The native
 replays exercised pursuit, grab damage and escape, handgun hits, and
 defeat across a notebook restart. An unarmed replay ran through the
-courtyard to the north hall and back. Detection and gunfire use the
-port's ground-plane edge query and a standing hit cylinder. Frame-by-frame
-behavior and per-pose hit shapes remain open. The four original Grey Child
+courtyard to the north hall and back. Grey Child wall and body contact
+use the offset outer cylinder from the original collision keys. Gunfire
+uses the smaller inner cylinder and its authored height. Both shapes
+blend with the active pose. The host matched ten collision fields in
+1,866 USA 1.1 samples using the recorded animation time and rotation.
+Ten captures taken during a shape update were checked against the
+adjacent samples. In melonDS DSi mode, walking used the original
+radii and the leg hold disabled projectile hits until release. Four
+handgun hits in a seeded courtyard fight defeated the remaining actor
+and the notebook preserved its spawn bit through a cold boot. The
+unarmed run and return door passed with collision key unloading and
+reloading. The Split Head wheel still blocked the opening shotgun
+shot. The native wall query remains ground-plane based. The original
+melee sweep and frame-by-frame behavior remain open. The four original Grey Child
 voice cues use the MAP1_S00 bank. The scheduler uses the original delays
 and priorities, and the shared mixer uses the camera and player distances
 for attenuation. melonDS DSi channel captures matched all four playback

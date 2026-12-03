@@ -23,9 +23,38 @@ def spawn_records(overlay, slots, easy_disabled):
     return result
 
 
+def stalker_collision(overlay, frame_count):
+    # MAP1_S00 s_CharaKeyframe tables in sym.map1_s00.txt.
+    # Stalker_CollisionUpdate uses these stretches of the CLD2 timeline.
+    tracks = (
+        (50, 69, 0x800DC020, True),        # Swipe.
+        (70, 95, 0x800DB648, False),       # Both leg holds use one key.
+        (96, 106, 0x800DBAA8, True),       # Release.
+        (360, 361, 0x800DB65C+8*20, False), # Anim 31 holds the last death key.
+        (362, 377, 0x800DB828, True),      # Recoil.
+        (395, 406, 0x800DBB84+20, True),   # Anim 24 starts at its second collision key.
+        (461, 476, 0x800DBEE0, True),      # Grab.
+        (477, 506, 0x800DC9BC, True),      # Walk and chase.
+    )
+    keys = bytearray()
+    indices = bytearray([255])*frame_count
+    for first, last, address, animated in tracks:
+        count = last-first+1
+        start = address-0x800c9578
+        key = len(keys)//20
+        length = 20*(count if animated else 1)
+        track = overlay[start:start+length]
+        if len(track) != length:
+            raise ValueError("incomplete Grey Child collision keys")
+        keys.extend(track)
+        indices[first:last+1] = bytes(range(key, key+count)) if animated else bytes([key])*count
+    return keys, indices
+
+
 def courtyard_enemies(disc):
     slots = (2, 3)
-    spawn = spawn_records(disc.read("VIN/MAP1_S00.BIN"), slots, (3,))
+    overlay = disc.read("VIN/MAP1_S00.BIN")
+    spawn = spawn_records(overlay, slots, (3,))
     vertices, groups = mesh_geometry(disc.read("CHARA/CLD3.ILM"), lambda *_: 0, 4)
     anm = disc.read("ANIM/CLD2.ANM")
     offset, rotations, translations, stride, bones, _, _, _, frames, scale, root_y = struct.unpack_from(
@@ -44,8 +73,10 @@ def courtyard_enemies(disc):
     # Stalker effects 1363–1366 to program 3, notes 49–52.
     samples = bytearray()
     tones = convert_tones(disc.read("SND/MEP100.VAB"), [(3, note, 127) for note in range(49, 53)], samples)
-    data = bytearray(struct.pack("<4sHHIHBBI", b"SHED", len(vertices), len(groups),
-                                 sum(len(g)//4 for g in groups.values()), len(slots), 3, 8, len(samples)))
+    keys, indices = stalker_collision(overlay, frames)
+    data = bytearray(struct.pack("<4sHHIHBBIHH", b"SHEF", len(vertices), len(groups),
+                                 sum(len(g)//4 for g in groups.values()), len(slots), 3, 8,
+                                 len(samples), len(keys)//20, 0))
     data.extend(spawn)
     data.extend(anm[20:20+bones*6])
     data.extend(motion)
@@ -58,4 +89,4 @@ def courtyard_enemies(disc):
     struggle = harry[(801-676)*156:(873-676)*156]
     if len(struggle) != 72*156:
         raise ValueError("incomplete Harry leg-grab animations")
-    return data + tim[20:148] + tim[160:8352] + damage_frames(harry) + struggle + tones + samples
+    return data + tim[20:148] + tim[160:8352] + damage_frames(harry) + struggle + tones + samples + keys + indices

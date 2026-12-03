@@ -74,6 +74,19 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Grey Children now use 107 original collision keys from MAP1_S00.
+  The host matched ten fields across 1,866 complete USA 1.1 snapshots,
+  including 26 blends. Ten captures interrupted an update, as checked
+  against the adjacent snapshots. In melonDS DSi mode, walking used
+  the separate body and projectile radii. Grabbing kept the body
+  cylinder active and disabled the projectile cylinder until release.
+  In a seeded fight on the courtyard floor, four handgun hits defeated
+  the remaining actor and the notebook kept its spawn cleared across
+  a cold boot. An unarmed run through the courtyard and back retained
+  full health and reloaded the collision data on return. The Split Head
+  wheel blocked the opening shotgun shot.
+  Manifest version 7 adds the collision keys to the 88-asset package.
+  The original melee sweep and courtyard lighting remain pending.
 - Grey Child alert, swipe, pain and grab voices use the original
   MAP1_S00 bank. The four ARM7 samples played at 4,231, 9,378, 11,230
   and 9,518 Hz in melonDS DSi mode, matching the USA 1.1 SPU pitches.
@@ -91,8 +104,7 @@ loader and keeps its own notebook files.
   returned. A fatal grab reached game over and reloaded the infirmary
   notebook. The Split Head wheel still blocked the opening shotgun
   shot. Across the two-enemy runs, geometry peaked at 1,314
-  polygons and 4,921 vertices. Per-pose hit shapes and the original
-  courtyard lighting remain pending.
+  polygons and 4,921 vertices.
 - Notebook version 5 stores the PS1's 45 per-overlay enemy masks.
   The host fixture checked all 524 partial-write lengths, checksum
   recovery and obsolete-version rejection. In melonDS 1.1 DSi mode,
@@ -622,7 +634,7 @@ traces differs from its expected SCPH-5501 checksum.
 | Piano keyboard | 16.68 ms | 16.715 ms |
 | Silver medallion prompt | 33.37 ms | 33.374 ms |
 | Upstairs north hall | 34.22 ms | 33.374 ms |
-| Normal-school courtyard with Grey Children | 55.06 ms (150 buffer changes) | 33.35 ms (454 submissions, maximum 33.54 ms) |
+| Normal-school courtyard with Grey Children | 55.06 ms (150 buffer changes) | 33.42 ms (146 submissions, maximum 33.57 ms on the unarmed run) |
 | Roof walking | 35.748 ms | 33.368 ms |
 | Valve water, unplugged | 33.47 ms | 33.34 ms |
 | Valve water, plugged | 50.05 ms | 33.36 ms |
@@ -665,8 +677,8 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Extend the original doorway rail to other rooms using the PS1 transition flags.
-2. Compare Grey Child attack windows and hit shapes against the PS1
-   courtyard trace.
+2. Port the Grey Child melee sweep and compare its hit windows
+   against the PS1 courtyard trace.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 
