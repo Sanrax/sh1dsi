@@ -10,7 +10,7 @@
 #endif
 
 // Bump the version whenever semantics or offsets in the on-card state change.
-enum { SaveVersion = 3 };
+enum { SaveVersion = 4, PreviousSaveVersion = 3 };
 typedef struct {
     char magic[4];
     uint16_t version, stateBytes;
@@ -39,6 +39,7 @@ static unsigned shellSupply(unsigned flags)
 static bool valid(const GameState *p)
 {
     unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
+    unsigned handguns = inventoryStoredAmount(&p->inventory, ItemHandgun);
     bool atInfirmary = p->room == Infirmary &&
                        p->x >= 52*4096 && p->x <= 66*4096 &&
                        p->z >= 133*4096 && p->z <= 147*4096;
@@ -56,7 +57,9 @@ static bool valid(const GameState *p)
            p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
            p->difficulty >= DifficultyEasy && p->difficulty <= DifficultyHard &&
            (p->equippedWeapon == ItemNone ||
+            (p->equippedWeapon == ItemHandgun && handguns) ||
             (p->equippedWeapon == ItemShotgun && inventoryStoredAmount(&p->inventory, ItemShotgun))) &&
+           handguns <= 1 && p->handgunLoaded <= (handguns ? HandgunCapacity : 0) &&
            inventoryValid(&p->inventory) &&
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) && !p->reserved &&
@@ -91,10 +94,15 @@ static bool valid(const GameState *p)
 static SlotState recordState(const Record *r, size_t size)
 {
     if ((size >= 4 && !memcmp(r->magic, "SHC", 3)) ||
-        (size >= 8 && !memcmp(r->magic, "SHGS", 4) && r->version != SaveVersion))
+        (size >= 8 && !memcmp(r->magic, "SHGS", 4) &&
+         r->version != SaveVersion && r->version != PreviousSaveVersion))
         return SlotObsolete;
     if (size != sizeof *r || memcmp(r->magic, "SHGS", 4) || r->stateBytes != sizeof r->state ||
         r->checksum != checksum(r, offsetof(Record, checksum)) || !valid(&r->state))
+        return SlotDamaged;
+    // Version 3 zeroed both reserved bytes and could never contain a handgun.
+    if (r->version == PreviousSaveVersion &&
+        (r->state.handgunLoaded || inventoryStoredAmount(&r->state.inventory, ItemHandgun)))
         return SlotDamaged;
     return SlotReady;
 }

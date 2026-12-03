@@ -18,15 +18,18 @@
 
 **Done when:** Current-format saves load correctly; save/reload preserves gameplay state; interrupted writes retain a valid previous save.
 
-**Verified:** Version 3 captures the existing notebook state, including health, equipment,
+**Verified:** The notebook captures health, equipment,
 ammunition, item quantities, ampoule recovery, the Picture Card door, the west-hall latch and
 the completed phone call. The host fixture checks all 344 partial-write lengths. In melonDS
 1.1 DSi mode, an infirmary notebook overwrite and cold load through virtual DLDI restored the
-updated inventory and equipment. Console SD writes and the broader progression replay remain open.
+updated inventory and equipment. Version 4 stores separate handgun and shotgun magazines.
+The host fixture loaded a version 3 notebook and rewrote it with both magazines in version 4.
+The production ROM saved and cold-loaded the changed handgun load, equipped weapon and reserve
+counts in melonDS DSi mode. Console SD writes and the broader progression replay remain open.
 
 ## 2. Core inventory, item management and controls — P0
 
-**Files:** `pickup.c`, `inspection.c`, `shotgun.c`, `player.c`, `main.c`
+**Files:** `pickup.c`, `inspection.c`, `firearm.c`, `player.c`, `main.c`
 
 - Implement an inventory modeled on original items, quantities, acquisition, use, examination, equipping and combination where supported by the PS1 game.
 - Implement a simple, touch-enabled inventory on the bottom screen with item selection, use, examination, equipping and quantity display. Keep gameplay rendering on the top screen and preserve original item behavior.
@@ -153,7 +156,7 @@ readers remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 
-**Files:** `player.c`, `split_head.c`, `shotgun.c`, `dahlia.c`
+**Files:** `player.c`, `split_head.c`, `firearm.c`, `dahlia.c`
 
 - Reuse skeletal hierarchy, animation and mesh submission code across Harry, enemies and NPCs where their formats permit.
 - Implement shared actor and enemy lifecycle, movement, damage, targeting, attack windows, hit detection, reactions and weapon handling based on upstream game logic.
@@ -172,7 +175,17 @@ health update. The boss still supplies its animated hit cylinder and
 attack phases. The shared evaluator matched the previous damage and
 RNG sequence across 10,000 host cases. Separate melonDS DSi replays
 exercised wheel obstruction, body damage, open-jaw damage and collapse.
-Additional weapons, enemies and combat effects remain open.
+The handgun and shotgun now share equipment, magazine, reload, animation,
+sound and shot dispatch code. The handgun uses the original model, clips
+and sounds. In a seeded USA 1.1 replay it topped up to 15 rounds on aim,
+fired at 32-VBlank intervals during sustained fire and reloaded the last
+five reserve rounds. The host replay reproduced the 20 shots and empty
+clicks. The first shot and reload completed one VBlank earlier. Shotgun
+behavior matched the previous controller across 51,200 compared ticks.
+The touch equip, switch and reload controls, handgun firing and a Split
+Head body hit passed in seeded melonDS DSi replays. Handgun acquisition
+belongs to the original café event. Additional enemies and combat effects
+remain open.
 
 ## 6. Resource management and world streaming — P1
 

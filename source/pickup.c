@@ -9,7 +9,7 @@
 #include "glyph.h"
 #include "statue.h"
 #include "shotgun_stall.h"
-#include "shotgun.h"
+#include "firearm.h"
 #include "dahlia.h"
 
 typedef struct {
@@ -593,7 +593,7 @@ PickupSound pickupTick(unsigned pressed)
                     else if (activeItem == Flauros || activeItem == DrawbridgeKey) churchItems |= pickups[activeItem].flag;
                     else if (activeItem >= BasementAmpoule) {
                         supplies |= pickups[activeItem].flag;
-                        if (activeItem == RestroomShotgun) shotgunCollect();
+                        if (activeItem == RestroomShotgun) firearmCollect(ItemShotgun);
                     }
                     else collected |= pickups[activeItem].flag;
                 }

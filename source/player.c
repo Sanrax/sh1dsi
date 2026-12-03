@@ -16,7 +16,7 @@
 #include "locker_body.h"
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
-#include "shotgun.h"
+#include "firearm.h"
 #include "arena.h"
 #include "split_head.h"
 #include "valve.h"
@@ -860,9 +860,9 @@ bool playerActionDone(PlayerAction action)
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
-void playerFireShotgun(void)
+void playerFireWeapon(const CombatFirearm *firearm)
 {
-    if (roomCurrent() == SplitHeadArena) splitHeadShot(x,z,yaw);
+    if (roomCurrent() == SplitHeadArena) splitHeadShot(firearm, x, z, yaw);
 }
 
 void playerStopMovement(void) { speed = hurtVelocity = 0; }
@@ -936,7 +936,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
                 harryHealth = 0;
                 next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
                 hurtVelocity = speed = 0;
-                shotgunInterrupt();
+                firearmInterrupt();
                 if (contact.fatal) arenaPlayDeath();
             } else if (contact.stagger && !hurt) {
                 static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
@@ -944,7 +944,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
                 hurtDirection = contact.pushYaw;
                 hurtVelocity = 4096;
                 speed = 0;
-                shotgunInterrupt();
+                firearmInterrupt();
             }
         }
     }
@@ -2076,7 +2076,7 @@ static void skeleton(ActorMatrix world[18])
         b = frames[firstFrame[clip]+(clip == ValveClip ? index : 0)];
         alpha = 4096-blendQ12;
     }
-    ShotgunPose weapon = shotgunPose();
+    FirearmPose weapon = firearmPose();
     const ActorRig rig = {bones, 18, 3, 255};
     ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
     actorBuildPose(world, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL);
@@ -2154,7 +2154,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
     glRotateYi(-yaw*8);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     const ActorCorner *c = corners;
-    bool armed = shotgunActive();
+    bool armed = !receiverTexture && firearmVisible();
     for (unsigned i = 0; i < batchCount; i++) {
         const ActorBatch *b = &batches[i];
         if (armed && (b->palette & RightHandBatch)) {
@@ -2196,7 +2196,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
         phoneDrawReceiver(receiverTexture, receiverPalette, fog);
     } else if (armed) {
         attachToHand(&world[10]);
-        shotgunDraw(firstPalette, fog);
+        firearmDraw(firstPalette, fog);
     }
     glPopMatrix(1);
 }

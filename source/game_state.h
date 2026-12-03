@@ -35,7 +35,7 @@ enum { BasementGateOpen = 1024 };
 enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
 enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };
 enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareShellsTaken | ShotgunTaken };
-enum { ShotgunCapacity = 6 };
+enum { HandgunCapacity = 15, ShotgunCapacity = 6 };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 // IDs from the USA 1.1 savegame and MAP1_S02.
@@ -55,7 +55,7 @@ typedef struct {
     uint8_t room, lockerFlags, shotgunLoaded, equippedWeapon;
     int8_t difficulty;
     uint8_t campaignFlags;
-    uint16_t reserved;
+    uint8_t handgunLoaded, reserved;
     Inventory inventory;
     int32_t healthSaturation;
 } GameState;

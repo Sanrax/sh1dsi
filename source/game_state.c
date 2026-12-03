@@ -7,14 +7,14 @@
 #include "phone.h"
 #include "pickup.h"
 #include "player.h"
-#include "shotgun.h"
+#include "firearm.h"
 #include "shotgun_stall.h"
 #include "statue.h"
 
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 {
     playerSavePose(state);
-    shotgunSave(state);
+    firearmSave(state);
     state->inventory = *inventoryCurrent();
     state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |
                    pickupFlags() | statueFlags() | towerFlags() |
@@ -46,7 +46,7 @@ void gameStateRestore(const GameState *state)
     shotgunStallRestore(state->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(state->schoolFlags);
     inventoryRestore(&state->inventory);
-    shotgunRestore(state);
+    firearmRestore(state);
     arenaRestore(state->campaignFlags & SplitHeadCleared);
     pickupRestoreGordonKey(state->campaignFlags & GordonKeyTaken);
     churchBellRestore(state->campaignFlags & ChurchMarked);

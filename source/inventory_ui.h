@@ -10,8 +10,8 @@ typedef struct {
 } InventoryIntent;
 typedef struct {
     const Inventory *items;
-    unsigned healthPercent, loadedShells;
-    bool shotgunEquipped, canReload;
+    unsigned healthPercent;
+    ItemId equippedWeapon;
 } InventoryView;
 
 bool inventoryUiActive(void);

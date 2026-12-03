@@ -15,7 +15,7 @@
 #include "locker_body.h"
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
-#include "shotgun.h"
+#include "firearm.h"
 #include "arena.h"
 #include "split_head.h"
 #include "game_over.h"
@@ -552,6 +552,8 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
     }
     bool saved = boot == NotebookLoaded;
     gameStateRestore(point);
+    if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
+        stop("Missing or invalid handgun.dat.\nRun the asset converter.");
     bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, NULL);
     fclose(roomFile);
     if (!ok) stop("Invalid music room data");
@@ -670,7 +672,7 @@ int main(void)
         pressed |= down;
         unsigned held = keysHeld();
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
-                                  !fieldEventActive() && !playerArenaLocked() && !shotgunActive() &&
+                                  !fieldEventActive() && !playerArenaLocked() && !firearmActive() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         bool inventoryWasOpen = inventoryUiActive();
         if (inventoryAvailable && !inventoryWasOpen && (down & KEY_X)) {
@@ -689,9 +691,7 @@ int main(void)
         }
         InventoryView inventoryView = {
             .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
-            .loadedShells = shotgunLoaded(), .shotgunEquipped = shotgunEquipped(),
-            .canReload = shotgunLoaded() < ShotgunCapacity && inventoryAmount(ItemShotgun) &&
-                         inventoryAmount(ItemShotgunShells),
+            .equippedWeapon = firearmEquipped(),
         };
         InventoryIntent intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
         if (inventoryWasOpen || inventoryUiActive()) {
@@ -705,9 +705,11 @@ int main(void)
                 } else inventoryUiResult("Can't use it here.", true);
             } else if (intent.action == InventoryUse && playerUseMedicine(intent.item)) {
                 inventoryUiResult("Used.", false);
-            } else if (intent.action == InventoryEquip && shotgunToggleEquip()) {
-                inventoryUiResult(shotgunEquipped() ? "Equipped." : "Unequipped.", false);
-            } else if (intent.action == InventoryReload && shotgunReload()) {
+            } else if (intent.action == InventoryEquip && firearmToggleEquip(intent.item)) {
+                if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
+                    stop("Missing or invalid handgun.dat.\nRun the asset converter.");
+                inventoryUiResult(firearmEquipped() ? "Equipped." : "Unequipped.", false);
+            } else if (intent.action == InventoryReload && firearmReload(firearmForItem(intent.item))) {
                 inventoryUiResult("Reloaded.", false);
             }
             previousTime = systemCounterGetTicks();
@@ -754,12 +756,14 @@ int main(void)
                 PlayerMoveInput move = {0};
                 bool wasActive = pickupActive() || statueActive();
                 bool playerFree = !wasActive && !playerArenaLocked() && (medal.phase == MedalHanging || medal.phase == MedalFinished);
-                bool aim = playerFree && (held & KEY_R) && shotgunEquipped();
-                bool combat = aim || shotgunActive();
+                ItemId weapon = firearmEquipped();
+                bool aim = playerFree && (held & KEY_R) && weapon;
+                bool combat = aim || firearmActive();
                 if (combat) {
-                    if (aim && !shotgunActive() && !shotgunLoad(assetDir))
-                        stop("Missing or invalid shotgun.dat.\nRun the asset converter.");
-                    if (shotgunTick(aim, (pressed | held) & KEY_A)) playerFireShotgun();
+                    if (aim && !firearmActive() && !firearmLoad(assetDir, weapon))
+                        stop("Invalid firearm data.\nRun the asset converter.");
+                    const CombatFirearm *shot = firearmTick(aim, (pressed | held) & KEY_A);
+                    if (shot) playerFireWeapon(shot);
                 }
                 if (playerFree) {
                     int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);

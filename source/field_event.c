@@ -10,7 +10,7 @@
 #include "locker_body.h"
 #include "otherworld.h"
 #include "phone.h"
-#include "shotgun.h"
+#include "firearm.h"
 #include "shotgun_stall.h"
 #include "split_head.h"
 
@@ -117,7 +117,7 @@ static bool inArenaVictory(void)
 
 static void updateArenaVictory(FieldEventUpdate *event)
 {
-    shotgunInterrupt();
+    firearmInterrupt();
     event->result->changed = playerTick(0, 0, PlayerMove);
     event->result->arenaVictory = arenaTickVictory();
 }

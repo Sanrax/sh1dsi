@@ -19,7 +19,7 @@ from room import camera_roads, map_transitions, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
-from shotgun import shotgun_data
+from firearm import firearm_data
 from split_head import split_head_data
 from xa import restroom_stall_audio, stereo_xa
 
@@ -282,7 +282,8 @@ def prepare(cue):
         alessa = movie_data(disc, "M4_02490")
         mens_restroom = school_room(disc, 50)
         stall_audio = restroom_stall_audio(disc)
-        shotgun = shotgun_data(disc)
+        shotgun = firearm_data(disc, "SHOTGUN", "HB_WEP52", 641, 10, "SHOTGUN")
+        handgun = firearm_data(disc, "HANDGUN", "HB_WEP4", 658, 6, "PISTOL")
         west_classroom_south = school_room(disc, 40)
         west_classroom_north = school_room(disc, 41)
         teachers_south = school_room(disc, 6)
@@ -357,6 +358,7 @@ def prepare(cue):
         "mensrestroom.dat": mens_restroom,
         "shotgunstall.dat": stall_audio,
         "shotgun.dat": shotgun,
+        "handgun.dat": handgun,
         "westclassroomnorth.dat": west_classroom_north,
         "westclassroomsouth.dat": west_classroom_south,
         "otherworldsouth.dat": otherworld_south,
