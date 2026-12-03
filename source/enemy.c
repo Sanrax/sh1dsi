@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "actor_asset.h"
+#include "actor_collision.h"
 #include "audio.h"
 #include "audio_spatial.h"
 #include "collision.h"
@@ -13,8 +14,8 @@
 #include "player.h"
 #include "vram_layout.h"
 
-enum { MaxEnemies = 6, GreyChild = 8, Bones = 16, TextureBytes = 8192 };
-enum { EnemyRadius = 1024, PlayerRadius = 1228 };
+enum { MaxEnemies = 6, GreyChild = 8, Bones = 16, TextureBytes = 8192, Frames = 507, MaxShapeKeys = 128 };
+enum { PlayerRadius = 1228 };
 typedef enum { AlertVoice, SwipeVoice, PainVoice, GrabVoice, EnemyVoiceCount } VoiceCue;
 typedef struct {
     int time, handle, quiet;
@@ -46,6 +47,8 @@ static const Clip clips[] = {
     [Fall] = {395,406,15,16,false}, [Dead] = {360,361,0,16,false}
 };
 static ActorAsset model;
+static ActorCollisionKey *shapeKeys;
+static const uint8_t *shapeIndices;
 static Spawn spawns[MaxEnemies];
 static Enemy enemies[MaxEnemies];
 static EnemyVoice enemyVoices[MaxEnemies];
@@ -80,10 +83,29 @@ static int approach(int value, int target, int step)
 void enemyUnload(void)
 {
     actorReleaseAsset(&model);
+    free(shapeKeys);
+    shapeKeys = NULL;
+    shapeIndices = NULL;
     audioFree(enemySamples);
     enemySamples = NULL;
     spawnCount = 0;
     grabbed = -1;
+}
+
+static bool readShapes(FILE *file, ActorCollisionKey *keys, uint8_t *indices, unsigned count)
+{
+    if (fread(keys, sizeof *keys, count, file) != count || fread(indices, 1, Frames, file) != Frames)
+        return false;
+    for (unsigned i = 0; i < count; i++) {
+        const ActorCollisionKey *key = &keys[i];
+        if (key->topY > key->bodyBottomY || key->topY > key->hitBottomY ||
+            key->bodyRadius <= 0 || key->bodyRadius > 4096 || key->hitRadius < 0 || key->hitRadius > 4096)
+            return false;
+    }
+    for (unsigned clip = 0; clip < sizeof clips/sizeof clips[0]; clip++)
+        for (unsigned frame = clips[clip].first; frame <= clips[clip].last; frame++)
+            if (indices[frame] >= count) return false;
+    return true;
 }
 
 bool enemyLoad(FILE *file, MapOverlay map)
@@ -95,17 +117,18 @@ bool enemyLoad(FILE *file, MapOverlay map)
         uint16_t count;
         uint8_t map, type;
         uint32_t soundBytes;
+        uint16_t shapes, reserved;
     } h;
     static const ActorAssetFormat format = {
         .boneCount = Bones, .rotationCount = 15, .translationCount = 1, .translationShift = 1,
-        .frameCount = 507, .frameBytes = 138, .textureWidth = 128, .textureHeight = 128, .paletteMask = 3
+        .frameCount = Frames, .frameBytes = 138, .textureWidth = 128, .textureHeight = 128, .paletteMask = 3
     };
-    _Static_assert(sizeof h == 20, "enemy encounter header");
+    _Static_assert(sizeof h == 24, "enemy encounter header");
     Spawn loadedSpawns[MaxEnemies];
     ActorAsset loaded = {0};
-    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHED", 4) &&
+    bool valid = fread(&h, sizeof h, 1, file) == 1 && !memcmp(h.magic, "SHEF", 4) &&
                  h.map == map && h.type == GreyChild && h.count && h.count <= MaxEnemies &&
-                 h.soundBytes <= 128*1024 &&
+                 h.soundBytes <= 128*1024 && h.shapes && h.shapes <= MaxShapeKeys && !h.reserved &&
                  fread(loadedSpawns, sizeof(Spawn), h.count, file) == h.count;
     uint32_t used = 0;
     for (unsigned i = 0; valid && i < h.count; i++) {
@@ -123,17 +146,22 @@ bool enemyLoad(FILE *file, MapOverlay map)
     valid = texture && fread(palettes, sizeof palettes, 1, file) == 1 &&
             fread(texture, TextureBytes, 1, file) == 1 && playerLoadEnemyDamage(file);
     uint8_t *pcm = valid ? audioReadBank(file, tones, EnemyVoiceCount, h.soundBytes) : NULL;
-    valid = pcm && fgetc(file) == EOF && !ferror(file) &&
+    ActorCollisionKey *keys = pcm ? malloc(h.shapes*sizeof *keys + Frames) : NULL;
+    uint8_t *indices = keys ? (uint8_t *)(keys+h.shapes) : NULL;
+    valid = keys && readShapes(file, keys, indices, h.shapes) && fgetc(file) == EOF && !ferror(file) &&
             uploadTextureBankD(SharedActorTextureOffset, texture, TextureBytes,
                                ActorFirstPalette, palettes, sizeof palettes);
     free(texture);
     if (!valid) {
         actorReleaseAsset(&loaded);
         free(pcm);
+        free(keys);
         return false;
     }
     enemyUnload();
     model = loaded;
+    shapeKeys = keys;
+    shapeIndices = indices;
     overlay = map;
     spawnCount = h.count;
     enemySamples = pcm;
@@ -211,11 +239,41 @@ static void start(Enemy *e, EnemyAction action)
     e->struck = false;
 }
 
-static void move(Enemy *e, int distance)
+static unsigned enemyFrame(const Enemy *e, unsigned *first, unsigned *next)
 {
-    collisionMoveActor(&e->x, &e->z, (sinLerp(e->yaw*8)*distance)>>12,
-                       (cosLerp(e->yaw*8)*distance)>>12, e->y, EnemyRadius);
-    e->y = collisionFloor(e->x, e->z).height;
+    const Clip *clip = &clips[e->action];
+    if (e->blend) {
+        *first = e->from;
+        *next = clip->first;
+        return 4096-e->blend;
+    }
+    *first = e->frame>>12;
+    *next = *first < clip->last ? *first+1 : clip->loop ? clip->first : *first;
+    return e->frame&4095;
+}
+
+static ActorCollision enemyShape(const Enemy *e)
+{
+    unsigned first, next;
+    unsigned fraction = enemyFrame(e, &first, &next);
+    ActorCollisionKey key = actorCollisionBlend(&shapeKeys[shapeIndices[first]],
+                                                &shapeKeys[shapeIndices[next]], fraction);
+    return actorCollisionWorld(&key, (CombatPoint){e->x,e->y,e->z}, e->yaw);
+}
+
+static CombatCylinder move(Enemy *e, int distance)
+{
+    CombatCylinder body = enemyShape(e).body;
+    int dx = body.x-e->x, dz = body.z-e->z;
+    collisionMoveActor(&body.x, &body.z, (sinLerp(e->yaw*8)*distance)>>12,
+                       (cosLerp(e->yaw*8)*distance)>>12, e->y, body.radius);
+    e->x = body.x-dx;
+    e->z = body.z-dz;
+    int y = collisionFloor(e->x, e->z).height;
+    body.topY += y-e->y;
+    body.bottomY += y-e->y;
+    e->y = y;
+    return body;
 }
 
 static bool advance(Enemy *e, int dt)
@@ -406,10 +464,17 @@ CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool strugg
             if (hit.stagger) result = (CombatContact){result.damage+hit.damage, hit.pushYaw, true, false};
             else result.damage += hit.damage;
         }
-        move(e, (e->speed*dt)>>12);
-        if (!enemyGrabbed() && e->health > 0 && distance > 0 && distance < EnemyRadius+PlayerRadius) {
-            int overlap = EnemyRadius+PlayerRadius-distance;
-            collisionMove(x, z, dx*overlap/distance, dz*overlap/distance, collisionFloor(*x,*z).height);
+        CombatCylinder body = move(e, (e->speed*dt)>>12);
+        if (!enemyGrabbed() && e->health > 0) {
+            int radius = body.radius+PlayerRadius;
+            dx = *x-body.x;
+            dz = *z-body.z;
+            if (abs(dx) >= radius || abs(dz) >= radius) continue;
+            distance = distanceTo(dx,dz);
+            int playerY = collisionFloor(*x,*z).height;
+            if (distance > 0 && distance < radius && playerY >= body.topY && playerY-6963 <= body.bottomY)
+                collisionMove(x, z, dx*(radius-distance)/distance, dz*(radius-distance)/distance,
+                              playerY);
         }
     }
     return result;
@@ -418,19 +483,24 @@ CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool strugg
 void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
 {
     Enemy *best = NULL;
-    int closest = firearm->range+EnemyRadius;
+    CombatCylinder cylinder = {0};
+    int closest = firearm->range+4096;
     for (unsigned i = 0; i < spawnCount; i++) {
         Enemy *e = &enemies[i];
-        if (!e->active || !e->health || abs(e->x-x) > closest || abs(e->z-z) > closest) continue;
-        int distance = distanceTo(e->x-x, e->z-z);
-        if (distance < closest && abs(angleDelta(combatDirection(e->x-x,e->z-z),yaw)) <= firearm->aimAngle &&
-            !collisionBlocksLine(x,z,e->x,e->z)) {
+        if (!e->active || !e->health) continue;
+        CombatCylinder target = enemyShape(e).hit;
+        int dx = target.x-x, dz = target.z-z;
+        if (!target.radius || abs(dx) > closest || abs(dz) > closest) continue;
+        int distance = distanceTo(dx,dz);
+        if (distance < closest && distance <= firearm->range+target.radius &&
+            abs(angleDelta(combatDirection(dx,dz),yaw)) <= firearm->aimAngle &&
+            !collisionBlocksLine(x,z,target.x,target.z)) {
             best = e;
+            cylinder = target;
             closest = distance;
         }
     }
     if (!best) return;
-    CombatCylinder cylinder = {best->x, best->z, best->y-4920, best->y-204, EnemyRadius};
     int damage = combatFire(firearm, (CombatPoint){x, collisionFloor(x,z).height, z}, yaw,
                             &cylinder, collisionBlocksLine, &randomState);
     if (!damage) return;
@@ -462,13 +532,10 @@ ARM_CODE void enemyDraw(unsigned fog, unsigned color)
     for (unsigned i = 0; i < spawnCount; i++) {
         const Enemy *e = &enemies[i];
         if (!e->active) continue;
-        const Clip *clip = &clips[e->action];
-        unsigned key = e->frame>>12;
-        unsigned next = key < clip->last ? key+1 : clip->loop ? clip->first : key;
+        unsigned first, next;
+        unsigned fraction = enemyFrame(e, &first, &next);
         ActorFrame pair = {
-            actorKeyframe(&model, e->blend ? e->from : key),
-            actorKeyframe(&model, e->blend ? clip->first : next),
-            e->blend ? 4096-e->blend : e->frame&4095
+            actorKeyframe(&model, first), actorKeyframe(&model, next), fraction
         };
         ActorMatrix pose[Bones];
         ActorPosition positions[ActorVertexLimit];
