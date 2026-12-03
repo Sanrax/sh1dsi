@@ -284,7 +284,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward, running, handgun, schoolEnemy, enemyAudio, enemyShapes;
+    bool trace, forward, running, handgun, schoolEnemy, enemyAudio, enemyShapes, enemyMelee;
     int enemyDifficulty;
     uint32_t enemyMask;
     unsigned padOverride;
@@ -373,6 +373,31 @@ static bool splitHeadSearchInput(const uint8_t *ram)
     return age == 145;
 }
 
+static void enemyMeleeTrace(const uint8_t *ram, unsigned age, unsigned npc, unsigned actor)
+{
+    const unsigned attack = npc+0x44, target = actor+0xc8;
+    unsigned weapon = ram[attack+2];
+    int phase = (int16_t)word(ram, attack);
+    if ((weapon != 48 && weapon != 49) || !phase) return;
+
+    fprintf(stderr, "melee %u %u %u %d %d %d %d %d %d %d %d %d",
+            age, ram[npc+0x40], weapon, phase, word(ram, npc+8),
+            word(ram, attack+0x14), word(ram, attack+8),
+            (int16_t)word(ram, attack+0xc), (int16_t)word(ram, attack+0xe),
+            (int16_t)word(ram, attack+0x10), (int16_t)word(ram, attack+0x12),
+            (int8_t)ram[actor+0x41]);
+    static const unsigned vectors[] = {0x18, 0x3c, 0x24, 0x30, 0x48, 0x54};
+    for (unsigned i = 0; i < sizeof vectors/sizeof vectors[0]; i++) {
+        unsigned pos = attack+vectors[i];
+        fprintf(stderr, " %d %d %d", word(ram, pos), word(ram, pos+4), word(ram, pos+8));
+    }
+    fprintf(stderr, " %d %d %d %d %d %d %d %d %d\n",
+            word(ram, actor+24), word(ram, actor+28), word(ram, actor+32),
+            (int16_t)word(ram, target+16), (int16_t)word(ram, target+18),
+            (int16_t)word(ram, target), (int16_t)word(ram, target+4),
+            (int16_t)word(ram, target+14), word(ram, actor+0xc0));
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -392,6 +417,8 @@ static bool cameraWallInput(const uint8_t *ram)
                     age, i, ram[npc], ram[npc+0x40], ram[npc+2], ram[npc+3], ram[npc+4],
                     word(ram, npc+24), word(ram, npc+28), word(ram, npc+32), word(ram, npc+38)&4095,
                     (int16_t)word(ram, npc+12), word(ram, npc+0x38), word(ram, npc+0xb0));
+            if (cameraPose.enemyMelee && ram[npc] == 8)
+                enemyMeleeTrace(ram, age, npc, actor);
             if (cameraPose.enemyShapes && ram[npc] == 8 && ram[npc+2]) {
                 const unsigned box = npc+0xc8;
                 // g_SineTable is also the source of Math_Cos at a quarter turn.
@@ -2513,6 +2540,7 @@ int main(int argc, char **argv)
         cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;
         cameraPose.enemyAudio = getenv("SH_ENEMY_AUDIO") != NULL;
         cameraPose.enemyShapes = getenv("SH_ENEMY_SHAPES") != NULL;
+        cameraPose.enemyMelee = getenv("SH_ENEMY_MELEE") != NULL;
         if (cameraPose.schoolEnemy) {
             const char *difficulty = getenv("SH_ENEMY_DIFFICULTY");
             const char *defeated = getenv("SH_ENEMY_DEFEATED");

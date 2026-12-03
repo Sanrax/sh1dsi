@@ -581,3 +581,17 @@ The original VBlank callback can interrupt an update after some of
 the shape fields change. The fixture recognizes these cases when
 the previous sample has the same shape or the next sample publishes
 the rest of the shape at the same animation time and yaw.
+
+Set `SH_ENEMY_MELEE=1` in the unarmed courtyard replay to capture
+the PS1 swipe (attack 48) and leg grab (attack 49). The `melee`
+lines record the gameplay VBlank, authored spawn slot, attack ID,
+attack state, animation time, last checked time, hit flags, current
+and saved yaw and pitch, and Harry's received attack ID. Six Q12
+vectors follow in order: attack origin and the saved origin, then
+the two most recent hit-line starts, then their direction vectors
+scaled by line length. The final columns are Harry's position,
+box X and Z offset, box top and bottom, inner radius and pending
+damage. A hit flag of -1 indicates the attack reached Harry.
+Use distinct animation times to identify checks repeated across
+multiple VBlanks. The attack record remains visible during the
+early stages of recovery.
