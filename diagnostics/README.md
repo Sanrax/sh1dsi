@@ -175,6 +175,16 @@ to check all five routes into North Hall. Also pass the lobby log to
 `camera_rail --otherworld-lobby --head camera.dat` to check the camera
 on the other side of that door and the handoff into the lobby chase road.
 
+Set `SH_COURTYARD_RETURN_WALK=1` for the normal-school or Otherworld
+North Hall round trip to walk away from the courtyard doorway on
+return. Use `camera_rail --otherworld-courtyard --head` for the
+`north-otherworld` and `north-otherworld-dark` traces. The
+`clock-otherworld-light` trace drives `camera_chase --courtyard-intro-end`
+through the full intro handoff and subsequent walk. Run
+`clock-skip-otherworld` with `SH_COURTYARD_INTRO_WALK=1` for
+`camera_chase --courtyard-intro-skip`. Both chase comparisons use
+`SH_CAMERA_TRACE=1`.
+
 The `otherworld-east-hall` route uses side hall point 71, walks against
 the east hall barrier, and returns via point 70. It samples both door
 cameras, the barrier stop, and continuous room 12 frame pacing.

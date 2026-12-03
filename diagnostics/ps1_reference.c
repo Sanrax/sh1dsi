@@ -1493,7 +1493,7 @@ static bool northInput(const uint8_t *ram, unsigned frame, enum NorthRoute route
             sampleSchoolEnvironment(ram);
             if (otherworld && ram[0xc4169] != (route == NorthOtherworldDark)) exit(1);
         }
-        if (!otherworld && getenv("SH_COURTYARD_RETURN_WALK")) {
+        if (getenv("SH_COURTYARD_RETURN_WALK")) {
             if (returned > 105 && returned <= 245) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
             return returned > 260 && captureName == NULL;
         }
@@ -1971,6 +1971,10 @@ static bool otherworldEntry(const uint8_t *ram, unsigned frame, unsigned room, u
     if (age == 60) {
         samplePlayer(ram,"otherworld-courtyard");
         captureName = "reference-otherworld-courtyard.ppm";
+    }
+    if (getenv("SH_COURTYARD_INTRO_WALK")) {
+        if (age >= 75 && age < 180) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        return age > 220 && !captureName;
     }
     return age > 60 && !captureName;
 }

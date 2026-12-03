@@ -11,6 +11,8 @@ typedef struct {
     CameraMotion camera;
 } Sample;
 
+typedef enum { SeedFromTrace, WarpOnArrival, ResumeCourtyardScene } ChaseStart;
+
 static unsigned axisError(CameraVector actual, CameraVector expected)
 {
     unsigned worst = abs(actual.x-expected.x);
@@ -19,9 +21,9 @@ static unsigned axisError(CameraVector actual, CameraVector expected)
     return z > worst ? z : worst;
 }
 
-static bool compare(const CameraRoads *map, const char *path, unsigned room, bool checkArrival)
+static bool compare(const CameraRoads *map, const char *path, unsigned overlay, unsigned room, ChaseStart start)
 {
-    const bool checkSwitches = room != 33;
+    const bool checkSwitches = room != 33 && room != 23;
     FILE *file = fopen(path, "r");
     if (!file) {
         perror(path);
@@ -49,7 +51,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room, boo
                            &row.dt, &row.rail) == 12;
             // The frontend can log the camera without a valid player pose during a load.
             if (valid && frame != row.frame) row.frame = 0;
-        } else if (row.frame && !strncmp(line, "vcp ", 4) && row.overlay == CameraNormalSchoolUpper && row.room == room &&
+        } else if (row.frame && !strncmp(line, "vcp ", 4) && row.overlay == overlay && row.room == room &&
                    (unsigned)row.road < map->count && !row.rail) {
             unsigned frame;
             valid = sscanf(line, "vcp %u %*d %d %d %d %d %d", &frame, &actor->position.y, &actor->speed,
@@ -59,8 +61,14 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room, boo
             camera->road = &map->roads[row.road];
             camera->active = true;
             if (!previous.active) {
-                if (checkArrival) {
-                    valid = cameraTickRoad(&continuous, map, row.road, actor, row.dt, false);
+                if (start != SeedFromTrace) {
+                    if (start == ResumeCourtyardScene) {
+                        const CameraPose sceneEnd = {-73084, -19727, -221905, -80158, 0, -250716};
+                        const CameraVector sceneTarget = {-72867, -20602, -221552};
+                        cameraResumeFromScene(&continuous, camera->road, actor, sceneEnd, sceneTarget);
+                    }
+                    int dt = room == 23 ? 0 : row.dt;
+                    valid = cameraTickRoad(&continuous, map, row.road, actor, dt, false);
                     if (!valid) break;
                     arrivalError = axisError(continuous.eye, camera->eye);
                 } else continuous = *camera;
@@ -100,8 +108,10 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room, boo
     if (fclose(file)) valid = false;
     printf("%s: %u updates, maximum target error %u and eye error %u Q12 units\n",
            path, samples, targetError, eyeError);
-    if (checkArrival) {
+    if (start != SeedFromTrace) {
         printf("Initial eye error %u Q12 units\n", arrivalError);
+        if (start == ResumeCourtyardScene)
+            return valid && samples && arrivalError <= 16 && targetError <= 640 && eyeError <= 640;
         return valid && samples && arrivalError <= 4 && targetError <= 64 && eyeError <= 32;
     }
     if (checkSwitches) {
@@ -114,12 +124,20 @@ static bool compare(const CameraRoads *map, const char *path, unsigned room, boo
 int main(int argc, char **argv)
 {
     unsigned room = 33;
-    bool checkArrival = argc > 1 && !strcmp(argv[1], "--equipment-entry");
-    if (checkArrival || (argc > 1 && !strcmp(argv[1], "--equipment"))) room = 35;
+    unsigned overlay = CameraNormalSchoolUpper;
+    ChaseStart start = SeedFromTrace;
+    if (argc > 1 && !strcmp(argv[1], "--equipment-entry")) start = WarpOnArrival;
+    if (start == WarpOnArrival || (argc > 1 && !strcmp(argv[1], "--equipment"))) room = 35;
     if (argc > 1 && !strcmp(argv[1], "--music")) room = 39;
+    if (argc > 1 && !strcmp(argv[1], "--courtyard-intro-end")) start = ResumeCourtyardScene;
+    if (start == ResumeCourtyardScene || (argc > 1 && !strcmp(argv[1], "--courtyard-intro-skip"))) {
+        room = 23;
+        overlay = 5;
+        if (start == SeedFromTrace) start = WarpOnArrival;
+    }
     int first = room == 33 ? 1 : 2;
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *file = fopen(argv[first], "rb");
@@ -128,9 +146,9 @@ int main(int argc, char **argv)
         return 2;
     }
     CameraRoads map;
-    bool valid = cameraLoadRoads(file, CameraNormalSchoolUpper, &map);
+    bool valid = cameraLoadRoads(file, overlay, &map);
     if (fclose(file) || !valid) return 2;
     for (int i = first+1; i < argc; i++)
-        if (!compare(&map, argv[i], room, checkArrival)) valid = false;
+        if (!compare(&map, argv[i], overlay, room, start)) valid = false;
     return !valid;
 }

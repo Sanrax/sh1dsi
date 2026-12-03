@@ -66,9 +66,10 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
                        &row.dt, &row.rail) != 12) return false;
             if (row.frame != frame) row.frame = 0;
         } else if (row.frame && !strncmp(line, "vcp ", 4)) {
-            unsigned frame;
-            if (sscanf(line, "vcp %u %*d %d %d %d %*d %*d %d %d", &frame, &actor->position.y, &actor->speed,
-                       &actor->angularSpeed, &row.pitch, &row.yaw) != 6 || frame != row.frame) return false;
+            unsigned frame, flags;
+            if (sscanf(line, "vcp %u %u %d %d %d %*d %*d %d %d", &frame, &flags,
+                       &actor->position.y, &actor->speed, &actor->angularSpeed, &row.pitch, &row.yaw) != 7 ||
+                frame != row.frame) return false;
             CameraHead head;
             CameraFocus focus = {0};
             bool nearEnemy = false;
@@ -81,6 +82,9 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
                 previous = (Sample){0};
                 continue;
             }
+            // VC_WARP_CAM_TGT_F can be observed before vcExecCamera publishes
+            // the new aim. Compare the complete rail update on the next sample.
+            if (row.rail && previous.rail && (flags & 16)) continue;
             if (useHead) {
                 CameraHead captured = head;
                 // The player can publish its next transform before vcWork updates.
@@ -174,6 +178,7 @@ int main(int argc, char **argv)
         {"--courtyard", 3, 23, true},
         {"--otherworld-north", 5, 16, false},
         {"--otherworld-lobby", 5, 15, true},
+        {"--otherworld-courtyard", 5, 23, true},
         {"", CameraNormalSchoolUpper, 33, false},
     };
     unsigned route = sizeof routes/sizeof routes[0]-1;
@@ -186,7 +191,7 @@ int main(int argc, char **argv)
     bool head = argc > first && !strcmp(argv[first], "--head");
     first += head;
     if (argc < first + 2) {
-        fprintf(stderr, "Usage: %s [--east|--north|--otherworld-north|--otherworld-lobby|--south|--courtyard] [--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard|--otherworld-north|--otherworld-lobby|--otherworld-courtyard] [--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *data = fopen(argv[first], "rb");
