@@ -449,6 +449,9 @@ The same equipment trace and a `labroute` trace with `SH_CAMERA_TRACE=1`
 cover all three Upper North Hall rails and two handoffs back to chase.
 Set `SH_LAB_RETURN_WALK=1` for `labroute` to keep walking after the
 return through the East Corridor door and capture its chase handoff.
+Run `north` with `SH_CAMERA_TRACE=1` for the normal-school North Hall.
+The replay takes the courtyard door, walks into the hall to release
+the rail and comes back through the same door.
 
 Run these commands from the diagnostics worktree. Store binaries and
 reference logs in a local scratch directory.
@@ -463,6 +466,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_chase.c source
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/camera.c -lm -o "$scratch/rail"
 "$scratch/rail" dist/sh1dsi/camera.dat "$scratch/labroute.log" "$scratch/equipment-entry.log"
 "$scratch/rail" --east dist/sh1dsi/camera.dat "$scratch/labroute-return-walk.log"
+"$scratch/rail" --north dist/sh1dsi/camera.dat "$scratch/north.log"
 
 python3 diagnostics/map_transitions.py "$CUE" dist/sh1dsi/transitions.dat
 
