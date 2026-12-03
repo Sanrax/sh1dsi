@@ -74,6 +74,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Grey Child alert, swipe, pain and grab voices use the original
+  MAP1_S00 bank. The four ARM7 samples played at 4,231, 9,378, 11,230
+  and 9,518 Hz in melonDS DSi mode, matching the USA 1.1 SPU pitches.
+  The shared mixer applies the original distance falloff and converts
+  stereo balance to DSi pan. Native room exit released the bank and
+  its channels, and re-entry reloaded it. Manifest version 6 packages
+  88 local assets. Regenerate the package for this build.
 - The normal courtyard uses the MAP1_S00 Grey Child spawns and the
   original actor and Harry reaction animations. melonDS 1.1 DSi
   replays checked Easy, Normal, Hard and a cleared spawn against USA
@@ -84,8 +91,8 @@ loader and keeps its own notebook files.
   returned. A fatal grab reached game over and reloaded the infirmary
   notebook. The Split Head wheel still blocked the opening shotgun
   shot. Across the two-enemy runs, geometry peaked at 1,314
-  polygons and 4,921 vertices. Positional enemy sounds, per-pose hit
-  shapes and the original courtyard lighting remain pending.
+  polygons and 4,921 vertices. Per-pose hit shapes and the original
+  courtyard lighting remain pending.
 - Notebook version 5 stores the PS1's 45 per-overlay enemy masks.
   The host fixture checked all 524 partial-write lengths, checksum
   recovery and obsolete-version rejection. In melonDS 1.1 DSi mode,
@@ -658,8 +665,8 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Extend the original doorway rail to other rooms using the PS1 transition flags.
-2. Add the original Grey Child positional sounds and compare attack
-   windows and hit shapes against the PS1 courtyard trace.
+2. Compare Grey Child attack windows and hit shapes against the PS1
+   courtyard trace.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 
