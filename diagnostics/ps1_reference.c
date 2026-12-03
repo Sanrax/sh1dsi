@@ -284,7 +284,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward, running, handgun, schoolEnemy, enemyAudio;
+    bool trace, forward, running, handgun, schoolEnemy, enemyAudio, enemyShapes;
     int enemyDifficulty;
     uint32_t enemyMask;
     unsigned padOverride;
@@ -392,6 +392,20 @@ static bool cameraWallInput(const uint8_t *ram)
                     age, i, ram[npc], ram[npc+0x40], ram[npc+2], ram[npc+3], ram[npc+4],
                     word(ram, npc+24), word(ram, npc+28), word(ram, npc+32), word(ram, npc+38)&4095,
                     (int16_t)word(ram, npc+12), word(ram, npc+0x38), word(ram, npc+0xb0));
+            if (cameraPose.enemyShapes && ram[npc] == 8 && ram[npc+2]) {
+                const unsigned box = npc+0xc8;
+                // g_SineTable is also the source of Math_Cos at a quarter turn.
+                const unsigned yaw = word(ram, npc+38)&4095;
+                const unsigned sine = 0x2ba04+2*yaw;
+                fprintf(stderr, "shape %u %u %u %d %d %d %d %u %d %d", age, ram[npc+0x40], ram[npc+4],
+                        word(ram, npc+8), (int16_t)word(ram, npc+14), (int16_t)word(ram, npc+0xfc),
+                        (int16_t)word(ram, npc+0xfe), yaw,
+                        (int16_t)word(ram, sine), (int16_t)word(ram, sine+0x800));
+                static const unsigned fields[] = {0,2,4,6,12,14,16,18,20,22};
+                for (unsigned j = 0; j < sizeof fields/sizeof fields[0]; j++)
+                    fprintf(stderr, " %d", (int16_t)word(ram, box+fields[j]));
+                fputc('\n', stderr);
+            }
         }
         if (cameraPose.enemyAudio) {
             // USA 1.1 g_AudioPlayingIdxList and g_Sd_VabPlayingInfo.
@@ -2498,6 +2512,7 @@ int main(int argc, char **argv)
         cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
         cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;
         cameraPose.enemyAudio = getenv("SH_ENEMY_AUDIO") != NULL;
+        cameraPose.enemyShapes = getenv("SH_ENEMY_SHAPES") != NULL;
         if (cameraPose.schoolEnemy) {
             const char *difficulty = getenv("SH_ENEMY_DIFFICULTY");
             const char *defeated = getenv("SH_ENEMY_DEFEATED");

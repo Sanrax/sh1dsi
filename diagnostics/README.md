@@ -561,3 +561,23 @@ encounter bank and tone offset. Let the weapon lower before opening
 the room inspector. Select the infirmary, check that the old bank
 and its channel ownership have cleared, then select the courtyard
 again. Keep snapshots and audio private.
+
+Set `SH_ENEMY_SHAPES=1` in the same courtyard replays to record
+`s_CharaCollision`, animation time and blend state. It also records
+the original sine and cosine lookup values. Run both the unarmed
+and handgun versions, then compare the private trace files against
+the converted encounter from the production checkout.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -I"$prod/source" -I"$diag/diagnostics/stubs" \
+  "$prod/source/actor_collision.c" "$diag/diagnostics/enemy_shapes.c" -o "$scratch/enemy_shapes"
+"$scratch/enemy_shapes" "$prod/dist/sh1dsi/courtyardenemies.dat" \
+  "$scratch/normal/trace.log" "$scratch/armed/trace.log"
+```
+
+The comparison covers active walking, swiping, grabbing, holding,
+recoil and falling, along with the relevant original blend states.
+The original VBlank callback can interrupt an update after some of
+the shape fields change. The fixture recognizes these cases when
+the previous sample has the same shape or the next sample publishes
+the rest of the shape at the same animation time and yaw.
