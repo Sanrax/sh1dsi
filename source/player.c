@@ -108,8 +108,6 @@ typedef struct {
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
     {SouthHall, SchoolLobby, {573440, -7987, 78336, 573196, -3533, 100801}, 0},
-    {Courtyard, SouthHall, {-80691, -10451, -280786, -80899, -6046, -258222}, 0},
-    {Courtyard, NorthHall, {-80691, -10451, -216468, -80449, -5852, -238997}, 0},
     {OtherworldCourtyard, OtherworldNorthHall, {-80691, -10451, -216468, -80438, -5852, -238997}, 0},
     {OtherworldNorthHall, OtherworldCourtyard, {546816, -8003, 772695, 546561, -3404, 795226}, 0},
     {OtherworldLobby, OtherworldNorthHall, {409600, -7987, 561752, 409356, -3388, 584283}, 0},
@@ -432,11 +430,17 @@ static CameraSubject roadSubject(int dt, int yawDelta)
     return (CameraSubject){{x, ground, z}, ground-6963, yaw, speed, dt ? yawDelta*4096/dt : 0, false};
 }
 
-static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subject, int dt)
+static bool usesSharedChase(SchoolRoom room)
+{
+    return room == Courtyard || room == NorthHall || room == UpperNorthHall;
+}
+
+static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subject,
+                            const CameraFocus *focus, int dt)
 {
     CameraPose watch;
     if (!cameraTickDoorRail(&arrivalRail, &roadCamera, &roads->roads[roadIndex],
-                           subject, NULL, dt, cameraSearch, &watch)) return false;
+                           subject, focus, dt, cameraSearch, &watch)) return false;
     cameraTrackAim(&roadCamera.aim, watch, subject, false, dt);
     return true;
 }
@@ -477,8 +481,9 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (arrivalRail.active) {
-        const CameraSubject subject = roadSubject(dt, yawDelta);
-        if (roadIndex != CameraNoRoad && tickArrivalRail(roads, &subject, dt)) return;
+        CameraSubject subject = roadSubject(dt, yawDelta);
+        subject.nearEnemy = nearEnemy;
+        if (roadIndex != CameraNoRoad && tickArrivalRail(roads, &subject, nearEnemy ? &focus : NULL, dt)) return;
         arrivalRail.active = false;
         followingRoad = true;
     }
@@ -501,9 +506,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         } else roadCamera.active = false;
         return;
     }
-    bool followHallRoad = room == NorthHall || room == UpperNorthHall ||
-                          (room == EastCorridor && roadCamera.active);
-    if (!followHallRoad) {
+    bool followSharedRoad = usesSharedChase(room) || (room == EastCorridor && roadCamera.active);
+    if (!followSharedRoad) {
         roadCamera.active = false;
     }
     if (room == SchoolStreet) {
@@ -566,8 +570,9 @@ static void advanceRoadCamera(int dt, int yawDelta)
         if (room == SchoolCorridor && !doorRail) roadEyeZ += (83807-roadEyeZ)/10;
         return;
     }
-    if (followHallRoad && roadIndex != CameraNoRoad) {
-        const CameraSubject subject = roadSubject(dt, yawDelta);
+    if (followSharedRoad && roadIndex != CameraNoRoad) {
+        CameraSubject subject = roadSubject(dt, yawDelta);
+        subject.nearEnemy = nearEnemy;
         // Carry the arrival eye into the evaluator when the doorway releases control.
         if (!roadCamera.active && !fixed && (doorRail || doorView)) {
             CameraVector arrival = {roadEyeX, doorView ? doorView->y : subject.position.y-7987, roadEyeZ};
@@ -1285,7 +1290,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    bool useArrivalRail = to == NorthHall || to == UpperNorthHall || (to == EastCorridor && from == UpperNorthHall);
+    bool useArrivalRail = usesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
     if (useArrivalRail && roomArrivalUsesRail(from, d)) {
         cameraOverlay = roomOverlay(to);
         const CameraRoads *roads = &cameraRoads[cameraOverlay];
@@ -1293,7 +1298,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         if (roadIndex != CameraNoRoad) {
             const CameraSubject subject = roadSubject(0, 0);
             cameraStartDoorRail(&arrivalRail, subject.position, yaw);
-            tickArrivalRail(roads, &subject, 0);
+            tickArrivalRail(roads, &subject, NULL, 0);
             return;
         }
     }
