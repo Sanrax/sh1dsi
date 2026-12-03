@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Firearm spread and damage adapted from the original character combat code.
+// Weapon hit detection and damage adapted from the original character combat code.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include <math.h>
@@ -76,4 +76,112 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
         damageQ12 += firearm->pelletDamage*(18432-randomQ12(random))/4;
     }
     return damageQ12 >> 12;
+}
+
+CombatAim combatAimAt(CombatPoint origin, CombatPoint tip)
+{
+    int xQ6 = (origin.x-tip.x)>>6, zQ6 = (origin.z-tip.z)>>6;
+    int horizontal = 64*sqrt32(xQ6*xQ6+zQ6*zQ6);
+    return (CombatAim){origin, combatDirection(tip.x-origin.x,tip.z-origin.z),
+                       combatDirection(horizontal,tip.y-origin.y)};
+}
+
+static CombatPoint aimDirection(int yaw, int pitch)
+{
+    int vertical = cosLerp(pitch*8), horizontal = sinLerp(pitch*8);
+    return (CombatPoint){(horizontal*sinLerp(yaw*8))>>12, vertical, (horizontal*cosLerp(yaw*8))>>12};
+}
+
+static CombatPoint quarterStep(CombatPoint prev, CombatPoint aim, int weight)
+{
+    return (CombatPoint){(prev.x*(4-weight)+aim.x*weight)/4,
+                         (prev.y*(4-weight)+aim.y*weight)/4,
+                         (prev.z*(4-weight)+aim.z*weight)/4};
+}
+
+typedef struct { int min, max; } HitSpan;
+
+static HitSpan hitSpan(int extent, int size)
+{
+    HitSpan span = {extent < 0 ? extent : 0, extent > 0 ? extent : 0};
+    if (span.max-span.min < size) {
+        span.min -= size/2;
+        span.max += size/2;
+    }
+    return span;
+}
+
+static int outsideSpan(int pos, HitSpan span)
+{
+    if (pos < span.min) return span.min-pos;
+    return pos > span.max ? pos-span.max : 0;
+}
+
+static bool meleeOverlap(const CombatMelee *attack, CombatPoint start, CombatPoint line, int yaw,
+                         const CombatCylinder *target)
+{
+    HitSpan y = hitSpan(line.y, attack->size.y);
+    if (target->bottomY < start.y+y.min || target->topY > start.y+y.max) return false;
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    int dx = target->x-start.x, dz = target->z-start.z;
+    HitSpan x = hitSpan((line.x*cosine>>12)-(line.z*sine>>12), attack->size.x);
+    HitSpan z = hitSpan((line.x*sine>>12)+(line.z*cosine>>12), attack->size.z);
+    int outsideX = outsideSpan((dx*cosine>>12)-(dz*sine>>12), x);
+    int outsideZ = outsideSpan((dx*sine>>12)+(dz*cosine>>12), z);
+    int radius = target->radius;
+    if (!outsideX) return outsideZ <= radius;
+    if (!outsideZ) return outsideX <= radius;
+    return (outsideX*outsideX>>12)+(outsideZ*outsideZ>>12) <= (radius*radius>>12);
+}
+
+CombatContact combatMelee(const CombatMelee *attack, CombatSwing *swing, int animationTime, CombatAim aim,
+                         const CombatCylinder *target, CombatObstruction blocked, uint32_t *random)
+{
+    CombatContact hit = {0};
+    int first = attack->first*4096, last = attack->last*4096;
+    if (animationTime < first || swing->finished) return hit;
+    int time = animationTime < last ? animationTime : last;
+    CombatAim previous = swing->active ? swing->previous : aim;
+    int checked = swing->active ? swing->checkedUntil : first;
+    int scale = attack->slash ? (time-checked)/((attack->last-attack->first)*4) : 4096;
+    *swing = (CombatSwing){aim, time, true, time == last};
+
+    int dx = target->x-aim.origin.x, dz = target->z-aim.origin.z;
+    const int limit = 3*4096;
+    if (abs(dx) > limit || abs(dz) > limit || dx*dx+dz*dz > limit*limit) return hit;
+    if (blocked) {
+        int heading = combatDirection(dx, dz)*8;
+        if (blocked(aim.origin.x, aim.origin.z,
+                    target->x-(target->radius*sinLerp(heading)>>12),
+                    target->z-(target->radius*cosLerp(heading)>>12))) return hit;
+    }
+
+    CombatPoint prevDir = aimDirection(previous.yaw, previous.pitch);
+    CombatPoint curDir = aimDirection(aim.yaw, aim.pitch);
+    int width = attack->rangeMax-attack->rangeMin;
+    int pushX = 0, pushZ = 0;
+    // Sample the swing in chronological order. A grab stops at the first hit.
+    for (int weight = 1; weight <= 4; weight++) {
+        CombatPoint dir = quarterStep(prevDir, curDir, weight);
+        int yaw = combatDirection(dir.x, dir.z);
+        int pitch = combatDirection(sqrt32(dir.x*dir.x+dir.z*dir.z), dir.y);
+        dir = aimDirection(yaw, pitch);
+        CombatPoint origin = quarterStep(previous.origin, aim.origin, weight);
+        CombatPoint start = {origin.x+(attack->rangeMin*dir.x>>12),
+                             origin.y+(attack->rangeMin*dir.y>>12),
+                             origin.z+(attack->rangeMin*dir.z>>12)};
+        CombatPoint line = {width*dir.x>>12, width*dir.y>>12, width*dir.z>>12};
+        if (!meleeOverlap(attack, start, line, yaw, target)) continue;
+        int damage = attack->damage*((18432-(int)randomQ12(random))/4);
+        hit.damage += ((int64_t)damage*scale)>>12;
+        hit.stagger = true;
+        pushX += start.x+line.x-previous.origin.x;
+        pushZ += start.z+line.z-previous.origin.z;
+        if (!attack->slash) {
+            swing->finished = true;
+            break;
+        }
+    }
+    if (hit.stagger) hit.pushYaw = combatDirection(pushX, pushZ);
+    return hit;
 }

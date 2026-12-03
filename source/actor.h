@@ -33,7 +33,13 @@ static inline int actorDot(const int16_t a[3], const int16_t b[3])
     return (a[0]*b[0]+a[1]*b[1]+a[2]*b[2]) >> 12;
 }
 
-void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame, const ActorPoseLayer *layer);
+void actorBuildPoseFrom(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame,
+                        const ActorPoseLayer *layer, const ActorMatrix *root);
+static inline void actorBuildPose(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame,
+                                  const ActorPoseLayer *layer)
+{
+    actorBuildPoseFrom(pose, rig, frame, layer, 0);
+}
 void actorSkinVertices(ActorPosition *positions, const ActorMatrix *pose,
                        const ActorVertex *vertices, unsigned count);
 void actorSubmitMesh(const ActorPosition *positions, const ActorCorner *corners,

@@ -17,11 +17,26 @@ typedef struct {
     int pellets, spread, ringStep, ringAdvance, pelletDamage;
 } CombatFirearm;
 
+typedef struct {
+    int rangeMin, rangeMax, damage;
+    int first, last; // Attack window in whole animation keys.
+    CombatPoint size;
+    bool slash;
+} CombatMelee;
+typedef struct { CombatPoint origin; int yaw, pitch; } CombatAim;
+typedef struct {
+    CombatAim previous;
+    int checkedUntil;
+    bool active, finished;
+} CombatSwing;
 typedef bool (*CombatObstruction)(int fromX, int fromZ, int toX, int toZ);
 
 int combatDirection(int x, int z);
 int combatRemainingHealth(int health, int damage);
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                const CombatCylinder *target, CombatObstruction blocked, uint32_t *random);
+CombatAim combatAimAt(CombatPoint origin, CombatPoint tip);
+CombatContact combatMelee(const CombatMelee *attack, CombatSwing *swing, int animationTime, CombatAim aim,
+                         const CombatCylinder *target, CombatObstruction blocked, uint32_t *random);
 
 #endif
