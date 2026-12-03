@@ -1,6 +1,7 @@
 #ifndef SH1_PLAYER_H
 #define SH1_PLAYER_H
 #include "camera.h"
+#include "combat.h"
 #include "room.h"
 #include "lighting.h"
 #include "game_state.h"
@@ -27,7 +28,7 @@ typedef struct {
 } PlayerMoveInput;
 bool playerFreeMove(PlayerMoveInput input);
 bool playerLoadMovement(FILE *file);
-void playerFireShotgun(void);
+void playerFireWeapon(const CombatFirearm *firearm);
 bool playerArenaLocked(void);
 bool playerGameOverReady(void);
 bool playerLoadArenaDamage(FILE *file);

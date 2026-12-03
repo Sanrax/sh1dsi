@@ -19,6 +19,7 @@ const ItemInfo *inventoryItemInfo(ItemId id)
         [ItemSilverMedallion] = {"Silver Medallion", "A medallion with a moon design.", ItemKey},
         [ItemRubberBall] = {"Rubber Ball", "Small enough to plug a drain.", ItemKey},
         [ItemFlauros] = {"Flauros", "A triangular object from Dahlia.", ItemInspect},
+        [ItemHandgun] = {"Handgun", "Holds up to 15 rounds.", ItemWeapon},
         [ItemShotgun] = {"Shotgun", "Holds up to six shells.", ItemWeapon},
         [ItemHandgunBullets] = {"Handgun Bullets", "Ammunition for a handgun.", ItemAmmo},
         [ItemShotgunShells] = {"Shotgun Shells", "Ammunition for the shotgun.", ItemAmmo},

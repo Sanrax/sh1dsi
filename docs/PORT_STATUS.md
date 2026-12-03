@@ -69,6 +69,21 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The handgun and shotgun use a shared firearm controller and preserve
+  their own magazines. Shotgun timing, ammo, effects and poses matched
+  the previous controller over 51,200 host ticks. The handgun replay
+  measured a 32-VBlank held-fire cadence in USA 1.1. In melonDS 1.1
+  DSi mode, touch switched weapons and reloaded the shotgun. The
+  handgun topped up on aim, fired through its reserve, and entered the
+  empty-click loop. Split Head lost 92 health units from one body hit
+  in a separately seeded replay. The café acquisition remains ahead
+  of the playable route.
+- Notebook saves keep both magazine counts in version 4 and can still
+  read version 3. A production ROM replay loaded 9 handgun rounds,
+  loaded the three spare rounds and fired once. A notebook overwrite
+  and cold restart in melonDS DSi mode restored 11 rounds and the
+  equipped handgun, along with the unchanged shotgun inventory.
+  The rebuilt manifest version 4 contains 87 assets.
 - Touch Use activated the Chemical, Picture Card and Rubber Ball
   puzzles from seeded poses in melonDS 1.1 DSi mode. The three
   items remained in inventory. The USA 1.1 rooftop replay confirmed
@@ -118,8 +133,7 @@ loader and keeps its own notebook files.
   flag at the hall doors. The current 86-asset package passed the host
   and boot manifest fixtures. In melonDS 1.1 DSi mode, all three hall
   arrivals activated the rail and the return into Equipment Room ran
-  its regular chase road. Regenerate the asset package for manifest
-  version 3.
+  its regular chase road.
 - The music room, Chemistry Lab and Upper North Hall now follow PS1
   look-angle acceleration and framing. Given the original eye and
   watch targets, the port matched yaw and stayed within one Q12 angle
@@ -607,7 +621,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Extend the original doorway rail to other rooms using the PS1 transition flags.
-2. Add a second weapon and representative school enemy using the shared combat path.
+2. Add a representative school enemy using the shared actor and combat path.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
 

@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include "camera.h"
+#include "combat.h"
 
 bool splitHeadLoad(const char *directory);
 void splitHeadTick(int playerX, int playerZ, int dt);
@@ -11,7 +12,7 @@ typedef struct {
     bool stagger, fatal;
 } SplitHeadContact;
 SplitHeadContact splitHeadContact(int *x, int *z);
-void splitHeadShot(int x, int z, int yaw);
+void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw);
 bool splitHeadKilled(void);
 bool splitHeadCameraFocus(int x, int z, CameraFocus *focus);
 void splitHeadDraw(unsigned color);

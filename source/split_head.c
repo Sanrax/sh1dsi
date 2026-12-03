@@ -11,7 +11,6 @@
 #include "actor.h"
 #include "collision.h"
 #include "split_head.h"
-#include "shotgun.h"
 
 enum {
     Bones = 25, FrameStride = 234, TextureBytes = 8192,
@@ -469,10 +468,10 @@ static bool wheelBlocksShot(int fromX, int fromZ, int toX, int toZ)
     return wheelBlocks(fromX, fromZ, toX, toZ, WheelRadius/16);
 }
 
-void splitHeadShot(int x, int z, int yaw)
+void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw)
 {
     if (!vertexCount || !health || arenaIntroActive() ||
-        abs(x-bossX) > shotgunFirearm.range+BossRadius || abs(z-bossZ) > shotgunFirearm.range+BossRadius) return;
+        abs(x-bossX) > firearm->range+BossRadius || abs(z-bossZ) > firearm->range+BossRadius) return;
 
     const ActorMatrix *pose = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
@@ -514,7 +513,7 @@ void splitHeadShot(int x, int z, int yaw)
     }
 
     const CombatCylinder target = {top.x, top.z, top.y, bottom.y, radius};
-    int damage = combatFire(&shotgunFirearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng);
+    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng);
     if (!damage) return;
     if (vulnerable) damage *= 32;
     health = combatRemainingHealth(health, damage);

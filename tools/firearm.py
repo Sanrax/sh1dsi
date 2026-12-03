@@ -1,4 +1,4 @@
-"""Convert the original equipped shotgun, hand, motion and sound bank."""
+"""Convert the original equipped weapon, hand, motion and sound bank."""
 
 import struct
 
@@ -33,17 +33,17 @@ def hand_mesh(model, name, palette):
     return triangles, quads
 
 
-def shotgun_data(disc):
-    # FS_BUFFER_12 starts at Harry keyframe 568. The clips use 570–641.
+def firearm_data(disc, name, animation, last_frame, palette, bank):
+    # FS_BUFFER_12 starts at Harry keyframe 568. Both weapons aim at 570.
     stride = 156
-    source = disc.read("ANIM/HB_WEP52.ANM")
-    motion = source[(570-568)*stride:(642-568)*stride]
-    if len(motion) != 72*stride:
-        raise ValueError("incomplete shotgun animation")
+    source = disc.read(f"ANIM/{animation}.ANM")
+    motion = source[(570-568)*stride:(last_frame+1-568)*stride]
+    if len(motion) != (last_frame-570+1)*stride:
+        raise ValueError(f"incomplete {name} animation")
     grip_tri, grip_quad = hand_mesh(disc.read("CHARA/HERO.ILM"), b"10RHAND3", 8)
-    gun_tri, gun_quad = hand_mesh(disc.read("ITEM/SHOTGUN.PLM"), b"SHOTGUN", 10)
+    gun_tri, gun_quad = hand_mesh(disc.read(f"ITEM/{name}.PLM"), name.encode("ascii"), palette)
     counts = tuple(len(mesh)//8 for mesh in (grip_tri, grip_quad, gun_tri, gun_quad))
     samples = bytearray()
-    tones = convert_tones(disc.read("SND/SHOTGUN.VAB"), ((0, 48, 64), (0, 49, 64), (0, 50, 64)), samples)
+    tones = convert_tones(disc.read(f"SND/{bank}.VAB"), ((0, 48, 64), (0, 49, 64), (0, 50, 64)), samples)
     return (struct.pack("<4sI4H", b"SHWG", len(samples), *counts) + motion +
             grip_tri + grip_quad + gun_tri + gun_quad + tones + samples)

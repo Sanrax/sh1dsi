@@ -1,5 +1,6 @@
 #include <nds.h>
 #include <stdio.h>
+#include "firearm.h"
 #include "inventory_ui.h"
 
 enum { FirstRow = 4, Rows = 8, PageRow = 15, ActionRow = 18, CloseRow = 22 };
@@ -42,8 +43,9 @@ static void draw(const InventoryView *view, unsigned count, InventoryAction acti
         printf("\x1b[22;1H[Inventory]");
     } else {
         printf("\x1b[0;1HInventory   HP %u%%", view->healthPercent);
-        if (view->shotgunEquipped)
-            printf("\x1b[1;1HShotgun ready   %u loaded", view->loadedShells);
+        if (view->equippedWeapon)
+            printf("\x1b[1;1H%s ready   %u loaded", inventoryItemInfo(view->equippedWeapon)->name,
+                   firearmLoaded(view->equippedWeapon));
         unsigned first = selection / Rows * Rows;
         if (!count) printf("\x1b[4;1HNo items");
         for (unsigned n = first; n < count && n < first+Rows; n++) {
@@ -57,10 +59,11 @@ static void draw(const InventoryView *view, unsigned count, InventoryAction acti
             const ItemStack *item = &view->items->slots[selection];
             if (feedback) printf("\x1b[12;0H%s", feedback);
             else if (examining) printf("\x1b[12;0H%s", inventoryItemInfo(item->id)->description);
-            if (item->id == ItemShotgun)
-                printf("\x1b[16;1HLoaded %u   Spare %u", view->loadedShells,
-                       inventoryStoredAmount(view->items, ItemShotgunShells));
-            printf("\x1b[18;1H%s\x1b[18;12H[Examine]%s", useLabel(action, view->shotgunEquipped),
+            ItemId weapon = firearmForItem(item->id);
+            if (weapon && inventoryStoredAmount(view->items, weapon))
+                printf("\x1b[16;1HLoaded %u   Spare %u", firearmLoaded(weapon),
+                       inventoryStoredAmount(view->items, firearmAmmunition(weapon)));
+            printf("\x1b[18;1H%s\x1b[18;12H[Examine]%s", useLabel(action, view->equippedWeapon == item->id),
                    reload ? "\x1b[18;23H[Reload]" : "");
         }
         printf("\x1b[22;1H[Close]");
@@ -120,10 +123,11 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
     InventoryAction action = InventoryIdle;
     bool reload = false;
     if (active && info) {
-        reload = view->canReload && item == ItemShotgun;
+        bool canReload = firearmCanReload(firearmForItem(item));
+        reload = canReload && info->kind == ItemWeapon;
         if (info->kind == ItemMedicine || info->kind == ItemKey) action = InventoryUse;
         if (info->kind == ItemWeapon) action = InventoryEquip;
-        if (item == ItemShotgunShells && view->canReload) action = InventoryReload;
+        if (info->kind == ItemAmmo && canReload) action = InventoryReload;
         if ((pressed & KEY_Y) || (row == ActionRow && column >= 11 && column <= 21)) {
             examining = true;
             feedback = NULL;

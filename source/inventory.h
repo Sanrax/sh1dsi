@@ -10,7 +10,7 @@ typedef enum {
     ItemLibraryReserveKey = 69, ItemClassroomKey = 70, ItemGordonKey = 71,
     ItemDrawbridgeKey = 72, ItemPictureCard = 85,
     ItemChemical = 96, ItemGoldMedallion = 97, ItemSilverMedallion = 98,
-    ItemRubberBall = 99, ItemFlauros = 100, ItemShotgun = 162,
+    ItemRubberBall = 99, ItemFlauros = 100, ItemHandgun = 160, ItemShotgun = 162,
     ItemHandgunBullets = 192, ItemShotgunShells = 194
 } ItemId;
 
