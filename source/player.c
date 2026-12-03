@@ -110,7 +110,6 @@ static const DoorView doorViews[] = {
     {SouthHall, SchoolLobby, {573440, -7987, 78336, 573196, -3533, 100801}, 0},
     {Courtyard, SouthHall, {-80691, -10451, -280786, -80899, -6046, -258222}, 0},
     {Courtyard, NorthHall, {-80691, -10451, -216468, -80449, -5852, -238997}, 0},
-    {NorthHall, Courtyard, {546816, -8003, 772695, 546561, -3404, 795226}, 0},
     {OtherworldCourtyard, OtherworldNorthHall, {-80691, -10451, -216468, -80438, -5852, -238997}, 0},
     {OtherworldNorthHall, OtherworldCourtyard, {546816, -8003, 772695, 546561, -3404, 795226}, 0},
     {OtherworldLobby, OtherworldNorthHall, {409600, -7987, 561752, 409356, -3388, 584283}, 0},
@@ -502,7 +501,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         } else roadCamera.active = false;
         return;
     }
-    bool followHallRoad = room == UpperNorthHall || (room == EastCorridor && roadCamera.active);
+    bool followHallRoad = room == NorthHall || room == UpperNorthHall ||
+                          (room == EastCorridor && roadCamera.active);
     if (!followHallRoad) {
         roadCamera.active = false;
     }
@@ -1285,10 +1285,10 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    bool useArrivalRail = to == UpperNorthHall || (to == EastCorridor && from == UpperNorthHall);
+    bool useArrivalRail = to == NorthHall || to == UpperNorthHall || (to == EastCorridor && from == UpperNorthHall);
     if (useArrivalRail && roomArrivalUsesRail(from, d)) {
-        const CameraRoads *roads = &cameraRoads[MapSchoolUpper];
-        cameraOverlay = MapSchoolUpper;
+        cameraOverlay = roomOverlay(to);
+        const CameraRoads *roads = &cameraRoads[cameraOverlay];
         roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);
         if (roadIndex != CameraNoRoad) {
             const CameraSubject subject = roadSubject(0, 0);

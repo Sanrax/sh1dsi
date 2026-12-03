@@ -74,6 +74,14 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The normal-school North Hall now uses the original MAP1_S00 entry
+  rail and chase road. In the USA 1.1 replay, the rail target matched
+  over 70 updates. The eye stayed within 4 Q12 units on the rail and
+  68 over 80 chase updates. In melonDS DSi mode, the first eye matched
+  the PS1 at (546816, -8003, 767590). Walking partway into the hall
+  and turning released the rail. The return door reloaded both
+  courtyard actors. The courtyard chase still needs verification
+  before its arrival views can use the same path.
 - Grey Child swipes and leg grabs now use a shared four-step sweep.
   The knife aims from the animated hand and the swipe starts at the
   authored stride-dependent key. Across six USA 1.1 courtyard
@@ -685,7 +693,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Extend the original doorway rail to other rooms using the PS1 transition flags.
+1. Resolve the courtyard chase handoff error from the south entrance
+   and migrate both courtyard arrivals to the original rails.
 2. Restore the courtyard's original lighting using the map overlay data.
 3. Replay the school puzzles with touch item use and check saves and reverse
    traversal through the existing route.
