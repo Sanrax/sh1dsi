@@ -40,7 +40,8 @@ static bool readHead(FILE *file, char *line, size_t size, unsigned frame,
     return true;
 }
 
-static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsigned room, bool useHead)
+static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsigned room,
+                    bool needsHandoff, bool useHead)
 {
     char line[512];
     Sample row = {0}, previous = {0};
@@ -152,7 +153,6 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
     if (useHead) printf("%u head blends, largest blended watch error %u, roll target %u, roll %u\n",
                         blended, blendedError, targetRollError, rollError);
     bool south = room == 13;
-    bool needsHandoff = south || room == 16 || room == 23 || room == 31;
     // The rail position is independent of the original head-pose watch effect.
     unsigned watchLimit = useHead ? 360 : south ? 960 : 512;
     unsigned aimLimit = useHead ? 6 : south ? 52 : 16;
@@ -163,30 +163,44 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
 
 int main(int argc, char **argv)
 {
-    bool east = argc > 1 && !strcmp(argv[1], "--east");
-    bool north = argc > 1 && !strcmp(argv[1], "--north");
-    bool south = argc > 1 && !strcmp(argv[1], "--south");
-    bool courtyard = argc > 1 && !strcmp(argv[1], "--courtyard");
-    unsigned overlay = north || south || courtyard ? 3 : CameraNormalSchoolUpper;
-    unsigned room = courtyard ? 23 : north ? 16 : south ? 13 : east ? 31 : 33;
-    int first = east || north || south || courtyard ? 2 : 1;
+    static const struct {
+        const char *option;
+        unsigned overlay, room;
+        bool needsHandoff;
+    } routes[] = {
+        {"--east", CameraNormalSchoolUpper, 31, true},
+        {"--north", 3, 16, true},
+        {"--south", 3, 13, true},
+        {"--courtyard", 3, 23, true},
+        {"--otherworld-north", 5, 16, false},
+        {"--otherworld-lobby", 5, 15, true},
+        {"", CameraNormalSchoolUpper, 33, false},
+    };
+    unsigned route = sizeof routes/sizeof routes[0]-1;
+    int first = 1;
+    for (unsigned i = 0; argc > 1 && i < route; i++) {
+        if (strcmp(argv[1], routes[i].option)) continue;
+        route = i;
+        first++;
+    }
     bool head = argc > first && !strcmp(argv[first], "--head");
     first += head;
     if (argc < first + 2) {
-        fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard] [--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--east|--north|--otherworld-north|--otherworld-lobby|--south|--courtyard] [--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *data = fopen(argv[first], "rb");
     if (!data) return 2;
     CameraRoads roads;
-    bool valid = cameraLoadRoads(data, overlay, &roads);
+    bool valid = cameraLoadRoads(data, routes[route].overlay, &roads);
     fclose(data);
     if (!valid) return 2;
     for (int i = first + 1; i < argc; i++) {
         FILE *trace = fopen(argv[i], "r");
         if (!trace) return 2;
         printf("%s\n", argv[i]);
-        if (!compare(&roads, trace, overlay, room, head)) valid = false;
+        if (!compare(&roads, trace, routes[route].overlay, routes[route].room, routes[route].needsHandoff, head))
+            valid = false;
         fclose(trace);
     }
     return !valid;

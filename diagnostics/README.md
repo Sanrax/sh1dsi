@@ -168,6 +168,13 @@ Use `north-otherworld-side-hall` to replay the nearby doors at points
 60 and 72. It verifies both poses in rooms 16 and 17 and captures the
 settled views for the next native room.
 
+Capture stderr with `SH_CAMERA_TRACE=1 SH_CAMERA_HEAD=1` for those four
+replays and for `otherworld-west-north-latch` and `otherworld-storage-ball`.
+Pass the six logs to `camera_rail --otherworld-north --head camera.dat`
+to check all five routes into North Hall. Also pass the lobby log to
+`camera_rail --otherworld-lobby --head camera.dat` to check the camera
+on the other side of that door and the handoff into the lobby chase road.
+
 The `otherworld-east-hall` route uses side hall point 71, walks against
 the east hall barrier, and returns via point 70. It samples both door
 cameras, the barrier stop, and continuous room 12 frame pacing.
