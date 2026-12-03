@@ -10,7 +10,7 @@
 #endif
 
 // Bump the version whenever semantics or offsets in the on-card state change.
-enum { SaveVersion = 4, PreviousSaveVersion = 3 };
+enum { SaveVersion = 5 };
 typedef struct {
     char magic[4];
     uint16_t version, stateBytes;
@@ -18,8 +18,8 @@ typedef struct {
     GameState state;
     uint32_t checksum;
 } Record;
-_Static_assert(sizeof(GameState) == 328 && sizeof(Record) == 344 &&
-               offsetof(Record, state) == 12 && offsetof(Record, checksum) == 340,
+_Static_assert(sizeof(GameState) == 508 && offsetof(GameState, enemyAlive) == 328 &&
+               sizeof(Record) == 524 && offsetof(Record, state) == 12 && offsetof(Record, checksum) == 520,
                "save record layout");
 
 static uint32_t checksum(const Record *r, size_t length)
@@ -94,15 +94,11 @@ static bool valid(const GameState *p)
 static SlotState recordState(const Record *r, size_t size)
 {
     if ((size >= 4 && !memcmp(r->magic, "SHC", 3)) ||
-        (size >= 8 && !memcmp(r->magic, "SHGS", 4) &&
-         r->version != SaveVersion && r->version != PreviousSaveVersion))
+        (size >= 8 && !memcmp(r->magic, "SHGS", 4) && r->version < SaveVersion))
         return SlotObsolete;
-    if (size != sizeof *r || memcmp(r->magic, "SHGS", 4) || r->stateBytes != sizeof r->state ||
+    if (size != sizeof *r || memcmp(r->magic, "SHGS", 4) || r->version != SaveVersion ||
+        r->stateBytes != sizeof r->state ||
         r->checksum != checksum(r, offsetof(Record, checksum)) || !valid(&r->state))
-        return SlotDamaged;
-    // Version 3 zeroed both reserved bytes and could never contain a handgun.
-    if (r->version == PreviousSaveVersion &&
-        (r->state.handgunLoaded || inventoryStoredAmount(&r->state.inventory, ItemHandgun)))
         return SlotDamaged;
     return SlotReady;
 }

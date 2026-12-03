@@ -69,6 +69,15 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Notebook version 5 stores the PS1's 45 per-overlay enemy masks.
+  The host fixture checked all 524 partial-write lengths, checksum
+  recovery and obsolete-version rejection. In melonDS 1.1 DSi mode,
+  the production ROM loaded a seeded infirmary notebook, overwrote
+  it and cold-loaded the new copy through virtual DLDI. Health,
+  difficulty, equipment, magazines, school event flags and the
+  seeded clears in two different maps survived. Earlier development
+  notebooks are obsolete. Enemy defeat logic and physical console
+  SD verification are pending.
 - Split Head uses the shared actor mesh and animation loader. In
   melonDS 1.1 DSi mode the room inspector loaded the boss, released
   the model when leaving and loaded it again on return. The inspector's
@@ -89,8 +98,7 @@ loader and keeps its own notebook files.
   empty-click loop. Split Head lost 92 health units from one body hit
   in a separately seeded replay. The café acquisition remains ahead
   of the playable route.
-- Notebook saves keep both magazine counts in version 4 and can still
-  read version 3. A production ROM replay loaded 9 handgun rounds,
+- An earlier production ROM replay loaded 9 handgun rounds,
   loaded the three spare rounds and fired once. A notebook overwrite
   and cold restart in melonDS DSi mode restored 11 rounds and the
   equipped handgun, along with the unchanged shotgun inventory.
