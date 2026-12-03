@@ -44,6 +44,7 @@ enum { PhoneCallCompleted = 98, WestHallUnlatched = 1149,
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
+enum { EnemyMapCount = 45 };
 
 typedef struct {
     int32_t x, z;
@@ -58,7 +59,15 @@ typedef struct {
     uint8_t handgunLoaded, reserved;
     Inventory inventory;
     int32_t healthSaturation;
+    // Indexed by original overlay ID and authored spawn slot.
+    uint32_t enemyAlive[EnemyMapCount];
 } GameState;
+
+static inline void gameStateInit(GameState *state)
+{
+    *state = (GameState){.playerHealth = MaxPlayerHealth, .difficulty = DifficultyNormal};
+    for (unsigned i = 0; i < EnemyMapCount; i++) state->enemyAlive[i] = UINT32_MAX;
+}
 
 static inline bool gameEvent(const GameState *state, unsigned id)
 {

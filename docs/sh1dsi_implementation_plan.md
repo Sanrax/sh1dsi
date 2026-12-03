@@ -20,12 +20,14 @@
 
 **Verified:** The notebook captures health, equipment,
 ammunition, item quantities, ampoule recovery, the Picture Card door, the west-hall latch and
-the completed phone call. The host fixture checks all 344 partial-write lengths. In melonDS
-1.1 DSi mode, an infirmary notebook overwrite and cold load through virtual DLDI restored the
-updated inventory and equipment. Version 4 stores separate handgun and shotgun magazines.
-The host fixture loaded a version 3 notebook and rewrote it with both magazines in version 4.
-The production ROM saved and cold-loaded the changed handgun load, equipped weapon and reserve
-counts in melonDS DSi mode. Console SD writes and the broader progression replay remain open.
+the completed phone call. Version 5 stores separate handgun and shotgun magazines and 45
+enemy alive masks indexed by the original overlay and spawn slot. A fresh game initializes
+all spawn bits as alive, as in USA 1.1. Earlier development saves are reported as obsolete.
+The host fixture checks all 524 partial-write lengths and checksum recovery. In melonDS 1.1
+DSi mode, the production ROM loaded a seeded infirmary notebook, overwrote it through virtual
+DLDI and cold-loaded the result. It restored every mask, difficulty, health, both magazines,
+equipped weapon and school event flags. Enemies still need to update the masks through
+gameplay. Console SD writes and the broader progression replay remain open.
 
 ## 2. Core inventory, item management and controls — P0
 
@@ -192,7 +194,7 @@ the original per-rig translation scale. The host decoded and skinned all
 while preserving the active model. In a USA 1.1 courtyard replay, the
 two Grey Children used MAP1_S00 spawn slots 2 and 3, switched from
 patrol to pursuit, and used leg grabs and swipes. The native encounter
-still needs spawn, movement, attack and save integration. Combat
+still needs spawn, movement, attacks and updates to the saved masks. Combat
 effects remain open.
 
 ## 6. Resource management and world streaming — P1

@@ -542,7 +542,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
     }
     *piano = (Piano){0};
     *medal = (Medallion){0};
-    *point = (GameState){.playerHealth = MaxPlayerHealth};
+    gameStateInit(point);
     FILE *roomFile = openRoom(MusicRoom);
     if (!roomFile) return false;
     NotebookResult boot = notebookMenu(assetDir, true, point);

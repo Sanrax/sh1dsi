@@ -10,12 +10,18 @@
 #include "firearm.h"
 #include "shotgun_stall.h"
 #include "statue.h"
+#include <string.h>
+
+static uint32_t enemyAlive[EnemyMapCount];
+static int difficulty;
 
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 {
     playerSavePose(state);
     firearmSave(state);
     state->inventory = *inventoryCurrent();
+    memcpy(state->enemyAlive, enemyAlive, sizeof enemyAlive);
+    state->difficulty = difficulty;
     state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |
                    pickupFlags() | statueFlags() | towerFlags() |
                    (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);
@@ -35,6 +41,8 @@ void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 
 void gameStateRestore(const GameState *state)
 {
+    memcpy(enemyAlive, state->enemyAlive, sizeof enemyAlive);
+    difficulty = state->difficulty;
     pickupRestore(state->flags);
     statueRestore(state->flags);
     towerRestore(state->flags);
