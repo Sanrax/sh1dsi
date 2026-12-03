@@ -62,6 +62,8 @@ bool cameraLoadRoads(FILE *file, unsigned map, CameraRoads *out);
 int cameraSelectRoad(const CameraRoads *map, int old, int x, int z, int heading, bool nearEnemy);
 bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
                     const CameraSubject *subject, int dt, bool farWatch);
+void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
+                           const CameraSubject *subject, CameraPose view, CameraVector target);
 void cameraStartDoorRail(CameraDoorRail *rail, CameraVector ground, int heading);
 bool cameraTickDoorRail(CameraDoorRail *rail, CameraMotion *motion, const CameraRoad *road,
                         const CameraSubject *subject, const CameraFocus *focus,

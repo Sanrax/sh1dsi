@@ -19,7 +19,7 @@ bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
 void playerChurchFinish(void);
 void playerScriptedPose(int worldX, int worldZ, int heading);
-void playerFinishOtherworld(bool skipped);
+void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget);
 void playerEnterChurchBell(void);
 bool playerTick(int turn, int walk, PlayerAction action);
 typedef struct {

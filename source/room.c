@@ -315,7 +315,7 @@ static const RoomDescription roomDescriptions[] = {
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies", .sharedChase = true},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
-    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround},
+    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .sharedChase = true},
     [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .sharedChase = true},
     [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround, .sharedChase = true},
     [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
