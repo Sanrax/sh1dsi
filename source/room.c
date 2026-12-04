@@ -330,7 +330,7 @@ static const RoomDescription roomDescriptions[] = {
     [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SchoolStreet] = {"schoolstreet", MapOldTown},
     [GordonYard] = {"gordonyard", MapOldTown},
-    [GordonHouse] = {"gordonhouse", MapOldTown},
+    [GordonHouse] = {"gordonhouse", MapOldTown, .sharedChase = true},
     [BalkanChurch] = {"balkanchurch", MapChurch},
     [BridgeControl] = {"bridgecontrol", MapOldTown},
     [NorthHall] = {"north", MapSchoolGround, .sharedChase = true},

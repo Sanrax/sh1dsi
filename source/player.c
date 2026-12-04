@@ -484,7 +484,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         roadEyeZ += (eyeZ-roadEyeZ)/6;
         return;
     }
-    if (room == GordonYard || room == GordonHouse || room == BalkanChurch || room == BridgeControl) return;
+    if (room == GordonYard || room == BalkanChurch || room == BridgeControl) return;
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
     if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
@@ -1736,17 +1736,6 @@ int playerSetCamera(void)
         bool house = x >= 60*4096+2048;
         CameraPose view = house ? (CameraPose){239616, -10240, 1555200, x+2048, ground-2816, z} :
                                   (CameraPose){257536, -10496, 1548544, x+8708, ground-2816, z+930};
-        return setEntryView(view, origin, originZ, ground, false);
-    }
-    if (room == GordonHouse) {
-        // MAP2_S00's fixed east door, long hall and save-table roads.
-        if (x >= 514048) {
-            static const CameraPose exit = {514816, -17408, 1215488, 517632, -1728, 1219296};
-            return setEntryView(exit, origin, originZ, ground, true);
-        }
-        CameraPose view = x < 473088 ? (CameraPose){479232, -10240, 1219584, x+4096, -2816, z} :
-                          x < 491520 ? (CameraPose){475520, -7168, 1233152, x, -2867, z} :
-                          (CameraPose){x-12288, -8602, 1216921, x+4096, -2867, z};
         return setEntryView(view, origin, originZ, ground, false);
     }
     if (room == SchoolStreet && !nearSchoolDoors()) {

@@ -1,6 +1,6 @@
 """Convert Old Town and Balkan Church sectors for the DSi renderer."""
 from collections import defaultdict
-from itertools import combinations, pairwise
+from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
@@ -8,6 +8,7 @@ from room import ROOM_EDGE_HEIGHTS, model_directory
 
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
+MAX_STEP_HEIGHT = 115
 TEXTURE_CAPACITY = (80+128)*1024
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
 FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 38, 39  # Batch states in room.c.
@@ -27,7 +28,7 @@ def plane_height(plane, x, z):
     return y + ((sx * (x-rx)) >> 12) + ((sz * (z-rz)) >> 12)
 
 
-def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1):
+def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
     data = memoryview(ipd)[0x54:]
     x, z, nv, ns, ne, nc, vp, sp, ep, cp, size, w, h, ap, _, _, hp, up = struct.unpack_from(
         "<ii4B4IH2BI2H2I", data
@@ -57,10 +58,16 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1):
             walls = True
         else:
             walls = any(abs(plane_height(planes[left], px, pz) -
-                            plane_height(planes[right], px, pz)) > 115
+                            plane_height(planes[right], px, pz)) > MAX_STEP_HEIGHT
                         for px, pz in ((ax, az), (bx, bz)))
         if walls and (ax, az) != (bx, bz):
-            edges.append((ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by))
+            edge = (ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by)
+            if right == 255 and ay == by and not planes[left][3] & 0xe0:
+                if ax == bx and ax in (0, CHUNK_SIZE):
+                    seams[len(edges)] = ((ox, oz), 0, ax)
+                elif az == bz and az in (0, CHUNK_SIZE):
+                    seams[len(edges)] = ((ox, oz), 1, az)
+            edges.append(edge)
     for i in range(nc):
         flags, px, py, pz, radius = struct.unpack_from("<H4h", data, cp+10*i)
         if (flags & 0xe0) or radius <= 0:
@@ -100,6 +107,62 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1):
                       collision_flags & (1 << ((planes[i][3] >> 11) & 15)))
             samples.append(min(ground, key=lambda i: (plane_height(planes[i], px, pz), i), default=255))
     return (ox, oz), planes, samples
+
+
+def sampled_floor(floor, x, z):
+    planes, samples = floor
+    row_width = CHUNK_SIZE//FLOOR_STEP
+    i = samples[z//FLOOR_STEP*row_width+x//FLOOR_STEP]
+    return None if i == 255 else plane_height(planes[i], x, z)
+
+
+def tile_seam_walls(edges, seams, floors):
+    tiles = {origin: (planes, samples) for origin, planes, samples in floors}
+    for i, edge in enumerate(edges):
+        if i not in seams:
+            yield edge
+            continue
+        origin, axis, boundary = seams[i]
+        neighbor_offset = list(origin)
+        neighbor_offset[axis] += CHUNK_SIZE if boundary else -CHUNK_SIZE
+        neighbor = tiles.get(tuple(neighbor_offset))
+        if neighbor is None:
+            yield edge
+            continue
+
+        # The source split has no surface on the other side of this IPD.
+        # Keep the parts where the adjacent IPD has no level continuation.
+        across = CHUNK_SIZE-FLOOR_STEP//2 if boundary else FLOOR_STEP//2
+        other_across = CHUNK_SIZE-across
+        along = 1-axis
+        first, last = edge[along]-origin[along], edge[along+2]-origin[along]
+        low, high = sorted((first, last))
+        if low < 0 or high > CHUNK_SIZE:
+            yield edge
+            continue
+        splits = [low, *range((low//FLOOR_STEP+1)*FLOOR_STEP, high, FLOOR_STEP), high]
+
+        def blocks_walking(span):
+            middle = (span[0]+span[1])//2
+            here = (across, middle) if axis == 0 else (middle, across)
+            there = (other_across, middle) if axis == 0 else (middle, other_across)
+            height = sampled_floor(tiles[origin], *here)
+            other_height = sampled_floor(neighbor, *there)
+            return (height is None or other_height is None or
+                    abs(height-edge[6]) > MAX_STEP_HEIGHT or abs(other_height-height) > MAX_STEP_HEIGHT)
+
+        for blocks, spans in groupby(pairwise(splits), blocks_walking):
+            if not blocks:
+                continue
+            start, end = next(spans)
+            for _, end in spans:
+                pass
+            if first > last:
+                start, end = end, start
+            segment = list(edge)
+            segment[along] = origin[along]+start
+            segment[along+2] = origin[along]+end
+            yield tuple(segment)
 
 
 def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
@@ -332,6 +395,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     origin = (ax*CHUNK_SIZE + width//2, az*CHUNK_SIZE + depth//2)
     groups = defaultdict(list)
     edges, cylinders, floors = [], [], []
+    seams = {}
 
     def material_page(path):
         if path not in names:
@@ -364,7 +428,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         offset = (x-origin[0], 0, z-origin[1])
         # MAP2_S00 flag 163 selects the stair landing to the control room.
         flags = 1 | (1 << 2) if (x, z) == (4*CHUNK_SIZE, -3*CHUNK_SIZE) else 1
-        floors.append(chunk_collision(data, edges, cylinders, origin, flags))
+        floors.append(chunk_collision(data, edges, cylinders, origin, flags, seams=seams))
         infos, buffers = struct.unpack_from("<II", data, 20)
         for i in range(data[9]):
             buf = buffers+24*i
@@ -416,6 +480,8 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
             append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
                          state=DRAWBRIDGE_SPAN_BATCH)
 
+    if len(floors) > 1:
+        edges = list(tile_seam_walls(edges, seams, floors))
     # Keep the collision perimeter until an overlapping sector is loaded.
     dx, dz = width//2, depth//2
     for ax, az, bx, bz, tx, tz in ((-dx, -dz, -dx, dz, 0, -4096),
