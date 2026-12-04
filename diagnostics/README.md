@@ -698,6 +698,21 @@ handoff. Both runs walk, turn and hold Search. Compare their chase
 updates with `camera_chase --arena-intro-full` and
 `camera_chase --arena-intro-skip`, and their enemy-adjusted
 watch targets with `camera_enemy`.
+For both Gordon house entrances, set
+`SH_CAMERA_TRACE=1 SH_RESTORED_ENTRY=1 SH_CAMERA_WALK=1`
+and run `camerawall` with `SH_CAMERA_POSE='10 38 459980 1214464 1024 0'`
+from the yard and `SH_CAMERA_POSE='10 38 520602 1216512 3072 -8'`
+from the street. Compare both logs with `camera_chase --arrival 10 38`.
+The west walk crosses from road 89 to 87 and the east walk from
+fixed road 85 to road 86.
+
+To replay the collision seam from both sides with the same options, set
+`SH_CAMERA_POSE='10 38 481000 1216512 1024 0'` and then
+`SH_CAMERA_POSE='10 38 502000 1216512 3072 0'`. The player crosses
+X=491520 in both traces. Run the synthetic converter check with
+`PYTHONPATH=tools python3 diagnostics/sector_seams.py` from the
+diagnostics worktree.
+
 For the Equipment Room fixed-angle crossings, set `SH_CAMERA_WALK=1`
 and run `camerawall` with `SH_CAMERA_POSE='4 35 -412000 415900 2048 0'`
 going north and `SH_CAMERA_POSE='4 35 -412000 403500 0 0'` going south.
