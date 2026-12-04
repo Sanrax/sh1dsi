@@ -97,7 +97,10 @@ action button. The runner logs positions on the slope and checks room 12
 on the first floor with the collected medallion and flag intact. Harry then turns back up the stairs.
 The original point 79 loads MAP1_S01 room 31. Success requires the same
 inventory and flag after both crossings. The two reference views record
-120 gameplay VBlanks in each destination.
+120 gameplay VBlanks in each destination. With `SH_CAMERA_TRACE=1`
+and `SH_CAMERA_HEAD=1`, the first East Corridor visit exercises the
+School Corridor rail with `camera_rail --east --head`. Give
+`camera_chase --arrival 4 31` the final visit after the stairs.
 
 The `infirmary` route reaches the first floor with the silver medallion,
 unlatches point 50, crosses room 13 and enters the infirmary through point
@@ -106,6 +109,24 @@ hallway spawn and heading. Harry re-enters, walks to the desk, operates
 point 89 and samples the
 original save interaction after 100 VBlanks. The replay stops before writing
 a memory card.
+
+Use `camerawall` with `SH_CAMERA_TRACE=1 SH_CAMERA_WALK=1` to check
+both axes of the infirmary. Set `SH_CAMERA_POSE` to each row of
+the following table using overlay 3 or 9. Pass the four stderr
+logs per overlay to `camera_chase --arrival OVERLAY 9 camera.dat`.
+
+| Pose | Road switch |
+| --- | --- |
+| `OVERLAY 9 241000 577400 1024 0` | 39 to 40 |
+| `OVERLAY 9 252000 577400 3072 0` | 40 to 39 |
+| `OVERLAY 9 252000 576000 0 0` | 40 to 41 |
+| `OVERLAY 9 252000 584000 2048 0` | 41 to 40 |
+
+For the direct doorway arrival, use
+`SH_CAMERA_POSE='OVERLAY 13 591462 77004 2048 0'` and
+`SH_DOOR_ARRIVAL='9 233472 587366 2048 0'` without
+`SH_CAMERA_WALK`. In both overlays the first complete room 9
+sample uses road 39 and eye `251904 -6144 577536`.
 
 The `save` route continues through the notebook text and the original card
 menu. Use an empty scratch save directory. The replay checks the first

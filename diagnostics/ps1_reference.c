@@ -318,6 +318,12 @@ static void seedCameraWall(uint8_t *ram)
     uint8_t *slot = ram + GameWork + 0x90;
     slot[0xa4] = cameraPose.map;
     slot[0xa5] = cameraPose.room;
+    // MAP1_S06 starts with the post-boss film and boiler scene until both
+    // events have completed.
+    if (cameraPose.map == 9) {
+        slot[0x168+133/8] |= 1u << (133%8);
+        slot[0x168+134/8] |= 1u << (134%8);
+    }
     if (cameraPose.schoolEnemy) {
         // s_Savegame.mapEnemyStates contains 45 overlay masks. Set alive for a fresh route.
         memset(slot+0xb0, 0xff, 45*sizeof(uint32_t));
