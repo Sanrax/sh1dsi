@@ -12,7 +12,7 @@ typedef struct {
     CameraMotion camera;
 } Sample;
 
-typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, WarpOnSceneSkip, ResumeCourtyardScene, WarpFromScene } ChaseStart;
+typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, WarpOnSceneSkip, ResumeCourtyardScene, WarpFromScene, BoilerGateArrival } ChaseStart;
 
 static unsigned axisError(CameraVector actual, CameraVector expected)
 {
@@ -64,7 +64,11 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
     char line[512];
     Sample row = {0}, previous = {0};
     CameraMotion continuous = {0}, manual = {0};
-    bool sceneProbe = start == WarpFromScene;
+    bool sceneProbe = start == WarpFromScene, gateProbe = start == BoilerGateArrival;
+    static const CameraMoveParams gateMovement = {10240, 3072, 6144, 2048};
+    static const CameraVector gateTarget = {249856, -4915, -245760};
+    unsigned manualUpdates = 0, returns = 0;
+    bool previousManual = false;
     unsigned samples = 0, switches = 0, targetError = 0, eyeError = 0, watchError = 0;
     unsigned arrivalError = 0;
     bool valid = true;
@@ -141,10 +145,21 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                 break;
             }
             switches += last != selected;
-            if (!cameraTickRoad(&continuous, map, selected, actor, row.dt, false)) {
+            bool manualEye = gateProbe && (flags & 1);
+            if (manualEye) {
+                if (axisError(gateTarget, camera->target)) {
+                    valid = false;
+                    break;
+                }
+                continuous.target = gateTarget;
+                cameraAdvanceEyeWithParams(&continuous, row.dt, &gateMovement);
+                manualUpdates++;
+            } else if (!cameraTickRoad(&continuous, map, selected, actor, row.dt, false)) {
                 valid = false;
                 break;
             }
+            returns += previousManual && !manualEye;
+            previousManual = manualEye;
             unsigned target = axisError(continuous.target, camera->target);
             unsigned eye = axisError(continuous.eye, camera->eye);
             if (target > targetError) targetError = target;
@@ -169,6 +184,11 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
            path, samples, targetError, eyeError);
     if (start != SeedFromTrace) {
         printf("Initial eye error %u, maximum watch error %u Q12 units\n", arrivalError, watchError);
+        if (gateProbe) {
+            printf("%u manual updates, %u returns to the automatic road, %u switches\n", manualUpdates, returns, switches);
+            return valid && switches && returns == 2 && manualUpdates > 100 &&
+                   arrivalError <= 12 && targetError <= 64 && eyeError <= 96 && watchError <= 48;
+        }
         if (start == ResumeCourtyardScene)
             return valid && samples && arrivalError <= 16 && targetError <= 640 && eyeError <= 640;
         // The teacher-room routes include sustained running and turns.
@@ -193,6 +213,7 @@ int main(int argc, char **argv)
         unsigned overlay, room;
         ChaseStart start;
     } routes[] = {
+        {"--boiler-gate", 5, 2, BoilerGateArrival},
         {"--equipment", CameraNormalSchoolUpper, 35, SeedFromTrace},
         {"--equipment-entry", CameraNormalSchoolUpper, 35, WarpOnArrival},
         {"--music", CameraNormalSchoolUpper, 39, SeedFromTrace},
@@ -230,7 +251,7 @@ int main(int argc, char **argv)
         first = 4;
     }
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|"
+        fprintf(stderr, "Usage: %s [--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|"
                         "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair|"
                         "--otherworld-east-stair|--otherworld-upper-east-stair|--otherworld-upper-west-stair] "
                         "camera.dat trace.log [trace.log ...]\n"

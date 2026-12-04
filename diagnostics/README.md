@@ -276,6 +276,17 @@ eye sample. For the valve, run `otherworld-roof-valve` with
 `SH_ROOF_NO_BALL=1`. Use `camera_chase --scene-warp 6 41`
 to check the return from the turn view.
 
+For the Otherworld boiler camera, run `camerawall` with
+`SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1 SH_GATE_CAMERA=1` and
+`SH_CAMERA_POSE='5 3 221183 -70451 3072 0'`. The replay operates
+both gate controls and walks through the open gate in both directions.
+Run `camera_chase --boiler-gate` on its complete trace to compare
+the timed eye movement, both returns to the automatic road and
+the fixed-angle switches. To check the road through the inner room
+from the other side of a closed gate, use `SH_CAMERA_WALK=1` with
+`SH_CAMERA_POSE='5 2 233500 -244121 1024 90'`, and compare the
+result with `camera_chase --arrival 5 2`.
+
 Run `otherworld-east-basement-stair` with `SH_CAMERA_TRACE=1`.
 Compare the descent segment beginning at `East stair arrival`
 with `camera_chase --arrival 5 3`. For the storage doorway, use

@@ -419,6 +419,93 @@ static void enemyMeleeTrace(const uint8_t *ram, unsigned age, unsigned npc, unsi
             (int16_t)word(ram, target+14), word(ram, actor+0xc0), (int16_t)word(ram, npc+0xfe));
 }
 
+static bool turnTo(unsigned, unsigned);
+static bool moveTo(int,int,unsigned,int,int,int);
+
+static bool boilerGateInput(const uint8_t *view)
+{
+    static unsigned age, move, promptAge, played, actions, phase;
+    static int previous = -1;
+    if (word(view, GameWork+0x594) != 11) return false;
+    unsigned sys = word(view, SysWork+8), step = word(view, SysWork+12);
+    const uint8_t *save = view+GameWork+0x30c;
+    if (save[0xa4] != 5) exit(1);
+    unsigned room = save[0xa5], p = SysWork+0x4c;
+    int x = word(view, p+24), z = word(view, p+32), yaw = word(view, p+38)&4095;
+    // MAP1_S02 g_WorldObject_Door1Hi and g_WorldObject_Door2Hi rotations.
+    unsigned a = word(view, 0xe58c2)&4095, b = word(view, 0xe5892)&4095;
+    const unsigned action=1u<<RETRO_DEVICE_ID_JOYPAD_B, down=1u<<RETRO_DEVICE_ID_JOYPAD_DOWN;
+    if (++age>4600) { fprintf(stderr,"Valve timeout phase %u %d %d %d angles %u %u\n",phase,x,z,yaw,a,b); exit(1); }
+    if (sys==10 && word(view,EventParam)==18) {
+        if ((int)step!=previous) {
+            fprintf(stderr,"valve step %u at %u angles %u %u\n",step,age,a,b);
+            if (step==7 && !played) samplePlayer(view,"turn");
+            if (step==1) promptAge=0;
+            if (previous==7 && step==1) played++;
+            previous=step;
+        }
+        if (step==1 && ++promptAge>=130) {
+            unsigned option = 0;
+            if (phase == 3 && played == 2) option = 1;
+            if (played == 3 || (phase == 2 && played == 2)) option = 2;
+            if (promptAge>=130 && promptAge<139 && option) buttons=down;
+            if (promptAge>=152 && promptAge<161 && option==2) buttons=down;
+            if (promptAge>=174 && promptAge%20<4) buttons=action;
+        }
+        return false;
+    }
+    if (sys) return false;
+    if (room==3 && phase==0) {
+        if (age>100 && age%22<4) buttons=action;
+        return false;
+    }
+    if (room!=2) exit(1);
+    if (phase==0) {
+        fprintf(stderr,"entered boiler angles %u %u\n",a,b);
+        phase=1;
+        move=0;
+    }
+    if (phase==1) {
+        if (++move<74) return false;
+        if (!moveTo(x,z,yaw,249400,-241254,280)) return false;
+        if (!turnTo(yaw,3072)) return false;
+        phase=2;
+        move=0;
+    }
+    if (phase==2 && played==2) {
+        phase=3;
+        move=0;
+        previous=-1;
+    }
+    if (phase==3 && played==3) {
+        static unsigned returned;
+        if (returned++ > 0) {
+            static unsigned leg;
+            static const struct {int x,z;} path[] = {
+                {252000,-250265},{252000,-245760},{234000,-245760},{254400,-245760}
+            };
+            if (returned < 75) return false;
+            if (leg >= sizeof path/sizeof path[0]) return true;
+            if (moveTo(x,z,yaw,path[leg].x,path[leg].z,300)) {
+                fprintf(stderr,"gate path %u XYZ %d %d yaw %d\n",leg,x,z,yaw);
+                leg++;
+            }
+            return false;
+        }
+        bool open=(save[0x168+362/8]>>(362%8))&1;
+        fprintf(stderr,"final angles %u %u, flag %d, actions %u\n",a,b,open,actions);
+        if (!open) exit(1);
+        return false;
+    }
+    if (phase==3 && !actions) {
+        if (!moveTo(x,z,yaw,249400,-250265,280)) return false;
+        if (!turnTo(yaw,3072)) return false;
+        actions=1;
+    }
+    if (++move%22<4) buttons=action;
+    return false;
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -2830,7 +2917,8 @@ int main(int argc, char **argv)
     if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
 
     bool traceCamera = getenv("SH_CAMERA_TRACE") != NULL;
-    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3);
+    bool gateCamera = cameraWall && getenv("SH_GATE_CAMERA");
+    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3 || gateCamera);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
@@ -2911,7 +2999,7 @@ int main(int argc, char **argv)
         else if (eastLandingDoor) finished = eastLandingDoorInput(ram,frame);
         else if (doorProbe) finished = cameraDoorInput(ram,frame);
         else if (bossSearch) finished = splitHeadSearchInput(ram);
-        else if (cameraWall) finished = cameraWallInput(ram);
+        else if (cameraWall) finished = gateCamera ? boilerGateInput(ram) : cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
