@@ -107,7 +107,6 @@ typedef struct {
 // Measured views at the door and stair arrivals.
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
-    {OtherworldEastHall, OtherworldSideHall, {441548, -8003, 297991, 441777, -3404, 275462}, 0},
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}, 0},
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}, 0},
@@ -150,7 +149,6 @@ static const DoorView doorViews[] = {
     {OtherworldUpperEastHall, OtherworldEastLanding, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
     {OtherworldEastLanding, OtherworldUpperEastHall, {441903, -10240, 180089, 451754, -5616, 188747}, 0},
     {OtherworldEastLanding, OtherworldEastHall, {445360, -8617, 179794, 442678, -2832, 191896}, 0},
-    {OtherworldEastHall, OtherworldEastLanding, {441856, -8617, 210085, 443442, -2832, 197864}, 0},
     {OtherworldBasementStair, OtherworldEastLanding, {226488, -10240, -78237, 238776, -9120, -77629}, 0},
     {OtherworldEastLanding, OtherworldBasementStair, {442022, -4841, 182931, 451554, 944, 173824}, 0},
     {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
@@ -158,32 +156,20 @@ static const DoorView doorViews[] = {
     {OtherworldBasementStair, OtherworldBoilerRoom, {220956, -7987, -70451, 233626, -3920, -70321}, 0},
     {NorthClassroom, OtherworldEastHall, {567327, -10982, 420909, 560623, -4096, 433260}, 431718},
     {NorthClassroom, OtherworldEastHall, {572418, -10944, 393185, 561236, -4096, 387192}, 387481},
-    {OtherworldEastHall, NorthClassroom, {448313, -8003, 294502, 425784, -3404, 294247}, 294502},
-    {OtherworldEastHall, NorthClassroom, {448313, -8003, 251904, 425784, -3404, 251649}, 251904},
     {SouthClassroom, NorthClassroom, {581555, -10993, 255217, 586700, -4096, 266703}, 0},
     {NorthClassroom, SouthClassroom, {570480, -10941, 398047, 578974, -4096, 388095}, 0},
-    {OtherworldEastHall, SouthClassroom, {448313, -8003, 199475, 425784, -3404, 199220}, 0},
     {SouthClassroom, OtherworldEastHall, {579417, -10936, 231074, 569176, -4096, 223092}, 0},
     {OtherworldSouthHall, OtherworldEastHall, {611334, -8003, 81920, 588805, -3404, 81676}, 0},
-    {OtherworldEastHall, OtherworldSouthHall, {438052, -8003, 201113, 460583, -3404, 201355}, 0},
     {OtherworldReception, OtherworldSouthHall, {245231, -9728, 77312, 232122, -5120, 83159}, 0},
     {OtherworldSouthHall, OtherworldReception, {538257, -8617, 81784, 539127, -2832, 69512}, 0},
-    {OtherworldWestHall, OtherworldReception, {254163, -8003, 173670, 231634, -3404, 173415}, 0},
     {OtherworldReception, OtherworldWestHall, {246138, -9728, 77312, 233955, -5120, 79183}, 0},
     {OtherworldUpperWestHall, OtherworldUpperRestroom, {-407361, -8003, 168755, -384830, -3404, 169008}, 0},
-    {OtherworldWestHall, OtherworldRestroom, {243902, -8003, 170393, 266433, -3404, 170646}, 0},
-    {OtherworldWestHall, OtherworldMensRestroom, {243891, -8003, 183500, 266413, -3319, 183728}, 0},
     {TeachersSouth, OtherworldWestHall, {78870, -8601, 401479, 86656, -2816, 390191}, 391577},
     {TeachersSouth, OtherworldWestHall, {77134, -8601, 427665, 86658, -2816, 436794}, 435814},
     {TeachersNorth, OtherworldWestHall, {83627, -8601, 585217, 90800, -2816, 597155}, 0},
-    {OtherworldWestHall, TeachersSouth, {243902, -8003, 196608, 266433, -3404, 196850}, 196608},
-    {OtherworldWestHall, TeachersSouth, {243902, -8003, 239206, 266433, -3404, 239448}, 239206},
     {TeachersNorth, TeachersSouth, {72704, -8601, 563336, 72934, -2816, 551019}, 0},
     {TeachersSouth, TeachersNorth, {76797, -8601, 425958, 67874, -2816, 435622}, 0},
-    {OtherworldWestHall, TeachersNorth, {243902, -8003, 292044, 266433, -3404, 292297}, 0},
-    {OtherworldWestHall, OtherworldNorthHall, {254174, -8003, 289996, 231639, -3404, 289741}, 0},
     {OtherworldUpperWestHall, OtherworldWestHall, {-399991, -4873, 309222, -410324, 912, 317009}, 0},
-    {OtherworldWestHall, OtherworldUpperWestHall, {250053, -10240, 311239, 240399, -5664, 302278}, 0},
     {RoofStairs, OtherworldUpperWestHall, {-235556, -15631, -71168, -247844, -1440, -70346}, 0},
     {SchoolRooftop, RoofStairs, {-110944, -13433, -41519, -122539, 0, -46334}, 0},
     {RoofStairs, SchoolRooftop, {-258816, -1962, -71168, -237567, -6400, -70451}, 0},
@@ -292,14 +278,12 @@ static const ChaseRoad chaseRoads[] = {
     [SouthHall]     = {2086, 2393,   294,  337, ChaseAlongX},
     [OtherworldSouthHall] = {2086, 2393, 294, 337, ChaseAlongX},
     [OtherworldReception] = {900, 992, 302, 302, ChaseAlongX},
-    [OtherworldWestHall] = {947, 993, 646, 952, ChaseAlongZ},
     [OtherworldUpperWestHall] = {-1596, -1545, 646, 748, ChaseAlongZ},
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
-    [OtherworldEastHall] = {1710, 1756, 964, 1169, ChaseAlongZ},
     [OtherworldUpperEastHall] = {-814, -771, 684, 964, ChaseAlongZ},
     [OtherworldUpperNorthHall] = {-545, -238, 3038, 3081, ChaseAlongX},
     [OtherworldUpperSouthHall] = {-473, -166, 294, 345, ChaseAlongX},
@@ -475,6 +459,27 @@ static const CameraRoads *selectArrivalRoad(void)
     return roads;
 }
 
+static bool startArrivalCamera(RoomCameraArrival arrival)
+{
+    if (arrival == CameraArrivalUnknown) return false;
+    const CameraRoads *roads = selectArrivalRoad();
+    if (roadIndex == CameraNoRoad) return false;
+    const CameraSubject subject = roadSubject(0, 0);
+    if (arrival == CameraArrivalRail) {
+        cameraStartDoorRail(&arrivalRail, subject.position, yaw);
+        if (!tickArrivalRail(roads, &subject, NULL, 0)) {
+            arrivalRail.active = false;
+            return false;
+        }
+    } else {
+        // GameBoot starts the warped road on a single VBlank.
+        if (!tickRoad(roads, &subject, 4096/60)) return false;
+        followingRoad = true;
+    }
+    doorView = NULL;
+    return true;
+}
+
 static void advanceRoadCamera(int dt, int yawDelta)
 {
     SchoolRoom room = roomCurrent();
@@ -617,11 +622,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
     if (room == BasementStair && x >= 57*4096 && z >= -84784 && z <= -71264)
         road = &basementRamp;
     if (room == OtherworldEastLanding) road = &eastLowerHall;
-    if (room == OtherworldEastHall && z < eastLowerHall.maxZ*256) road = &eastLowerHall;
     static const ChaseRoad upperEastNorth = {-814, -771, 966, 1168, ChaseAlongZ};
     if (room == OtherworldUpperEastHall && z >= upperEastNorth.minZ*256) road = &upperEastNorth;
-    static const ChaseRoad westUpperHall = {947, 993, 952, 1236, ChaseAlongZ};
-    if (room == OtherworldWestHall && z >= westUpperHall.minZ*256) road = &westUpperHall;
     static const ChaseRoad upperWestMiddle = {-1596, -1545, 750, 952, ChaseAlongZ};
     static const ChaseRoad upperWestNorth = {-1596, -1545, 953, 1235, ChaseAlongZ};
     if (room == OtherworldUpperWestHall && z >= upperWestMiddle.minZ*256)
@@ -1308,6 +1310,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         entryZ = z;
         roomEntry = true;
         followingRoad = doorRail = false;
+        if (roomUsesSharedChase(to) && startArrivalCamera(CameraArrivalWarp)) return;
         roadEyeX = stairs->eyeX;
         roadEyeZ = stairs->eyeZ;
         return;
@@ -1321,26 +1324,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     roomEntry = true;
     followingRoad = doorRail = false;
     bool sharedCamera = roomUsesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
-    RoomCameraArrival arrival = sharedCamera ? roomCameraArrival(from, d) : CameraArrivalUnknown;
-    if (arrival != CameraArrivalUnknown) {
-        const CameraRoads *roads = selectArrivalRoad();
-        if (roadIndex != CameraNoRoad) {
-            const CameraSubject subject = roadSubject(0, 0);
-            if (arrival == CameraArrivalRail) {
-                cameraStartDoorRail(&arrivalRail, subject.position, yaw);
-                if (tickArrivalRail(roads, &subject, NULL, 0)) {
-                    doorView = NULL;
-                    return;
-                }
-            } else if (tickRoad(roads, &subject, 4096/60)) {
-                // GameBoot starts the warped road on a single VBlank.
-                doorView = NULL;
-                followingRoad = true;
-                return;
-            }
-            arrivalRail.active = false;
-        }
-    }
+    if (sharedCamera && startArrivalCamera(roomCameraArrival(from, d))) return;
     if (roomIsOldTown(to)) {
         roadEyeX = x-3*sinLerp(heading*8);
         roadEyeZ = z-3*cosLerp(heading*8);
