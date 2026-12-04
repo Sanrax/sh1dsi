@@ -264,6 +264,18 @@ last automatic heading. The watch comparison uses the recorded
 character bottom, including the cutscene border's elevation offset.
 The phone fixture also walks and turns after control resumes.
 
+For the roof, run `otherworld-roof-roundtrip` with
+`SH_CAMERA_TRACE=1 SH_ROOF_WALK=1`. Split the stderr trace at each
+door or stair load. Run `camera_chase --arrival 6 40` on the two
+roof staircase arrivals and `--arrival 6 41` on the roof segment.
+The latter checks both directions of the switch between roads 60
+and 61. The comparator recognizes original VBlank captures
+that interrupt a target update by finding the matching completed
+eye sample. For the valve, run `otherworld-roof-valve` with
+`SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1` and repeat with
+`SH_ROOF_NO_BALL=1`. Use `camera_chase --scene-warp 6 41`
+to check the return from the turn view.
+
 The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 `otherworld-classroom-exit` fixtures seed three independent approach
 poses. They verify points 69, 78 and 73, respectively. Run each in a

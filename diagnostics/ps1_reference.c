@@ -2830,7 +2830,7 @@ int main(int argc, char **argv)
     if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
 
     bool traceCamera = getenv("SH_CAMERA_TRACE") != NULL;
-    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse);
+    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;

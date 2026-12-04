@@ -22,6 +22,35 @@ static unsigned axisError(CameraVector actual, CameraVector expected)
     return z > worst ? z : worst;
 }
 
+static bool incompleteSample(FILE *file, const Sample *row)
+{
+    fpos_t position;
+    if (fgetpos(file, &position)) return false;
+
+    char line[512];
+    bool completed = false;
+    while (fgets(line, sizeof line, file)) {
+        if (!strncmp(line, "vc ", 3)) {
+            unsigned overlay, room;
+            int x, z, road;
+            if (sscanf(line, "vc %*u %u %u %d %d %*d %*u %d", &overlay, &room, &x, &z, &road) != 5 ||
+                overlay != row->overlay || room != row->room || road != row->road ||
+                x != row->actor.position.x || z != row->actor.position.z)
+                break;
+        } else if (!strncmp(line, "vcm ", 4)) {
+            CameraVector eye, target;
+            if (sscanf(line, "vcm %*u %*d %d %d %d %d %d %d", &eye.x, &eye.y, &eye.z,
+                       &target.x, &target.y, &target.z) != 6 || axisError(target, row->camera.target))
+                break;
+            if (axisError(eye, row->camera.eye)) {
+                completed = true;
+                break;
+            }
+        }
+    }
+    return !fsetpos(file, &position) && completed;
+}
+
 static bool compare(const CameraRoads *map, const char *path, unsigned overlay, unsigned room,
                     ChaseStart start, bool roomProbe)
 {
@@ -95,12 +124,14 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                 previous = row;
                 continue;
             }
-            // VBlank may see a new ideal heading or exclusion radius
-            // before vcExecCamera updates the camera's position and target.
-            if (row.road == previous.road && !axisError(camera->eye, previous.camera.eye) &&
-                !axisError(camera->target, previous.camera.target) &&
-                !axisError(camera->velocity, previous.camera.velocity))
-                continue;
+            // A VBlank can interrupt after the target changes but before
+            // vcExecCamera updates the eye and watch. Wait for the complete sample.
+            if (row.road == previous.road && !axisError(camera->eye, previous.camera.eye)) {
+                bool duplicate = !axisError(camera->velocity, previous.camera.velocity) &&
+                                 !axisError(camera->target, previous.camera.target);
+                if (duplicate || (!axisError(row.watch, previous.watch) && incompleteSample(file, &row)))
+                    continue;
+            }
             int last = continuous.road-map->roads;
             int selected = row.road;
             if (checkSwitches) selected = cameraSelectRoad(map, last, actor->position.x, actor->position.z, actor->heading, false);
