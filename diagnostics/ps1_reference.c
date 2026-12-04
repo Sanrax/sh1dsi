@@ -296,13 +296,13 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 }
 
 static struct {
-    int map, room, x, z, yaw, turn;
+    int map, room, endRoom, x, z, yaw, turn;
     unsigned last;
     bool trace, forward, running, handgun, schoolEnemy, enemyAudio, enemyShapes, enemyMelee;
     int enemyDifficulty;
     uint32_t enemyMask;
     unsigned padOverride;
-} cameraPose = {.map = 3, .room = 13, .x = 586000, .z = 78800, .last = 300};
+} cameraPose = {.map = 3, .room = 13, .endRoom = -1, .x = 586000, .z = 78800, .last = 300};
 
 static struct {
     int room, x, z, yaw;
@@ -690,7 +690,9 @@ static bool cameraWallInput(const uint8_t *ram)
     static unsigned age;
     if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
-    if (save[0xa4] != cameraPose.map || save[0xa5] != cameraPose.room) exit(1);
+    if (save[0xa4] != cameraPose.map) exit(1);
+    if (save[0xa5] == cameraPose.endRoom) return true;
+    if (save[0xa5] != cameraPose.room) exit(1);
     ++age;
     if (cameraPose.schoolEnemy) {
         const unsigned actor = SysWork+0x4c;
@@ -2978,6 +2980,11 @@ int main(int argc, char **argv)
             cameraPose.enemyMask = UINT32_MAX;
             if (slot >= 0) cameraPose.enemyMask &= ~(1u<<slot);
         }
+        const char *endRoom = getenv("SH_CAMERA_END_ROOM");
+        char trailing;
+        if (endRoom && (sscanf(endRoom, "%d %c", &cameraPose.endRoom, &trailing) != 1 ||
+                        cameraPose.endRoom < 0 || cameraPose.endRoom > 255 || cameraPose.endRoom == cameraPose.room))
+            return 2;
         const char *motion = getenv("SH_CAMERA_MOTION");
         if (motion) {
             enum { StepLeft = 1u << RETRO_DEVICE_ID_JOYPAD_L, StepRight = 1u << RETRO_DEVICE_ID_JOYPAD_R };

@@ -111,6 +111,22 @@ the restored east latch. Check the stderr logs with
 `camera_rail --school-landing --head` and
 `camera_rail --restored-landing --head`.
 
+For the boiler doorway rail into the basement, use overlay 3 or 9
+with `SH_CAMERA_POSE='OVERLAY 2 91750 -79872 1024 0'` and
+`SH_DOOR_ARRIVAL='3 221183 -70451 1024 0'`. Use
+`camera_rail --school-basement --head` or
+`camera_rail --restored-basement --head`.
+
+For a stair descent, run `camerawall` with `SH_CAMERA_TRACE=1`,
+`SH_CAMERA_WALK=1`, `SH_CAMERA_END_ROOM=3`, and
+`SH_CAMERA_POSE='OVERLAY 12 453850 174489 1024 0'`. The first
+complete basement eye is `228075 -10240 -78577` in both overlays.
+To compare the descent along the full ramp from that pose, use
+`SH_CAMERA_POSE='OVERLAY 3 237568 -77824 3072 0'` without an
+end room. Use `camera_chase --arrival OVERLAY 3`. For the opposing
+walk, use `SH_CAMERA_POSE='OVERLAY 3 226500 -76950 1024 0'`
+with `SH_CAMERA_END_ROOM=12` and `camera_chase --follow OVERLAY 3`.
+
 To take the stairs from the basement, run `camerawall` with
 `SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1 SH_BELL_CAMERA=1` and
 `SH_CAMERA_POSE='OVERLAY 3 237568 -77824 1024 0'`. Use overlay 3
