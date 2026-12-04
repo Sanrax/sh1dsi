@@ -46,6 +46,7 @@ static int phoneAge = -1, skipAge, recoveryAge = -1, previousText = -1;
 static unsigned shown, previousCount;
 static bool phoneCompleted;
 static GameState launch;
+static int preSceneHeading;
 
 bool phoneComplete(void) { return phoneCompleted; }
 void phoneRestore(bool completed) { phoneCompleted = completed; }
@@ -180,7 +181,8 @@ static void finish(bool skip)
     stopVoice();
     if (effectChannel >= 0) audioStop(effectChannel);
     effectChannel = -1;
-    playerFinishPhone(skip);
+    int heading = phoneAge < WalkView ? playerRoadHeading() : preSceneHeading;
+    playerFinishPhone(skip, heading, (CameraVector){deskView.x, deskView.y, deskView.z});
     phoneCompleted = true;
     phoneAge = -1;
     setBrightness(1, -16);
@@ -197,7 +199,10 @@ bool phoneTick(unsigned keys)
     }
 
     ++phoneAge;
-    if (phoneAge == WalkView) lightingEnableFlashlight();
+    if (phoneAge == WalkView) {
+        preSceneHeading = playerRoadHeading();
+        lightingEnableFlashlight();
+    }
     if (phoneAge == Lift) {
         stopVoice();
         playEffect(0);

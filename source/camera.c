@@ -339,8 +339,8 @@ static int roadTargetY(const CameraRoad *road, CameraVector current, const Camer
     }
 }
 
-bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
-                    const CameraSubject *subject, int dt, bool farWatch)
+static bool updateRoad(CameraMotion *motion, const CameraRoads *map, int index,
+                       const CameraSubject *subject, int dt, bool farWatch, bool warp)
 {
     if ((unsigned)index >= map->count || cameraRoadMode(&map->roads[index]) > CameraFixedAngle) {
         motion->active = false;
@@ -348,7 +348,7 @@ bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
     }
     const CameraRoad *road = &map->roads[index];
     bool initial = !motion->active;
-    bool warp = initial || (motion->road != road &&
+    warp = warp || initial || (motion->road != road &&
         ((road->flags & RoadWarpIn) || (motion->road->flags & RoadWarpOut)));
     if (initial) {
         motion->eye = subject->position;
@@ -379,6 +379,23 @@ bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
         cameraAdvanceEye(motion, dt);
     }
     return true;
+}
+
+bool cameraTickRoad(CameraMotion *motion, const CameraRoads *map, int index,
+                    const CameraSubject *subject, int dt, bool farWatch)
+{
+    return updateRoad(motion, map, index, subject, dt, farWatch, false);
+}
+
+bool cameraWarpRoadFromScene(CameraMotion *motion, const CameraRoads *map, int index,
+                             const CameraSubject *subject, CameraVector eye, int previousHeading, int dt)
+{
+    if ((unsigned)index >= map->count) return false;
+    // vcReturnPreAutoCamWork sets the warp flags and retains the scene eye
+    // and the last automatic heading for the first chase calculation.
+    *motion = (CameraMotion){.eye = eye, .road = &map->roads[index],
+                             .idealHeading = previousHeading, .active = true};
+    return updateRoad(motion, map, index, subject, dt, false, true);
 }
 
 // vwRetNewVelocityToTargetVal also governs the look angles after the target

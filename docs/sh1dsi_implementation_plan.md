@@ -240,6 +240,28 @@ The Library Reserve road change also ran in melonDS. A linked replay
 walked from the upstairs north hall through both libraries to the
 upstairs east hall and entered its rail.
 
+The Otherworld south hall, reception and teachers' rooms use the
+MAP1_S02 camera. The eight direct arrivals matched their original
+roads with a maximum initial eye error of 3 Q12 units. Across 1,417
+chase updates the eye stayed within 93 Q12 units (0.023 m), and the
+watch target stayed within 59 Q12 units using the PS1 eye positions.
+The east entrance to the south hall matched the rail target across
+92 updates. Its eye stayed within 4 Q12 units on the rail and 6
+after release. In melonDS DSi mode the nine arrivals stayed within
+3 Q12 units. The south-hall rail released into chase and its east
+door worked in both directions.
+
+The phone and Picture Card insertion now resume the shared road
+using the scene eye and the last automatic heading. The card scene
+also eases out the original cutscene border's framing offset.
+Across the USA 1.1 phone completion, phone skip and card insertion
+traces, the first eye stayed within 15 Q12 units. It stayed within
+33 Q12 units over the next 168 updates. Seeded melonDS DSi replays
+completed and skipped the phone call, matched the original initial
+eye within 15 Q12 units and walked under the shared camera. The touch
+inventory opened the card door, retained the card and crossed onto
+the west-hall rail.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

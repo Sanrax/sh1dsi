@@ -74,6 +74,16 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Otherworld south hall, reception and teachers' rooms now use
+  the shared MAP1_S02 camera. Nine doorway arrivals ran in melonDS
+  DSi mode with the original roads and a maximum initial eye error
+  of 3 Q12 units. The south-hall rail released into chase, and the
+  east door worked in both directions. The largest eye error over
+  1,417 USA 1.1 direct-arrival chase updates was 93 Q12 units
+  (0.023 m). In seeded full and skipped phone replays, the first
+  gameplay eye stayed within 15 Q12 units of USA 1.1 and walking
+  resumed under the shared camera. The touch replay retained the
+  Picture Card and crossed the unlocked door into the west-hall rail.
 - The doorway rail now uses Harry's animated head for the original
   close-range watch blend, aim speed and roll. Across 634 blended
   updates in the USA 1.1 courtyard, north, infirmary and lab route
@@ -718,10 +728,9 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Migrate the Otherworld south hall, reception and teachers' rooms.
-   Check the slot and phone event handoffs against USA 1.1.
-2. Verify and migrate the remaining Midwich, Old Town, Gordon's house,
-   Balkan Church and Orridge Bridge gameplay cameras.
+1. Verify and migrate the roof, roof stairs and remaining Midwich cameras.
+2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
+   Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping
    obsolete readers.
 
