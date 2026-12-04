@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The infirmary uses roads 39–41 before and after the boss. Eight
+  USA 1.1 walking replays crossed every road boundary both ways,
+  with a maximum eye difference of 15 Q12 units over 363 updates.
+  Cold-loading the desk and crossing back from the South Hall in
+  melonDS 1.1 DSi mode matched the original camera eyes in both
+  overlays.
 - The normal-school East Corridor uses MAP1_S01 road 16 from
   both doors and the ground-floor stairs. In seeded melonDS
   1.1 DSi runs, the School Corridor doorway eye matched USA 1.1

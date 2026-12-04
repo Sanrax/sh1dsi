@@ -174,37 +174,6 @@ static int chaseAxisOffset(int along, int across, int previous, int facing, int 
     return lower ? -maxDistance : maxDistance;
 }
 
-// MAP1_S00 camera_paths: two fixed positions and a higher priority road by
-// the cabinet. Horizontal bounds and camera coordinates use the PS1 Q4 units.
-typedef struct {
-    int16_t lowX, highX, lowZ, highZ, eyeX, eyeZ, eyeY, watchY;
-} InfirmaryRoad;
-static const InfirmaryRoad infirmaryRoads[] = {
-    {896, 960, 2208, 2304, 984, 2256, -24, -23},
-    {960, 1008, 2208, 2304, 955, 2281, -43, -20},
-    {976, 1008, 2281, 2304, 968, 2265, -43, -20}
-};
-static unsigned infirmaryRoad;
-
-static int roadDistance(const InfirmaryRoad *r)
-{
-    int dx = x - limitToRoad(x, r->lowX*256, r->highX*256);
-    int dz = z - limitToRoad(z, r->lowZ*256, r->highZ*256);
-    return abs(dx) + abs(dz);
-}
-
-static void updateInfirmaryCamera(void)
-{
-    // vcSetCurNearRoadInVC_WORK gives the current road a 0.35-metre
-    // advantage and holds an effect road until twice that distance outside.
-    int distances[3];
-    for (unsigned i = 0; i < 3; i++) distances[i] = roadDistance(&infirmaryRoads[i]);
-    unsigned next = distances[0] < distances[1] ? 0 : 1;
-    if (!distances[2]) infirmaryRoad = 2;
-    else if (infirmaryRoad == 2 && distances[2] < 2*1433) return;
-    else if (distances[next] < distances[infirmaryRoad]-1433) infirmaryRoad = next;
-}
-
 enum { ChaseArea, ChaseAlongX, ChaseAlongZ };
 
 typedef struct {
@@ -538,10 +507,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (room == GordonYard || room == GordonHouse || room == BalkanChurch || room == BridgeControl) return;
-    if (room == Infirmary) {
-        updateInfirmaryCamera();
-        return;
-    }
     if (room == TowerPassage) {
         northPassageRoad = z > PassageRoadSplit + (northPassageRoad ? -1433 : 1433);
         // MAP1_S00 uses a west-side rail and a stationary road at the
@@ -1314,11 +1279,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     } else if (to == SchoolLobby) {
         roadEyeX = chaseRoads[to].minX*256;
         roadEyeZ = chaseRoads[to].minZ*256;
-    } else if (to == Infirmary) {
-        infirmaryRoad = 0;
-        updateInfirmaryCamera();
-        roadEyeX = infirmaryRoads[infirmaryRoad].eyeX*256;
-        roadEyeZ = infirmaryRoads[infirmaryRoad].eyeZ*256;
     } else if (from == Courtyard) {
         roadEyeX = x;
         roadEyeZ = z+206;
@@ -1670,8 +1630,7 @@ bool playerUseMedicine(ItemId item)
 void playerRestorePose(const GameState *point)
 {
     warp(point->x, point->z, point->yaw);
-    infirmaryRoad = 0;
-    updateInfirmaryCamera();
+    if (roomUsesSharedChase(roomCurrent())) startArrivalCamera(CameraArrivalWarp);
 }
 
 void playerStartSchool(const GameState *point)
@@ -1800,7 +1759,6 @@ int playerSetCamera(void)
     bool equipment = room == EquipmentRoom;
     bool stairwell = room == FirstFloor || room == BasementStair;
     bool boiler = room == BoilerRoom;
-    bool infirmary = room == Infirmary;
     bool courtyard = room == Courtyard || room == OtherworldCourtyard;
     bool lab = room == ChemistryLab;
     int ground = collisionFloor(x, z).height;
@@ -1992,13 +1950,7 @@ int playerSetCamera(void)
         return setEntryView(view, origin, originZ, ground, false);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
-    if (infirmary) {
-        const InfirmaryRoad *r = &infirmaryRoads[infirmaryRoad];
-        eyeX = r->eyeX*256;
-        eyeZ = r->eyeZ*256;
-        eyeHeight = -r->eyeY*128;
-        targetHeight = (-r->watchY*256-ground)/2;
-    } else if (lab) {
+    if (lab) {
         eyeX = -254720;
         eyeZ = 419328;
         eyeHeight = 4608;
@@ -2026,7 +1978,7 @@ int playerSetCamera(void)
         targetX += dx * extra / length;
         targetZ += dz * extra / length;
     }
-    if ((corridor || stairwell || infirmary || courtyard || lab || equipment || boiler) && length && !(doorRail && !followingRoad)) {
+    if ((corridor || stairwell || courtyard || lab || equipment || boiler) && length && !(doorRail && !followingRoad)) {
         // vcAdjCamOfsAngByCharaInScreen keeps Harry's feet inside the
         // vertical half-angle atan(224/224)/2. Work in slopes to avoid
         // converting the ray to Euler angles and back.
