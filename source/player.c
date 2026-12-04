@@ -113,40 +113,20 @@ static const DoorView doorViews[] = {
     {FirstFloor, BasementStair, {442003, -5049, 182974, 451525, 736, 173841}, 0},
     {OtherworldWestClassroomNorth, OtherworldUpperWestHall, {-575199, -8704, 588235, -564958, -4096, 596170}, 595558},
     {OtherworldWestClassroomNorth, OtherworldUpperWestHall, {-571772, -8704, 561894, -564724, -4096, 549871}, 551321},
-    {OtherworldUpperWestHall, OtherworldWestClassroomNorth, {-407372, -8003, 292044, -384850, -3319, 292272}, 292044},
-    {OtherworldUpperWestHall, OtherworldWestClassroomNorth, {-407373, -8003, 249036, -384851, -3319, 249264}, 249036},
     {OtherworldWestClassroomSouth, OtherworldWestClassroomNorth, {-573408, -10916, 424463, -580464, -4096, 435163}, 0},
     {OtherworldWestClassroomNorth, OtherworldWestClassroomSouth, {-578307, -8704, 564107, -582614, -4096, 552360}, 0},
     {OtherworldWestClassroomSouth, OtherworldUpperWestHall, {-569161, -10955, 402212, -562234, -4096, 390059}, 391577},
     {OtherworldWestClassroomSouth, OtherworldUpperWestHall, {-572641, -10906, 428399, -562446, -4096, 436470}, 435814},
-    {OtherworldUpperWestHall, OtherworldWestClassroomSouth, {-407373, -8003, 196608, -384851, -3319, 196836}, 196608},
-    {OtherworldUpperWestHall, OtherworldWestClassroomSouth, {-407372, -8003, 239206, -384850, -3319, 239434}, 239206},
-    {OtherworldUpperNorthHall, OtherworldUpperWestHall, {-138265, -8003, 784384, -115743, -3319, 784612}, 0},
-    {OtherworldUpperWestHall, OtherworldUpperNorthHall, {-397089, -8003, 289996, -419608, -3319, 289766}, 0},
-    {OtherworldUpperSouthHall, OtherworldUpperWestHall, {-119833, -8003, 81920, -97311, -3319, 82148}, 0},
-    {OtherworldUpperWestHall, OtherworldUpperSouthHall, {-397089, -8003, 198246, -419608, -3319, 198016}, 0},
-    {OtherworldUpperSouthHall, OtherworldLockerRoom, {-63897, -8003, 76774, -64127, -3319, 99296}, 0},
     {OtherworldLibraryReserve, OtherworldUpperNorthHall, {-411904, -10240, 567296, -396508, -2816, 565772}, 0},
-    {OtherworldUpperNorthHall, OtherworldLibraryReserve, {-65945, -8003, 789521, -65717, -3305, 767003}, 0},
     {OtherworldLibrary, OtherworldLibraryReserve, {-253952, -7680, 571392, -257008, -2816, 586140}, 0},
-    {OtherworldUpperEastHall, OtherworldLibrary, {-205619, -8003, 298001, -205391, -3319, 275482}, 0},
     {OtherworldLibraryReserve, OtherworldLibrary, {-411904, -10240, 579072, -398950, -2816, 580812}, 0},
     {OtherworldLibrary, OtherworldUpperEastHall, {-246431, -7680, 571392, -261354, -2816, 568647}, 0},
     {OtherworldEastClassroomNorth, OtherworldUpperEastHall, {-83623, -10964, 421097, -90632, -2816, 433172}, 431718},
     {OtherworldEastClassroomNorth, OtherworldUpperEastHall, {-79585, -10914, 394022, -90312, -2816, 386997}, 387481},
-    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, {-198843, -8003, 294502, -221362, -3319, 294272}, 294502},
-    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, {-198843, -8003, 251904, -221362, -3319, 251674}, 251904},
     {OtherworldEastClassroomSouth, OtherworldUpperEastHall, {-79589, -10913, 230182, -90312, -2816, 223157}, 223641},
     {OtherworldEastClassroomSouth, OtherworldUpperEastHall, {-83620, -10965, 257259, -90632, -2816, 269332}, 267878},
-    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, {-198843, -8003, 199475, -221362, -3319, 199245}, 199475},
-    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, {-198843, -8003, 242073, -221362, -3319, 241843}, 242073},
     {OtherworldEastClassroomSouth, OtherworldEastClassroomNorth, {-77438, -10978, 255164, -72750, -2816, 266770}, 0},
     {OtherworldEastClassroomNorth, OtherworldEastClassroomSouth, {-79569, -10905, 398686, -72384, -2816, 388044}, 0},
-    {OtherworldUpperNorthHall, OtherworldUpperEastHall, {-62444, -8003, 784384, -84957, -3282, 784130}, 0},
-    {OtherworldUpperSouthHall, OtherworldUpperEastHall, {-44014, -8003, 81920, -66533, -3319, 81690}, 0},
-    {OtherworldUpperEastHall, OtherworldUpperNorthHall, {-209126, -8003, 292864, -186604, -3319, 293092}, 0},
-    {OtherworldUpperEastHall, OtherworldUpperSouthHall, {-209126, -8003, 201113, -186604, -3319, 201341}, 0},
-    {OtherworldUpperEastHall, OtherworldEastLanding, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
     {OtherworldBasementStair, OtherworldEastLanding, {226488, -10240, -78237, 238776, -9120, -77629}, 0},
     {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
     {OtherworldBasementStair, OtherworldBasementStorage, {220953, -7987, -93388, 233625, -3920, -93258}, 0},
@@ -160,17 +140,14 @@ static const DoorView doorViews[] = {
     {OtherworldReception, OtherworldSouthHall, {245231, -9728, 77312, 232122, -5120, 83159}, 0},
     {OtherworldSouthHall, OtherworldReception, {538257, -8617, 81784, 539127, -2832, 69512}, 0},
     {OtherworldReception, OtherworldWestHall, {246138, -9728, 77312, 233955, -5120, 79183}, 0},
-    {OtherworldUpperWestHall, OtherworldUpperRestroom, {-407361, -8003, 168755, -384830, -3404, 169008}, 0},
     {TeachersSouth, OtherworldWestHall, {78870, -8601, 401479, 86656, -2816, 390191}, 391577},
     {TeachersSouth, OtherworldWestHall, {77134, -8601, 427665, 86658, -2816, 436794}, 435814},
     {TeachersNorth, OtherworldWestHall, {83627, -8601, 585217, 90800, -2816, 597155}, 0},
     {TeachersNorth, TeachersSouth, {72704, -8601, 563336, 72934, -2816, 551019}, 0},
     {TeachersSouth, TeachersNorth, {76797, -8601, 425958, 67874, -2816, 435622}, 0},
-    {OtherworldUpperWestHall, OtherworldWestHall, {-399991, -4873, 309222, -410324, 912, 317009}, 0},
     {RoofStairs, OtherworldUpperWestHall, {-235556, -15631, -71168, -247844, -1440, -70346}, 0},
     {SchoolRooftop, RoofStairs, {-110944, -13433, -41519, -122539, 0, -46334}, 0},
     {RoofStairs, SchoolRooftop, {-258816, -1962, -71168, -237567, -6400, -70451}, 0},
-    {OtherworldUpperWestHall, RoofStairs, {-399719, -10240, 309529, -410531, -5632, 302676}, 0}
 };
 static const CameraPose *doorView;
 static bool northPassageRoad;
@@ -275,15 +252,11 @@ static const ChaseRoad chaseRoads[] = {
     [SouthHall]     = {2086, 2393,   294,  337, ChaseAlongX},
     [OtherworldSouthHall] = {2086, 2393, 294, 337, ChaseAlongX},
     [OtherworldReception] = {900, 992, 302, 302, ChaseAlongX},
-    [OtherworldUpperWestHall] = {-1596, -1545, 646, 748, ChaseAlongZ},
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
-    [OtherworldUpperEastHall] = {-814, -771, 684, 964, ChaseAlongZ},
-    [OtherworldUpperNorthHall] = {-545, -238, 3038, 3081, ChaseAlongX},
-    [OtherworldUpperSouthHall] = {-473, -166, 294, 345, ChaseAlongX},
     [OtherworldLibraryReserve] = {-1609, -1609, 2200, 2278, ChaseAlongZ},
     [OtherworldLibrary] = {-1008, -921, 2232, 2232, ChaseAlongX},
     [TeachersSouth] = {252, 355, 1523, 1718, ChaseArea},
@@ -617,12 +590,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // between its two side walls.
     if (room == BasementStair && x >= 57*4096 && z >= -84784 && z <= -71264)
         road = &basementRamp;
-    static const ChaseRoad upperEastNorth = {-814, -771, 966, 1168, ChaseAlongZ};
-    if (room == OtherworldUpperEastHall && z >= upperEastNorth.minZ*256) road = &upperEastNorth;
-    static const ChaseRoad upperWestMiddle = {-1596, -1545, 750, 952, ChaseAlongZ};
-    static const ChaseRoad upperWestNorth = {-1596, -1545, 953, 1235, ChaseAlongZ};
-    if (room == OtherworldUpperWestHall && z >= upperWestMiddle.minZ*256)
-        road = z >= upperWestNorth.minZ*256 ? &upperWestNorth : &upperWestMiddle;
     int minX = road->minX*256, maxX = road->maxX*256;
     int minZ = road->minZ*256, maxZ = road->maxZ*256;
     sx = limitChaseAxis(sx, minX, maxX);

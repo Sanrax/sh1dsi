@@ -212,6 +212,21 @@ and 106 after climbing from the basement. In a matched 30-interval
 walk, mean rendering intervals before and after migration were
 33.475 ms and 33.483 ms in melonDS DSi mode.
 
+All four upstairs Otherworld halls use the MAP1_S03 camera data.
+In 20 USA 1.1 doorway replays, the road selector matched the
+initial road and the rail targets matched across 2,016 updates.
+The largest eye error was 7 Q12 units on the rails and 17 across
+1,061 chase updates. The three stair arrivals matched the starting
+eye at the reference frame intervals. The maximum eye error across
+252 subsequent updates was 27 Q12 units.
+In seeded melonDS DSi runs all 20 doorway eyes matched USA 1.1.
+The library return rail released into chase and the reverse
+door worked. All three stair routes worked in both directions.
+The largest initial stair eye difference was 127 Q12 units (0.031 m)
+at the roof return with the DSi's fixed initial step.
+At the two broken-floor barriers, Harry stopped within 25 Q12 units
+of the PS1 positions and the settled camera eyes stayed within 40.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
