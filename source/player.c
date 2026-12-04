@@ -107,9 +107,7 @@ typedef struct {
 // Measured views at the door and stair arrivals.
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}, 0},
-    {OtherworldSideHall, OtherworldNorthHall, {543744, -8601, 576307, 543976, -2816, 564018}, 0},
     {OtherworldEastHall, OtherworldSideHall, {441548, -8003, 297991, 441777, -3404, 275462}, 0},
-    {OtherworldSideHall, OtherworldEastHall, {560912, -8601, 572802, 571566, -2816, 564423}, 0},
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}, 0},
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}, 0},
@@ -184,7 +182,6 @@ static const DoorView doorViews[] = {
     {TeachersSouth, TeachersNorth, {76797, -8601, 425958, 67874, -2816, 435622}, 0},
     {OtherworldWestHall, TeachersNorth, {243902, -8003, 292044, 266433, -3404, 292297}, 0},
     {OtherworldWestHall, OtherworldNorthHall, {254174, -8003, 289996, 231639, -3404, 289741}, 0},
-    {OtherworldStorage, OtherworldNorthHall, {409088, -11008, 412787, 407044, -4096, 400625}, 0},
     {OtherworldUpperWestHall, OtherworldWestHall, {-399991, -4873, 309222, -410324, 912, 317009}, 0},
     {OtherworldWestHall, OtherworldUpperWestHall, {250053, -10240, 311239, 240399, -5664, 302278}, 0},
     {RoofStairs, OtherworldUpperWestHall, {-235556, -15631, -71168, -247844, -1440, -70346}, 0},
@@ -300,10 +297,8 @@ static const ChaseRoad chaseRoads[] = {
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
-    [OtherworldStorage] = {1598, 1598, 1560, 1672, ChaseAlongZ},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
-    [OtherworldSideHall] = {2108, 2364, 2187, 2291, ChaseAlongX},
     [OtherworldEastHall] = {1710, 1756, 964, 1169, ChaseAlongZ},
     [OtherworldUpperEastHall] = {-814, -771, 684, 964, ChaseAlongZ},
     [OtherworldUpperNorthHall] = {-545, -238, 3038, 3081, ChaseAlongX},
@@ -1325,14 +1320,25 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    bool useArrivalRail = roomUsesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
-    if (useArrivalRail && roomArrivalUsesRail(from, d)) {
+    bool sharedCamera = roomUsesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
+    RoomCameraArrival arrival = sharedCamera ? roomCameraArrival(from, d) : CameraArrivalUnknown;
+    if (arrival != CameraArrivalUnknown) {
         const CameraRoads *roads = selectArrivalRoad();
         if (roadIndex != CameraNoRoad) {
             const CameraSubject subject = roadSubject(0, 0);
-            cameraStartDoorRail(&arrivalRail, subject.position, yaw);
-            tickArrivalRail(roads, &subject, NULL, 0);
-            return;
+            if (arrival == CameraArrivalRail) {
+                cameraStartDoorRail(&arrivalRail, subject.position, yaw);
+                if (tickArrivalRail(roads, &subject, NULL, 0)) {
+                    doorView = NULL;
+                    return;
+                }
+            } else if (tickRoad(roads, &subject, 4096/60)) {
+                // GameBoot starts the warped road on a single VBlank.
+                doorView = NULL;
+                followingRoad = true;
+                return;
+            }
+            arrivalRail.active = false;
         }
     }
     if (roomIsOldTown(to)) {
@@ -2102,7 +2108,7 @@ int playerSetCamera(void)
         bool rail = doorRail && !followingRoad;
         // The authored southern hall road fixes the chase eye at Q4 -27.
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
-        bool highEye = room == OtherworldStorage || room == SchoolRooftop || classroom;
+        bool highEye = room == SchoolRooftop || classroom;
         if (highEye) chaseHeight = 43*256;
         if (room == OtherworldWestClassroomNorth) chaseHeight = 34*256;
         if (room == SchoolRooftop) chaseHeight = 52*256;

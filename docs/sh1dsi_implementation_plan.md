@@ -175,6 +175,15 @@ The full intro, the skip and the North Hall return all reached the
 shared chase road in melonDS DSi mode. Harry could walk after each
 handoff.
 
+The Otherworld side hall and storage room use the original doorway
+initialization without a rail. The shared loader now distinguishes
+authored arrivals that start directly on a road from transitions
+without a matching record. For the three arrivals in USA 1.1, the
+initial eye positions differed by at most 3 Q12 units. The maximum
+eye error across 521 subsequent camera updates was 53 Q12 units
+(0.013 m). In melonDS DSi mode, all three arrivals had the expected
+road and spawn. Walking and returning through each door passed.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

@@ -254,9 +254,9 @@ bool roomLoadTransitions(FILE *file)
     return true;
 }
 
-bool roomArrivalUsesRail(SchoolRoom from, const Door *arrival)
+RoomCameraArrival roomCameraArrival(SchoolRoom from, const Door *arrival)
 {
-    if (!arrival) return false;
+    if (!arrival) return CameraArrivalUnknown;
     MapOverlay sourceMap = roomOverlay(from), arrivalMap = roomOverlay(arrival->room);
     for (unsigned i = 0; i < roomDoorCount; i++) {
         const Door *door = roomDoor(i);
@@ -266,10 +266,10 @@ bool roomArrivalUsesRail(SchoolRoom from, const Door *arrival)
             if (sourceMap == entry->sourceMap && arrivalMap == entry->arrivalMap &&
                 door->x == entry->sourceX && door->z == entry->sourceZ &&
                 arrival->x == entry->arrivalX && arrival->z == entry->arrivalZ)
-                return entry->rail;
+                return entry->rail ? CameraArrivalRail : CameraArrivalWarp;
         }
     }
-    return false;
+    return CameraArrivalUnknown;
 }
 
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
@@ -318,7 +318,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .sharedChase = true},
     [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .sharedChase = true},
     [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround, .sharedChase = true},
-    [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
+    [OtherworldSideHall] = {"otherworldside", MapOtherworldGround, .sharedChase = true},
     [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
     [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
     [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper},
@@ -335,7 +335,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
     [TeachersSouth] = {"teacherssouth", MapOtherworldUpper},
     [TeachersNorth] = {"teachersnorth", MapOtherworldUpper},
-    [OtherworldStorage] = {"storageroom", MapOtherworldGround},
+    [OtherworldStorage] = {"storageroom", MapOtherworldGround, .sharedChase = true},
     [RoofStairs] = {"roofstairs", MapOtherworldUpper},
     [SchoolRooftop] = {"rooftop", MapOtherworldUpper},
     [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
