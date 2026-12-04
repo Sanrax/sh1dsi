@@ -86,6 +86,7 @@ static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
 static bool sampledNearEnemy;
 static MapOverlay cameraOverlay;
 static bool cameraSearch;
+static int cameraEventRate;
 static CameraMotion roadCamera;
 static CameraDoorRail arrivalRail;
 static CameraAim arenaAim;
@@ -99,6 +100,7 @@ static int roadEyeX, roadEyeZ, entryX, entryZ, entryYaw;
 static CameraPose renderedView;
 static bool followingRoad, doorRail, throughDoor, roomEntry;
 static bool chancelView;
+static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
 typedef struct {
     SchoolRoom room, from;
     CameraPose camera;
@@ -115,15 +117,6 @@ static const DoorView doorViews[] = {
     {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
     {OtherworldBasementStair, OtherworldBasementStorage, {220953, -7987, -93388, 233625, -3920, -93258}, 0},
     {OtherworldBasementStair, OtherworldBoilerRoom, {220956, -7987, -70451, 233626, -3920, -70321}, 0},
-    {OtherworldSouthHall, OtherworldEastHall, {611334, -8003, 81920, 588805, -3404, 81676}, 0},
-    {OtherworldReception, OtherworldSouthHall, {245231, -9728, 77312, 232122, -5120, 83159}, 0},
-    {OtherworldSouthHall, OtherworldReception, {538257, -8617, 81784, 539127, -2832, 69512}, 0},
-    {OtherworldReception, OtherworldWestHall, {246138, -9728, 77312, 233955, -5120, 79183}, 0},
-    {TeachersSouth, OtherworldWestHall, {78870, -8601, 401479, 86656, -2816, 390191}, 391577},
-    {TeachersSouth, OtherworldWestHall, {77134, -8601, 427665, 86658, -2816, 436794}, 435814},
-    {TeachersNorth, OtherworldWestHall, {83627, -8601, 585217, 90800, -2816, 597155}, 0},
-    {TeachersNorth, TeachersSouth, {72704, -8601, 563336, 72934, -2816, 551019}, 0},
-    {TeachersSouth, TeachersNorth, {76797, -8601, 425958, 67874, -2816, 435622}, 0},
     {RoofStairs, OtherworldUpperWestHall, {-235556, -15631, -71168, -247844, -1440, -70346}, 0},
     {SchoolRooftop, RoofStairs, {-110944, -13433, -41519, -122539, 0, -46334}, 0},
     {RoofStairs, SchoolRooftop, {-258816, -1962, -71168, -237567, -6400, -70451}, 0},
@@ -229,15 +222,11 @@ typedef struct {
 static const ChaseRoad chaseRoads[] = {
     [FirstFloor]    = {1710, 1756,   680, 1169, ChaseAlongZ},
     [SouthHall]     = {2086, 2393,   294,  337, ChaseAlongX},
-    [OtherworldSouthHall] = {2086, 2393, 294, 337, ChaseAlongX},
-    [OtherworldReception] = {900, 992, 302, 302, ChaseAlongX},
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
-    [TeachersSouth] = {252, 355, 1523, 1718, ChaseArea},
-    [TeachersNorth] = {268, 371, 2137, 2332, ChaseArea},
     [EastCorridor]  = {-814, -771,   684, 1168, ChaseAlongZ},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
@@ -318,11 +307,17 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     if (!roadCamera.active || cameraRoadMode(roadCamera.road) == CameraSettle) return;
     CameraVector actor = subject->position;
     int sine = sinLerp(subject->heading*8), cosine = cosLerp(subject->heading*8);
-    CameraPose wanted = cameraRoadWatch(roadCamera.road, roadCamera.eye, actor.x, actor.z, actor.y, sine, cosine);
+    CameraSubject framed = *subject;
+    // vcMoveAndSetCamera raises the subject's lower bound by 0.5 m
+    // in proportion to the cutscene border shade.
+    framed.position.y += (-cameraEventRate-1)/2;
+    CameraPose wanted = cameraRoadWatch(roadCamera.road, roadCamera.eye, actor.x, actor.z,
+                                        framed.position.y, sine, cosine);
     CameraVector search;
     CameraFocus focus;
-    bool nearEnemy = cameraSearch && enemyCameraFocus(x, z, &focus);
-    bool lookingAhead = cameraSearch &&
+    bool searchAllowed = cameraSearch && !cameraEventRate;
+    bool nearEnemy = searchAllowed && enemyCameraFocus(x, z, &focus);
+    bool lookingAhead = searchAllowed &&
                         cameraFarWatch(roadCamera.road, actor, nearEnemy ? &focus : NULL, sine, cosine, &search);
     if (lookingAhead) {
         wanted.watchX = search.x;
@@ -330,7 +325,7 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
         wanted.watchZ = search.z;
     }
     bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) == CameraChase;
-    cameraTrackAim(&roadCamera.aim, wanted, subject, frameActor, dt);
+    cameraTrackAim(&roadCamera.aim, wanted, &framed, frameActor, dt);
 }
 
 static CameraSubject roadSubject(int dt, int yawDelta)
@@ -387,7 +382,8 @@ static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subje
 
 static bool tickRoad(const CameraRoads *roads, const CameraSubject *subject, int dt)
 {
-    if (!cameraTickRoad(&roadCamera, roads, roadIndex, subject, dt, cameraSearch)) return false;
+    cameraEventRate = cameraEventRate > dt ? cameraEventRate-dt : 0;
+    if (!cameraTickRoad(&roadCamera, roads, roadIndex, subject, dt, cameraSearch && !cameraEventRate)) return false;
     trackRoadAim(subject, dt);
     return true;
 }
@@ -419,6 +415,24 @@ static bool startArrivalCamera(RoomCameraArrival arrival)
     }
     doorView = NULL;
     return true;
+}
+
+int playerRoadHeading(void)
+{
+    return roadCamera.active ? roadCamera.idealHeading : ((yaw+2048)&4095);
+}
+
+static void returnToRoad(CameraVector sceneEye, int previousHeading, int dt, int eventRate)
+{
+    const CameraRoads *roads = selectArrivalRoad();
+    const CameraSubject subject = roadSubject(0, 0);
+    doorView = NULL;
+    doorRail = false;
+    followingRoad = true;
+    if (cameraWarpRoadFromScene(&roadCamera, roads, roadIndex, &subject, sceneEye, previousHeading, dt)) {
+        cameraEventRate = eventRate;
+        trackRoadAim(&subject, 0);
+    }
 }
 
 static void advanceRoadCamera(int dt, int yawDelta)
@@ -986,6 +1000,7 @@ static void warp(int worldX, int worldZ, int heading)
     arrivalRail.active = false;
     arenaAim.active = false;
     cameraSearch = false;
+    cameraEventRate = 0;
     quickTurnRequested = false;
     speed = 0;
     chancelView = false;
@@ -1060,22 +1075,17 @@ void playerWarpForSlot(void)
 
 void playerFinishSlot(void)
 {
+    // playerWarpForSlot cleared motion, but the scripted camera leaves
+    // the last automatic heading intact.
+    int heading = roadCamera.idealHeading;
     warp(x, z, yaw);
+    returnToRoad((CameraVector){slotView.x, slotView.y, slotView.z}, heading, 4096/20, 4096);
 }
 
-void playerFinishPhone(bool skipped)
+void playerFinishPhone(bool skipped, int previousHeading, CameraVector sceneEye)
 {
-    static const CameraPose views[] = {
-        {88944, -8601, 589088, 68813, -2816, 585695},
-        {88798, -8601, 586579, 68667, -2816, 589973}
-    };
     warp(skipped ? 83148 : 83294, skipped ? 587776 : 587893, 3072);
-    doorView = &views[skipped];
-    entryX = x;
-    entryZ = z;
-    roadEyeX = doorView->x;
-    roadEyeZ = doorView->z;
-    followingRoad = doorRail = false;
+    returnToRoad(sceneEye, previousHeading, skipped ? 4096/15 : 4096/20, 0);
 }
 
 void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget)
@@ -1750,8 +1760,7 @@ int playerSetCamera(void)
     // Its one-metre watch circle extends away from the room camera whenever
     // the distance to Harry is below four metres.
     SchoolRoom room = roomCurrent();
-    bool reception = room == OtherworldReception;
-    bool corridor = roomIsClassroom(room) || reception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
+    bool corridor = roomIsClassroom(room) || room == OtherworldReception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
                     room == SchoolCorridor || room == SouthHall || room == NorthHall ||
                     room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby || room == SchoolLobby ||
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
@@ -1785,10 +1794,7 @@ int playerSetCamera(void)
         static const CameraPose view = {436551, -14827, 185262, 447242, -5611, 176947};
         return setCameraPose(&view, origin, originZ);
     }
-    if (slotActive()) {
-        static const CameraPose view = {248176, -3399, 75120, 232529, -5939, 79216};
-        return setCameraPose(&view, origin, originZ);
-    }
+    if (slotActive()) return setCameraPose(&slotView, origin, originZ);
     CameraPose phone;
     if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);
     CameraPose valve;
@@ -2023,12 +2029,11 @@ int playerSetCamera(void)
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
         bool highEye = room == SchoolRooftop;
         if (room == SchoolRooftop) chaseHeight = 52*256;
-        if (reception) chaseHeight = 38*256;
         if (room == OtherworldBasementStair) chaseHeight = 40*256;
         if (room == SchoolLobby) chaseHeight = 48*256;
         if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
-        int watchHeight = room == SchoolRooftop ? 0 : reception ? 5120 : 2816;
+        int watchHeight = room == SchoolRooftop ? 0 : 2816;
         if (room == OtherworldBasementStair) watchHeight = 6400;
         if (room == SchoolLobby) watchHeight = -2048;
         targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
