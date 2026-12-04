@@ -410,15 +410,26 @@ static int approachSpeed(int speed, int delta, int acceleration, int maximum, in
     return speed;
 }
 
+int cameraEventProjection(int rate)
+{
+    // Screen_CutsceneCameraStateUpdate interpolates the PS1 projection
+    // with the same shade that moves the lower framing bound.
+    return 224 + (153*clamp(rate, 0, 4095) >> 12);
+}
+
 static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
-                     bool frameActor, CameraHeadWatch head, int dt)
+                     bool frameActor, CameraHeadWatch head, int projection, int dt)
 {
     int dx = (wanted.watchX-wanted.x) >> 4, dz = (wanted.watchZ-wanted.z) >> 4;
     int pitch = direction((wanted.y-wanted.watchY+15) >> 4, lengthXZ(dx, dz));
     int yaw = direction(dx, dz);
     if (frameActor) {
         // USA 1.1 gameplay screen angles at projection 224.
-        const int horizontal = 313, vertical = 256;
+        int horizontal = 313, vertical = 256;
+        if (projection != 224) {
+            horizontal = direction(320, projection)/2;
+            vertical = direction(224, projection)/2;
+        }
         dx = (subject->position.x-wanted.x) >> 4;
         dz = (subject->position.z-wanted.z) >> 4;
         int distance = lengthXZ(dx, dz);
@@ -455,7 +466,13 @@ static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *sub
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt)
 {
-    return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, dt);
+    return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, dt);
+}
+
+bool cameraTrackEventAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                         int rate, int dt)
+{
+    return trackAim(aim, wanted, subject, true, (CameraHeadWatch){0}, cameraEventProjection(rate), dt);
 }
 
 void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
@@ -470,7 +487,7 @@ void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt)
 {
-    trackAim(aim, wanted, subject, false, headWatch, dt);
+    trackAim(aim, wanted, subject, false, headWatch, 224, dt);
 }
 
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus)

@@ -74,6 +74,16 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Split Head's arena uses MAP1_S05 road 70 after the fire
+  introduction. In melonDS 1.1 DSi mode, the full introduction
+  matched the original first gameplay eye and the skipped
+  introduction differed by 6 Q12 units. Both started at
+  projection 376 and returned to 224. Search tracked the
+  live boss, then released back into walking. A seeded
+  shotgun victory held Harry in place during the fade,
+  played all 248 Alessa movie frames, and returned control
+  in the boiler room on road 62. The host comparison
+  stayed within 19 Q12 eye units across 279 USA 1.1 updates.
 - The clock tower passage uses MAP1_S00 roads 50 and 51.
   Both USA 1.1 ladder handoffs matched in the host comparison,
   and the camera stayed within 17 Q12 eye units over 474 updates.
@@ -821,12 +831,12 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Verify the Split Head arena camera across the introduction,
-   fight and control handoffs.
-2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
-   Orridge Bridge gameplay cameras.
-3. Audit the room signatures emitted by the converter before dropping
-   obsolete readers.
+1. Capture the two school exits and the Gordon yard and house
+   arrivals in USA 1.1, then migrate their Old Town camera roads.
+2. Compare the Balkan Church and Orridge Bridge gameplay cameras
+   with USA 1.1 and migrate their roads.
+3. Audit the room signatures emitted by the converter before
+   dropping obsolete readers.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

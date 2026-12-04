@@ -428,6 +428,18 @@ The far-tower ascent selected road 53, and skipping the far
 descent reached road 51 within 7 Q12 eye units. Walking in
 both directions switched the roads and kept control.
 
+The Split Head fight uses MAP1_S05 road 70. Finishing the
+fire introduction continues from the last scripted eye.
+Skipping it warps to the original chase eye. In melonDS 1.1
+DSi mode, the first eye matched on completion and differed
+by 6 Q12 units on skip. Both handoffs ease the projection
+from 376 to 224. The host comparison stayed within 19 Q12
+eye units over 279 USA 1.1 updates. Search targets after
+turning matched all 69 comparable USA 1.1 samples.
+In a seeded melonDS fight, a final shotgun hit triggered
+the victory fade, Alessa movie and boiler-room wake-up.
+Movement resumed on road 62.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

@@ -82,6 +82,7 @@ int playerRoadHeading(void);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
 void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclusionRadius, int dt);
+void playerFinishArenaIntro(bool skipped);
 void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene);
 bool playerFacingScatteredCards(void);
 TowerPoint playerFacingTower(void);
@@ -108,6 +109,7 @@ typedef struct {
 RoomExit playerDestination(bool action);
 void playerEnterRoom(SchoolRoom from, RoomExit exit);
 bool playerDoorCameraActive(void);
+int playerCameraEventProjection(void);
 int playerSetCamera(void);
 void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);

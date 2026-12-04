@@ -23,8 +23,6 @@ bool arenaTickVictory(void);
 bool arenaCleared(void);
 void arenaRestore(bool cleared);
 int arenaLight(void);
-int arenaCameraBlend(void);
-bool arenaSearchAvailable(void);
 int arenaPropAngle(bool sphere);
 void arenaDrawFire(unsigned texture, unsigned palette);
 

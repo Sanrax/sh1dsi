@@ -87,6 +87,9 @@ void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
                          const CameraOverride *scene, int dt);
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
+int cameraEventProjection(int rate);
+bool cameraTrackEventAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+                         int rate, int dt);
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus);
 CameraHeadWatch cameraBlendDoorHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy);
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,

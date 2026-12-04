@@ -107,7 +107,7 @@ static bool inArenaIntro(void)
 static void updateArenaIntro(FieldEventUpdate *event)
 {
     arenaTick(event->pressed & KEY_START);
-    event->result->changed = playerTick(0, 0, PlayerMove);
+    event->result->changed = !arenaIntroActive() || playerTick(0, 0, PlayerMove);
 }
 
 static bool inArenaVictory(void)
