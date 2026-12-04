@@ -223,6 +223,15 @@ west, set `SH_CAMERA_POSE='6 30 -397311 289996 1024 0'` and
 select the upper south, east and west destinations. Use the original
 room numbers and the source and arrival points from MAP1_S03.
 
+For a doorway without a rail, use the same probe and pass stderr to
+`camera_chase --arrival map room camera.dat trace.log`. This checks
+the landing camera, chase eye and the watch target at the recorded
+PS1 eye position. For a Library Reserve road change, run `camerawall`
+with `SH_CAMERA_POSE='6 37 -410000 573300 1024 0'` and
+`SH_CAMERA_WALK=1 SH_CAMERA_TRACE=1`. Then pass the segment beginning
+at VBlank 2716 to `camera_chase --follow 6 37`. This starts from
+the original camera state just before the switch from road 32 to 31.
+
 Run `camera_chase --otherworld-upper-east-stair` on the portion of
 the `otherworld-east-upper-stair` trace from `East stair arrival`
 to `East stair return`. For the upper west staircase and roof return,
