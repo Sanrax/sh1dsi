@@ -8,6 +8,7 @@
 #include "church_bell.h"
 #include "collision.h"
 #include "glyph.h"
+#include "player.h"
 
 enum { MapStride = 512, MapHeight = 192, MapBytes = 2*MapStride*MapHeight, MaxMarker = 32*32,
        EntranceReveal = 66, FirstLine = 130, SecondLine = 254, TextEnd = 438,
@@ -30,7 +31,8 @@ static struct {
 } dialogue[2];
 static struct { uint16_t x, y, width, height; } marker;
 static uint16_t markerInk[MaxMarker], markerBase[MaxMarker], *mapPixels;
-static int bellAge = -1, bellLine, fadeStart, fadeDuration, fadeDarkness;
+static const CameraPose landingView = {436551, -14827, 185262, 447242, -5611, 176947};
+static int bellAge = -1, bellLine, fadeStart, fadeDuration, fadeDarkness, landingHeading;
 static bool markedChurch, mapShown;
 static uint8_t savedBank;
 
@@ -99,6 +101,13 @@ void churchBellUpdateAudio(void)
 }
 
 bool churchBellActive(void) { return bellAge >= 0; }
+bool churchBellView(CameraPose *view)
+{
+    if (!churchBellActive()) return false;
+    *view = landingView;
+    return true;
+}
+
 bool churchBellMapActive(void) { return bellAge >= MapReveal; }
 bool churchBellMarked(void) { return markedChurch; }
 void churchBellRestore(bool marked) { markedChurch = marked; }
@@ -130,6 +139,7 @@ bool churchBellStart(FILE *file)
     fadeStart = MapFade;
     fadeDuration = 31;
     fadeDarkness = 0;
+    landingHeading = playerRoadHeading();
     playerEnterChurchBell();
     return true;
 }
@@ -168,6 +178,7 @@ void churchBellTick(unsigned pressed)
         mapPixels = NULL;
         markedChurch = true;
         bellAge = -1;
+        playerResumeSceneCamera(landingView, landingHeading, 4096/30, 4096);
         setBrightness(1, -16);
         return;
     }
