@@ -276,6 +276,20 @@ eye sample. For the valve, run `otherworld-roof-valve` with
 `SH_ROOF_NO_BALL=1`. Use `camera_chase --scene-warp 6 41`
 to check the return from the turn view.
 
+Run `otherworld-east-basement-stair` with `SH_CAMERA_TRACE=1`.
+Compare the descent segment beginning at `East stair arrival`
+with `camera_chase --arrival 5 3`. For the storage doorway, use
+the `camerawall` probe with `SH_CAMERA_POSE='5 3 221183 -93388 3072 0'`
+and `SH_DOOR_ARRIVAL='1 91750 -236748 3072 0'`. Use
+`camera_chase --arrival 5 1` on the arrival segment. The two
+basement return rails use `camera_rail --otherworld-basement --head`.
+Capture them from the storage room with
+`SH_CAMERA_POSE='5 1 91750 -236748 1024 0'` and
+`SH_DOOR_ARRIVAL='3 221183 -93388 1024 0'`, or from the boiler
+room with `SH_CAMERA_POSE='5 2 257229 -244121 1024 0'` and
+`SH_DOOR_ARRIVAL='3 221183 -70451 1024 0'`. Enable
+`SH_CAMERA_TRACE=1 SH_CAMERA_HEAD=1` for both.
+
 The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 `otherworld-classroom-exit` fixtures seed three independent approach
 poses. They verify points 69, 78 and 73, respectively. Run each in a

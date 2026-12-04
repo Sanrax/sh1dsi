@@ -188,6 +188,7 @@ int main(int argc, char **argv)
         {"--otherworld-east-hall", 5, 12, true},
         {"--otherworld-west-hall", 5, 11, false},
         {"--otherworld-south-hall", 5, 13, true},
+        {"--otherworld-basement", 5, 3, true},
         {"--otherworld-upper-west", 6, 30, false},
         {"--otherworld-upper-east", 6, 31, false},
         {"--otherworld-upper-south", 6, 32, false},
@@ -206,7 +207,7 @@ int main(int argc, char **argv)
     if (argc < first + 2) {
         fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard|--otherworld-north|--otherworld-lobby|"
                         "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall|--otherworld-south-hall|"
-                        "--otherworld-upper-west|--otherworld-upper-east|--otherworld-upper-south|--otherworld-upper-north] "
+                        "--otherworld-basement|--otherworld-upper-west|--otherworld-upper-east|--otherworld-upper-south|--otherworld-upper-north] "
                         "[--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
