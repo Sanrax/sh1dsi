@@ -364,6 +364,24 @@ men's stall. The replay opens the stall, takes the shotgun and
 verifies six loaded shells. Use `camera_chase --scene-warp 5 5`
 to compare the return to road 35 and the switch to road 36.
 
+For the locker camera, build the comparison on the host.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/locker_camera.c source/camera.c source/locker_camera.c -lm -o "$scratch/locker_camera"
+```
+
+Run `camerawall` with `SH_CAMERA_TRACE=1 SH_LOCKER_APPROACH=1` and
+`SH_CAMERA_POSE='6 38 -230195 70450 0 0'`. Compare its stderr
+with `locker_camera camera.dat trace.log 0`. This checks the
+unopened aisle, both shots around the far locker, and the road warp.
+For the events, set `SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1 SH_LOCKER_CAMERA=1`
+with `SH_CAMERA_POSE='6 38 -242606 74956 1024 0'`. Repeat with
+`SH_LOCKER_CAMERA_SKIP=1`. The fifth and sixth CSV fields contain
+the room and event IDs. Use the gameplay interval after event 12
+and before event 13 with story flags `1`. Use the gameplay interval
+after event 14 through the return to the entrance with flags `3`.
+Trim stderr to the corresponding frame ranges before comparing.
+
 The `otherworld-teacher-door-1` through `otherworld-teacher-door-8`
 replays capture paired crossings at points 83/87, 84/88, 86/91 and 89/92.
 They seed the completed call flag to isolate the door crossings. Run

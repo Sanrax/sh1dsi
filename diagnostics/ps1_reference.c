@@ -575,6 +575,78 @@ static bool shotgunCameraInput(const uint8_t *ram)
     return false;
 }
 
+static bool lockerApproachInput(const uint8_t *ram)
+{
+    static unsigned age, leg;
+    static const struct { int x, z; } route[] = {
+        {-230195,90500}, {-244900,90500}, {-244900,86500},
+        {-247300,86500}, {-242700,86500}, {-244900,90500},
+        {-230195,90500}, {-230195,75000}
+    };
+    if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 6 || save[0xa5] != 38 || ++age > 1500) exit(1);
+    if (age < 120) return false;
+    if (leg == sizeof route/sizeof route[0]) return true;
+    const unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32), yaw = word(ram, player+38)&4095;
+    if (moveTo(x, z, yaw, route[leg].x, route[leg].z, 280)) {
+        fprintf(stderr, "Locker approach leg %u at %d %d\n",leg, x, z);
+        leg++;
+    }
+    return false;
+}
+
+static bool lockerCameraInput(const uint8_t *ram)
+{
+    enum { InspectCatLocker = 12, BodyScene, TakeLibraryKey };
+    static unsigned idle, event, eventAge, leg;
+    const unsigned action = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 6 || save[0xa5] != 38) exit(1);
+    unsigned sys = word(ram, SysWork+8), step = word(ram, SysWork+12), current = word(ram, EventParam);
+    if (sys == 10 && current >= InspectCatLocker && current <= TakeLibraryKey) {
+        if (event != current) {
+            event = current;
+            eventAge = 0;
+        }
+        eventAge++;
+        if (event == InspectCatLocker && step == 4 && eventAge > 75 && eventAge < 81 &&
+            getenv("SH_LOCKER_CAMERA_SKIP"))
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
+        if (((event == InspectCatLocker && step == 11) || (event == TakeLibraryKey && step == 4)) &&
+            eventAge%37 < 3)
+            buttons = action;
+        return false;
+    }
+    if (sys) return false;
+    if (++idle > 1600) exit(1);
+    unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32), yaw = word(ram, player+38)&4095;
+    if (event == TakeLibraryKey) {
+        bool hasKey = false;
+        for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+            if (save[4*i] == 69 && save[4*i+1]) hasKey = true;
+        if (!hasKey) exit(1);
+        static const struct { int x, z; } route[] = {
+            {-244908,87700}, {-244908,90600}, {-230200,90500}, {-230200,74500}
+        };
+        if (moveTo(x, z, yaw, route[leg].x, route[leg].z, 250)) {
+            fprintf(stderr, "Locker exit leg %u reached %d %d\n", leg, x, z);
+            leg++;
+        }
+        return leg == sizeof route/sizeof route[0];
+    }
+    if (event == BodyScene) {
+        if (moveTo(x, z, yaw, -245050, 81700, 480) && turnTo(yaw, 3760) && idle%24 < 4)
+            buttons = action;
+    } else if (event == InspectCatLocker) {
+        if (turnTo(yaw,0)) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    } else if (idle > 100 && idle%24 < 4) buttons = action;
+    return false;
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -2989,7 +3061,9 @@ int main(int argc, char **argv)
     bool gateCamera = cameraWall && getenv("SH_GATE_CAMERA");
     bool restroomRoads = cameraWall && getenv("SH_RESTROOM_ROADS");
     bool shotgunCamera = cameraWall && getenv("SH_SHOTGUN_CAMERA");
-    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera);
+    bool lockerCamera = cameraWall && getenv("SH_LOCKER_CAMERA");
+    bool lockerApproach = cameraWall && getenv("SH_LOCKER_APPROACH");
+    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
@@ -3073,6 +3147,8 @@ int main(int argc, char **argv)
         else if (gateCamera) finished = boilerGateInput(ram);
         else if (restroomRoads) finished = restroomAisleInput(ram);
         else if (shotgunCamera) finished = shotgunCameraInput(ram);
+        else if (lockerCamera) finished = lockerCameraInput(ram);
+        else if (lockerApproach) finished = lockerApproachInput(ram);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
