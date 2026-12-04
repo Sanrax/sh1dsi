@@ -23,6 +23,7 @@ static inline CameraRoadMode cameraRoadMode(const CameraRoad *road) { return roa
 enum { CameraMaxRoads = 99, CameraNoRoad = -1, CameraNormalSchoolUpper = 4 };
 typedef struct { unsigned count; CameraRoad roads[CameraMaxRoads]; } CameraRoads;
 typedef struct { int x, y, z; } CameraVector;
+typedef struct { int accelXZ, accelY, maxXZ, maxY; } CameraMoveParams;
 typedef struct {
     int pitch, yaw, pitchSpeed, yawSpeed;
     bool active;
@@ -77,6 +78,7 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, i
 CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                            int headingSin, int headingCos);
 void cameraAdvanceEye(CameraMotion *motion, int dt);
+void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMoveParams *params);
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus);

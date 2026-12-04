@@ -606,7 +606,7 @@ bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int top
 
 // vwRenewalXZVelocityToTargetPos accelerates along the camera ray,
 // limits the forward speed near the target, and damps lateral velocity.
-void cameraAdvanceEye(CameraMotion *motion, int dt)
+void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMoveParams *params)
 {
     CameraVector *eye = &motion->eye, *velocity = &motion->velocity;
     int dx = motion->target.x-eye->x, dz = motion->target.z-eye->z;
@@ -615,14 +615,15 @@ void cameraAdvanceEye(CameraMotion *motion, int dt)
     int distance = lengthXZ(dx, dz);
     int sx = distance ? (int)((int64_t)dx*4096/distance) : 0;
     int cz = distance ? (int)((int64_t)dz*4096/distance) : 4096;
-    velocity->x += dt*10*sx >> 12;
-    velocity->z += dt*10*cz >> 12;
+    int acceleration = multiply(dt, params->accelXZ);
+    velocity->x += multiply(acceleration, sx);
+    velocity->z += multiply(acceleration, cz);
     int speed = lengthXZ(velocity->x, velocity->z);
-    if (speed > 6*4096) {
-        velocity->x = velocity->x*(6*4096)/speed;
-        velocity->z = velocity->z*(6*4096)/speed;
+    if (speed > params->maxXZ) {
+        velocity->x = velocity->x*params->maxXZ/speed;
+        velocity->z = velocity->z*params->maxXZ/speed;
     }
-    int forwardLimit = distance > 409 ? (distance-409)*4 : 0;
+    int forwardLimit = distance > 409 ? multiply(distance-409, params->accelXZ*2/5) : 0;
     int forward = multiply(velocity->x, sx)+multiply(velocity->z, cz);
     if (forward > forwardLimit) {
         velocity->x -= multiply(forward-forwardLimit, sx);
@@ -634,12 +635,16 @@ void cameraAdvanceEye(CameraMotion *motion, int dt)
     velocity->x += multiply(change-lateral, cz);
     velocity->z -= multiply(change-lateral, sx);
 
-    velocity->y = clamp(velocity->y+(dy < 0 ? -3*dt : 3*dt), -2*4096, 2*4096);
-    if (dy < 0 && velocity->y < dy*3) velocity->y = dy*3;
-    if (dy >= 0 && velocity->y > dy*3) velocity->y = dy*3;
+    velocity->y = approachSpeed(velocity->y, dy, params->accelY, params->maxY, params->accelY, dt);
     eye->x += multiply(velocity->x, dt);
     eye->y += multiply(velocity->y, dt);
     eye->z += multiply(velocity->z, dt);
+}
+
+void cameraAdvanceEye(CameraMotion *motion, int dt)
+{
+    static const CameraMoveParams standard = {10*4096, 3*4096, 6*4096, 2*4096};
+    cameraAdvanceEyeWithParams(motion, dt, &standard);
 }
 
 bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
