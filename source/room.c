@@ -373,7 +373,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround, .sharedChase = true},
     [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .sharedChase = true},
     [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .sharedChase = true},
-    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss},
+    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .sharedChase = true},
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .sharedChase = true},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround, .sharedChase = true},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround, .sharedChase = true},
@@ -1263,7 +1263,7 @@ void roomDraw(const Medallion *medal)
     const int distance = dahlia ? dahliaProjection() : intro ? otherworldIntroProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || (valve && border > 6) ? 376 :
-                         arena ? 224+(152*arenaCameraBlend() >> 12) : gameplay ? 224 :
+                         arena ? playerCameraEventProjection() : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = playerDoorCameraActive() ? 512 : 1024; // Q12 scene units.
     int horizontal = 160 * near / distance;

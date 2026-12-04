@@ -93,7 +93,7 @@ static int cameraEventRate;
 static CameraMotion roadCamera;
 static LockerCameraState lockerCamera;
 static CameraDoorRail arrivalRail;
-static CameraAim arenaAim;
+static const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516, -98304};
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
 static unsigned roomVersion;
@@ -212,34 +212,11 @@ static bool advanceDoorRail(void)
     return true;
 }
 
-static CameraPose arenaView(void)
+static bool playerCameraFocus(CameraFocus *focus)
 {
-    if (arenaIntroActive())
-        return (CameraPose){80773, -21299, -113049, 80773, -13516, -98304};
-    int blend = arenaCameraBlend();
-    int eyeZ = limitToRoad(z-7936-(9322*blend >> 12), -114688, -71270);
-    return (CameraPose){x-1465+(1436*blend >> 12), -9630-(10938*blend >> 12), eyeZ,
-                        x+1511-(1511*blend >> 12), -6400-(1549*blend >> 12),
-                        z+12279-(8183*blend >> 12)};
-}
-
-static void trackArenaAim(const CameraRoad *road, const CameraFocus *focus, int dt)
-{
-    if (arenaIntroActive() || (!arenaAim.active && !cameraSearch)) return;
-    CameraPose wanted = arenaView();
-    const CameraSubject subject = {{x, 0, z}, -6963, yaw, speed, 0, focus != NULL};
-    CameraVector search;
-    bool lookingAhead = cameraSearch && road && arenaSearchAvailable() &&
-        cameraFarWatch(road, subject.position, focus, sinLerp(yaw*8), cosLerp(yaw*8), &search);
-    if (!arenaAim.active && !lookingAhead) return;
-    if (!arenaAim.active) cameraTrackAim(&arenaAim, wanted, &subject, false, 0);
-    if (lookingAhead) {
-        wanted.watchX = search.x;
-        wanted.watchY = search.y;
-        wanted.watchZ = search.z;
-    }
-    if (cameraTrackAim(&arenaAim, wanted, &subject, false, dt) && !lookingAhead)
-        arenaAim.active = false;
+    if (roomCurrent() == SplitHeadArena)
+        return !arenaIntroActive() && splitHeadCameraFocus(x, z, focus);
+    return enemyCameraFocus(x, z, focus);
 }
 
 static void trackRoadAim(const CameraSubject *subject, int dt)
@@ -256,7 +233,7 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     CameraVector search;
     CameraFocus focus;
     bool searchAllowed = cameraSearch && !cameraEventRate;
-    bool nearEnemy = searchAllowed && enemyCameraFocus(x, z, &focus);
+    bool nearEnemy = searchAllowed && playerCameraFocus(&focus);
     bool lookingAhead = searchAllowed &&
                         cameraFarWatch(roadCamera.road, actor, nearEnemy ? &focus : NULL, sine, cosine, &search);
     if (lookingAhead) {
@@ -265,7 +242,9 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
         wanted.watchZ = search.z;
     }
     bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) == CameraChase;
-    cameraTrackAim(&roadCamera.aim, wanted, &framed, frameActor, dt);
+    if (frameActor && cameraEventRate && roomCurrent() == SplitHeadArena)
+        cameraTrackEventAim(&roadCamera.aim, wanted, &framed, cameraEventRate, dt);
+    else cameraTrackAim(&roadCamera.aim, wanted, &framed, frameActor, dt);
 }
 
 static CameraSubject roadSubject(int dt, int yawDelta)
@@ -400,6 +379,14 @@ void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclus
         trackRoadAim(&subject, dt);
 }
 
+void playerFinishArenaIntro(bool skipped)
+{
+    // MAP1_S05 keeps the eye on completion and warps it only when Start skips the scene.
+    int heading = playerRoadHeading();
+    if (skipped) playerResumeSceneCamera(arenaIntroView, heading, 4096/20, 4096);
+    else playerContinueSceneCamera(arenaIntroView, heading, roadCamera.exclusionRadius, 4096/20);
+}
+
 static bool tickLockerCamera(const CameraRoads *roads, int dt, int yawDelta)
 {
     if (lockerActive() || lockerBodyActive()) return true;
@@ -431,8 +418,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     const CameraRoads *roads = &cameraRoads[overlay];
     int heading = speed ? moveHeading : yaw;
     CameraFocus focus;
-    bool nearEnemy = enemyCameraFocus(x, z, &focus) ||
-                     (room == SplitHeadArena && !arenaIntroActive() && splitHeadCameraFocus(x, z, &focus));
+    bool nearEnemy = playerCameraFocus(&focus);
     if (roads->count && (roadIndex == CameraNoRoad || x != sampledRoadX || z != sampledRoadZ ||
                          heading != sampledRoadHeading || nearEnemy != sampledNearEnemy)) {
         roadIndex = cameraSelectRoad(roads, roadIndex, x, z, heading, nearEnemy);
@@ -441,11 +427,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadHeading = heading;
         sampledNearEnemy = nearEnemy;
     }
-    if (room == SplitHeadArena) {
-        trackArenaAim(roadIndex == CameraNoRoad ? NULL : &roads->roads[roadIndex],
-                      nearEnemy ? &focus : NULL, dt);
-        return;
-    }
+    if (room == SplitHeadArena && arenaIntroActive()) return;
     if (arrivalRail.active) {
         CameraSubject subject = roadSubject(dt, yawDelta);
         subject.nearEnemy = nearEnemy;
@@ -948,7 +930,6 @@ static void warp(int worldX, int worldZ, int heading)
     roadCamera.active = false;
     lockerCamera = LockerCameraIdle;
     arrivalRail.active = false;
-    arenaAim.active = false;
     cameraSearch = false;
     cameraEventRate = 0;
     quickTurnRequested = false;
@@ -1162,6 +1143,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         // MAP1_S02 overlay exit, MAP1_S05 arrival point 18.
         warp(80773, -94617, 0);
         hurtVelocity = 0;
+        startArrivalCamera(CameraArrivalWarp);
         return;
     }
     if (to == OtherworldCourtyard && from == FarClockTower) {
@@ -1670,6 +1652,7 @@ static int setEntryView(CameraPose view, int origin, int originZ, int ground, bo
 }
 
 bool playerDoorCameraActive(void) { return throughDoor || arrivalRail.active; }
+int playerCameraEventProjection(void) { return cameraEventProjection(cameraEventRate); }
 
 bool playerLoadCameraRoads(FILE *file)
 {
@@ -1809,11 +1792,8 @@ int playerSetCamera(void)
         };
         return setEntryView(view, origin, originZ, ground, false);
     }
-    if (room == SplitHeadArena) {
-        CameraPose view = arenaView();
-        if (arenaAim.active) view = cameraAimView((CameraVector){view.x, view.y, view.z}, &arenaAim);
-        return setCameraPose(&view, origin, originZ);
-    }
+    if (room == SplitHeadArena && arenaIntroActive())
+        return setCameraPose(&arenaIntroView, origin, originZ);
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
         return setCameraPose(&locker, origin, originZ);

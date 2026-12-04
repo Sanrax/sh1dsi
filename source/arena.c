@@ -25,7 +25,7 @@ _Static_assert(sizeof(LoopHeader) == 12, "arena loop layout");
 static Loop liftSound = {.channel = -1}, fireSound = {.channel = -1}, victorySound = {.channel = -1};
 static uint8_t *deathPcm;
 static int deathChannels[2] = {-1,-1};
-static int liftAge = -1, arenaIntroAge = IntroEnd, propClock, fireClock, viewAge;
+static int liftAge = -1, arenaIntroAge = IntroEnd, propClock, fireClock;
 static int victoryAge = -1, victoryBase;
 static bool clearedArena;
 
@@ -144,7 +144,6 @@ void arenaEnter(bool skip)
 {
     arenaIntroAge = skip ? IntroEnd : 0;
     propClock = fireClock = 0;
-    viewAge = skip ? 128 : 0;
     play(&fireSound, 0);
 }
 
@@ -156,9 +155,10 @@ bool arenaIntroActive(void) { return arenaIntroAge < IntroEnd; }
 void arenaTick(bool skip)
 {
     if (arenaIntroAge < IntroEnd) {
-        if (skip && arenaIntroAge >= 94) arenaIntroAge = IntroEnd;
-        else arenaIntroAge++;
-    } else if (viewAge < 128) viewAge++;
+        bool skipped = skip && arenaIntroAge >= 94;
+        arenaIntroAge = skipped ? IntroEnd : arenaIntroAge+1;
+        if (arenaIntroAge == IntroEnd) playerFinishArenaIntro(skipped);
+    }
     propClock = (propClock+1)%1440;
     fireClock = (fireClock+1)&4095;
     if ((fireClock & 15) == 0 && fireSound.channel >= 0) {
@@ -198,19 +198,6 @@ bool arenaTickVictory(void)
     if (fade < VictoryFade) return false;
     clearedArena = true;
     return true;
-}
-
-int arenaCameraBlend(void)
-{
-    int remaining = 128-viewAge;
-    return remaining*remaining/4;
-}
-
-bool arenaSearchAvailable(void)
-{
-    // The original event camera inhibits far watch through the 62 VBlanks
-    // after control returns.
-    return !arenaIntroActive() && viewAge >= 62;
 }
 
 int arenaPropAngle(bool sphere)
