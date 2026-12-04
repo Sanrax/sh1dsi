@@ -419,6 +419,15 @@ mode, the courtyard entrance and both ladder ascents matched
 the original eyes, and both hatches reached their passage
 landings.
 
+The passage uses MAP1_S00 roads 50 and 51, with the original
+ladder shots retained. Both USA 1.1 handoffs from the ladders
+matched in the host comparison, and 474 following updates
+stayed within 17 Q12 eye units. In a linked melonDS 1.1 DSi
+replay, the full main-tower descent matched the first eye.
+The far-tower ascent selected road 53, and skipping the far
+descent reached road 51 within 7 Q12 eye units. Walking in
+both directions switched the roads and kept control.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
