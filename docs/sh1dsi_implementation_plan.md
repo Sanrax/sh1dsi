@@ -440,6 +440,14 @@ In a seeded melonDS fight, a final shotgun hit triggered
 the victory fade, Alessa movie and boiler-room wake-up.
 Movement resumed on road 62.
 
+Gordon's house uses the MAP2_S00 camera roads. The yard
+entrance starts on road 89 and the east entrance starts on
+fixed road 85. Four USA 1.1 comparisons covered arrivals,
+walking and road changes across the seam. Across 320
+updates the largest eye difference was 10 Q12 units.
+In melonDS 1.1 DSi mode, both entrance eyes matched and
+Harry crossed the hall and used both doors in both directions.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -570,6 +578,11 @@ Split Head and Dahlia were exercised in melonDS DSi mode. The streaming
 index uses per-map capacity, computes adjoining sectors and prefetches
 along movement. A 30-sector host fixture and a two-way Bloch Street
 replay passed. The current Old Town coverage follows the same route.
+The converter clips collision edges along a shared chunk boundary
+where both floors continue at walkable height. This reopens the hall
+in Gordon's house where the previous converter blocked the original
+crossing. A comparison of the local assets found no collision changes
+in the 21 outdoor Old Town sectors.
 Audio handles protect reused channels. Scene-owned buffers wait for
 ARM7 to stop playback before release or reuse. The release paths ran
 in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
@@ -603,7 +616,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Finish migrating the playable route to the shared camera. Cover the remaining Midwich rooms, Old Town, Gordon's yard and house, Balkan Church and Orridge Bridge. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
+1. Finish migrating the playable route to the shared camera. Cover the remaining Midwich rooms, Old Town, Gordon's yard, Balkan Church and Orridge Bridge. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
 2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
 3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.

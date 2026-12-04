@@ -74,6 +74,14 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Gordon's house uses the MAP2_S00 camera roads. Both
+  entrance eyes matched USA 1.1 in melonDS 1.1 DSi mode.
+  Harry crossed the hall in both directions and used both
+  doors. The converter now opens the seam where the two
+  floor surfaces meet at walkable height. Regenerate the
+  local assets to pick up the collision correction. The
+  host camera comparison stayed within 10 Q12 eye units
+  across 320 updates.
 - Split Head's arena uses MAP1_S05 road 70 after the fire
   introduction. In melonDS 1.1 DSi mode, the full introduction
   matched the original first gameplay eye and the skipped
@@ -543,8 +551,7 @@ loader and keeps its own notebook files.
   On melonDS virtual console SD, writing stalls at `fclose`. A standalone
   BlocksDS DSi program reproduced the same stall with a 40-byte file on
   48 MiB FAT and 256 MiB FAT32 images. Physical SD writes still need testing.
-- The house uses the original model stream, save pad and fog tint with
-  camera poses sampled at the doors and approximated between them.
+- The house uses the original model stream, save pad and fog tint.
   Town music layers and house supply pickups are pending.
 - A melonDS 1.1 DSi replay over virtual console SD walked from the west
   school door to the Gordon alley gate through five sector switches. The
@@ -831,8 +838,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Capture the two school exits and the Gordon yard and house
-   arrivals in USA 1.1, then migrate their Old Town camera roads.
+1. Use the USA 1.1 traces to migrate the school exits and Gordon
+   yard to the original Old Town camera roads.
 2. Compare the Balkan Church and Orridge Bridge gameplay cameras
    with USA 1.1 and migrate their roads.
 3. Audit the room signatures emitted by the converter before
