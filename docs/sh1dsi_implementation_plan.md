@@ -346,6 +346,15 @@ and released into chase. The climbing eye was within 92 Q12
 units, and both return crossings worked. The ground-floor
 landing still uses its sampled camera.
 
+The infirmary uses the three point-constrained roads from
+MAP1_S00 and MAP1_S06. Eight USA 1.1 walks crossed the entrance,
+desk and cabinet boundaries in both directions. Across 363
+updates the eye stayed within 15 Q12 units and the watch target
+within 62. In the production ROM in melonDS 1.1 DSi mode, loading
+the notebook restored the desk camera, walking reached the cabinet
+and entrance roads, and the South Hall round trip matched the
+original arrival eye in both overlays.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

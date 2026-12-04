@@ -311,7 +311,7 @@ static const RoomDescription roomDescriptions[] = {
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .sharedChase = true},
     [ChemistryLab] = {"laboratory", MapSchoolUpper},
     [EquipmentRoom] = {"equipment", MapSchoolUpper},
-    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored},
+    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies", .sharedChase = true},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
