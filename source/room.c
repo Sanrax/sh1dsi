@@ -297,7 +297,7 @@ typedef struct {
 
 static const RoomDescription roomDescriptions[] = {
     [MusicRoom] = {"room", MapSchoolUpper},
-    [SchoolCorridor] = {"corridor", MapSchoolUpper},
+    [SchoolCorridor] = {"corridor", MapSchoolUpper, .sharedChase = true},
     [EastCorridor] = {"east", MapSchoolUpper, .sharedChase = true},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .sharedChase = true},

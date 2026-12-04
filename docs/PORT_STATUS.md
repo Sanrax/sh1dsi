@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The upstairs School Corridor uses MAP1_S01 road 18. In
+  melonDS 1.1 DSi mode, the Music Room doorway used a direct
+  warp and the East Corridor doorway used the original rail.
+  The two starting eyes were within 2 Q12 units of USA 1.1,
+  and both return crossings worked.
 - The normal-school boiler room uses its original roads. The
   full and skipped wake-up scenes resumed movement on road 62
   at the same first eye in melonDS 1.1 DSi mode. The normal switch
@@ -799,7 +804,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with
-   the normal upstairs corridor and restored lobby.
+   the restored lobby and its two street arrivals.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

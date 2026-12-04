@@ -170,7 +170,7 @@ static int chaseAxisOffset(int along, int across, int previous, int facing, int 
     return lower ? -maxDistance : maxDistance;
 }
 
-enum { ChaseArea, ChaseAlongX, ChaseAlongZ };
+enum { ChaseArea, ChaseAlongX };
 
 typedef struct {
     int16_t minX, maxX, minZ, maxZ;
@@ -183,7 +183,6 @@ static const ChaseRoad chaseRoads[] = {
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
-    [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
 };
 
@@ -537,12 +536,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
     if (abs(x-entryX) > 8192 || abs(z-entryZ) > 8192)
         followingRoad = true;
-    if (!followingRoad) {
-        // From the music room, the settle road slides into place while
-        // the normal watch target already responds to Harry's heading.
-        if (room == SchoolCorridor && !doorRail) roadEyeZ += (83807-roadEyeZ)/10;
-        return;
-    }
+    if (!followingRoad) return;
     if (followSharedRoad && roadIndex != CameraNoRoad) {
         CameraSubject subject = roadSubject(dt, yawDelta);
         subject.nearEnemy = nearEnemy;
@@ -561,15 +555,10 @@ static void advanceRoadCamera(int dt, int yawDelta)
     int minZ = road->minZ*256, maxZ = road->maxZ*256;
     sx = limitChaseAxis(sx, minX, maxX);
     sz = limitChaseAxis(sz, minZ, maxZ);
-    if (road->axis != ChaseArea) {
+    if (road->axis == ChaseAlongX) {
         int facingX = sinLerp(yaw*8), facingZ = cosLerp(yaw*8);
-        if (road->axis == ChaseAlongX) {
-            int offset = chaseAxisOffset(sx-x, sz-z, roadEyeX-x, facingX, facingZ);
-            sx = limitChaseAxis(x+offset, minX, maxX);
-        } else {
-            int offset = chaseAxisOffset(sz-z, sx-x, roadEyeZ-z, facingZ, facingX);
-            sz = limitChaseAxis(z+offset, minZ, maxZ);
-        }
+        int offset = chaseAxisOffset(sx-x, sz-z, roadEyeX-x, facingX, facingZ);
+        sx = limitChaseAxis(x+offset, minX, maxX);
     }
     roadEyeX += (sx-roadEyeX)/10;
     roadEyeZ += (sz-roadEyeZ)/10;
@@ -1258,14 +1247,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         roadEyeX = doorView->x;
         roadEyeZ = doorView->z;
         doorRail = true;
-    } else if (from == EastCorridor && to == SchoolCorridor) {
-        // Keep the legacy arrival view until the school corridor uses the shared road.
-        roadEyeX = -41644;
-        roadEyeZ = z;
-        doorRail = true;
-    } else if (to == SchoolCorridor) {
-        roadEyeX = -116992;
-        roadEyeZ = 79507;
     } else if (to == SchoolLobby) {
         roadEyeX = chaseRoads[to].minX*256;
         roadEyeZ = chaseRoads[to].minZ*256;
@@ -1739,7 +1720,7 @@ int playerSetCamera(void)
     // the distance to Harry is below four metres.
     SchoolRoom room = roomCurrent();
     bool corridor = roomIsClassroom(room) || room == OtherworldReception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
-                    room == SchoolCorridor || room == SouthHall || room == NorthHall ||
+                    room == SouthHall || room == NorthHall ||
                     room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby || room == SchoolLobby ||
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                     room == OtherworldEastLanding ||
