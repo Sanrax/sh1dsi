@@ -32,6 +32,7 @@ static BodyTone tones[3];
 static uint8_t *samples;
 static unsigned bodyAge;
 static int doorAngle, doorStep, soundChannel = -1;
+static const CameraPose bodyCloseup = {-245473, 0, 82657, -258007, -9379, 87531};
 
 bool lockerBodyLoad(FILE *file)
 {
@@ -133,6 +134,7 @@ bool lockerBodyTick(void)
         if (soundChannel >= 0) audioStop(soundChannel);
         soundChannel = -1;
         bodyAge = 0;
+        playerFinishLockerCamera(bodyCloseup);
         return true;
     }
     return (age & 1) != 0;
@@ -147,7 +149,7 @@ int lockerBodyDoorAngle(void)
 bool lockerBodyView(CameraPose *view)
 {
     if (!lockerBodyActive()) return false;
-    *view = (CameraPose){-245473, 0, 82657, -258007, -9379, 87531};
+    *view = bodyCloseup;
     return true;
 }
 

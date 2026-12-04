@@ -656,6 +656,7 @@ static struct {
 
 static unsigned lockerAge, lockerState;
 static int catDoorAngle, lockerChannel = -1;
+static const CameraPose lockerCloseup = {-246415, -11059, 80936, -238100, -163, 71966};
 
 bool lockerActive(void) { return lockerArt != NULL; }
 int lockerAngle(void) { return catDoorAngle; }
@@ -714,7 +715,7 @@ static void playLockerSound(unsigned sound)
 bool lockerView(CameraPose *out)
 {
     if (!lockerActive() || lockerState || lockerAge < 5) return false;
-    *out = (CameraPose){-246415, -11059, 80936, -238100, -163, 71966};
+    *out = lockerCloseup;
     return true;
 }
 
@@ -726,6 +727,7 @@ static void finishLocker(bool first)
     lockerChannel = -1;
     audioFree(lockerArt);
     lockerArt = NULL;
+    if (first) playerFinishLockerCamera(lockerCloseup);
     setBrightness(1, -16);
 }
 
