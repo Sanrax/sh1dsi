@@ -522,7 +522,7 @@ static bool cameraWallInput(const uint8_t *ram)
 
 static bool phoneInput(const uint8_t *ram)
 {
-    static unsigned idle, clock, phaseAge;
+    static unsigned idle, clock, phaseAge, returnAge;
     static int previous = -1;
 
     if (word(ram, GameWork + 0x594) != 11) return false;
@@ -531,6 +531,12 @@ static bool phoneInput(const uint8_t *ram)
     int sys = word(ram, SysWork + 8), step = word(ram, SysWork + 12);
     if (!sys) {
         if (clock) {
+            if (returnAge++) {
+                if (returnAge >= 45 && returnAge < 130)
+                    buttons = (1u << RETRO_DEVICE_ID_JOYPAD_UP) |
+                              (returnAge > 85 ? 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT : 0);
+                return returnAge > 150;
+            }
             if (!(save[0x168 + 98 / 8] & (1u << (98 % 8))) ||
                 !(save[0x168 + 122 / 8] & (1u << (122 % 8)))) {
                 fputs("Phone did not set both story flags\n", stderr);
@@ -542,7 +548,7 @@ static bool phoneInput(const uint8_t *ram)
                     word(ram, player + 32), word(ram, player + 38) & 4095);
             samplePlayer(ram, "phone-return");
             captureName = "phone-return.ppm";
-            return true;
+            return !getenv("SH_CAMERA_RETURN");
         }
         if (++idle > 340) exit(1);
     } else if (sys == 10 && word(ram, EventParam) == 14) {
@@ -2824,6 +2830,7 @@ int main(int argc, char **argv)
     if (!ram || retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) != 0x200000) return 1;
 
     bool traceCamera = getenv("SH_CAMERA_TRACE") != NULL;
+    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
@@ -3116,7 +3123,7 @@ int main(int argc, char **argv)
         int sys = word(ram, SysWork + 8);
         if (state == 11 && sys == 0) gameplay++;
         const uint8_t *save = ram + GameWork + 0x30c;
-        if (traceCamera && state == 11 && sys == 0)
+        if (traceCamera && state == 11 && (!sys || (traceCameraReturn && sys == 10)))
             sampleCameraRoad(ram, frame, save[0xa4], save[0xa5]);
         printf("%u,%d,%d,%u,%u,%d,%d,%d,%d\n", frame, state, sys, save[0xa4], save[0xa5],
                word(ram, EventParam), word(ram, SysWork + 12), word(ram, ActiveBuffer), word(ram, UncappedVBlanks));

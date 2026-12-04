@@ -245,6 +245,25 @@ and teacher door routes 4, 5 and 8. Run `camera_chase --otherworld-west-stair`
 on the `otherworld-west-stair` trace starting with the first map 5
 road record after the descent from map 6.
 
+Use `camera_rail --otherworld-south-hall --head` with the
+`otherworld-south-hall` replay. For direct arrivals use
+`SH_CAMERA_TRACE=1 SH_CLASSROOM_WALK=1` and trim each trace to the
+destination after its loading record (road -1). The
+`otherworld-reception-return` destination is map 5 room 13. The
+`otherworld-reception` and `otherworld-slot-return` destinations
+are room 8. Teacher door routes 1, 2 and 7 enter room 6, and
+routes 3 and 6 enter room 7. Run `camera_chase --arrival 5 ROOM`
+on each destination.
+
+Enable `SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1` for
+`otherworld-teacher-phone` and `otherworld-slot-use`. Repeat the
+phone test with `SH_PHONE_SKIP=1`. Run `camera_chase --scene-warp
+5 7` for the two phone traces and `--scene-warp 5 8` for the card.
+The comparison seeds the warp with the final manual eye and the
+last automatic heading. The watch comparison uses the recorded
+character bottom, including the cutscene border's elevation offset.
+The phone fixture also walks and turns after control resumes.
+
 The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 `otherworld-classroom-exit` fixtures seed three independent approach
 poses. They verify points 69, 78 and 73, respectively. Run each in a

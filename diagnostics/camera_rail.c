@@ -162,7 +162,7 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
            visits, railFrames, handoff, targetError, eyeError, watchError, aimError, handoffError);
     if (useHead) printf("%u head blends, largest blended watch error %u, roll target %u, roll %u\n",
                         blended, blendedError, targetRollError, rollError);
-    bool south = room == 13;
+    bool south = overlay == 3 && room == 13;
     // The rail position is independent of the original head-pose watch effect.
     unsigned watchLimit = useHead ? 360 : south ? 960 : 512;
     unsigned aimLimit = useHead ? 6 : south ? 52 : 16;
@@ -187,6 +187,7 @@ int main(int argc, char **argv)
         {"--otherworld-courtyard", 5, 23, true},
         {"--otherworld-east-hall", 5, 12, true},
         {"--otherworld-west-hall", 5, 11, false},
+        {"--otherworld-south-hall", 5, 13, true},
         {"--otherworld-upper-west", 6, 30, false},
         {"--otherworld-upper-east", 6, 31, false},
         {"--otherworld-upper-south", 6, 32, false},
@@ -204,7 +205,7 @@ int main(int argc, char **argv)
     first += head;
     if (argc < first + 2) {
         fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard|--otherworld-north|--otherworld-lobby|"
-                        "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall|"
+                        "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall|--otherworld-south-hall|"
                         "--otherworld-upper-west|--otherworld-upper-east|--otherworld-upper-south|--otherworld-upper-north] "
                         "[--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;

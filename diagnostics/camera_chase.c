@@ -7,12 +7,12 @@
 typedef struct {
     unsigned frame, overlay, room, rail;
     CameraVector watch;
-    int road, dt;
+    int road, dt, bottomY;
     CameraSubject actor;
     CameraMotion camera;
 } Sample;
 
-typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, WarpOnSceneSkip, ResumeCourtyardScene } ChaseStart;
+typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, WarpOnSceneSkip, ResumeCourtyardScene, WarpFromScene } ChaseStart;
 
 static unsigned axisError(CameraVector actual, CameraVector expected)
 {
@@ -34,7 +34,8 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
 
     char line[512];
     Sample row = {0}, previous = {0};
-    CameraMotion continuous = {0};
+    CameraMotion continuous = {0}, manual = {0};
+    bool sceneProbe = start == WarpFromScene;
     unsigned samples = 0, switches = 0, targetError = 0, eyeError = 0, watchError = 0;
     unsigned arrivalError = 0;
     bool valid = true;
@@ -42,9 +43,9 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         CameraSubject *actor = &row.actor;
         CameraMotion *camera = &row.camera;
         if (!strncmp(line, "vc ", 3)) {
-            valid = sscanf(line, "vc %u %u %u %d %d %*d %*d %d %*d %*d %*d %d %d %d %d %*d %d",
+            valid = sscanf(line, "vc %u %u %u %d %d %*d %*d %d %*d %*d %*d %d %d %d %d %d %d",
                            &row.frame, &row.overlay, &row.room, &actor->position.x, &actor->position.z,
-                           &row.road, &row.watch.x, &row.watch.y, &row.watch.z, &actor->topY, &actor->heading) == 11;
+                           &row.road, &row.watch.x, &row.watch.y, &row.watch.z, &actor->topY, &row.bottomY, &actor->heading) == 12;
         } else if (row.frame && !strncmp(line, "vcm ", 4)) {
             unsigned frame;
             valid = sscanf(line, "vcm %u %*d %d %d %d %d %d %d %d %d %d %d %u", &frame,
@@ -55,11 +56,18 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             if (valid && frame != row.frame) row.frame = 0;
         } else if (row.frame && !strncmp(line, "vcp ", 4) && row.overlay == overlay && row.room == room &&
                    (unsigned)row.road < map->count && !row.rail) {
-            unsigned frame;
-            valid = sscanf(line, "vcp %u %*d %d %d %d %d %d", &frame, &actor->position.y, &actor->speed,
-                           &actor->angularSpeed, &camera->idealHeading, &camera->exclusionRadius) == 6 &&
+            unsigned frame, flags;
+            valid = sscanf(line, "vcp %u %u %d %d %d %d %d", &frame, &flags, &actor->position.y, &actor->speed,
+                           &actor->angularSpeed, &camera->idealHeading, &camera->exclusionRadius) == 7 &&
                     frame == row.frame;
             if (!valid) break;
+            if (sceneProbe && (flags & 3)) {
+                // VC_USER_CAM_F and VC_USER_WATCH_F keep the authored pose.
+                manual = *camera;
+                manual.active = true;
+                continue;
+            }
+            if (sceneProbe && !manual.active) continue;
             camera->road = &map->roads[row.road];
             camera->active = true;
             if (!previous.camera.active) {
@@ -77,7 +85,10 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                         cameraResumeFromScene(&continuous, camera->road, actor, sceneEnd, sceneTarget);
                     }
                     int dt = start == WarpOnSceneSkip || start == ResumeCourtyardScene ? 0 : row.dt;
-                    valid = cameraTickRoad(&continuous, map, row.road, actor, dt, false);
+                    if (sceneProbe)
+                        valid = cameraWarpRoadFromScene(&continuous, map, row.road, actor,
+                                                       manual.eye, manual.idealHeading, dt);
+                    else valid = cameraTickRoad(&continuous, map, row.road, actor, dt, false);
                     if (!valid) break;
                     arrivalError = axisError(continuous.eye, camera->eye);
                 } else continuous = *camera;
@@ -111,7 +122,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                 (roomProbe && axisError(row.watch, previous.watch))) {
                 double heading = actor->heading * (3.141592653589793 / 2048.0);
                 CameraPose look = cameraRoadWatch(continuous.road, camera->eye,
-                                                 actor->position.x, actor->position.z, actor->position.y,
+                                                 actor->position.x, actor->position.z, row.bottomY,
                                                  lround(sin(heading)*4096), lround(cos(heading)*4096));
                 unsigned watch = axisError((CameraVector){look.watchX, look.watchY, look.watchZ}, row.watch);
                 if (watch > watchError) watchError = watch;
@@ -129,9 +140,12 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         printf("Initial eye error %u, maximum watch error %u Q12 units\n", arrivalError, watchError);
         if (start == ResumeCourtyardScene)
             return valid && samples && arrivalError <= 16 && targetError <= 640 && eyeError <= 640;
-        unsigned eyeLimit = roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
-        unsigned arrivalLimit = roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
-        return valid && samples && arrivalError <= arrivalLimit && targetError <= 64 && eyeError <= eyeLimit &&
+        // The teacher-room routes include sustained running and turns.
+        bool teacherTurn = overlay == 5 && (room == 6 || room == 7);
+        unsigned eyeLimit = teacherTurn ? 96 : roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
+        unsigned targetLimit = teacherTurn ? 96 : 64;
+        unsigned arrivalLimit = sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
+        return valid && samples && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
                (!roomProbe || watchError <= 96);
     }
     if (checkSwitches) {
@@ -172,15 +186,16 @@ int main(int argc, char **argv)
     unsigned overlay = routes[route].overlay, room = routes[route].room;
     ChaseStart start = routes[route].start;
     bool followProbe = argc > 1 && !strcmp(argv[1], "--follow");
-    bool roomProbe = followProbe || (argc > 1 && !strcmp(argv[1], "--arrival"));
+    bool sceneProbe = argc > 1 && !strcmp(argv[1], "--scene-warp");
+    bool roomProbe = followProbe || sceneProbe || (argc > 1 && !strcmp(argv[1], "--arrival"));
     if (roomProbe) {
         char trailing;
         if (argc < 6 || sscanf(argv[2], "%u%c", &overlay, &trailing) != 1 || overlay > 255 ||
             sscanf(argv[3], "%u%c", &room, &trailing) != 1 || room > 255) {
-            fprintf(stderr, "Usage: %s [--arrival|--follow] map room camera.dat trace.log [trace.log ...]\n", argv[0]);
+            fprintf(stderr, "Usage: %s [--arrival|--follow|--scene-warp] map room camera.dat trace.log [trace.log ...]\n", argv[0]);
             return 2;
         }
-        start = followProbe ? SeedFromTrace : WarpOnArrival;
+        start = followProbe ? SeedFromTrace : sceneProbe ? WarpFromScene : WarpOnArrival;
         first = 4;
     }
     if (argc < first+2) {
@@ -188,7 +203,7 @@ int main(int argc, char **argv)
                         "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair|"
                         "--otherworld-east-stair|--otherworld-upper-east-stair|--otherworld-upper-west-stair] "
                         "camera.dat trace.log [trace.log ...]\n"
-                        "       %s [--arrival|--follow] map room camera.dat trace.log [trace.log ...]\n", argv[0], argv[0]);
+                        "       %s [--arrival|--follow|--scene-warp] map room camera.dat trace.log [trace.log ...]\n", argv[0], argv[0]);
         return 2;
     }
     FILE *file = fopen(argv[first], "rb");
