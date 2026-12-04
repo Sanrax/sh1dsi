@@ -322,7 +322,7 @@ static void seedCameraWall(uint8_t *ram)
     // events have completed.
     if (cameraPose.map == 9) {
         slot[0x168+133/8] |= 1u << (133%8);
-        slot[0x168+134/8] |= 1u << (134%8);
+        if (!getenv("SH_BOILER_RETURN_CAMERA")) slot[0x168+134/8] |= 1u << (134%8);
     }
     if (cameraPose.schoolEnemy) {
         // s_Savegame.mapEnemyStates contains 45 overlay masks. Set alive for a fresh route.
@@ -683,6 +683,29 @@ static bool bellCameraInput(const uint8_t *ram)
     int yaw = word(ram, SysWork+0x4c+38)&4095;
     if (turnTo(yaw, 0)) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
     return after > 260;
+}
+
+static bool boilerReturnCameraInput(const uint8_t *ram)
+{
+    static unsigned after, eventAge;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    unsigned sys = word(ram, SysWork+8), step = word(ram, SysWork+12);
+    if (sys == 10 && word(ram, EventParam) == 4) {
+        ++eventAge;
+        if (getenv("SH_BOILER_RETURN_SKIP") && step == 3 && eventAge%29 < 4)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
+        if (step == 11 && eventAge%29 < 4)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    if (sys || !eventAge) return false;
+    if (save[0xa4] != 9 || save[0xa5] != 2 || !(save[0x168+134/8] & (1u << (134%8)))) exit(1);
+    if (++after > 55 && after < 125)
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    if (after >= 125 && after < 225)
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+    return after > 285;
 }
 
 static bool cameraWallInput(const uint8_t *ram)
@@ -3109,8 +3132,9 @@ int main(int argc, char **argv)
     bool lockerCamera = cameraWall && getenv("SH_LOCKER_CAMERA");
     bool lockerApproach = cameraWall && getenv("SH_LOCKER_APPROACH");
     bool bellCamera = cameraWall && getenv("SH_BELL_CAMERA");
+    bool boilerReturnCamera = cameraWall && getenv("SH_BOILER_RETURN_CAMERA");
     bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") &&
-                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera);
+                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
@@ -3197,6 +3221,7 @@ int main(int argc, char **argv)
         else if (lockerCamera) finished = lockerCameraInput(ram);
         else if (lockerApproach) finished = lockerApproachInput(ram);
         else if (bellCamera) finished = bellCameraInput(ram);
+        else if (boilerReturnCamera) finished = boilerReturnCameraInput(ram);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);

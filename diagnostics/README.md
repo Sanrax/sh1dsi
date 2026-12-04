@@ -117,6 +117,17 @@ with `SH_CAMERA_POSE='OVERLAY 2 91750 -79872 1024 0'` and
 `camera_rail --school-basement --head` or
 `camera_rail --restored-basement --head`.
 
+To test the camera inside the boiler room, use overlay 3 or 9 with
+`SH_CAMERA_POSE='OVERLAY 3 221183 -70451 3072 0'` and
+`SH_DOOR_ARRIVAL='2 91750 -79872 3072 0'`. Check each stderr log
+with `camera_chase --arrival OVERLAY 2`.
+
+For the post-boss return, run `camerawall` with
+`SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1 SH_BOILER_RETURN_CAMERA=1`
+and `SH_CAMERA_POSE='9 2 87859 -62504 2048 0'`. Repeat with
+`SH_BOILER_RETURN_SKIP=1`. Run `camera_chase --boiler-wake` on both
+logs to check the handoff from the final authored shot to road 62.
+
 For a stair descent, run `camerawall` with `SH_CAMERA_TRACE=1`,
 `SH_CAMERA_WALK=1`, `SH_CAMERA_END_ROOM=3`, and
 `SH_CAMERA_POSE='OVERLAY 12 453850 174489 1024 0'`. The first

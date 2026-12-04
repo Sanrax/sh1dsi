@@ -12,7 +12,7 @@ typedef struct {
     CameraMotion camera;
 } Sample;
 
-typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, WarpOnSceneSkip, ResumeCourtyardScene, WarpFromScene, BoilerGateArrival } ChaseStart;
+typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, WarpOnSceneSkip, ResumeCourtyardScene, WarpFromScene, BoilerGateArrival, BlendFromScene } ChaseStart;
 
 static unsigned axisError(CameraVector actual, CameraVector expected)
 {
@@ -65,7 +65,9 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
     char line[512];
     Sample row = {0}, previous = {0};
     CameraMotion continuous = {0}, manual = {0};
-    bool sceneProbe = start == WarpFromScene, gateProbe = start == BoilerGateArrival;
+    CameraVector manualWatch = {0};
+    bool sceneProbe = start == WarpFromScene || start == BlendFromScene;
+    bool gateProbe = start == BoilerGateArrival;
     static const CameraMoveParams gateMovement = {10240, 3072, 6144, 2048};
     static const CameraVector gateTarget = {249856, -4915, -245760};
     unsigned manualUpdates = 0, returns = 0;
@@ -98,6 +100,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             if (sceneProbe && (flags & 3)) {
                 // VC_USER_CAM_F and VC_USER_WATCH_F keep the authored pose.
                 manual = *camera;
+                manualWatch = row.watch;
                 manual.active = true;
                 continue;
             }
@@ -119,7 +122,14 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                         cameraResumeFromScene(&continuous, camera->road, actor, sceneEnd, sceneTarget);
                     }
                     int dt = start == WarpOnSceneSkip || start == ResumeCourtyardScene ? 0 : row.dt;
-                    if (sceneProbe)
+                    if (start == BlendFromScene) {
+                        CameraPose view = {manual.eye.x, manual.eye.y, manual.eye.z,
+                                           manualWatch.x, manualWatch.y, manualWatch.z};
+                        cameraResumeFromScene(&continuous, camera->road, actor, view, manual.eye);
+                        continuous.idealHeading = manual.idealHeading;
+                        continuous.exclusionRadius = manual.exclusionRadius;
+                        valid = cameraTickRoad(&continuous, map, row.road, actor, dt, false);
+                    } else if (sceneProbe)
                         valid = cameraWarpRoadFromScene(&continuous, map, row.road, actor,
                                                        manual.eye, manual.idealHeading, dt);
                     else valid = cameraTickRoad(&continuous, map, row.road, actor, dt, false);
@@ -218,6 +228,7 @@ int main(int argc, char **argv)
         unsigned overlay, room;
         ChaseStart start;
     } routes[] = {
+        {"--boiler-wake", 9, 2, BlendFromScene},
         {"--boiler-gate", 5, 2, BoilerGateArrival},
         {"--equipment", CameraNormalSchoolUpper, 35, SeedFromTrace},
         {"--equipment-entry", CameraNormalSchoolUpper, 35, WarpOnArrival},
@@ -256,8 +267,9 @@ int main(int argc, char **argv)
         start = followProbe ? SeedFromTrace : sceneProbe ? WarpFromScene : WarpOnArrival;
         first = 4;
     }
+    if (start == BlendFromScene) roomProbe = true;
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|--school-basement-return|"
+        fprintf(stderr, "Usage: %s [--boiler-wake|--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|--school-basement-return|"
                         "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair|"
                         "--otherworld-east-stair|--otherworld-upper-east-stair|--otherworld-upper-west-stair] "
                         "camera.dat trace.log [trace.log ...]\n"
