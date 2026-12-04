@@ -227,6 +227,19 @@ at the roof return with the DSi's fixed initial step.
 At the two broken-floor barriers, Harry stopped within 25 Q12 units
 of the PS1 positions and the settled camera eyes stayed within 40.
 
+The six Otherworld classrooms, Library Reserve and Library use the
+shared chase evaluator. The 21 USA 1.1 doorway replays selected the
+same initial road with a maximum eye difference of 9 Q12 units.
+Across 2,984 camera updates, the maximum eye difference was 44 Q12
+units. The watch comparison stayed within 54 Q12 units using the
+recorded PS1 eye positions. Starting just before the Library Reserve
+road change, the selector matched and the eye stayed within 7 Q12
+units across 85 updates. In melonDS DSi mode all 21 arrivals selected
+the original road and the initial eye stayed within 9 Q12 units.
+The Library Reserve road change also ran in melonDS. A linked replay
+walked from the upstairs north hall through both libraries to the
+upstairs east hall and entered its rail.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
