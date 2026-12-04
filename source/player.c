@@ -72,6 +72,8 @@ static int ladderAge = -1;
 static int ladderHeight;
 static SchoolRoom ladderTower;
 static bool ladderAscending, ladderAscentReady;
+static const CameraPose ladderDescentView = {-231055, -23224, -226877, -231014, -7659, -221839};
+static const CameraPose ladderAscentView = {-232407, -7249, -225812, -227041, -22528, -223477};
 enum { LadderAscentMotion = 51 };
 static ActorVertex vertices[384];
 static ActorCorner corners[1500];
@@ -103,8 +105,6 @@ static CameraPose renderedView;
 static bool followingRoad, doorRail, throughDoor, roomEntry;
 static bool chancelView;
 static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
-static bool northPassageRoad;
-enum { PassageRoadSplit = -243712 }; // Q4(-59.5 m), converted to Q12.
 
 static int limitToRoad(int value, int low, int high)
 {
@@ -503,20 +503,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (room == GordonYard || room == GordonHouse || room == BalkanChurch || room == BridgeControl) return;
-    if (room == TowerPassage) {
-        northPassageRoad = z > PassageRoadSplit + (northPassageRoad ? -1433 : 1433);
-        // MAP1_S00 uses a west-side rail and a stationary road at the
-        // ramp. Keep the moving eye on its side of the actor clearance.
-        const int minZ = -258048, maxZ = -237984, railX = -248832;
-        int along = 2*cosLerp((yaw+2048-136)*8);
-        int ideal = limitToRoad(z+along, minZ, maxZ) - z;
-        int offset = chaseAxisOffset(ideal, railX-x, roadEyeZ-z, cosLerp(yaw*8), sinLerp(yaw*8));
-        int target = limitToRoad(z+offset, minZ, maxZ);
-        roadEyeZ += limitToRoad((target-roadEyeZ)/7, -288, 288);
-        return;
-    }
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
-    if (otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
+    if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
@@ -1093,9 +1081,10 @@ bool playerLadderTick(bool skip, SchoolRoom *arrival)
         if (ladderAscending) {
             *arrival = ladderTower;
         } else {
-            northPassageRoad = ladderTower == FarClockTower;
-            roadEyeZ = northPassageRoad ? -252672 : -259584;
-            warp(-245760, northPassageRoad ? -230604 : -260915, northPassageRoad ? 2048 : 0);
+            bool north = ladderTower == FarClockTower;
+            warp(-245760, north ? -230604 : -260915, north ? 2048 : 0);
+            // The shaft's automatic heading precedes the authored shot.
+            playerResumeSceneCamera(ladderDescentView, 2048+136, 4096/30, 0);
         }
         setBrightness(1, -16);
         return true;
@@ -1828,29 +1817,8 @@ int playerSetCamera(void)
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
         return setCameraPose(&locker, origin, originZ);
-    if (room == TowerPassage) {
-        if (onLadder()) {
-            static const CameraPose descent = {-231055, -23224, -226877, -231014, -7659, -221839};
-            static const CameraPose ascent = {-232407, -7249, -225812, -227041, -22528, -223477};
-            return setCameraPose(ladderAscending ? &ascent : &descent, origin, originZ);
-        }
-        if (northPassageRoad) {
-            // The stationary north road looks downhill across both ramps.
-            CameraPose view = {-245760, -6400 + ground/10, -252672,
-                               x + sinLerp(yaw*8), ground-2304, z + cosLerp(yaw*8)};
-            return setCameraPose(&view, origin, originZ);
-        }
-        int dx = x+248832, dz = z-roadEyeZ;
-        int distance = sqrt32(dx*dx + dz*dz);
-        int extra = 4*4096-distance;
-        CameraPose view = {-248832, -1536, roadEyeZ,
-                           x + sinLerp(yaw*8), ground-5632, z + cosLerp(yaw*8)};
-        if (distance && extra > 0) {
-            view.watchX += dx*extra/distance;
-            view.watchZ += dz*extra/distance;
-        }
-        return setCameraPose(&view, origin, originZ);
-    }
+    if (room == TowerPassage && onLadder())
+        return setCameraPose(ladderAscending ? &ladderAscentView : &ladderDescentView, origin, originZ);
     if (lab && statueCamera()) {
         static const CameraPose pour = {-244162, -1679, 399278, -240025, -9379, 413163};
         return setCameraPose(&pour, origin, originZ);

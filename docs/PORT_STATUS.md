@@ -74,6 +74,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The clock tower passage uses MAP1_S00 roads 50 and 51.
+  Both USA 1.1 ladder handoffs matched in the host comparison,
+  and the camera stayed within 17 Q12 eye units over 474 updates.
+  A linked melonDS 1.1 DSi run descended from the main tower,
+  walked to the far tower, climbed up, skipped the descent, and
+  crossed back onto road 50. The first eyes differed by at most
+  7 Q12 units.
 - The two clock towers use MAP1_S00 fixed roads 52 and 53.
   Their eyes and watch coordinates matched 2,319 USA 1.1
   samples. In melonDS 1.1 DSi mode, the courtyard entrance
@@ -814,8 +821,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Verify and migrate the remaining Midwich cameras, starting with
-   the clock tower passage and Split Head arena.
+1. Verify the Split Head arena camera across the introduction,
+   fight and control handoffs.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping
