@@ -90,6 +90,8 @@ bool boilerReturnTick(bool skip)
         audioFree(voiceSamples);
         voiceSamples = NULL;
         playerScriptedPose(87859, -62504, 2048);
+        // MAP1_S06 keeps the second shot and the pre-event road state.
+        playerContinueSceneCamera(views[1], -136, 4*4096, 4096/20);
         lightingEnableFlashlight();
         setBrightness(1, 0);
         returnAge = -1;

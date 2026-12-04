@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The normal-school boiler room uses its original roads. The
+  full and skipped wake-up scenes resumed movement on road 62
+  at the same first eye in melonDS 1.1 DSi mode. The normal switch
+  set its power flag and the return door picked up the basement
+  rail. The largest eye difference over 261 USA 1.1 updates after
+  the scene was 38 Q12 units.
 - The normal-school basement stair uses road 60 before and
   after the boss. In melonDS 1.1 DSi mode, both stair crossings
   worked in both overlays, with a maximum initial eye difference
@@ -793,7 +799,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with
-   the normal boiler room and upstairs corridor.
+   the normal upstairs corridor and restored lobby.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

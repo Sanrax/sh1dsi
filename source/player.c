@@ -110,7 +110,6 @@ typedef struct {
 // Measured views at the door and stair arrivals.
 static const DoorView doorViews[] = {
     {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}},
-    {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}},
 };
 static const CameraPose *doorView;
 static bool northPassageRoad;
@@ -186,7 +185,6 @@ static const ChaseRoad chaseRoads[] = {
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
-    [BoilerRoom]     = {347, 347, -328, -224, ChaseAlongZ}
 };
 
 static bool nearSchoolDoors(void)
@@ -399,6 +397,22 @@ void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int 
     }
 }
 
+void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclusionRadius, int dt)
+{
+    // Keep the scripted eye and aim when the event clears manual camera control without a warp.
+    const CameraRoads *roads = selectArrivalRoad();
+    if (roadIndex == CameraNoRoad) return;
+    const CameraSubject subject = roadSubject(0, 0);
+    CameraVector eye = {scene.x, scene.y, scene.z};
+    cameraResumeFromScene(&roadCamera, &roads->roads[roadIndex], &subject, scene, eye);
+    roadCamera.idealHeading = previousHeading;
+    roadCamera.exclusionRadius = exclusionRadius;
+    followingRoad = true;
+    cameraEventRate = 4096;
+    if (cameraTickRoad(&roadCamera, roads, roadIndex, &subject, dt, false))
+        trackRoadAim(&subject, dt);
+}
+
 static bool tickLockerCamera(const CameraRoads *roads, int dt, int yawDelta)
 {
     if (lockerActive() || lockerBodyActive()) return true;
@@ -521,8 +535,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
     // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
-    int entryHold = room == BoilerRoom ? 3072 : 8192;
-    if (abs(x-entryX) > entryHold || abs(z-entryZ) > entryHold)
+    if (abs(x-entryX) > 8192 || abs(z-entryZ) > 8192)
         followingRoad = true;
     if (!followingRoad) {
         // From the music room, the settle road slides into place while
@@ -1178,14 +1191,8 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     doorView = NULL;
     SchoolRoom to = roomCurrent();
     if (from == SplitHeadArena && to == BoilerRoom) {
-        static const CameraPose wake = {90561, -21187, -83756, 87859, -4864, -66600};
         warp(87859, -62504, 2048);
-        entryX = x;
-        entryZ = z;
         followingRoad = doorRail = false;
-        doorView = &wake;
-        roadEyeX = wake.x;
-        roadEyeZ = wake.z;
         return;
     }
     if (to == SplitHeadArena) {
@@ -1740,7 +1747,6 @@ int playerSetCamera(void)
                     room == OtherworldUpperWestHall || room == OtherworldStorage ||
                     room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
     bool equipment = room == EquipmentRoom;
-    bool boiler = room == BoilerRoom;
     bool courtyard = room == Courtyard || room == OtherworldCourtyard;
     bool lab = room == ChemistryLab;
     int ground = collisionFloor(x, z).height;
@@ -1935,14 +1941,13 @@ int playerSetCamera(void)
         eyeZ = 419328;
         eyeHeight = 4608;
         targetHeight = 1408;
-    } else if (corridor || courtyard || equipment || boiler) {
+    } else if (corridor || courtyard || equipment) {
         eyeX = roadEyeX;
         eyeZ = roadEyeZ;
         bool rail = doorRail && !followingRoad;
         // The authored southern hall road fixes the chase eye at Q4 -27.
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
         if (room == SchoolLobby) chaseHeight = 48*256;
-        if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
         int watchHeight = 2816;
         if (room == SchoolLobby) watchHeight = -2048;
@@ -1958,7 +1963,7 @@ int playerSetCamera(void)
         targetX += dx * extra / length;
         targetZ += dz * extra / length;
     }
-    if ((corridor || courtyard || lab || equipment || boiler) && length && !(doorRail && !followingRoad)) {
+    if ((corridor || courtyard || lab || equipment) && length && !(doorRail && !followingRoad)) {
         // vcAdjCamOfsAngByCharaInScreen keeps Harry's feet inside the
         // vertical half-angle atan(224/224)/2. Work in slopes to avoid
         // converting the ray to Euler angles and back.

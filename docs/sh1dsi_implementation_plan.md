@@ -378,6 +378,18 @@ doorway eyes matched, and both rails released into chase before
 the return door. All stair exits now use the shared arrival
 routine with their original arrival poses.
 
+The normal-school boiler room uses MAP1_S00 and MAP1_S06 roads 61
+and 62. From the basement door, 306 USA 1.1 updates stayed
+within 31 Q12 eye units. The post-boss scene keeps its final eye
+and aim as the camera moves back to road 62. The full and skipped
+USA 1.1 returns stayed within 38 Q12 eye units over 261 updates,
+and their initial eye differed by one Q12 unit in the host
+comparison. In melonDS 1.1 DSi mode, both scene paths produced
+the same first gameplay eye and restored movement. Both boiler
+doorways stayed within 33 Q12 units of the original first eye.
+The normal boiler switch set its power flag, and both return
+doors used the basement rail.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
