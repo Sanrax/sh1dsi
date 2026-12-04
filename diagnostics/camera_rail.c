@@ -179,6 +179,7 @@ int main(int argc, char **argv)
         bool needsHandoff;
     } routes[] = {
         {"--east", CameraNormalSchoolUpper, 31, true},
+        {"--school-corridor", CameraNormalSchoolUpper, 32, true},
         {"--north", 3, 16, true},
         {"--south", 3, 13, true},
         {"--school-landing", 3, 12, true},
@@ -209,7 +210,7 @@ int main(int argc, char **argv)
     bool head = argc > first && !strcmp(argv[first], "--head");
     first += head;
     if (argc < first + 2) {
-        fprintf(stderr, "Usage: %s [--east|--north|--south|--school-landing|--restored-landing|--school-basement|--restored-basement|--courtyard|--otherworld-north|--otherworld-lobby|"
+        fprintf(stderr, "Usage: %s [--east|--school-corridor|--north|--south|--school-landing|--restored-landing|--school-basement|--restored-basement|--courtyard|--otherworld-north|--otherworld-lobby|"
                         "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall|--otherworld-south-hall|"
                         "--otherworld-basement|--otherworld-upper-west|--otherworld-upper-east|--otherworld-upper-south|--otherworld-upper-north] "
                         "[--head] camera.dat trace.log [trace.log ...]\n", argv[0]);

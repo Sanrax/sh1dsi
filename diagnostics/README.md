@@ -91,6 +91,17 @@ centre of room 32 and uses point 36 at its eastern end. It requires room
 checks flag 70 and inventory at both ends. The private images and player
 coordinates are sampled after 120 gameplay VBlanks in each destination.
 
+The normal-school corridor uses road 18. Compare arrival from the music
+room with `camera_chase --arrival 4 32` on the `stairs` trace.
+For a focused arrival use `camerawall` with `SH_CAMERA_TRACE=1`,
+`SH_CAMERA_POSE='4 39 -417792 95437 0 0'`, and
+`SH_DOOR_ARRIVAL='32 -116326 77004 0 0'`. For a stationary turn
+use `SH_CAMERA_POSE='4 32 -78500 81920 3072 95'` with no door
+fixture. To replay the East Corridor return, use
+`SH_CAMERA_POSE='4 31 -208896 201113 3072 0'` and
+`SH_DOOR_ARRIVAL='32 -44236 81920 3072 0'`. Record head samples
+with `SH_CAMERA_HEAD=1` and run `camera_rail --school-corridor --head`.
+
 The `stairs` route walks south in room 31, turns east and descends the
 original ramp. The game triggers overlay MAP1_S00 at point 80 without an
 action button. The runner logs positions on the slope and checks room 12

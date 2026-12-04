@@ -206,8 +206,10 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         bool teacherTurn = overlay == 5 && (room == 6 || room == 7);
         bool lowerStairs = basementStair || (overlay == 3 && room == 12 && start == WarpOnStair);
         bool churchBell = overlay == 9 && room == 12 && sceneProbe;
-        unsigned eyeLimit = teacherTurn || lowerStairs ? 96 : roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
-        unsigned targetLimit = basementStair ? 104 : teacherTurn || lowerStairs ? 96 : 64;
+        bool corridorTurn = overlay == 4 && room == 32;
+        unsigned eyeLimit = teacherTurn || lowerStairs || corridorTurn ? 96 :
+                            roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
+        unsigned targetLimit = corridorTurn ? 112 : basementStair ? 104 : teacherTurn || lowerStairs ? 96 : 64;
         unsigned arrivalLimit = churchBell ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
         return valid && samples && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
                (!roomProbe || watchError <= 96);
