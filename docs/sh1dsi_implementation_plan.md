@@ -184,6 +184,23 @@ eye error across 521 subsequent camera updates was 53 Q12 units
 (0.013 m). In melonDS DSi mode, all three arrivals had the expected
 road and spawn. Walking and returning through each door passed.
 
+The Otherworld ground-floor east and west halls now use the shared
+camera. The two teachers' rooms use their original ground-floor
+overlay, so their return doors resolve the west-hall rails. The
+12 USA 1.1 rail arrivals matched the target across 1,069 updates.
+The largest eye error was 5 Q12 units on the rails and 21 across
+1,256 chase updates, including the east-hall barrier approach.
+The direct return through the east stair door stayed within 17 Q12
+units over 100 updates. The west stair return used the shared
+arrival evaluator with a PS1 eye error of 19 Q12 units over 46
+updates when replayed at the reference frame intervals.
+Seeded melonDS DSi runs checked all 14 hall arrivals. The 12 rail
+eyes matched USA 1.1, and the east door's direct arrival was within
+2 Q12 units. The first west-stair eye differed by 126 Q12 units
+(0.031 m) with the DSi's fixed initial step. The east side-hall rail
+released into chase, and the side door, enclosure door and west
+stair all passed in the reverse direction.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
