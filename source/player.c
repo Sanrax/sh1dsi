@@ -111,31 +111,10 @@ static const DoorView doorViews[] = {
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}, 0},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}, 0},
     {FirstFloor, BasementStair, {442003, -5049, 182974, 451525, 736, 173841}, 0},
-    {OtherworldWestClassroomNorth, OtherworldUpperWestHall, {-575199, -8704, 588235, -564958, -4096, 596170}, 595558},
-    {OtherworldWestClassroomNorth, OtherworldUpperWestHall, {-571772, -8704, 561894, -564724, -4096, 549871}, 551321},
-    {OtherworldWestClassroomSouth, OtherworldWestClassroomNorth, {-573408, -10916, 424463, -580464, -4096, 435163}, 0},
-    {OtherworldWestClassroomNorth, OtherworldWestClassroomSouth, {-578307, -8704, 564107, -582614, -4096, 552360}, 0},
-    {OtherworldWestClassroomSouth, OtherworldUpperWestHall, {-569161, -10955, 402212, -562234, -4096, 390059}, 391577},
-    {OtherworldWestClassroomSouth, OtherworldUpperWestHall, {-572641, -10906, 428399, -562446, -4096, 436470}, 435814},
-    {OtherworldLibraryReserve, OtherworldUpperNorthHall, {-411904, -10240, 567296, -396508, -2816, 565772}, 0},
-    {OtherworldLibrary, OtherworldLibraryReserve, {-253952, -7680, 571392, -257008, -2816, 586140}, 0},
-    {OtherworldLibraryReserve, OtherworldLibrary, {-411904, -10240, 579072, -398950, -2816, 580812}, 0},
-    {OtherworldLibrary, OtherworldUpperEastHall, {-246431, -7680, 571392, -261354, -2816, 568647}, 0},
-    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, {-83623, -10964, 421097, -90632, -2816, 433172}, 431718},
-    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, {-79585, -10914, 394022, -90312, -2816, 386997}, 387481},
-    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, {-79589, -10913, 230182, -90312, -2816, 223157}, 223641},
-    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, {-83620, -10965, 257259, -90632, -2816, 269332}, 267878},
-    {OtherworldEastClassroomSouth, OtherworldEastClassroomNorth, {-77438, -10978, 255164, -72750, -2816, 266770}, 0},
-    {OtherworldEastClassroomNorth, OtherworldEastClassroomSouth, {-79569, -10905, 398686, -72384, -2816, 388044}, 0},
     {OtherworldBasementStair, OtherworldEastLanding, {226488, -10240, -78237, 238776, -9120, -77629}, 0},
     {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
     {OtherworldBasementStair, OtherworldBasementStorage, {220953, -7987, -93388, 233625, -3920, -93258}, 0},
     {OtherworldBasementStair, OtherworldBoilerRoom, {220956, -7987, -70451, 233626, -3920, -70321}, 0},
-    {NorthClassroom, OtherworldEastHall, {567327, -10982, 420909, 560623, -4096, 433260}, 431718},
-    {NorthClassroom, OtherworldEastHall, {572418, -10944, 393185, 561236, -4096, 387192}, 387481},
-    {SouthClassroom, NorthClassroom, {581555, -10993, 255217, 586700, -4096, 266703}, 0},
-    {NorthClassroom, SouthClassroom, {570480, -10941, 398047, 578974, -4096, 388095}, 0},
-    {SouthClassroom, OtherworldEastHall, {579417, -10936, 231074, 569176, -4096, 223092}, 0},
     {OtherworldSouthHall, OtherworldEastHall, {611334, -8003, 81920, 588805, -3404, 81676}, 0},
     {OtherworldReception, OtherworldSouthHall, {245231, -9728, 77312, 232122, -5120, 83159}, 0},
     {OtherworldSouthHall, OtherworldReception, {538257, -8617, 81784, 539127, -2832, 69512}, 0},
@@ -257,16 +236,8 @@ static const ChaseRoad chaseRoads[] = {
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
     [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
-    [OtherworldLibraryReserve] = {-1609, -1609, 2200, 2278, ChaseAlongZ},
-    [OtherworldLibrary] = {-1008, -921, 2232, 2232, ChaseAlongX},
     [TeachersSouth] = {252, 355, 1523, 1718, ChaseArea},
     [TeachersNorth] = {268, 371, 2137, 2332, ChaseArea},
-    [NorthClassroom] = {2182, 2265, 1505, 1681, ChaseArea},
-    [SouthClassroom] = {2212, 2297, 867, 1041, ChaseArea},
-    [OtherworldWestClassroomSouth] = {-2272, -2188, 1534, 1708, ChaseArea},
-    [OtherworldWestClassroomNorth] = {-2283, -2198, 2158, 2332, ChaseArea},
-    [OtherworldEastClassroomSouth] = {-361, -278, 867, 1041, ChaseArea},
-    [OtherworldEastClassroomNorth] = {-361, -278, 1507, 1681, ChaseArea},
     [EastCorridor]  = {-814, -771,   684, 1168, ChaseAlongZ},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
@@ -583,9 +554,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
     int sx = x + 2*sinLerp(angle), sz = z + 2*cosLerp(angle);
     static const ChaseRoad basementRamp = {913, 913, -331, -284, ChaseAlongZ};
     const ChaseRoad *road = &chaseRoads[room];
-    static const ChaseRoad reserveWest = {-1580, -1580, 2200, 2278, ChaseAlongZ};
-    if (room == OtherworldLibraryReserve && x < -99*4096 && z >= 572416 && z < 575744)
-        road = &reserveWest;
     // SC01FF's alcove is beside the ramp. Enter the ramp road only
     // between its two side walls.
     if (room == BasementStair && x >= 57*4096 && z >= -84784 && z <= -71264)
@@ -1782,9 +1750,8 @@ int playerSetCamera(void)
     // Its one-metre watch circle extends away from the room camera whenever
     // the distance to Harry is below four metres.
     SchoolRoom room = roomCurrent();
-    bool classroom = roomIsClassroom(room);
     bool reception = room == OtherworldReception;
-    bool corridor = classroom || reception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
+    bool corridor = roomIsClassroom(room) || reception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
                     room == SchoolCorridor || room == SouthHall || room == NorthHall ||
                     room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby || room == SchoolLobby ||
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
@@ -2054,19 +2021,14 @@ int playerSetCamera(void)
         bool rail = doorRail && !followingRoad;
         // The authored southern hall road fixes the chase eye at Q4 -27.
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
-        bool highEye = room == SchoolRooftop || classroom;
-        if (highEye) chaseHeight = 43*256;
-        if (room == OtherworldWestClassroomNorth) chaseHeight = 34*256;
+        bool highEye = room == SchoolRooftop;
         if (room == SchoolRooftop) chaseHeight = 52*256;
         if (reception) chaseHeight = 38*256;
-        if (room == OtherworldLibraryReserve) chaseHeight = 40*256;
-        if (room == OtherworldLibrary) chaseHeight = 30*256;
         if (room == OtherworldBasementStair) chaseHeight = 40*256;
         if (room == SchoolLobby) chaseHeight = 48*256;
         if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
-        int watchHeight = room == SchoolRooftop ? 0 : highEye ? 4096 : reception ? 5120 : 2816;
-        if (room == OtherworldEastClassroomSouth || room == OtherworldEastClassroomNorth) watchHeight = 2816;
+        int watchHeight = room == SchoolRooftop ? 0 : reception ? 5120 : 2816;
         if (room == OtherworldBasementStair) watchHeight = 6400;
         if (room == SchoolLobby) watchHeight = -2048;
         targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
