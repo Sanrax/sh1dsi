@@ -193,9 +193,11 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             return valid && samples && arrivalError <= 16 && targetError <= 640 && eyeError <= 640;
         // The teacher-room routes include sustained running and turns.
         bool teacherTurn = overlay == 5 && (room == 6 || room == 7);
-        unsigned eyeLimit = teacherTurn ? 96 : roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
-        unsigned targetLimit = teacherTurn ? 96 : 64;
-        unsigned arrivalLimit = sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
+        bool lowerStairs = overlay == 3 && room == 12 && start == WarpOnStair;
+        bool churchBell = overlay == 9 && room == 12 && sceneProbe;
+        unsigned eyeLimit = teacherTurn || lowerStairs ? 96 : roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
+        unsigned targetLimit = teacherTurn || lowerStairs ? 96 : 64;
+        unsigned arrivalLimit = churchBell ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
         return valid && samples && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
                (!roomProbe || watchError <= 96);
     }
@@ -219,6 +221,7 @@ int main(int argc, char **argv)
         {"--music", CameraNormalSchoolUpper, 39, SeedFromTrace},
         {"--courtyard-intro-end", 5, 23, ResumeCourtyardScene},
         {"--courtyard-intro-skip", 5, 23, WarpOnSceneSkip},
+        {"--school-basement-return", 3, 12, WarpOnStair},
         {"--otherworld-side-hall", 5, 17, WarpOnArrival},
         {"--otherworld-storage", 5, 10, WarpOnArrival},
         {"--otherworld-east-door", 5, 12, WarpOnArrival},
@@ -251,7 +254,7 @@ int main(int argc, char **argv)
         first = 4;
     }
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|"
+        fprintf(stderr, "Usage: %s [--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|--school-basement-return|"
                         "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair|"
                         "--otherworld-east-stair|--otherworld-upper-east-stair|--otherworld-upper-west-stair] "
                         "camera.dat trace.log [trace.log ...]\n"

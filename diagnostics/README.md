@@ -102,6 +102,22 @@ and `SH_CAMERA_HEAD=1`, the first East Corridor visit exercises the
 School Corridor rail with `camera_rail --east --head`. Give
 `camera_chase --arrival 4 31` the final visit after the stairs.
 
+For both door rails into the ground-floor landing, run `camerawall`
+with `SH_CAMERA_TRACE=1 SH_CAMERA_HEAD=1` and set
+`SH_CAMERA_POSE='OVERLAY 13 611123 81920 1024 0'`. Use overlay 3
+with `SH_DOOR_ARRIVAL='12 438271 201113 1024 0'`, then overlay 9
+with `SH_DOOR_ARRIVAL='12 438271 201113 1024 138'` to seed
+the restored east latch. Check the stderr logs with
+`camera_rail --school-landing --head` and
+`camera_rail --restored-landing --head`.
+
+To take the stairs from the basement, run `camerawall` with
+`SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1 SH_BELL_CAMERA=1` and
+`SH_CAMERA_POSE='OVERLAY 3 237568 -77824 1024 0'`. Use overlay 3
+with `camera_chase --school-basement-return`. Use overlay 9
+for the church bell and repeat with `SH_BELL_SKIP=1`.
+Compare the two scene returns with `camera_chase --scene-warp 9 12`.
+
 The `infirmary` route reaches the first floor with the silver medallion,
 unlatches point 50, crosses room 13 and enters the infirmary through point
 37. It verifies map flag 1079, returns through point 40 and checks the
