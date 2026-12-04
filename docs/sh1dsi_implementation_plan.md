@@ -343,8 +343,7 @@ The stair warp matched the original eye in the host comparison,
 and the 60-update replay stayed within 14 Q12 eye units.
 In melonDS 1.1 DSi mode the School Corridor doorway eye matched
 and released into chase. The climbing eye was within 92 Q12
-units, and both return crossings worked. The ground-floor
-landing still uses its sampled camera.
+units, and both return crossings worked.
 
 The infirmary uses the three point-constrained roads from
 MAP1_S00 and MAP1_S06. Eight USA 1.1 walks crossed the entrance,
@@ -354,6 +353,19 @@ within 62. In the production ROM in melonDS 1.1 DSi mode, loading
 the notebook restored the desk camera, walking reached the cabinet
 and entrance roads, and the South Hall round trip matched the
 original arrival eye in both overlays.
+
+The ground-floor landing uses road 8 before and after the boss.
+Both USA 1.1 door rails from the South Hall stayed within 5 Q12
+eye units over 202 updates. The stair warps matched in the host
+comparison. The maximum eye difference over the two stair walks
+was 81 Q12 units across 250 updates. The church bell scene keeps
+its authored shot and warps back to the shared road after a full
+viewing or skip. Across 260 reference updates after those two
+returns, the largest eye difference was 24 Q12 units. In melonDS
+1.1 DSi mode the South Hall doorway eye matched USA 1.1 and the
+rail released into chase before the return crossing. The two stair
+eyes stayed within 126 Q12 units, and both bell returns stayed
+within 23 Q12 units and restored movement.
 
 ## 4. Map, event and asset architecture — P1
 

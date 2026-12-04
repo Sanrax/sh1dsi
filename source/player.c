@@ -113,7 +113,6 @@ static const DoorView doorViews[] = {
     {BasementStair, FirstFloor, {224047, -10240, -85118, 234373, -10000, -77339}},
     {BoilerRoom, BasementStair, {88832, -6921, -68113, 88695, -2816, -84057}},
     {BasementStair, BoilerRoom, {220964, -7987, -70451, 243480, -3687, -70198}},
-    {FirstFloor, BasementStair, {442003, -5049, 182974, 451525, 736, 173841}},
 };
 static const CameraPose *doorView;
 static bool northPassageRoad;
@@ -183,7 +182,6 @@ typedef struct {
 
 // Horizontal bounds in the original camera roads' Q4 units.
 static const ChaseRoad chaseRoads[] = {
-    [FirstFloor]    = {1710, 1756,   680, 1169, ChaseAlongZ},
     [SouthHall]     = {2086, 2393,   294,  337, ChaseAlongX},
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
@@ -1000,14 +998,7 @@ void playerChurchFinish(void)
 
 void playerEnterChurchBell(void)
 {
-    static const CameraPose entrance = {445356, -8617, 183370, 451208, -3928, 163733};
     warp(447283, 176947, 1864);
-    entryX = x;
-    entryZ = z;
-    followingRoad = doorRail = false;
-    doorView = &entrance;
-    roadEyeX = entrance.x;
-    roadEyeZ = entrance.z;
 }
 
 void playerBeginLocker(void)
@@ -1757,7 +1748,7 @@ int playerSetCamera(void)
                     room == OtherworldUpperWestHall || room == OtherworldStorage ||
                     room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
     bool equipment = room == EquipmentRoom;
-    bool stairwell = room == FirstFloor || room == BasementStair;
+    bool stairwell = room == BasementStair;
     bool boiler = room == BoilerRoom;
     bool courtyard = room == Courtyard || room == OtherworldCourtyard;
     bool lab = room == ChemistryLab;
@@ -1776,10 +1767,8 @@ int playerSetCamera(void)
         CameraPose view = dahliaView();
         return setCameraPose(&view, origin, originZ);
     }
-    if (churchBellActive()) {
-        static const CameraPose view = {436551, -14827, 185262, 447242, -5611, 176947};
-        return setCameraPose(&view, origin, originZ);
-    }
+    CameraPose bell;
+    if (churchBellView(&bell)) return setCameraPose(&bell, origin, originZ);
     if (slotActive()) return setCameraPose(&slotView, origin, originZ);
     CameraPose phone;
     if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);

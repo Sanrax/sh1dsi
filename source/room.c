@@ -299,7 +299,7 @@ static const RoomDescription roomDescriptions[] = {
     [MusicRoom] = {"room", MapSchoolUpper},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper, .sharedChase = true},
-    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored},
+    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored},
     [SchoolStreet] = {"schoolstreet", MapOldTown},

@@ -5,12 +5,14 @@
 #include <stdio.h>
 
 enum { ChurchBellReturnFade = 24 };
+struct CameraPose;
 bool churchBellLoadAudio(FILE *file);
 bool churchBellHasAudio(void);
 void churchBellUnloadAudio(void);
 void churchBellUpdateAudio(void);
 bool churchBellStart(FILE *file);
 bool churchBellActive(void);
+bool churchBellView(struct CameraPose *view);
 bool churchBellMapActive(void);
 bool churchBellMarked(void);
 void churchBellRestore(bool marked);

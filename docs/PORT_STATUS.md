@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The ground-floor landing uses road 8 and the authored South
+  Hall doorway rail. In melonDS 1.1 DSi mode the doorway eye
+  matched USA 1.1, and the two stair arrivals stayed within 126
+  Q12 units. Playing or skipping the church bell scene returned
+  to the shared road within 23 Q12 units of the original first
+  eye. Walking resumed in both cases.
 - The infirmary uses roads 39–41 before and after the boss. Eight
   USA 1.1 walking replays crossed every road boundary both ways,
   with a maximum eye difference of 15 Q12 units over 363 updates.
@@ -781,7 +787,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with
-   the normal-school stair and corridor connections.
+   the normal basement stair, boiler room and upstairs corridor.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping
