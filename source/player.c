@@ -14,6 +14,7 @@
 #include "pickup.h"
 #include "phone.h"
 #include "locker_body.h"
+#include "locker_camera.h"
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "firearm.h"
@@ -88,6 +89,7 @@ static MapOverlay cameraOverlay;
 static bool cameraSearch;
 static int cameraEventRate;
 static CameraMotion roadCamera;
+static LockerCameraState lockerCamera;
 static CameraDoorRail arrivalRail;
 static CameraAim arenaAim;
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
@@ -434,6 +436,24 @@ void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int 
     }
 }
 
+static bool tickLockerCamera(const CameraRoads *roads, int dt, int yawDelta)
+{
+    if (lockerActive() || lockerBodyActive()) return true;
+    if (roadIndex == CameraNoRoad) return false;
+    const CameraOverride shot = lockerCameraOverride(&lockerCamera, x, z, lockerFlags());
+    if (!shot.active && !shot.warpEye) return false;
+    const CameraSubject subject = roadSubject(dt, yawDelta);
+    if (shot.active) {
+        roadCamera.road = &roads->roads[roadIndex];
+        cameraTickScenePose(&roadCamera, &subject, &shot, dt);
+        return true;
+    }
+    if (!cameraWarpRoadFromScene(&roadCamera, roads, roadIndex, &subject,
+                                 roadCamera.eye, roadCamera.idealHeading, dt)) return false;
+    trackRoadAim(&subject, dt);
+    return true;
+}
+
 static void advanceRoadCamera(int dt, int yawDelta)
 {
     SchoolRoom room = roomCurrent();
@@ -535,8 +555,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         roadEyeZ += limitToRoad((target-roadEyeZ)/7, -288, 288);
         return;
     }
+    if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
     if (room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom ||
         otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
@@ -995,6 +1015,7 @@ static void warp(int worldX, int worldZ, int heading)
     playerScriptedPose(worldX, worldZ, heading);
     roadIndex = CameraNoRoad;
     roadCamera.active = false;
+    lockerCamera = LockerCameraIdle;
     arrivalRail.active = false;
     arenaAim.active = false;
     cameraSearch = false;
@@ -1034,6 +1055,19 @@ void playerBeginLockerFall(void)
 {
     int heading = (int)(atan2f(-251494-x, 85196-z)*651.89865f) & 4095;
     warp(x, z, heading);
+}
+
+void playerFinishLockerCamera(CameraPose scene)
+{
+    const CameraRoads *roads = selectArrivalRoad();
+    if (roadIndex == CameraNoRoad) return;
+    const CameraSubject subject = roadSubject(0, 0);
+    int previousHeading = roadCamera.idealHeading;
+    CameraVector eye = {scene.x, scene.y, scene.z};
+    cameraResumeFromScene(&roadCamera, &roads->roads[roadIndex], &subject, scene, eye);
+    roadCamera.idealHeading = previousHeading;
+    followingRoad = true;
+    advanceRoadCamera(0, 0);
 }
 
 bool playerInLockerBodyTrigger(void)
@@ -1889,22 +1923,6 @@ int playerSetCamera(void)
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
         return setCameraPose(&locker, origin, originZ);
-    if (room == OtherworldLockerRoom) {
-        // Map_WorldObjectsUpdate takes over the camera in the west aisle.
-        if (x < -235520 && z < 88473 && (lockerFlags() & CatLockerOpened)) {
-            CameraPose view = {-248340, -16957, 71352, -245760, 0, z > 75776 ? z : 75776};
-            if (lockerFlags() & LockerBodyFell) {
-                view = z > 76185 ? (CameraPose){-246865, -1679, z-9216, -244736, -4464, z+6758} :
-                                   (CameraPose){-246374, -13516, 84049, -245678, -3481, 71106};
-            }
-            return setCameraPose(&view, origin, originZ);
-        }
-        // Use the sampled PS1 camera roads on either side of the lockers.
-        CameraPose view = {-231680, -1792, 91904, x+sinLerp(yaw*8), -3072, z+cosLerp(yaw*8)};
-        if (z >= 82688) view = (CameraPose){-229632, -8192, 75776, x-638, -5632, z+10574};
-        if (x < -237568) view = (CameraPose){-239534, -7700, 91340, x-3604, -5038, z+2703};
-        return setEntryView(view, origin, originZ, ground, false);
-    }
     if (room == ClockTower) {
         // Fixed road at (-99.9, -2.7, -60.3) in MAP1_S00.
         static const CameraPose view = {-409088, -11008, -246784, -411040, 5248, -246304};

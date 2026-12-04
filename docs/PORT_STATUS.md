@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The locker room uses its original roads and the shared scripted
+  eye and aim. Across 1,084 USA 1.1 updates the eye stayed within
+  5 Q12 units. In melonDS DSi mode the entry eye matched, the aisle
+  returned to both roads, and the full and skipped inspections
+  restored the waiting and moving shots. The full replay collected
+  the Library Reserve Key and returned to the upper south hall.
 - The men's restroom uses the original chase and fixed-angle roads.
   In melonDS DSi mode the stall scene returned to the original eye,
   the shotgun pickup loaded six shells, and the return door kept
@@ -760,8 +766,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Verify and migrate the remaining Midwich cameras, starting with the
-   locker room's moving scripted camera.
+1. Verify and migrate the remaining Midwich cameras, starting with
+   the normal-school stair and corridor connections.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

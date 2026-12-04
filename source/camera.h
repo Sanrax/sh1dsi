@@ -25,6 +25,10 @@ typedef struct { unsigned count; CameraRoad roads[CameraMaxRoads]; } CameraRoads
 typedef struct { int x, y, z; } CameraVector;
 typedef struct { int accelXZ, accelY, maxXZ, maxY; } CameraMoveParams;
 typedef struct {
+    CameraPose target;
+    bool active, warpEye, warpWatch;
+} CameraOverride;
+typedef struct {
     int pitch, yaw, pitchSpeed, yawSpeed;
     bool active;
     int roll, rollSpeed;
@@ -79,6 +83,8 @@ CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int 
                            int headingSin, int headingCos);
 void cameraAdvanceEye(CameraMotion *motion, int dt);
 void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMoveParams *params);
+void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
+                         const CameraOverride *scene, int dt);
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus);

@@ -319,6 +319,19 @@ eye was within 2 Q12 units, and the first eye after the scene
 matched. The replay took the shotgun with six loaded shells and
 carried it back through the west-hall rail.
 
+The locker room uses MAP1_S03 roads 52 and 53. The shared camera
+also handles the authored aisle shots, including the moving targets
+and the warp back to the automatic road. Across 1,084 USA 1.1
+updates in the unopened, post-inspection and post-body replays,
+the largest eye difference was 5 Q12 units. The target and manual
+watch coordinates matched, and aim stayed within 13 Q12 angle
+units. In seeded melonDS DSi runs, the entry eye matched and
+walking crossed both sides of the unopened aisle, both roads and
+the return rail. Completing and skipping the inspection both
+restored the waiting shot and then the moving camera after the
+body scene. The full replay collected the Library Reserve Key
+and returned to the upper south hall.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

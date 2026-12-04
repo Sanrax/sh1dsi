@@ -647,6 +647,23 @@ void cameraAdvanceEye(CameraMotion *motion, int dt)
     cameraAdvanceEyeWithParams(motion, dt, &standard);
 }
 
+void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
+                         const CameraOverride *scene, int dt)
+{
+    CameraPose wanted = scene->target;
+    motion->target = (CameraVector){wanted.x, wanted.y, wanted.z};
+    if (scene->warpEye || !motion->active) {
+        motion->eye = motion->target;
+        motion->velocity = (CameraVector){0};
+    } else cameraAdvanceEye(motion, dt);
+    wanted.x = motion->eye.x;
+    wanted.y = motion->eye.y;
+    wanted.z = motion->eye.z;
+    if (scene->warpWatch || !motion->active) motion->aim.active = false;
+    cameraTrackAim(&motion->aim, wanted, subject, false, dt);
+    motion->active = true;
+}
+
 bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
                           int actorSpeed, int angularSpeed, int dt, bool farWatch)
 {

@@ -73,6 +73,7 @@ bool playerFacingLocker(void);
 bool playerLoadLockerAnimation(FILE *file);
 void playerBeginLocker(void);
 void playerBeginLockerFall(void);
+void playerFinishLockerCamera(CameraPose scene);
 bool playerInLockerBodyTrigger(void);
 void playerLockerFrame(bool hold, unsigned frame, unsigned blend);
 bool playerLoadPhoneAnimation(FILE *file);
