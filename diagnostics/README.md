@@ -206,6 +206,12 @@ Run `otherworld-east-landing-door` to cross the unlatched enclosure
 door twice. Check both directions with `camera_chase --otherworld-east-door`.
 Split the trace at the two road -1 records in map 5, room 12.
 
+The `otherworld-east-upper-stair` and `otherworld-east-basement-stair`
+replays cross their stair triggers both ways. Feed `camera_chase
+--otherworld-east-stair` the segment beginning with `East stair return`
+in each trace. The comparator measures the initial warp, walking
+and settling on the enclosed landing.
+
 For the ground-floor west hall, use `camera_rail --otherworld-west-hall
 --head` with `otherworld-slot-use`, `otherworld-west-north-latch`,
 `otherworld-restroom-roundtrip`, `otherworld-mens-restroom-return`
