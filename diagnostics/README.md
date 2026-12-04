@@ -358,6 +358,12 @@ overlay 6. The replay walks around the stall partition and returns
 to the door. Use `camera_chase --follow 5 4` and
 `camera_chase --follow 6 4` on the corresponding stderr traces.
 
+Run `camerawall` with `SH_SHOTGUN_CAMERA=1 SH_CAMERA_TRACE=1
+SH_CAMERA_RETURN=1 SH_CAMERA_POSE='5 5 76751 245760 3072 0'` for the
+men's stall. The replay opens the stall, takes the shotgun and
+verifies six loaded shells. Use `camera_chase --scene-warp 5 5`
+to compare the return to road 35 and the switch to road 36.
+
 The `otherworld-teacher-door-1` through `otherworld-teacher-door-8`
 replays capture paired crossings at points 83/87, 84/88, 86/91 and 89/92.
 They seed the completed call flag to isolate the door crossings. Run

@@ -527,6 +527,54 @@ static bool restroomAisleInput(const uint8_t *ram)
     return false;
 }
 
+static bool shotgunCameraInput(const uint8_t *ram)
+{
+    static unsigned age, eventAge, eventId, afterPickup;
+    static bool atPickup;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 5 || save[0xa5] != 5 || ++age > 2400) exit(1);
+
+    const unsigned action = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    unsigned sys = word(ram, SysWork+8), event = word(ram, EventParam), step = word(ram, SysWork+12);
+    if (sys == 10 && (event == 15 || event == 17)) {
+        if (eventId != event) {
+            eventId = event;
+            eventAge = 0;
+        }
+        if (++eventAge > 590 && event == 17 && step == 5 && eventAge%24 < 5)
+            buttons = action;
+        return false;
+    }
+    if (sys) return false;
+    unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32), yaw = word(ram, player+38)&4095;
+    if (eventId == 17) {
+        static unsigned leg;
+        static const struct { int x, z; } route[] = {{88450,245760}, {93389,243302}};
+        if (++afterPickup == 1) {
+            unsigned shells = 0;
+            for (unsigned i = 0; i < save[0xab] && i < 40; i++)
+                if (save[4*i] == 162) shells += save[4*i+1];
+            fprintf(stderr, "Shotgun acquired with %u shells\n", shells);
+            if (shells != 6) exit(1);
+        }
+        if (afterPickup < 90) return false;
+        if (moveTo(x, z, yaw, route[leg].x, route[leg].z, 260)) leg++;
+        return leg == sizeof route/sizeof route[0];
+    }
+
+    if (save[0x168+96/8] & 1) {
+        if (!atPickup) {
+            if (!moveTo(x,z,yaw,75100,245760,200)) return false;
+            atPickup = true;
+        }
+        if (!turnTo(yaw,2520)) return false;
+    }
+    if (age > 105 && age%20 < 5) buttons = action;
+    return false;
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -2940,7 +2988,8 @@ int main(int argc, char **argv)
     bool traceCamera = getenv("SH_CAMERA_TRACE") != NULL;
     bool gateCamera = cameraWall && getenv("SH_GATE_CAMERA");
     bool restroomRoads = cameraWall && getenv("SH_RESTROOM_ROADS");
-    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3 || gateCamera);
+    bool shotgunCamera = cameraWall && getenv("SH_SHOTGUN_CAMERA");
+    bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;
@@ -3023,6 +3072,7 @@ int main(int argc, char **argv)
         else if (bossSearch) finished = splitHeadSearchInput(ram);
         else if (gateCamera) finished = boilerGateInput(ram);
         else if (restroomRoads) finished = restroomAisleInput(ram);
+        else if (shotgunCamera) finished = shotgunCameraInput(ram);
         else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
