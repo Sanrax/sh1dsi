@@ -147,10 +147,7 @@ static const DoorView doorViews[] = {
     {OtherworldUpperEastHall, OtherworldUpperNorthHall, {-209126, -8003, 292864, -186604, -3319, 293092}, 0},
     {OtherworldUpperEastHall, OtherworldUpperSouthHall, {-209126, -8003, 201113, -186604, -3319, 201341}, 0},
     {OtherworldUpperEastHall, OtherworldEastLanding, {-204155, -5161, 184255, -195458, 624, 173975}, 0},
-    {OtherworldEastLanding, OtherworldUpperEastHall, {441903, -10240, 180089, 451754, -5616, 188747}, 0},
-    {OtherworldEastLanding, OtherworldEastHall, {445360, -8617, 179794, 442678, -2832, 191896}, 0},
     {OtherworldBasementStair, OtherworldEastLanding, {226488, -10240, -78237, 238776, -9120, -77629}, 0},
-    {OtherworldEastLanding, OtherworldBasementStair, {442022, -4841, 182931, 451554, 944, 173824}, 0},
     {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
     {OtherworldBasementStair, OtherworldBasementStorage, {220953, -7987, -93388, 233625, -3920, -93258}, 0},
     {OtherworldBasementStair, OtherworldBoilerRoom, {220956, -7987, -70451, 233626, -3920, -70321}, 0},
@@ -612,7 +609,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
     int angle = (yaw + 2048 - 136)*8;
     int sx = x + 2*sinLerp(angle), sz = z + 2*cosLerp(angle);
     static const ChaseRoad basementRamp = {913, 913, -331, -284, ChaseAlongZ};
-    static const ChaseRoad eastLowerHall = {1710, 1756, 762, 964, ChaseAlongZ};
     const ChaseRoad *road = &chaseRoads[room];
     static const ChaseRoad reserveWest = {-1580, -1580, 2200, 2278, ChaseAlongZ};
     if (room == OtherworldLibraryReserve && x < -99*4096 && z >= 572416 && z < 575744)
@@ -621,7 +617,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
     // between its two side walls.
     if (room == BasementStair && x >= 57*4096 && z >= -84784 && z <= -71264)
         road = &basementRamp;
-    if (room == OtherworldEastLanding) road = &eastLowerHall;
     static const ChaseRoad upperEastNorth = {-814, -771, 966, 1168, ChaseAlongZ};
     if (room == OtherworldUpperEastHall && z >= upperEastNorth.minZ*256) road = &upperEastNorth;
     static const ChaseRoad upperWestMiddle = {-1596, -1545, 750, 952, ChaseAlongZ};
