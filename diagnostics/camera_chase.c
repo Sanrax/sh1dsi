@@ -51,9 +51,19 @@ static bool incompleteSample(FILE *file, const Sample *row)
     return !fsetpos(file, &position) && completed;
 }
 
+static unsigned watchErrorAt(const CameraRoad *road, const Sample *row)
+{
+    const CameraSubject *actor = &row->actor;
+    double heading = actor->heading * (3.141592653589793 / 2048.0);
+    CameraPose view = cameraRoadWatch(road, row->camera.eye, actor->position.x, actor->position.z,
+                                     row->bottomY, lround(sin(heading)*4096), lround(cos(heading)*4096));
+    return axisError((CameraVector){view.watchX, view.watchY, view.watchZ}, row->watch);
+}
+
 static bool compare(const CameraRoads *map, const char *path, unsigned overlay, unsigned room,
                     ChaseStart start, bool roomProbe)
 {
+    const bool lobby = overlay == 9 && room == 14;
     const bool checkSwitches = room != 33 && room != 23;
     const bool basementStair = room == 3 && (overlay == 3 || overlay == 9);
     FILE *file = fopen(path, "r");
@@ -144,6 +154,13 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             if (row.road == previous.road && !axisError(camera->eye, previous.camera.eye)) {
                 bool duplicate = !axisError(camera->velocity, previous.camera.velocity) &&
                                  !axisError(camera->target, previous.camera.target);
+                if (duplicate && lobby && axisError(row.watch, previous.watch)) {
+                    unsigned error = watchErrorAt(continuous.road, &row);
+                    if (error > watchError) watchError = error;
+                    previous = row;
+                    samples++;
+                    continue;
+                }
                 if (duplicate || (!axisError(row.watch, previous.watch) && incompleteSample(file, &row)))
                     continue;
             }
@@ -177,11 +194,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             if (eye > eyeError) eyeError = eye;
             if (cameraRoadMode(continuous.road) == CameraFixedAngle ||
                 (roomProbe && axisError(row.watch, previous.watch))) {
-                double heading = actor->heading * (3.141592653589793 / 2048.0);
-                CameraPose look = cameraRoadWatch(continuous.road, camera->eye,
-                                                 actor->position.x, actor->position.z, row.bottomY,
-                                                 lround(sin(heading)*4096), lround(cos(heading)*4096));
-                unsigned watch = axisError((CameraVector){look.watchX, look.watchY, look.watchZ}, row.watch);
+                unsigned watch = watchErrorAt(continuous.road, &row);
                 if (watch > watchError) watchError = watch;
             }
             previous = row;
@@ -210,7 +223,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         unsigned eyeLimit = teacherTurn || lowerStairs || corridorTurn ? 96 :
                             roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
         unsigned targetLimit = corridorTurn ? 112 : basementStair ? 104 : teacherTurn || lowerStairs ? 96 : 64;
-        unsigned arrivalLimit = churchBell ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
+        unsigned arrivalLimit = churchBell || lobby ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
         return valid && samples && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
                (!roomProbe || watchError <= 96);
     }

@@ -1278,7 +1278,6 @@ bool playerSelectRoom(SchoolRoom from)
     SchoolRoom room = roomCurrent();
     ladderAge = -1;
     followingRoad = doorRail = false;
-    doorView = NULL;
     if (room == SchoolStreet && from == SchoolStreet) {
         warp(-746152, -597597, 1024);
         return true;

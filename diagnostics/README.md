@@ -868,3 +868,22 @@ rebuilds blade aim from the converted skeleton and compares the
 substep sweep against the completed PS1 contact flags. It also
 exercises a hit between two misses, wall obstruction, a vertical
 miss and grab early-out with synthetic data.
+
+
+### Restored school lobby
+
+Record `SH_CAMERA_TRACE=1` with `camerawall`, then compare stderr
+with `camera_chase --arrival 9 14 camera.dat`. For the South Hall
+door use `SH_CAMERA_POSE='9 13 573440 77004 2048 0'` and
+`SH_DOOR_ARRIVAL='14 409600 93389 2048 139'`.
+
+For the street doors set `SH_RESTORED_ENTRY=1` to seed the story
+state. Use `SH_CAMERA_POSE='10 27 -1173914 -740556 3072 0'`
+with `SH_DOOR_ARRIVAL='14 405913 68403 0 140'` for the west door.
+Use `SH_CAMERA_POSE='10 27 -1173914 -734003 3072 0'` with
+`SH_DOOR_ARRIVAL='14 413286 68403 0 141'` for the east door.
+
+For both road switches, unset the door and story probes and
+set `SH_CAMERA_WALK=1`. Walk north from
+`SH_CAMERA_POSE='9 14 407600 76000 0 0'` and south from
+`SH_CAMERA_POSE='9 14 407600 90000 2048 0'`.

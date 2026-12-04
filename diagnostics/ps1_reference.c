@@ -334,6 +334,11 @@ static void seedCameraWall(uint8_t *ram)
     memcpy(slot+0x244, &cameraPose.x, 4);
     memcpy(slot+0x248, &yaw, 2);
     memcpy(slot+0x24c, &cameraPose.z, 4);
+    if (cameraPose.map == 10 && getenv("SH_RESTORED_ENTRY")) {
+        slot[0x168+133/8] |= 1u << (133%8);
+        slot[0x168+134/8] |= 1u << (134%8);
+        slot[0x168+146/8] |= 1u << (146%8);
+    }
     if (doorArrival.unlockFlag)
         slot[0x168+doorArrival.unlockFlag/8] |= 1u << (doorArrival.unlockFlag%8);
     if (cameraPose.handgun) {
@@ -1658,8 +1663,9 @@ static bool cameraDoorInput(const uint8_t *ram, unsigned frame)
     static unsigned age, arrived;
     if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
-    if (save[0xa4] != cameraPose.map) exit(1);
-    if (save[0xa5] == cameraPose.room) {
+    unsigned destinationMap = getenv("SH_RESTORED_ENTRY") ? 9 : (unsigned)cameraPose.map;
+    if (save[0xa4] != cameraPose.map && save[0xa4] != destinationMap) exit(1);
+    if (save[0xa4] == cameraPose.map && save[0xa5] == cameraPose.room) {
         if (++age > 350) exit(1);
         if (age > 100 && frame%24 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         return false;
