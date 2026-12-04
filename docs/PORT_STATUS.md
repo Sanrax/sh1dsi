@@ -74,6 +74,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Otherworld boiler room uses its three original fixed-angle
+  roads and the shared eye movement for the gate interaction.
+  Across 559 USA 1.1 updates, including two returns from the
+  gate menu, the largest eye difference was 16 Q12 units (0.004 m).
+  The first eye matched in melonDS DSi mode. The replay operated
+  both controls, crossed the open gate in both directions and
+  returned to the basement rail.
 - The Otherworld basement stair and storage room use the shared
   MAP1_S02 camera. The three doorway eyes matched USA 1.1 in
   seeded melonDS DSi runs. The storage round trip worked and
@@ -744,7 +751,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with the
-   Otherworld boiler room, restrooms and locker room.
+   Otherworld restrooms and locker room.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

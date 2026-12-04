@@ -78,6 +78,7 @@ void playerLockerFrame(bool hold, unsigned frame, unsigned blend);
 bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 int playerRoadHeading(void);
+bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
 void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene);
 bool playerFacingScatteredCards(void);

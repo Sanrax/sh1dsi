@@ -290,6 +290,17 @@ in both directions, and the stair round trip completed. The
 fixed initial DSi camera step put the descent eye within 128 Q12
 units (0.031 m) of the recorded first eye.
 
+The Otherworld boiler room uses MAP1_S02 roads 67 to 69. The gate
+interaction moves the shared eye toward the authored position at
+the original 20 Hz scene cadence. The road continues to supply
+the aim, and the camera retains its motion when the menu closes.
+Across 559 USA 1.1 updates, including 302 manual eye updates,
+two returns to the road and four switches, the eye stayed within
+16 Q12 units (0.004 m). The first eye and the fixed watch offsets
+matched. In melonDS DSi mode the first eye matched on entry, the
+camera eased out of both interactions, and the open gate could
+be crossed both ways before returning to the basement rail.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

@@ -26,7 +26,7 @@ static enum { GateIdle, GateMenu, GateLook, GatePause, GateTurn } gatePhase;
 static GateOption options[GateOptions];
 static GateTone tones[2];
 static uint8_t *samples;
-static unsigned selected, majorLeaf, age, speed, moved[2], angles[2], repeat;
+static unsigned selected, majorLeaf, age, viewAge, speed, moved[2], angles[2], repeat;
 static unsigned drawnSelection = GateOptions;
 static int motorChannel = -1;
 static bool opened, watching;
@@ -92,13 +92,6 @@ bool boilerGateStart(unsigned valve)
     return true;
 }
 
-bool boilerGateView(CameraPose *view)
-{
-    if (!watching) return false;
-    *view = (CameraPose){250896, -5329, -245760, 235104, -961, -245760};
-    return true;
-}
-
 static void gateSound(bool turning)
 {
     const GateTone *tone = &tones[turning];
@@ -134,6 +127,11 @@ static void turnGate(void)
 
 bool boilerGateTick(unsigned pressed)
 {
+    // Event 18 moves the eye while the selected road still controls aim.
+    static const CameraVector target = {249856, -4915, -245760};
+    static const CameraMoveParams movement = {10240, 3072, 6144, 2048};
+    bool cameraMoved = watching && ++viewAge % 3 == 0 &&
+                       playerAdvanceSceneEye(target, &movement, 4096/20);
     ++age;
     if (gatePhase == GateMenu) {
         if ((pressed & KEY_UP) && selected) { --selected; age = 0; }
@@ -146,6 +144,7 @@ bool boilerGateTick(unsigned pressed)
         if (pressed & KEY_A) {
             bool first = !watching;
             watching = true;
+            if (first) viewAge = 0;
             gatePhase = first ? GateLook : GatePause;
             age = 0;
             if (!first) gateSound(false);
@@ -163,7 +162,7 @@ bool boilerGateTick(unsigned pressed)
         turnGate();
         return true;
     }
-    return false;
+    return cameraMoved;
 }
 
 void boilerGateDrawPrompt(int bg)

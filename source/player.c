@@ -410,6 +410,16 @@ int playerRoadHeading(void)
     return roadCamera.active ? roadCamera.idealHeading : ((yaw+2048)&4095);
 }
 
+bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt)
+{
+    if (!roadCamera.active) return false;
+    roadCamera.target = target;
+    cameraAdvanceEyeWithParams(&roadCamera, dt, params);
+    const CameraSubject subject = roadSubject(0, 0);
+    trackRoadAim(&subject, dt);
+    return true;
+}
+
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate)
 {
     const CameraRoads *roads = selectArrivalRoad();
@@ -526,7 +536,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom || room == OtherworldBoilerRoom || room == OtherworldMensRestroom ||
+        room == OtherworldLockerRoom || room == OtherworldMensRestroom ||
         roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
@@ -1785,7 +1795,6 @@ int playerSetCamera(void)
     if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
-    if (boilerGateView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (room == BridgeControl) {
         // Keep the camera on the interior side of the original control-room road.
@@ -1886,16 +1895,6 @@ int playerSetCamera(void)
         }
         if (x < 75776 && z >= 243712 && z <= 248628)
             view = (CameraPose){74496, -15104, 243968, 70592, 688, 245920};
-        return setEntryView(view, origin, originZ, ground, false);
-    }
-    if (room == OtherworldBoilerRoom) {
-        // MAP1_S02 fixes the yaw on either side of the two hinged doors.
-        CameraPose view = {241664, -2304, -245760, 257968, -3920, -245760};
-        if (x < 62*4096) view = (CameraPose){260096, -8192, -245760, 244588, -3920, -245760};
-        if (x < 58*4096) {
-            int eye = limitToRoad(x+14336, 235520, 264192);
-            view = (CameraPose){eye, -8960, -245760, eye-15296, -3072, -245760};
-        }
         return setEntryView(view, origin, originZ, ground, false);
     }
     CameraPose locker;
