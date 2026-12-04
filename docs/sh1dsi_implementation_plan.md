@@ -309,6 +309,16 @@ the west halls worked in sequence. Both fixed road eyes matched
 while walking around each partition, and the camera selected the
 original rails on return to both halls.
 
+The men's restroom uses MAP1_S02 chase road 35 and fixed-angle
+road 36 inside the stall. The USA 1.1 entry eye matched and
+stayed within 7 Q12 units over 61 chase updates. The stall scene
+hands its eye and the letterbox framing offset back to the road.
+The PS1 return and both subsequent road switches stayed within
+6 Q12 eye units across 95 updates. In melonDS DSi mode the entry
+eye was within 2 Q12 units, and the first eye after the scene
+matched. The replay took the shotgun with six loaded shells and
+carried it back through the west-hall rail.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

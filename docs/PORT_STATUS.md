@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The men's restroom uses the original chase and fixed-angle roads.
+  In melonDS DSi mode the stall scene returned to the original eye,
+  the shotgun pickup loaded six shells, and the return door kept
+  the shotgun and entered the west-hall rail. Across 95 USA 1.1
+  camera updates after the scene, the eye stayed within 6 Q12 units.
 - Both women's restrooms use their original fixed-angle roads.
   The USA 1.1 aisle replays matched the eye, watch offsets and
   switches in both overlays. In melonDS DSi mode the camera
@@ -756,7 +761,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with the
-   Otherworld restrooms and locker room.
+   locker room's moving scripted camera.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping
