@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The two clock towers use MAP1_S00 fixed roads 52 and 53.
+  Their eyes and watch coordinates matched 2,319 USA 1.1
+  samples. In melonDS 1.1 DSi mode, the courtyard entrance
+  and both ladder ascents selected the original fixed eyes.
+  Both hatches still led down to their passage landings.
 - Door arrivals now use the original map points, heading and
   placement rule. The restored lobby uses roads 12 and 13.
   In melonDS 1.1 DSi mode, the South Hall eye differed by
@@ -810,7 +815,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with
-   the clock towers and connecting passage.
+   the clock tower passage and Split Head arena.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

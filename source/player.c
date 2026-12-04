@@ -516,8 +516,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
-    if (room == ClockTower || room == FarClockTower ||
-        otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
+    if (otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
@@ -1185,6 +1184,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         bool southAscent = from == TowerPassage && to == ClockTower;
         warp(to == ClockTower ? -409600 : -573440, southAscent ? -247398 : -244121,
              southAscent ? 0 : 2048);
+        startArrivalCamera(CameraArrivalWarp);
         return;
     }
     if (to == TowerPassage) {
@@ -1611,7 +1611,18 @@ static int setCameraPoseUp(const CameraPose *view, int origin, int originZ, Came
 
 static int setCameraPose(const CameraPose *view, int origin, int originZ)
 {
-    return setCameraPoseUp(view, origin, originZ, (CameraVector){0,4096,0});
+    CameraVector up = {0, 4096, 0};
+    int dx = view->watchX - view->x, dz = view->watchZ - view->z;
+    int vertical = view->watchY - view->y;
+    int horizontal = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
+    if (abs(vertical)/16 > horizontal) {
+        // A near-vertical forward vector loses precision in the cross
+        // product with world up. Its horizontal projection keeps the roll.
+        int sign = vertical > 0 ? 4096 : -4096;
+        up = horizontal ? (CameraVector){(int64_t)sign*dx/horizontal, 0, -(int64_t)sign*dz/horizontal}
+                        : (CameraVector){0, 0, 4096};
+    }
+    return setCameraPoseUp(view, origin, originZ, up);
 }
 
 static int cameraAngle(int side, int forward)
@@ -1817,18 +1828,6 @@ int playerSetCamera(void)
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
         return setCameraPose(&locker, origin, originZ);
-    if (room == ClockTower) {
-        // Fixed road at (-99.9, -2.7, -60.3) in MAP1_S00.
-        static const CameraPose view = {-409088, -11008, -246784, -411040, 5248, -246304};
-        return setCameraPose(&view, origin, originZ);
-    }
-    if (room == FarClockTower) {
-        // This MAP1_S00 road looks almost straight down. Use a horizontal
-        // up vector along its bearing so GL can normalize the cross product.
-        gluLookAtf32((-573184-origin)/2, 5504, (originZ+244736)/2,
-                     (-573568-origin)/2, -2680, (originZ+244880)/2, -4096, 0, 1536);
-        return 5504;
-    }
     if (room == TowerPassage) {
         if (onLadder()) {
             static const CameraPose descent = {-231055, -23224, -226877, -231014, -7659, -221839};
