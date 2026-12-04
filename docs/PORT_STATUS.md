@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Both women's restrooms use their original fixed-angle roads.
+  The USA 1.1 aisle replays matched the eye, watch offsets and
+  switches in both overlays. In melonDS DSi mode the camera
+  switched around both stall partitions and picked up the
+  original west-hall rails on exit.
 - The Otherworld boiler room uses its three original fixed-angle
   roads and the shared eye movement for the gate interaction.
   Across 559 USA 1.1 updates, including two returns from the

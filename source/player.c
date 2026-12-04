@@ -537,7 +537,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     }
     if (room == ClockTower || room == FarClockTower ||
         room == OtherworldLockerRoom || room == OtherworldMensRestroom ||
-        roomIsRestroom(room) || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
+        otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
     // chase road places the ideal eye two metres away, twelve degrees to
@@ -1915,14 +1915,6 @@ int playerSetCamera(void)
         if (z >= 82688) view = (CameraPose){-229632, -8192, 75776, x-638, -5632, z+10574};
         if (x < -237568) view = (CameraPose){-239534, -7700, 91340, x-3604, -5038, z+2703};
         return setEntryView(view, origin, originZ, ground, false);
-    }
-    if (roomIsRestroom(room)) {
-        // The fixed-angle roads show opposite sides of the stall partition.
-        static const CameraPose views[] = {
-            {78592, -5888, 88832, 94576, -4288, 85648},
-            {96512, -8448, 87040, 81296, -2560, 85536}
-        };
-        return setEntryView(views[x < 89856], origin, originZ, ground, true);
     }
     if (room == ClockTower) {
         // Fixed road at (-99.9, -2.7, -60.3) in MAP1_S00.
