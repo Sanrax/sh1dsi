@@ -1270,6 +1270,10 @@ static bool eastHallInput(const uint8_t *ram, unsigned frame, unsigned room,
         captureName = "east-return.ppm";
         samplePlayer(ram,"east-return");
     }
+    if (getenv("SH_SIDE_HALL_WALK")) {
+        if (returned > 110 && returned <= 180) buttons = walk;
+        return returned > 220 && !captureName;
+    }
     return returned > 100 && !captureName;
 }
 

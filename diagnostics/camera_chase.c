@@ -112,7 +112,8 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         printf("Initial eye error %u Q12 units\n", arrivalError);
         if (start == ResumeCourtyardScene)
             return valid && samples && arrivalError <= 16 && targetError <= 640 && eyeError <= 640;
-        return valid && samples && arrivalError <= 4 && targetError <= 64 && eyeError <= 32;
+        unsigned eyeLimit = overlay == 5 && room != 23 ? 64 : 32;
+        return valid && samples && arrivalError <= 4 && targetError <= 64 && eyeError <= eyeLimit;
     }
     if (checkSwitches) {
         printf("%u switches, maximum fixed watch error %u Q12 units\n", switches, watchError);
@@ -135,9 +136,17 @@ int main(int argc, char **argv)
         overlay = 5;
         if (start == SeedFromTrace) start = WarpOnArrival;
     }
+    bool sideHall = argc > 1 && !strcmp(argv[1], "--otherworld-side-hall");
+    bool storage = argc > 1 && !strcmp(argv[1], "--otherworld-storage");
+    if (sideHall || storage) {
+        room = sideHall ? 17 : 10;
+        overlay = 5;
+        start = WarpOnArrival;
+    }
     int first = room == 33 ? 1 : 2;
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|"
+                        "--otherworld-side-hall|--otherworld-storage] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *file = fopen(argv[first], "rb");

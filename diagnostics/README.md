@@ -189,6 +189,15 @@ The `otherworld-east-hall` route uses side hall point 71, walks against
 the east hall barrier, and returns via point 70. It samples both door
 cameras, the barrier stop, and continuous room 12 frame pacing.
 
+Use `camera_chase --otherworld-side-hall` with the
+`north-otherworld-side-hall` trace. Then run `otherworld-east-hall`
+with `SH_SIDE_HALL_WALK=1 SH_CAMERA_TRACE=1` and pass the return
+segment starting at the first `vc` record for map 5, room 17, road -1.
+That segment begins during the return load. The comparator covers the
+initial warp and subsequent walk for each entrance. Use
+`camera_chase --otherworld-storage` with the `otherworld-storage-ball`
+trace to check the storage room entrance and the walk to the ball.
+
 The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 `otherworld-classroom-exit` fixtures seed three independent approach
 poses. They verify points 69, 78 and 73, respectively. Run each in a
