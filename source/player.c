@@ -1266,10 +1266,8 @@ bool playerSelectRoom(SchoolRoom from)
         playerEnterRoom(from, (RoomExit){.room = room});
         return true;
     case TowerPassage:
-        northPassageRoad = false;
-        roadEyeZ = -264192;
         warp(-245760, -260915, 0);
-        return true;
+        return startArrivalCamera(CameraArrivalWarp);
     default:
         break;
     }

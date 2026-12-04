@@ -2535,6 +2535,10 @@ static bool clockPassage(const uint8_t *ram, unsigned frame, enum ClockRoute rou
             samplePlayer(ram,"far-passage");
             captureName = "reference-far-passage.ppm";
         }
+        if (age > 60 && getenv("SH_PASSAGE_WALK")) {
+            buttons = aimOr(yaw, 2048, forward);
+            return age > 100 && z < -259700;
+        }
         return age > 60 && !captureName;
     }
     return false;
@@ -3140,7 +3144,7 @@ int main(int argc, char **argv)
     bool bellCamera = cameraWall && getenv("SH_BELL_CAMERA");
     bool boilerReturnCamera = cameraWall && getenv("SH_BOILER_RETURN_CAMERA");
     bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") &&
-                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera);
+                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera || clockRoute);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;

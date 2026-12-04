@@ -658,6 +658,15 @@ the landing at the north end of room 22. `clock-enter-otherworld` uses
 room 21's outer door and waits for the Otherworld courtyard cutscene to
 restore control. Both trace the far tower camera and wall stops.
 
+For the passage camera handoffs, set `SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1`.
+Use `clock-return-south` to traverse both roads and return to the
+south ladder. Use `clock-return-far` with `SH_PASSAGE_WALK=1` to walk
+south after the north descent. For the south replay keep the first
+room 22 descent event and the walk before the ascent. For the north
+replay start at the final descent event from the far tower. The
+CSV identifies event 15 in room 22. Pass each corresponding stderr
+range to `camera_chase --scene-warp 3 22 camera.dat`.
+
 The Otherworld trace reports the intro steps and XA voice IDs and checks the
 position when Harry regains control. The full route captures each dialogue
 view. Use `clock-skip-otherworld` to send Start during the first dialogue event and
