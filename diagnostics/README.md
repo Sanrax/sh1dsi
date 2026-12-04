@@ -351,6 +351,13 @@ the overlay changes. The `otherworld-restroom-stall`,
 trace movement and camera poses around the stall, along the sink aisle
 and up to the upstairs barrier.
 
+For the two fixed-angle road switches in each women's restroom,
+run `camerawall` with `SH_RESTROOM_ROADS=1 SH_CAMERA_TRACE=1`
+and `SH_CAMERA_POSE='5 4 93675 81510 3072 0'`. Repeat with
+overlay 6. The replay walks around the stall partition and returns
+to the door. Use `camera_chase --follow 5 4` and
+`camera_chase --follow 6 4` on the corresponding stderr traces.
+
 The `otherworld-teacher-door-1` through `otherworld-teacher-door-8`
 replays capture paired crossings at points 83/87, 84/88, 86/91 and 89/92.
 They seed the completed call flag to isolate the door crossings. Run

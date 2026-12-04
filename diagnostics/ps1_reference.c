@@ -506,6 +506,27 @@ static bool boilerGateInput(const uint8_t *view)
     return false;
 }
 
+static bool restroomAisleInput(const uint8_t *ram)
+{
+    static unsigned age, leg;
+    static const struct {int x,z;} route[] = {
+        {93675,85200}, {87900,85200}, {75000,85200},
+        {87900,85200}, {93675,85200}, {93675,81510}
+    };
+    if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa5] != 4 || ++age > 1200) exit(1);
+    if (age < 120) return false;
+    if (leg == sizeof route/sizeof route[0]) return true;
+    const unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32), yaw = word(ram, player+38)&4095;
+    if (moveTo(x,z,yaw,route[leg].x,route[leg].z,220)) {
+        fprintf(stderr, "Restroom aisle leg %u reached %d %d\n", leg, x,z);
+        leg++;
+    }
+    return false;
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
     static unsigned age;
@@ -2918,6 +2939,7 @@ int main(int argc, char **argv)
 
     bool traceCamera = getenv("SH_CAMERA_TRACE") != NULL;
     bool gateCamera = cameraWall && getenv("SH_GATE_CAMERA");
+    bool restroomRoads = cameraWall && getenv("SH_RESTROOM_ROADS");
     bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") && (phone || slotUse || roofEvent == 3 || gateCamera);
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
@@ -2999,7 +3021,9 @@ int main(int argc, char **argv)
         else if (eastLandingDoor) finished = eastLandingDoorInput(ram,frame);
         else if (doorProbe) finished = cameraDoorInput(ram,frame);
         else if (bossSearch) finished = splitHeadSearchInput(ram);
-        else if (cameraWall) finished = gateCamera ? boilerGateInput(ram) : cameraWallInput(ram);
+        else if (gateCamera) finished = boilerGateInput(ram);
+        else if (restroomRoads) finished = restroomAisleInput(ram);
+        else if (cameraWall) finished = cameraWallInput(ram);
         if (tower == 4) finished = towerStairsInput(ram);
         else if (tower) finished = towerInput(ram, frame, tower);
         if (medical) finished = medicalItemInput(ram, frame, kit);
