@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Otherworld basement stair and storage room use the shared
+  MAP1_S02 camera. The three doorway eyes matched USA 1.1 in
+  seeded melonDS DSi runs. The storage round trip worked and
+  the storage and boiler return rails released into chase. The
+  stairs crossed both ways, with an initial eye difference of
+  128 Q12 units going down and 106 coming up.
 - The roof and roof stairs now use the shared MAP1_S03 camera. A
   seeded melonDS DSi round trip crossed the stair and door in both
   directions and switched between roof roads 60 and 61. The first
@@ -738,7 +744,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with the
-   basement stair and storage room.
+   Otherworld boiler room, restrooms and locker room.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

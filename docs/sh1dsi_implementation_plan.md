@@ -278,6 +278,18 @@ and normal walking after the scene. A matched walk in the teachers'
 room averaged 33.430 ms per render submission before and after the
 ground-floor migration in melonDS DSi mode.
 
+The Otherworld basement stair and storage room now use MAP1_S02.
+The straight storage entrance and descent from the east landing
+matched the first USA 1.1 eye and stayed within 30 Q12 units
+over 237 updates. The storage and boiler doors into the stair
+enclosure matched the rail targets across 193 updates. The largest
+eye difference was 6 Q12 units on the rails and 10 after release.
+In seeded melonDS DSi replays the three doorway eyes matched
+exactly. Both rails released into chase, the storage door worked
+in both directions, and the stair round trip completed. The
+fixed initial DSi camera step put the descent eye within 128 Q12
+units (0.031 m) of the recorded first eye.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
