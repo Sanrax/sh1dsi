@@ -242,8 +242,8 @@ upstairs east hall and entered its rail.
 
 The Otherworld south hall, reception and teachers' rooms use the
 MAP1_S02 camera. The eight direct arrivals matched their original
-roads with a maximum initial eye error of 3 Q12 units. Across 1,417
-chase updates the eye stayed within 93 Q12 units (0.023 m), and the
+roads with a maximum initial eye error of 3 Q12 units. Across 1,416
+complete chase updates the eye stayed within 70 Q12 units (0.017 m), and the
 watch target stayed within 59 Q12 units using the PS1 eye positions.
 The east entrance to the south hall matched the rail target across
 92 updates. Its eye stayed within 4 Q12 units on the rail and 6
@@ -256,11 +256,27 @@ using the scene eye and the last automatic heading. The card scene
 also eases out the original cutscene border's framing offset.
 Across the USA 1.1 phone completion, phone skip and card insertion
 traces, the first eye stayed within 15 Q12 units. It stayed within
-33 Q12 units over the next 168 updates. Seeded melonDS DSi replays
+15 Q12 units over the next 167 complete updates. Seeded melonDS DSi replays
 completed and skipped the phone call, matched the original initial
 eye within 15 Q12 units and walked under the shared camera. The touch
 inventory opened the card door, retained the card and crossed onto
 the west-hall rail.
+
+The roof and roof stairs use the shared MAP1_S03 camera. Across
+1,220 complete USA 1.1 chase updates in the long round trip, the
+road selector matched both sets of switches and the maximum eye
+error was 40 Q12 units. The watch target stayed within 61 Q12
+units using the PS1 eye. The two valve replays use the shared
+return from the authored view. The first eye error was 2 Q12 units
+and the eye stayed within 16 over 92 updates with and without the
+ball in the drain. The seeded melonDS DSi round trip crossed the
+stair and roof door both ways and switched between roof roads 60
+and 61. The initial eye stayed within 128 Q12 units (0.031 m) at
+the DSi's fixed first camera interval. Both valve outcomes ran
+in melonDS DSi mode, with an initial eye error of 3 Q12 units
+and normal walking after the scene. A matched walk in the teachers'
+room averaged 33.430 ms per render submission before and after the
+ground-floor migration in melonDS DSi mode.
 
 ## 4. Map, event and asset architecture — P1
 

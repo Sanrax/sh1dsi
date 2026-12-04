@@ -24,6 +24,7 @@ typedef enum { ValveIdle, ValveStopping, ValvePrompt, ValveLeadIn, ValveOpening,
 static ValvePhase phase;
 static unsigned age, shown, choice, soundCount;
 static int angle, handAngle, volume;
+static int preSceneHeading;
 static bool plugged, prompt, movedLast;
 
 bool roofValveAvailable(void)
@@ -155,6 +156,7 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
         if (dialogue(pressed, prompt, &accept)) {
             if (!accept) finish();
             else {
+                preSceneHeading = playerRoadHeading();
                 playerBeginValve();
                 phase = ValveLeadIn;
                 age = 0;
@@ -198,12 +200,14 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
         valveMotion(true, 350, sound);
         if (age == 350) {
             sound(ValveStopWater);
+            playerResumeSceneCamera(turnView, preSceneHeading, 4096/30, 4096);
             phase = ValveRestore;
             age = 0;
             volume = 0;
         }
         return true;
     case ValveRestore:
+        playerTick(0, 0, PlayerMove);
         if (++age == 16) finish();
         return true;
     }
