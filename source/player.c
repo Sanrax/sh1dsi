@@ -117,9 +117,6 @@ static const DoorView doorViews[] = {
     {OtherworldBasementStorage, OtherworldBasementStair, {75785, -6144, -236288, 88075, -2816, -236761}, 0},
     {OtherworldBasementStair, OtherworldBasementStorage, {220953, -7987, -93388, 233625, -3920, -93258}, 0},
     {OtherworldBasementStair, OtherworldBoilerRoom, {220956, -7987, -70451, 233626, -3920, -70321}, 0},
-    {RoofStairs, OtherworldUpperWestHall, {-235556, -15631, -71168, -247844, -1440, -70346}, 0},
-    {SchoolRooftop, RoofStairs, {-110944, -13433, -41519, -122539, 0, -46334}, 0},
-    {RoofStairs, SchoolRooftop, {-258816, -1962, -71168, -237567, -6400, -70451}, 0},
 };
 static const CameraPose *doorView;
 static bool northPassageRoad;
@@ -225,8 +222,6 @@ static const ChaseRoad chaseRoads[] = {
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
-    [RoofStairs] = {-1011, -921, -278, -278, ChaseAlongX},
-    [SchoolRooftop] = {-491, -200, -292, -144, ChaseArea},
     [EastCorridor]  = {-814, -771,   684, 1168, ChaseAlongZ},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
@@ -422,14 +417,15 @@ int playerRoadHeading(void)
     return roadCamera.active ? roadCamera.idealHeading : ((yaw+2048)&4095);
 }
 
-static void returnToRoad(CameraVector sceneEye, int previousHeading, int dt, int eventRate)
+void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate)
 {
     const CameraRoads *roads = selectArrivalRoad();
     const CameraSubject subject = roadSubject(0, 0);
     doorView = NULL;
     doorRail = false;
     followingRoad = true;
-    if (cameraWarpRoadFromScene(&roadCamera, roads, roadIndex, &subject, sceneEye, previousHeading, dt)) {
+    CameraVector eye = {scene.x, scene.y, scene.z};
+    if (cameraWarpRoadFromScene(&roadCamera, roads, roadIndex, &subject, eye, previousHeading, dt)) {
         cameraEventRate = eventRate;
         trackRoadAim(&subject, 0);
     }
@@ -1079,13 +1075,13 @@ void playerFinishSlot(void)
     // the last automatic heading intact.
     int heading = roadCamera.idealHeading;
     warp(x, z, yaw);
-    returnToRoad((CameraVector){slotView.x, slotView.y, slotView.z}, heading, 4096/20, 4096);
+    playerResumeSceneCamera(slotView, heading, 4096/20, 4096);
 }
 
-void playerFinishPhone(bool skipped, int previousHeading, CameraVector sceneEye)
+void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene)
 {
     warp(skipped ? 83148 : 83294, skipped ? 587776 : 587893, 3072);
-    returnToRoad(sceneEye, previousHeading, skipped ? 4096/15 : 4096/20, 0);
+    playerResumeSceneCamera(scene, previousHeading, skipped ? 4096/15 : 4096/20, 0);
 }
 
 void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget)
@@ -1770,10 +1766,10 @@ int playerSetCamera(void)
                     room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
     bool equipment = room == EquipmentRoom;
     bool stairwell = room == EastCorridor || room == FirstFloor || room == BasementStair ||
-                     room == OtherworldBasementStair || room == RoofStairs;
+                     room == OtherworldBasementStair;
     bool boiler = room == BoilerRoom;
     bool infirmary = room == Infirmary;
-    bool courtyard = room == Courtyard || room == OtherworldCourtyard || room == SchoolRooftop;
+    bool courtyard = room == Courtyard || room == OtherworldCourtyard;
     bool lab = room == ChemistryLab;
     int ground = collisionFloor(x, z).height;
     RoomOrigin roomOffset = roomOrigin();
@@ -2027,18 +2023,16 @@ int playerSetCamera(void)
         bool rail = doorRail && !followingRoad;
         // The authored southern hall road fixes the chase eye at Q4 -27.
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
-        bool highEye = room == SchoolRooftop;
-        if (room == SchoolRooftop) chaseHeight = 52*256;
         if (room == OtherworldBasementStair) chaseHeight = 40*256;
         if (room == SchoolLobby) chaseHeight = 48*256;
         if (boiler) chaseHeight = (z < -68403 ? 27 : 38)*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
-        int watchHeight = room == SchoolRooftop ? 0 : 2816;
+        int watchHeight = 2816;
         if (room == OtherworldBasementStair) watchHeight = 6400;
         if (room == SchoolLobby) watchHeight = -2048;
         targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
         // The small road limits the camera to 2.5 metres above map origin.
-        if (eyeHeight > 5120 && !highEye) eyeHeight = 5120;
+        if (eyeHeight > 5120) eyeHeight = 5120;
     }
     int dx = x-eyeX, dz = z-eyeZ;
     int length = sqrt32(dx*dx + dz*dz);

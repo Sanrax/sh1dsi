@@ -74,16 +74,25 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The roof and roof stairs now use the shared MAP1_S03 camera. A
+  seeded melonDS DSi round trip crossed the stair and door in both
+  directions and switched between roof roads 60 and 61. The first
+  eye was within 128 Q12 units of USA 1.1. The largest eye error
+  across 1,220 complete reference updates was 40 Q12 units. Both
+  valve outcomes restored movement, with the first eye within
+  3 Q12 units of USA 1.1.
 - The Otherworld south hall, reception and teachers' rooms now use
   the shared MAP1_S02 camera. Nine doorway arrivals ran in melonDS
   DSi mode with the original roads and a maximum initial eye error
   of 3 Q12 units. The south-hall rail released into chase, and the
   east door worked in both directions. The largest eye error over
-  1,417 USA 1.1 direct-arrival chase updates was 93 Q12 units
-  (0.023 m). In seeded full and skipped phone replays, the first
+  1,416 complete USA 1.1 direct-arrival chase updates was 70 Q12
+  units (0.017 m). In seeded full and skipped phone replays, the first
   gameplay eye stayed within 15 Q12 units of USA 1.1 and walking
   resumed under the shared camera. The touch replay retained the
   Picture Card and crossed the unlocked door into the west-hall rail.
+  A matched walk in the teachers' room averaged 33.430 ms per
+  render submission before and after migration in melonDS DSi mode.
 - The doorway rail now uses Harry's animated head for the original
   close-range watch blend, aim speed and roll. Across 634 blended
   updates in the USA 1.1 courtyard, north, infirmary and lab route
@@ -728,7 +737,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Verify and migrate the roof, roof stairs and remaining Midwich cameras.
+1. Verify and migrate the remaining Midwich cameras, starting with the
+   basement stair and storage room.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

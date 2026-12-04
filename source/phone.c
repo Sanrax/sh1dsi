@@ -182,7 +182,7 @@ static void finish(bool skip)
     if (effectChannel >= 0) audioStop(effectChannel);
     effectChannel = -1;
     int heading = phoneAge < WalkView ? playerRoadHeading() : preSceneHeading;
-    playerFinishPhone(skip, heading, (CameraVector){deskView.x, deskView.y, deskView.z});
+    playerFinishPhone(skip, heading, deskView);
     phoneCompleted = true;
     phoneAge = -1;
     setBrightness(1, -16);
