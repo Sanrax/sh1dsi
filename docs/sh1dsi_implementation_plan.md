@@ -410,6 +410,15 @@ within 20 Q12 units. The hall walk switched to road 12 and
 back to 13 on return. All three round trips used their
 original door triggers, and the sampled door view table is gone.
 
+Both clock towers use the MAP1_S00 fixed roads. The shared
+projection keeps the roll stable for near-vertical views.
+The eye and watch coordinates matched 1,906 USA 1.1 samples
+in the main tower and 413 in the far tower. Rendered pitch
+and yaw stayed within two Q12 angle units. In melonDS 1.1 DSi
+mode, the courtyard entrance and both ladder ascents matched
+the original eyes, and both hatches reached their passage
+landings.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
