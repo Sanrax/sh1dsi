@@ -536,7 +536,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         return;
     }
     if (room == ClockTower || room == FarClockTower ||
-        room == OtherworldLockerRoom || room == OtherworldMensRestroom ||
+        room == OtherworldLockerRoom ||
         otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
     // Leave the entry view as Harry walks out along the road. The small
@@ -1885,17 +1885,6 @@ int playerSetCamera(void)
         CameraPose view = arenaView();
         if (arenaAim.active) view = cameraAimView((CameraVector){view.x, view.y, view.z}, &arenaAim);
         return setCameraPose(&view, origin, originZ);
-    }
-    if (room == OtherworldMensRestroom) {
-        // The straight MAP1_S02 chase rail reverses as Harry crosses it.
-        CameraPose view = {84422, -8192, 245760, 96153, -2816, z+(z-245760)*3/4};
-        if (x < 84422) {
-            int eye = limitToRoad(84422+(84422-x), 84422, 89174);
-            view = (CameraPose){eye, -8192, 245760, eye-20498, -2816, z};
-        }
-        if (x < 75776 && z >= 243712 && z <= 248628)
-            view = (CameraPose){74496, -15104, 243968, 70592, 688, 245920};
-        return setEntryView(view, origin, originZ, ground, false);
     }
     CameraPose locker;
     if (lockerView(&locker) || lockerBodyView(&locker))
