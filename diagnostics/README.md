@@ -198,6 +198,21 @@ initial warp and subsequent walk for each entrance. Use
 `camera_chase --otherworld-storage` with the `otherworld-storage-ball`
 trace to check the storage room entrance and the walk to the ball.
 
+For the ground-floor east hall, feed `camera_rail --otherworld-east-hall
+--head` the `otherworld-east-hall`, `otherworld-south-return` and
+`otherworld-classroom-door-3`, `-5` and `-6` traces. Enable
+`SH_CAMERA_TRACE=1 SH_CAMERA_HEAD=1 SH_CLASSROOM_WALK=1`.
+Run `otherworld-east-landing-door` to cross the unlatched enclosure
+door twice. Check both directions with `camera_chase --otherworld-east-door`.
+Split the trace at the two road -1 records in map 5, room 12.
+
+For the ground-floor west hall, use `camera_rail --otherworld-west-hall
+--head` with `otherworld-slot-use`, `otherworld-west-north-latch`,
+`otherworld-restroom-roundtrip`, `otherworld-mens-restroom-return`
+and teacher door routes 4, 5 and 8. Run `camera_chase --otherworld-west-stair`
+on the `otherworld-west-stair` trace starting with the first map 5
+road record after the descent from map 6.
+
 The `otherworld-classroom-entry`, `otherworld-classroom-transfer`, and
 `otherworld-classroom-exit` fixtures seed three independent approach
 poses. They verify points 69, 78 and 73, respectively. Run each in a

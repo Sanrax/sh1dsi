@@ -11,7 +11,7 @@ typedef struct {
     CameraMotion camera;
 } Sample;
 
-typedef enum { SeedFromTrace, WarpOnArrival, ResumeCourtyardScene } ChaseStart;
+typedef enum { SeedFromTrace, WarpOnArrival, WarpOnStair, ResumeCourtyardScene } ChaseStart;
 
 static unsigned axisError(CameraVector actual, CameraVector expected)
 {
@@ -113,7 +113,8 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         if (start == ResumeCourtyardScene)
             return valid && samples && arrivalError <= 16 && targetError <= 640 && eyeError <= 640;
         unsigned eyeLimit = overlay == 5 && room != 23 ? 64 : 32;
-        return valid && samples && arrivalError <= 4 && targetError <= 64 && eyeError <= eyeLimit;
+        unsigned arrivalLimit = start == WarpOnStair ? 8 : 4;
+        return valid && samples && arrivalError <= arrivalLimit && targetError <= 64 && eyeError <= eyeLimit;
     }
     if (checkSwitches) {
         printf("%u switches, maximum fixed watch error %u Q12 units\n", switches, watchError);
@@ -124,29 +125,33 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
 
 int main(int argc, char **argv)
 {
-    unsigned room = 33;
-    unsigned overlay = CameraNormalSchoolUpper;
-    ChaseStart start = SeedFromTrace;
-    if (argc > 1 && !strcmp(argv[1], "--equipment-entry")) start = WarpOnArrival;
-    if (start == WarpOnArrival || (argc > 1 && !strcmp(argv[1], "--equipment"))) room = 35;
-    if (argc > 1 && !strcmp(argv[1], "--music")) room = 39;
-    if (argc > 1 && !strcmp(argv[1], "--courtyard-intro-end")) start = ResumeCourtyardScene;
-    if (start == ResumeCourtyardScene || (argc > 1 && !strcmp(argv[1], "--courtyard-intro-skip"))) {
-        room = 23;
-        overlay = 5;
-        if (start == SeedFromTrace) start = WarpOnArrival;
+    static const struct {
+        const char *option;
+        unsigned overlay, room;
+        ChaseStart start;
+    } routes[] = {
+        {"--equipment", CameraNormalSchoolUpper, 35, SeedFromTrace},
+        {"--equipment-entry", CameraNormalSchoolUpper, 35, WarpOnArrival},
+        {"--music", CameraNormalSchoolUpper, 39, SeedFromTrace},
+        {"--courtyard-intro-end", 5, 23, ResumeCourtyardScene},
+        {"--courtyard-intro-skip", 5, 23, WarpOnArrival},
+        {"--otherworld-side-hall", 5, 17, WarpOnArrival},
+        {"--otherworld-storage", 5, 10, WarpOnArrival},
+        {"--otherworld-east-door", 5, 12, WarpOnArrival},
+        {"--otherworld-west-stair", 5, 11, WarpOnStair},
+        {"", CameraNormalSchoolUpper, 33, SeedFromTrace},
+    };
+    unsigned route = sizeof routes/sizeof routes[0]-1;
+    int first = 1;
+    for (unsigned i = 0; argc > 1 && i < route; i++) {
+        if (strcmp(argv[1], routes[i].option)) continue;
+        route = i;
+        first++;
     }
-    bool sideHall = argc > 1 && !strcmp(argv[1], "--otherworld-side-hall");
-    bool storage = argc > 1 && !strcmp(argv[1], "--otherworld-storage");
-    if (sideHall || storage) {
-        room = sideHall ? 17 : 10;
-        overlay = 5;
-        start = WarpOnArrival;
-    }
-    int first = room == 33 ? 1 : 2;
     if (argc < first+2) {
         fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|"
-                        "--otherworld-side-hall|--otherworld-storage] camera.dat trace.log [trace.log ...]\n", argv[0]);
+                        "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair] "
+                        "camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *file = fopen(argv[first], "rb");
@@ -155,9 +160,10 @@ int main(int argc, char **argv)
         return 2;
     }
     CameraRoads map;
-    bool valid = cameraLoadRoads(file, overlay, &map);
+    bool valid = cameraLoadRoads(file, routes[route].overlay, &map);
     if (fclose(file) || !valid) return 2;
     for (int i = first+1; i < argc; i++)
-        if (!compare(&map, argv[i], overlay, room, start)) valid = false;
+        if (!compare(&map, argv[i], routes[route].overlay, routes[route].room, routes[route].start))
+            valid = false;
     return !valid;
 }

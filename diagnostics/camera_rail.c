@@ -179,6 +179,8 @@ int main(int argc, char **argv)
         {"--otherworld-north", 5, 16, false},
         {"--otherworld-lobby", 5, 15, true},
         {"--otherworld-courtyard", 5, 23, true},
+        {"--otherworld-east-hall", 5, 12, true},
+        {"--otherworld-west-hall", 5, 11, false},
         {"", CameraNormalSchoolUpper, 33, false},
     };
     unsigned route = sizeof routes/sizeof routes[0]-1;
@@ -191,7 +193,9 @@ int main(int argc, char **argv)
     bool head = argc > first && !strcmp(argv[first], "--head");
     first += head;
     if (argc < first + 2) {
-        fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard|--otherworld-north|--otherworld-lobby|--otherworld-courtyard] [--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard|--otherworld-north|--otherworld-lobby|"
+                        "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall] "
+                        "[--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
     FILE *data = fopen(argv[first], "rb");
