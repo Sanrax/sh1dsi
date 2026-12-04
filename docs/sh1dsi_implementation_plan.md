@@ -301,6 +301,14 @@ matched. In melonDS DSi mode the first eye matched on entry, the
 camera eased out of both interactions, and the open gate could
 be crossed both ways before returning to the basement rail.
 
+Both women's restrooms use fixed-angle roads 39 and 40 from their
+own MAP1_S02 and MAP1_S03 overlays. The USA 1.1 aisle replays
+matched both road switches in each overlay, with matching eye and
+watch offsets. In melonDS DSi mode the four linked crossings from
+the west halls worked in sequence. Both fixed road eyes matched
+while walking around each partition, and the camera selected the
+original rails on return to both halls.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

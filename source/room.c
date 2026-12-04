@@ -331,7 +331,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround, .sharedChase = true},
     [OtherworldReception] = {"reception", MapOtherworldGround, .sharedChase = true},
     [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround, .sharedChase = true},
-    [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper},
+    [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper, .sharedChase = true},
     [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper, .sharedChase = true},
     [TeachersSouth] = {"teacherssouth", MapOtherworldGround, .sharedChase = true},
     [TeachersNorth] = {"teachersnorth", MapOtherworldGround, .sharedChase = true},
@@ -350,7 +350,7 @@ static const RoomDescription roomDescriptions[] = {
     [SplitHeadArena] = {"splitheadarena", MapSchoolBoss},
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround, .sharedChase = true},
-    [OtherworldRestroom] = {"restroom", MapOtherworldGround},
+    [OtherworldRestroom] = {"restroom", MapOtherworldGround, .sharedChase = true},
     [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler"},
 };
 
