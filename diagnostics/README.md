@@ -212,6 +212,23 @@ replays cross their stair triggers both ways. Feed `camera_chase
 in each trace. The comparator measures the initial warp, walking
 and settling on the enclosed landing.
 
+For an upstairs door probe, run `camerawall` with `SH_CAMERA_POSE`
+set to the source pose and `SH_DOOR_ARRIVAL` set to the destination
+room, X, Z, heading and required unlock flag. Use zero for a door
+without a prerequisite. To enter the upstairs north hall from the
+west, set `SH_CAMERA_POSE='6 30 -397311 289996 1024 0'` and
+`SH_DOOR_ARRIVAL='33 -138035 784384 1024 0'`. Enable
+`SH_CAMERA_TRACE=1 SH_CAMERA_HEAD=1` and compare stderr with
+`camera_rail --otherworld-upper-north --head`. Equivalent options
+select the upper south, east and west destinations. Use the original
+room numbers and the source and arrival points from MAP1_S03.
+
+Run `camera_chase --otherworld-upper-east-stair` on the portion of
+the `otherworld-east-upper-stair` trace from `East stair arrival`
+to `East stair return`. For the upper west staircase and roof return,
+use `--otherworld-upper-west-stair` with the MAP1_S03 room 30 segment
+that begins after arriving from the lower or roof staircase.
+
 For the ground-floor west hall, use `camera_rail --otherworld-west-hall
 --head` with `otherworld-slot-use`, `otherworld-west-north-latch`,
 `otherworld-restroom-roundtrip`, `otherworld-mens-restroom-return`

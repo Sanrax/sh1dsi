@@ -96,6 +96,12 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
             }
             if (!motion.active) {
                 if (!row.rail) continue;
+                int selected = cameraSelectRoad(roads, CameraNoRoad, actor->position.x,
+                                                actor->position.z, actor->heading, false);
+                if (selected != row.road) {
+                    fprintf(stderr, "frame %u: arrival selected road %d, expected %d\n", frame, selected, row.road);
+                    return false;
+                }
                 cameraStartDoorRail(&rail, actor->position, actor->heading);
                 visits++;
             } else if (!error(expected->eye, previous.motion.eye)) {
@@ -181,6 +187,10 @@ int main(int argc, char **argv)
         {"--otherworld-courtyard", 5, 23, true},
         {"--otherworld-east-hall", 5, 12, true},
         {"--otherworld-west-hall", 5, 11, false},
+        {"--otherworld-upper-west", 6, 30, false},
+        {"--otherworld-upper-east", 6, 31, false},
+        {"--otherworld-upper-south", 6, 32, false},
+        {"--otherworld-upper-north", 6, 33, false},
         {"", CameraNormalSchoolUpper, 33, false},
     };
     unsigned route = sizeof routes/sizeof routes[0]-1;
@@ -194,7 +204,8 @@ int main(int argc, char **argv)
     first += head;
     if (argc < first + 2) {
         fprintf(stderr, "Usage: %s [--east|--north|--south|--courtyard|--otherworld-north|--otherworld-lobby|"
-                        "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall] "
+                        "--otherworld-courtyard|--otherworld-east-hall|--otherworld-west-hall|"
+                        "--otherworld-upper-west|--otherworld-upper-east|--otherworld-upper-south|--otherworld-upper-north] "
                         "[--head] camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }

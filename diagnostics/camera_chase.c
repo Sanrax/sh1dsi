@@ -140,6 +140,8 @@ int main(int argc, char **argv)
         {"--otherworld-east-door", 5, 12, WarpOnArrival},
         {"--otherworld-west-stair", 5, 11, WarpOnStair},
         {"--otherworld-east-stair", 5, 12, WarpOnStair},
+        {"--otherworld-upper-east-stair", 6, 31, WarpOnStair},
+        {"--otherworld-upper-west-stair", 6, 30, WarpOnStair},
         {"", CameraNormalSchoolUpper, 33, SeedFromTrace},
     };
     unsigned route = sizeof routes/sizeof routes[0]-1;
@@ -152,7 +154,7 @@ int main(int argc, char **argv)
     if (argc < first+2) {
         fprintf(stderr, "Usage: %s [--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|"
                         "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair|"
-                        "--otherworld-east-stair] "
+                        "--otherworld-east-stair|--otherworld-upper-east-stair|--otherworld-upper-west-stair] "
                         "camera.dat trace.log [trace.log ...]\n", argv[0]);
         return 2;
     }
