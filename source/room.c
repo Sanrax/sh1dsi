@@ -319,7 +319,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .sharedChase = true},
     [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround, .sharedChase = true},
     [OtherworldSideHall] = {"otherworldside", MapOtherworldGround, .sharedChase = true},
-    [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
+    [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround, .sharedChase = true},
     [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
     [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper},
     [OtherworldUpperSouthHall] = {"otherworlduppersouth", MapOtherworldUpper},

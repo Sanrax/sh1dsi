@@ -201,6 +201,17 @@ eyes matched USA 1.1, and the east door's direct arrival was within
 released into chase, and the side door, enclosure door and west
 stair all passed in the reverse direction.
 
+The enclosed east stair landing uses the MAP1_S02 chase road.
+The same arrival path handles the enclosure door and both stair
+returns. Across 216 USA 1.1 updates after the two stair arrivals,
+the starting eye matched and the maximum eye error was 37 Q12 units
+at the reference frame intervals. In melonDS DSi mode, the enclosure
+door and both stair routes passed in both directions. Initial eye
+errors were 1 Q12 unit at the door, 126 after descending from upstairs
+and 106 after climbing from the basement. In a matched 30-interval
+walk, mean rendering intervals before and after migration were
+33.475 ms and 33.483 ms in melonDS DSi mode.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

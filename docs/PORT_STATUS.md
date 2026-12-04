@@ -718,8 +718,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Migrate the Otherworld east stair landing and the upstairs halls.
-   Compare the overlay changes, stair arrivals and broken-floor barriers.
+1. Migrate the Otherworld upstairs hall cameras. Compare the stair
+   arrivals, classroom and library doors, and broken-floor barriers.
 2. Verify and migrate the remaining Midwich, Old Town, Gordon's house,
    Balkan Church and Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping
