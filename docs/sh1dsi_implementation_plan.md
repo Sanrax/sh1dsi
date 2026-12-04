@@ -367,6 +367,17 @@ rail released into chase before the return crossing. The two stair
 eyes stayed within 126 Q12 units, and both bell returns stayed
 within 23 Q12 units and restored movement.
 
+The normal-school basement stair uses road 60 in MAP1_S00 and
+MAP1_S06. The boiler doorway rail matched the USA 1.1 eye within
+5 Q12 units over 204 updates and stayed within 3 across 108
+chase updates. Four ramp walks stayed within 82 Q12 eye units
+over 752 updates. In melonDS 1.1 DSi mode, both flights between
+the basement and ground floor used the authored camera, with
+initial eye differences of at most 127 Q12 units. Both boiler
+doorway eyes matched, and both rails released into chase before
+the return door. All stair exits now use the shared arrival
+routine with their original arrival poses.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`

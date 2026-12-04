@@ -343,7 +343,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper, .sharedChase = true},
     [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper, .sharedChase = true},
     [TowerPassage] = {"passage", MapSchoolGround},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored},
+    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround, .sharedChase = true},
     [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .sharedChase = true},
     [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .sharedChase = true},

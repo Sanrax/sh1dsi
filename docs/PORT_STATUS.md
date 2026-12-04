@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The normal-school basement stair uses road 60 before and
+  after the boss. In melonDS 1.1 DSi mode, both stair crossings
+  worked in both overlays, with a maximum initial eye difference
+  of 127 Q12 units. Both boiler doorway eyes matched USA 1.1,
+  and their rails released into chase. Stair entries now use
+  the shared camera on every connected floor.
 - The ground-floor landing uses road 8 and the authored South
   Hall doorway rail. In melonDS 1.1 DSi mode the doorway eye
   matched USA 1.1, and the two stair arrivals stayed within 126
@@ -787,7 +793,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with
-   the normal basement stair, boiler room and upstairs corridor.
+   the normal boiler room and upstairs corridor.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping
