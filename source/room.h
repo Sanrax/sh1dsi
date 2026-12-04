@@ -89,7 +89,8 @@ const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival);
 bool roomLoadTransitions(FILE *file);
-bool roomArrivalUsesRail(SchoolRoom from, const Door *arrival);
+typedef enum { CameraArrivalUnknown, CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;
+RoomCameraArrival roomCameraArrival(SchoolRoom from, const Door *arrival);
 
 SchoolRoom roomCurrent(void);
 bool roomHasNormals(void);
