@@ -374,7 +374,8 @@ static void seedSplitHeadSearch(uint8_t *ram)
     slot[5] = 24;
     slot[0xaa] = 162;
     slot[0xab] = 3;
-    int32_t x = 70656, z = -70451;
+    bool entrance = getenv("SH_ARENA_CAMERA") != NULL;
+    int32_t x = entrance ? 80773 : 70656, z = entrance ? -94617 : -70451;
     int16_t yaw = 0;
     memcpy(slot+0x244, &x, 4);
     memcpy(slot+0x248, &yaw, 2);
@@ -385,10 +386,12 @@ static bool splitHeadSearchInput(const uint8_t *ram)
 {
     static unsigned clock, age;
     if (word(ram, GameWork+0x594) != 11) return false;
+    bool entrance = getenv("SH_ARENA_CAMERA") != NULL;
     ++clock;
     if (clock > 2400) exit(4);
     if (word(ram, SysWork+8)) {
-        if (word(ram, SysWork+12) >= 3 && clock%21 < 4)
+        if ((!entrance || getenv("SH_ARENA_SKIP")) &&
+            word(ram, SysWork+12) >= 3 && clock%21 < 4)
             buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
         return false;
     }
@@ -401,6 +404,12 @@ static bool splitHeadSearchInput(const uint8_t *ram)
             word(ram, camera+0x11c), (int16_t)word(ram, camera+0x144), word(ram, camera+0x2e0),
             word(ram, camera+0x7c), word(ram, camera+0x80), word(ram, camera+0x84),
             word(ram, npc+24), word(ram, npc+28), word(ram, npc+32));
+    if (entrance) {
+        if (age >= 70 && age < 125) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        if (age >= 135 && age < 180) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+        if (age >= 200 && age < 236) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_L2;
+        return age == 350;
+    }
     if (age >= 46 && age < 116) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_L2;
     return age == 145;
 }
@@ -3144,7 +3153,8 @@ int main(int argc, char **argv)
     bool bellCamera = cameraWall && getenv("SH_BELL_CAMERA");
     bool boilerReturnCamera = cameraWall && getenv("SH_BOILER_RETURN_CAMERA");
     bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") &&
-                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera || clockRoute);
+                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera || clockRoute ||
+                              (bossSearch && getenv("SH_ARENA_CAMERA")));
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;

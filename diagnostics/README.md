@@ -690,6 +690,14 @@ For search and release at the same position, use
 `SH_CAMERA_POSE='4 33 -102400 784384 1024 95'` and
 `SH_CAMERA_MOTION=view`. The `split-head-search` mode prepares a private
 arena slot and replays the original fight's search control.
+
+Set `SH_ARENA_CAMERA=1 SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1` for
+`split-head-search` to start at the original arena entrance and
+finish the fire introduction. Add `SH_ARENA_SKIP=1` for the Start
+handoff. Both runs walk, turn and hold Search. Compare their chase
+updates with `camera_chase --arena-intro-full` and
+`camera_chase --arena-intro-skip`, and their enemy-adjusted
+watch targets with `camera_enemy`.
 For the Equipment Room fixed-angle crossings, set `SH_CAMERA_WALK=1`
 and run `camerawall` with `SH_CAMERA_POSE='4 35 -412000 415900 2048 0'`
 going north and `SH_CAMERA_POSE='4 35 -412000 403500 0 0'` going south.

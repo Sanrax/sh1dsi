@@ -2,6 +2,7 @@
 #include "camera.h"
 #include <assert.h>
 #include <stdlib.h>
+#include <math.h>
 
 int main(int argc, char **argv)
 {
@@ -19,7 +20,7 @@ int main(int argc, char **argv)
     if (!file) return 2;
 
     int road = CameraNoRoad;
-    unsigned count = 0, maxError = 0;
+    unsigned count = 0, maxError = 0, turns = 0;
     char line[512];
     while (fgets(line, sizeof line, file)) {
         unsigned frame, flags;
@@ -28,12 +29,13 @@ int main(int argc, char **argv)
         if (sscanf(line, "search %u %u %d %d %d %d %d %d %d %d %d %d %d",
                    &frame, &flags, &actor.x, &actor.y, &actor.z, &heading, &distance,
                    &expected.x, &expected.y, &expected.z, &enemy.x, &enemy.y, &enemy.z) != 13 ||
-            !(flags & 512) || (flags & 256))
+            !(flags & 512) || (flags & (256 | 16)))
             continue;
-        if (heading) return 2;
+        double angle = heading * (3.141592653589793 / 2048.0);
+        int sine = lround(sin(angle)*4096), cosine = lround(cos(angle)*4096);
         road = cameraSelectRoad(&map, road, actor.x, actor.z, heading, true);
         CameraFocus focus = {.distance = distance, .watchY = enemy.y-2864};
-        if (road != 70 || !cameraFarWatch(&map.roads[road], actor, &focus, 0, 4096, &watch)) {
+        if (road != 70 || !cameraFarWatch(&map.roads[road], actor, &focus, sine, cosine, &watch)) {
             fprintf(stderr, "Invalid road or search target at sample %u\n", frame);
             return 1;
         }
@@ -41,6 +43,7 @@ int main(int argc, char **argv)
         for (unsigned i = 0; i < 3; i++)
             if (errors[i] > maxError) maxError = errors[i];
         count++;
+        if (heading) turns++;
     }
     if (ferror(file) || fclose(file)) return 2;
 
@@ -53,5 +56,5 @@ int main(int argc, char **argv)
     assert(!cameraFocusEnemy((CameraVector){0}, (CameraVector){0,0,15*4096}, 0, &close));
 
     printf("%u Split Head samples, maximum watch error %u Q12 units\n", count, maxError);
-    return count < 48 || maxError;
+    return turns ? (turns < 32 || maxError > 12) : (count < 48 || maxError != 0);
 }

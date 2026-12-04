@@ -63,6 +63,7 @@ static unsigned watchErrorAt(const CameraRoad *road, const Sample *row)
 static bool compare(const CameraRoads *map, const char *path, unsigned overlay, unsigned room,
                     ChaseStart start, bool roomProbe)
 {
+    const bool arena = overlay == 8 && room == 2;
     const bool lobby = overlay == 9 && room == 14;
     const bool checkSwitches = room != 33 && room != 23;
     const bool basementStair = room == 3 && (overlay == 3 || overlay == 9);
@@ -115,6 +116,11 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                 continue;
             }
             if (sceneProbe && !manual.active) continue;
+            actor->nearEnemy = arena;
+            bool search = arena && (flags & 512) && !(flags & 256);
+            // A search update can expose the unclamped target before
+            // vcAdjTgtMvVecYByCurNearRoad has run.
+            if (search && (flags & 16)) continue;
             camera->road = &map->roads[row.road];
             camera->active = true;
             if (!previous.camera.active) {
@@ -182,7 +188,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                 continuous.target = gateTarget;
                 cameraAdvanceEyeWithParams(&continuous, row.dt, &gateMovement);
                 manualUpdates++;
-            } else if (!cameraTickRoad(&continuous, map, selected, actor, row.dt, false)) {
+            } else if (!cameraTickRoad(&continuous, map, selected, actor, row.dt, search)) {
                 valid = false;
                 break;
             }
@@ -193,7 +199,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             if (target > targetError) targetError = target;
             if (eye > eyeError) eyeError = eye;
             if (cameraRoadMode(continuous.road) == CameraFixedAngle ||
-                (roomProbe && axisError(row.watch, previous.watch))) {
+                (roomProbe && !search && axisError(row.watch, previous.watch))) {
                 unsigned watch = watchErrorAt(continuous.road, &row);
                 if (watch > watchError) watchError = watch;
             }
@@ -243,6 +249,8 @@ int main(int argc, char **argv)
         unsigned overlay, room;
         ChaseStart start;
     } routes[] = {
+        {"--arena-intro-full", 8, 2, BlendFromScene},
+        {"--arena-intro-skip", 8, 2, WarpFromScene},
         {"--boiler-wake", 9, 2, BlendFromScene},
         {"--boiler-gate", 5, 2, BoilerGateArrival},
         {"--equipment", CameraNormalSchoolUpper, 35, SeedFromTrace},
@@ -282,9 +290,9 @@ int main(int argc, char **argv)
         start = followProbe ? SeedFromTrace : sceneProbe ? WarpFromScene : WarpOnArrival;
         first = 4;
     }
-    if (start == BlendFromScene) roomProbe = true;
+    if (start == BlendFromScene || (overlay == 8 && room == 2)) roomProbe = true;
     if (argc < first+2) {
-        fprintf(stderr, "Usage: %s [--boiler-wake|--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|--school-basement-return|"
+        fprintf(stderr, "Usage: %s [--arena-intro-full|--arena-intro-skip|--boiler-wake|--boiler-gate|--equipment|--equipment-entry|--music|--courtyard-intro-end|--courtyard-intro-skip|--school-basement-return|"
                         "--otherworld-side-hall|--otherworld-storage|--otherworld-east-door|--otherworld-west-stair|"
                         "--otherworld-east-stair|--otherworld-upper-east-stair|--otherworld-upper-west-stair] "
                         "camera.dat trace.log [trace.log ...]\n"
