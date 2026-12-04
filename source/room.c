@@ -351,7 +351,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .sharedChase = true},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround, .sharedChase = true},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround, .sharedChase = true},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler"},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .sharedChase = true},
 };
 
 static const RoomDescription *roomDescription(SchoolRoom room)

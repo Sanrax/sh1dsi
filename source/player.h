@@ -81,6 +81,7 @@ void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 int playerRoadHeading(void);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
+void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclusionRadius, int dt);
 void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene);
 bool playerFacingScatteredCards(void);
 TowerPoint playerFacingTower(void);
