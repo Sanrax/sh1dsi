@@ -390,6 +390,16 @@ doorways stayed within 33 Q12 units of the original first eye.
 The normal boiler switch set its power flag, and both return
 doors used the basement rail.
 
+The normal upstairs School Corridor uses MAP1_S01 road 18.
+The two USA 1.1 replays from the Music Room stayed within
+43 Q12 eye units over 593 updates. The stationary turn stayed
+within 79 Q12 eye units over 69 updates. Returning from East
+Corridor used the original rail. Over 89 rail updates and 48
+chase updates, the largest eye differences were 4 and 6 Q12
+units. In melonDS 1.1 DSi mode, the first eyes differed by at
+most 2 Q12 units. Both round trips and the rail release used
+the original doorway triggers.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
