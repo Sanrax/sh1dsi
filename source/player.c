@@ -103,15 +103,6 @@ static CameraPose renderedView;
 static bool followingRoad, doorRail, throughDoor, roomEntry;
 static bool chancelView;
 static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
-typedef struct {
-    SchoolRoom room, from;
-    CameraPose camera;
-} DoorView;
-// Measured views at the door and stair arrivals.
-static const DoorView doorViews[] = {
-    {SchoolLobby, SouthHall, {402432, -12172, 76800, 409600, -6912, 89293}},
-};
-static const CameraPose *doorView;
 static bool northPassageRoad;
 enum { PassageRoadSplit = -243712 }; // Q4(-59.5 m), converted to Q12.
 
@@ -182,7 +173,6 @@ static const ChaseRoad chaseRoads[] = {
     [SouthHall]     = {2086, 2393,   294,  337, ChaseAlongX},
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
-    [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
 };
 
@@ -363,7 +353,6 @@ static bool startArrivalCamera(RoomCameraArrival arrival)
         if (!tickRoad(roads, &subject, 4096/60)) return false;
         followingRoad = true;
     }
-    doorView = NULL;
     return true;
 }
 
@@ -386,7 +375,6 @@ void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int 
 {
     const CameraRoads *roads = selectArrivalRoad();
     const CameraSubject subject = roadSubject(0, 0);
-    doorView = NULL;
     doorRail = false;
     followingRoad = true;
     CameraVector eye = {scene.x, scene.y, scene.z};
@@ -541,8 +529,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         CameraSubject subject = roadSubject(dt, yawDelta);
         subject.nearEnemy = nearEnemy;
         // Carry the arrival eye into the evaluator when the doorway releases control.
-        if (!roadCamera.active && !fixed && (doorRail || doorView)) {
-            CameraVector arrival = {roadEyeX, doorView ? doorView->y : subject.position.y-7987, roadEyeZ};
+        if (!roadCamera.active && !fixed && doorRail) {
+            CameraVector arrival = {roadEyeX, subject.position.y-7987, roadEyeZ};
             roadCamera = (CameraMotion){.target = arrival, .eye = arrival, .road = &roads->roads[roadIndex],
                                         .active = true, .idealHeading = yaw+2048, .exclusionRadius = -1};
         }
@@ -1072,7 +1060,6 @@ void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene)
 void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget)
 {
     warp(skipped ? -74465 : -74458, skipped ? -254935 : -254955, 3584);
-    doorView = NULL;
     entryX = x;
     entryZ = z;
     roadEyeX = x;
@@ -1177,7 +1164,6 @@ static const StairExit stairExits[] = {
 
 void playerEnterRoom(SchoolRoom from, RoomExit exit)
 {
-    doorView = NULL;
     SchoolRoom to = roomCurrent();
     if (from == SplitHeadArena && to == BoilerRoom) {
         warp(87859, -62504, 2048);
@@ -1209,13 +1195,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         return;
     }
     const Door *d = exit.arrival;
-    for (unsigned j = 0; j < sizeof doorViews/sizeof doorViews[0]; j++) {
-        const DoorView *view = &doorViews[j];
-        if (view->room == to && view->from == from) {
-            doorView = &view->camera;
-            break;
-        }
-    }
     const StairExit *stairs = exit.stairs;
     if (stairs) {
         warp(stairs->arrivalX, stairs->arrivalZ, stairs->arrivalYaw);
@@ -1230,27 +1209,20 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         return;
     }
     if (!d) return;
-    int heading = d->nx ? (d->nx > 0 ? 1024 : 3072) : (d->nz > 0 ? 0 : 2048);
-    int spawnZ = from == SchoolStreet && to == SchoolLobby ? 68403 : d->z + 1638*d->nz;
-    warp(d->x + 1638*d->nx, spawnZ, heading);
+    RoomArrival arrival = roomDoorSpawn(from, d, x, z);
+    int heading = arrival.heading;
+    warp(arrival.x, arrival.z, heading);
     entryX = x;
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    if (roomUsesSharedChase(to) && startArrivalCamera(roomCameraArrival(from, d))) return;
+    if (roomUsesSharedChase(to) && startArrivalCamera(arrival.camera)) return;
     if (roomIsOldTown(to)) {
         roadEyeX = x-3*sinLerp(heading*8);
         roadEyeZ = z-3*cosLerp(heading*8);
         return;
     }
-    if (doorView) {
-        roadEyeX = doorView->x;
-        roadEyeZ = doorView->z;
-        doorRail = true;
-    } else if (to == SchoolLobby) {
-        roadEyeX = chaseRoads[to].minX*256;
-        roadEyeZ = chaseRoads[to].minZ*256;
-    } else if (from == Courtyard) {
+    if (from == Courtyard) {
         roadEyeX = x;
         roadEyeZ = z+206;
         doorRail = true;
@@ -1606,7 +1578,6 @@ void playerRestorePose(const GameState *point)
 
 void playerStartSchool(const GameState *point)
 {
-    doorView = NULL;
     doorRail = followingRoad = false;
     harryHealth = point ? point->playerHealth : MaxPlayerHealth;
     healthSaturation = point ? point->healthSaturation : 0;
@@ -1721,7 +1692,7 @@ int playerSetCamera(void)
     SchoolRoom room = roomCurrent();
     bool corridor = roomIsClassroom(room) || room == OtherworldReception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
                     room == SouthHall || room == NorthHall ||
-                    room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby || room == SchoolLobby ||
+                    room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby ||
                     room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
                     room == OtherworldEastLanding ||
                     room == OtherworldSouthHall || room == OtherworldWestHall ||
@@ -1897,7 +1868,6 @@ int playerSetCamera(void)
         CameraPose view = {roadEyeX, ground-7987, roadEyeZ, watchX, ground-2100, watchZ};
         return setCameraPose(&view, origin, originZ);
     }
-    if (doorView && !followingRoad) return setEntryView(*doorView, origin, originZ, ground, true);
     if (roadCamera.active) {
         if (roadCamera.aim.active) {
             CameraPose view = cameraAimView(roadCamera.eye, &roadCamera.aim);
@@ -1928,11 +1898,8 @@ int playerSetCamera(void)
         bool rail = doorRail && !followingRoad;
         // The authored southern hall road fixes the chase eye at Q4 -27.
         int chaseHeight = room == SouthHall ? 27*256 : 8600;
-        if (room == SchoolLobby) chaseHeight = 48*256;
         eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
-        int watchHeight = 2816;
-        if (room == SchoolLobby) watchHeight = -2048;
-        targetHeight = ((rail ? 3533 : watchHeight)-ground)/2;
+        targetHeight = ((rail ? 3533 : 2816)-ground)/2;
         // The small road limits the camera to 2.5 metres above map origin.
         if (eyeHeight > 5120) eyeHeight = 5120;
     }

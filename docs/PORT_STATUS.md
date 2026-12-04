@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Door arrivals now use the original map points, heading and
+  placement rule. The restored lobby uses roads 12 and 13.
+  In melonDS 1.1 DSi mode, the South Hall eye differed by
+  20 Q12 units and both street entrance eyes matched. All
+  three round trips passed. A 240-case audit found no changes
+  to the existing door spawn positions or headings.
 - The upstairs School Corridor uses MAP1_S01 road 18. In
   melonDS 1.1 DSi mode, the Music Room doorway used a direct
   warp and the East Corridor doorway used the original rail.
@@ -804,7 +810,7 @@ progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
 1. Verify and migrate the remaining Midwich cameras, starting with
-   the restored lobby and its two street arrivals.
+   the clock towers and connecting passage.
 2. Verify and migrate the Old Town, Gordon's house, Balkan Church and
    Orridge Bridge gameplay cameras.
 3. Audit the room signatures emitted by the converter before dropping

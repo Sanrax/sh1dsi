@@ -76,16 +76,21 @@ def map_transitions(disc):
             if source >= point_count or destination >= point_count:
                 raise ValueError(f"invalid transition point in {name}")
             sx, _, sz = struct.unpack_from("<iIi", data, points + source * record_bytes)
-            dx, _, dz = struct.unpack_from("<iIi", data, points + destination * record_bytes)
+            dx, arrival, dz = struct.unpack_from("<iIi", data, points + destination * record_bytes)
             key = (sx, sz, dx, dz, map_id, destination_map)
             rail = (transition >> 24) & 1  # s_EventData.setCameraRail
-            if transitions.setdefault(key, rail) != rail:
-                raise ValueError(f"conflicting arrival camera flags in {name}")
+            # SysState_LoadArea_Update and Game_PlayerMapPositionSet apply
+            # different placement rules using the destination's triggerParam1.
+            placement = arrival >> 24
+            flags = rail | (2 if placement >= 2 else 4 if placement == 1 else 0)
+            settings = (flags, (arrival >> 16) & 255)
+            if transitions.setdefault(key, settings) != settings:
+                raise ValueError(f"conflicting arrival data in {name}")
         else:
             raise ValueError(f"missing event terminator in {name}")
-    result = bytearray(struct.pack("<4sHH", b"SHTR", 1, len(transitions)))
-    for key, rail in sorted(transitions.items()):
-        result.extend(struct.pack("<4i4B", *key, rail, 0))
+    result = bytearray(struct.pack("<4sHH", b"SHTR", 2, len(transitions)))
+    for key, settings in sorted(transitions.items()):
+        result.extend(struct.pack("<4i4B", *key, *settings))
     return result
 
 

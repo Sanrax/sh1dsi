@@ -90,7 +90,11 @@ const Door *roomDoorArrival(unsigned index);
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival);
 bool roomLoadTransitions(FILE *file);
 typedef enum { CameraArrivalUnknown, CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;
-RoomCameraArrival roomCameraArrival(SchoolRoom from, const Door *arrival);
+typedef struct {
+    int x, z, heading;
+    RoomCameraArrival camera;
+} RoomArrival;
+RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z);
 
 SchoolRoom roomCurrent(void);
 bool roomHasNormals(void);
