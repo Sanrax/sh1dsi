@@ -639,6 +639,15 @@ door and hatch stops, the ladder callback duration and the restored passage
 pose. Four private PPM captures cover entry, the door notice, the ladder and
 the settled passage view. Run it with the same arguments as `school`.
 
+Set `SH_CAMERA_TRACE=1` for the `clock-return-south`,
+`clock-ascend-north` and `clock-return-far` replays. Compare
+the two fixed tower eyes, watch coordinates and rendered aim.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/tower_camera.c source/camera.c -lm -o "$scratch/tower_camera"
+"$scratch/tower_camera" dist/sh1dsi/camera.dat "$scratch/clock-return-south.log" "$scratch/clock-ascend-north.log" "$scratch/clock-return-far.log"
+```
+
 The `clock-return-south` and `clock-ascend-north` variants walk the length
 of the passage and exercise the two exits. Both trace the far stop and
 capture the original ascent camera. The south route also walks back and
