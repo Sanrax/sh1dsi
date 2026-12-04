@@ -227,9 +227,11 @@ const Door *roomDoorArrival(unsigned index)
 
 typedef struct {
     int32_t sourceX, sourceZ, arrivalX, arrivalZ;
-    uint8_t sourceMap, arrivalMap, rail, reserved;
+    uint8_t sourceMap, arrivalMap, flags, heading;
 } RoomTransition;
 _Static_assert(sizeof(RoomTransition) == 20, "room transition format");
+enum { TransitionRail = 1, TransitionInward = 2, TransitionRelative = 4,
+       TransitionPlacement = TransitionInward | TransitionRelative };
 
 static RoomTransition transitions[512];
 static unsigned transitionCount;
@@ -240,36 +242,60 @@ bool roomLoadTransitions(FILE *file)
     uint16_t version, count;
     transitionCount = 0;
     if (fread(magic, 1, 4, file) != 4 || memcmp(magic, "SHTR", 4) ||
-        fread(&version, sizeof version, 1, file) != 1 || version != 1 ||
+        fread(&version, sizeof version, 1, file) != 1 || version != 2 ||
         fread(&count, sizeof count, 1, file) != 1 || !count || count > sizeof transitions/sizeof transitions[0] ||
         fread(transitions, sizeof transitions[0], count, file) != count || fgetc(file) != EOF || ferror(file))
         return false;
     for (unsigned i = 0; i < count; i++) {
         const RoomTransition *entry = &transitions[i];
         if (!entry->sourceMap || entry->sourceMap >= MapOverlayCount ||
-            !entry->arrivalMap || entry->arrivalMap >= MapOverlayCount || entry->rail > 1 || entry->reserved)
+            !entry->arrivalMap || entry->arrivalMap >= MapOverlayCount ||
+            (entry->flags & ~(TransitionRail | TransitionPlacement)) ||
+            (entry->flags & TransitionPlacement) == TransitionPlacement)
             return false;
     }
     transitionCount = count;
     return true;
 }
 
-RoomCameraArrival roomCameraArrival(SchoolRoom from, const Door *arrival)
+static const RoomTransition *doorTransition(const Door *door, const Door *arrival)
 {
-    if (!arrival) return CameraArrivalUnknown;
-    MapOverlay sourceMap = roomOverlay(from), arrivalMap = roomOverlay(arrival->room);
+    MapOverlay sourceMap = roomOverlay(door->room), arrivalMap = roomOverlay(arrival->room);
+    const RoomTransition *match = NULL;
+    unsigned matches = 0;
+    for (unsigned i = 0; i < transitionCount; i++) {
+        const RoomTransition *entry = &transitions[i];
+        if (sourceMap != entry->sourceMap || arrivalMap != entry->arrivalMap ||
+            door->x != entry->sourceX || door->z != entry->sourceZ) continue;
+        if (arrival->x == entry->arrivalX && arrival->z == entry->arrivalZ) return entry;
+        match = entry;
+        matches++;
+    }
+    // A destination map point can be offset from the return door.
+    return matches == 1 ? match : NULL;
+}
+
+RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z)
+{
     for (unsigned i = 0; i < roomDoorCount; i++) {
         const Door *door = roomDoor(i);
         if (door->room != from || roomDoorArrival(i) != arrival) continue;
-        for (unsigned j = 0; j < transitionCount; j++) {
-            const RoomTransition *entry = &transitions[j];
-            if (sourceMap == entry->sourceMap && arrivalMap == entry->arrivalMap &&
-                door->x == entry->sourceX && door->z == entry->sourceZ &&
-                arrival->x == entry->arrivalX && arrival->z == entry->arrivalZ)
-                return entry->rail ? CameraArrivalRail : CameraArrivalWarp;
+        const RoomTransition *entry = doorTransition(door, arrival);
+        if (!entry) break;
+        RoomArrival pose = {entry->arrivalX, entry->arrivalZ, entry->heading*16,
+                            entry->flags & TransitionRail ? CameraArrivalRail : CameraArrivalWarp};
+        if (entry->flags & TransitionRelative) {
+            pose.x += x - door->x;
+            pose.z += z - door->z;
+        } else if (entry->flags & TransitionInward) {
+            pose.x += sinLerp(pose.heading*8)*2/5;
+            pose.z += cosLerp(pose.heading*8)*2/5;
         }
+        return pose;
     }
-    return CameraArrivalUnknown;
+    int heading = arrival->nx ? (arrival->nx > 0 ? 1024 : 3072) : (arrival->nz > 0 ? 0 : 2048);
+    return (RoomArrival){arrival->x + 1638*arrival->nx, arrival->z + 1638*arrival->nz,
+                         heading, CameraArrivalUnknown};
 }
 
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
@@ -301,7 +327,7 @@ static const RoomDescription roomDescriptions[] = {
     [EastCorridor] = {"east", MapSchoolUpper, .sharedChase = true},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored},
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [SchoolStreet] = {"schoolstreet", MapOldTown},
     [GordonYard] = {"gordonyard", MapOldTown},
     [GordonHouse] = {"gordonhouse", MapOldTown},

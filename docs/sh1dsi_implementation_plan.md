@@ -400,9 +400,30 @@ units. In melonDS 1.1 DSi mode, the first eyes differed by at
 most 2 Q12 units. Both round trips and the rail release used
 the original doorway triggers.
 
+The restored lobby uses roads 12 and 13 from MAP1_S06. The
+street entrances matched the USA 1.1 eyes across 108 updates.
+The South Hall arrival stayed within 20 Q12 eye units over
+81 updates. Two walks across the road boundary stayed within
+23 Q12 eye units over 199 updates. In melonDS 1.1 DSi mode,
+both street entrance eyes matched and the South Hall eye was
+within 20 Q12 units. The hall walk switched to road 12 and
+back to 13 on return. All three round trips used their
+original door triggers, and the sampled door view table is gone.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
+
+The converter stores the destination point's heading and
+placement rule alongside the camera rail flag for 247
+transitions. The room loader distinguishes interaction edges
+from arrival points, including both school street entrances.
+A 240-case ARM9 audit in melonDS DSi mode matched the existing
+door spawn coordinates and headings before and after the boss.
+Six combinations kept their fallback because the current door
+and overlay data supplied no matching transition. The package
+uses manifest version 8. Regenerate the local assets with
+`tools/prepare_assets.py` when updating an older package.
 
 - Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
 - Extract original door/trigger metadata where possible. Replace growing room-specific conditional chains with map data and reusable behavior.
