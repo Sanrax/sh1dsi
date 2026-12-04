@@ -219,7 +219,6 @@ static const ChaseRoad chaseRoads[] = {
     [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
     [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
     [SchoolLobby] = {1632, 1632, 292, 292, ChaseArea},
-    [EastCorridor]  = {-814, -771,   684, 1168, ChaseAlongZ},
     [SchoolCorridor] = {-473, -166,   294,  345, ChaseAlongX},
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
     [BasementStair]  = {859, 907, -380, -256, ChaseArea},
@@ -508,7 +507,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         } else roadCamera.active = false;
         return;
     }
-    bool followSharedRoad = roomUsesSharedChase(room) || (room == EastCorridor && roadCamera.active);
+    bool followSharedRoad = roomUsesSharedChase(room);
     if (!followSharedRoad) {
         roadCamera.active = false;
     }
@@ -1294,8 +1293,7 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     entryZ = z;
     roomEntry = true;
     followingRoad = doorRail = false;
-    bool sharedCamera = roomUsesSharedChase(to) || (to == EastCorridor && from == UpperNorthHall);
-    if (sharedCamera && startArrivalCamera(roomCameraArrival(from, d))) return;
+    if (roomUsesSharedChase(to) && startArrivalCamera(roomCameraArrival(from, d))) return;
     if (roomIsOldTown(to)) {
         roadEyeX = x-3*sinLerp(heading*8);
         roadEyeZ = z-3*cosLerp(heading*8);
@@ -1305,9 +1303,9 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
         roadEyeX = doorView->x;
         roadEyeZ = doorView->z;
         doorRail = true;
-    } else if (from == EastCorridor || to == EastCorridor) {
-        // Camera entry anchors for MAP_POINTS 51 and 36.
-        roadEyeX = to == EastCorridor ? -209108 : -41644;
+    } else if (from == EastCorridor && to == SchoolCorridor) {
+        // Keep the legacy arrival view until the school corridor uses the shared road.
+        roadEyeX = -41644;
         roadEyeZ = z;
         doorRail = true;
     } else if (to == SchoolCorridor) {
@@ -1800,7 +1798,7 @@ int playerSetCamera(void)
                     room == OtherworldUpperWestHall || room == OtherworldStorage ||
                     room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
     bool equipment = room == EquipmentRoom;
-    bool stairwell = room == EastCorridor || room == FirstFloor || room == BasementStair;
+    bool stairwell = room == FirstFloor || room == BasementStair;
     bool boiler = room == BoilerRoom;
     bool infirmary = room == Infirmary;
     bool courtyard = room == Courtyard || room == OtherworldCourtyard;

@@ -74,12 +74,20 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The normal-school East Corridor uses MAP1_S01 road 16 from
+  both doors and the ground-floor stairs. In seeded melonDS
+  1.1 DSi runs, the School Corridor doorway eye matched USA 1.1
+  before the rail released into chase. The stair arrival eye
+  was within 92 Q12 units. The replay crossed both routes in
+  both directions.
 - The locker room uses its original roads and the shared scripted
-  eye and aim. Across 1,084 USA 1.1 updates the eye stayed within
+  eye and aim. Across 1,082 USA 1.1 updates the eye stayed within
   5 Q12 units. In melonDS DSi mode the entry eye matched, the aisle
   returned to both roads, and the full and skipped inspections
   restored the waiting and moving shots. The full replay collected
   the Library Reserve Key and returned to the upper south hall.
+  A seeded walk in melonDS averaged 33.408 ms before the change
+  and 33.429 ms after it over 30 render intervals per build.
 - The men's restroom uses the original chase and fixed-angle roads.
   In melonDS DSi mode the stall scene returned to the original eye,
   the shotgun pickup loaded six shells, and the return door kept

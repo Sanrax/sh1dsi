@@ -321,7 +321,7 @@ carried it back through the west-hall rail.
 
 The locker room uses MAP1_S03 roads 52 and 53. The shared camera
 also handles the authored aisle shots, including the moving targets
-and the warp back to the automatic road. Across 1,084 USA 1.1
+and the warp back to the automatic road. Across 1,082 USA 1.1
 updates in the unopened, post-inspection and post-body replays,
 the largest eye difference was 5 Q12 units. The target and manual
 watch coordinates matched, and aim stayed within 13 Q12 angle
@@ -330,7 +330,21 @@ walking crossed both sides of the unopened aisle, both roads and
 the return rail. Completing and skipping the inspection both
 restored the waiting shot and then the moving camera after the
 body scene. The full replay collected the Library Reserve Key
-and returned to the upper south hall.
+and returned to the upper south hall. A seeded locker walk in
+melonDS DSi mode averaged 33.408 ms before the migration and
+33.429 ms after it over 30 render intervals per build. The
+ranges were 33.245–33.504 ms and 33.289–33.508 ms.
+
+The normal-school East Corridor uses MAP1_S01 road 16 on both
+doorways and the ground-floor stair arrival. The School Corridor
+rail replay covered 101 rail updates and 257 chase updates from
+USA 1.1, with maximum eye differences of 5 and 48 Q12 units.
+The stair warp matched the original eye in the host comparison,
+and the 60-update replay stayed within 14 Q12 eye units.
+In melonDS 1.1 DSi mode the School Corridor doorway eye matched
+and released into chase. The climbing eye was within 92 Q12
+units, and both return crossings worked. The ground-floor
+landing still uses its sampled camera.
 
 ## 4. Map, event and asset architecture — P1
 
