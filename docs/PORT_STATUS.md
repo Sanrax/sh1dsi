@@ -74,6 +74,14 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Old Town streets and Gordon yard use their MAP2_S00 roads.
+  In the host comparison, both school exit eyes matched USA 1.1,
+  and the maximum eye difference while walking was 44 Q12 units
+  over 332 updates. Both yard arrival eyes matched. In melonDS
+  1.1 DSi mode, both school doors completed the ramp walk and
+  return trip. The yard switched roads between its two doors,
+  and the camera stayed active across the sector boundary on
+  Bloch Street in both directions.
 - Gordon's house uses the MAP2_S00 camera roads. Both
   entrance eyes matched USA 1.1 in melonDS 1.1 DSi mode.
   Harry crossed the hall in both directions and used both
@@ -559,18 +567,18 @@ loader and keeps its own notebook files.
   seeded approach poses. A sector prefetches up to 8 KiB per update and
   submits commands packed by the asset converter. Activation took
   15.75–28.18 ms in melonDS.
-- The PS1 replay supplied the two fixed alley gate cameras. The wider
-  street uses a chase approximation based on the original camera bounds.
-  The route uses original collision planes and models. Snowfall, outdoor
-  enemy encounters and sectors beyond the route remain pending.
+- The wider streets and both fixed alley gate views use the original
+  camera roads. The route uses original collision planes and models.
+  Snowfall, outdoor enemy encounters and sectors beyond the route remain
+  pending.
 - In melonDS 1.1 DSi mode over virtual console SD, a focused replay went
   through the west door, crossed the ramp and chunk seam, then returned
   to the original west lobby pose. A separate replay opened the east
   latch and returned through it with the west latch still closed. The
   measured approach floor rose from
   −8000 to −5536 Q12 in the PS1 coordinate system, matching the reference
-  samples. The camera follows sampled PS1 positions. The sector uses the
-  original geometry, textures and collision surfaces with a quarter-metre
+  samples. The sector uses the original geometry, textures and collision
+  surfaces with a quarter-metre
   floor lookup and a DSi fog ramp. Snow and the neighboring chunks are
   pending. Peak recorded usage was 830 polygons and 3,173 vertices.
 - The original post-boss exit returns control outdoors immediately. The
@@ -838,11 +846,10 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Use the USA 1.1 traces to migrate the school exits and Gordon
-   yard to the original Old Town camera roads.
-2. Compare the Balkan Church and Orridge Bridge gameplay cameras
+1. Compare the Balkan Church and Orridge Bridge gameplay cameras
    with USA 1.1 and migrate their roads.
-3. Audit the room signatures emitted by the converter before
+2. Audit the remaining Midwich room cameras and doorway views.
+3. Inventory the room signatures emitted by the converter before
    dropping obsolete readers.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
