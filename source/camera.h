@@ -75,10 +75,6 @@ void cameraStartDoorRail(CameraDoorRail *rail, CameraVector ground, int heading)
 bool cameraTickDoorRail(CameraDoorRail *rail, CameraMotion *motion, const CameraRoad *road,
                         const CameraSubject *subject, const CameraFocus *focus,
                         int dt, bool farWatch, CameraPose *watch);
-bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
-                      int headingSin, int headingCos, CameraPose *out);
-bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
-                          int actorSpeed, int angularSpeed, int dt, bool farWatch);
 CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                            int headingSin, int headingCos);
 void cameraLimitRoadWatch(const CameraRoad *road, CameraPose *view, int projection);

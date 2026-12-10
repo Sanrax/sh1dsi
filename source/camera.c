@@ -563,26 +563,6 @@ CameraPose cameraAimView(CameraVector eye, const CameraAim *aim)
     return (CameraPose){eye.x, eye.y, eye.z, watch.x, watch.y, watch.z};
 }
 
-// vcMakeIdealCamPosUseVC_ROAD_DATA clamps the position inside the movement
-// area with a one-metre inset. A narrow box on both axes always uses its centre.
-static bool pointEye(const CameraRoad *road, int x, int z, int topY, CameraVector *out)
-{
-    const CameraArea *area = &road->movement;
-    unsigned heightMode = road->type >> 5;
-    if ((road->mode >> 4) != 0 || (heightMode != 3 && road->minY != road->maxY) ||
-        area->maxX-area->minX > 32 || area->maxZ-area->minZ > 32)
-        return false;
-    *out = (CameraVector){(area->minX+area->maxX)*128, clamp(topY-1638, road->minY*256, road->maxY*256),
-                          (area->minZ+area->maxZ)*128};
-    // vcAdjTgtMvVecYByCurNearRoad narrows chase height near Harry.
-    if (heightMode == 0) {
-        int distance = lengthXZ(x-out->x, z-out->z);
-        int range = distance > 1228 ? (distance-1228)/4 : 0;
-        out->y = clamp(out->y, topY-1024-range, topY-1024+range);
-    }
-    return true;
-}
-
 static CameraPose followWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                               int headingSin, int headingCos, bool extend)
 {
@@ -622,16 +602,6 @@ void cameraLimitRoadWatch(const CameraRoad *road, CameraPose *view, int projecti
     int pitch = direction(view->y-view->watchY, distance);
     if (pitch > maximumPitch && maximumPitch > -1024)
         view->watchY = view->y-16*((distance>>4)*angleSin(maximumPitch)/angleSin(maximumPitch+1024));
-}
-
-bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
-                      int headingSin, int headingCos, CameraPose *out)
-{
-    CameraVector eye;
-    if (!pointEye(road, x, z, topY, &eye)) return false;
-    *out = cameraRoadWatch(road, eye, x, z, bottomY, headingSin, headingCos);
-    cameraLimitRoadWatch(road, out, 224);
-    return true;
 }
 
 // vwRenewalXZVelocityToTargetPos accelerates along the camera ray,
@@ -692,35 +662,6 @@ void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
     if (scene->warpWatch || !motion->active) motion->aim.active = false;
     cameraTrackAim(&motion->aim, wanted, subject, false, dt);
     motion->active = true;
-}
-
-bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, int z, int topY,
-                          int actorSpeed, int angularSpeed, int dt, bool farWatch)
-{
-    CameraVector ideal;
-    if (!pointEye(road, x, z, topY, &ideal)) {
-        motion->active = false;
-        return false;
-    }
-    if (!motion->active || (motion->road != road &&
-        ((road->flags & RoadWarpIn) || (motion->road->flags & RoadWarpOut)))) {
-        *motion = (CameraMotion){.target = ideal, .eye = ideal, .road = road, .active = true};
-        return true;
-    }
-    motion->road = road;
-    if (farWatch) motion->target = ideal;
-    int dx = ideal.x-motion->target.x, dz = ideal.z-motion->target.z;
-    int distance = lengthXZ(dx, dz);
-    int limit = multiply(clamp(actorSpeed+4096+abs(angularSpeed)*8, 9011, 6*4096), dt);
-    if (distance > limit) {
-        dx = (int)((int64_t)dx*limit/distance);
-        dz = (int)((int64_t)dz*limit/distance);
-    }
-    motion->target.x += dx;
-    motion->target.z += dz;
-    motion->target.y = ideal.y;
-    cameraAdvanceEye(motion, dt);
-    return true;
 }
 
 bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, CameraFocus *focus)

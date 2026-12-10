@@ -74,6 +74,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Music Room, Chemistry Lab and Equipment Room start on the
+  shared camera roads. In melonDS 1.1 DSi mode, the New Game eye
+  matched USA 1.1, the three entrances stayed within 2 Q12 units,
+  and the regular doorway triggers worked in both directions.
+  Harry crossed the lab and equipment aisle road boundaries both ways.
+  The statue pour held its authored shot and returned to the original
+  road 20 eye after both completion and a skip during the pour.
 - Balkan Church uses MAP2_S01 roads 9, 8 and 7 alongside
   the authored dialogue and altar cameras. Both dialogue
   handoffs matched the first USA 1.1 gameplay eye in host
@@ -861,7 +868,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Audit the remaining Midwich room cameras and doorway fallbacks.
+1. Resolve the restored courtyard doorway fallback and remove the
+   legacy camera code.
 2. Inventory the room signatures emitted by the converter before
    dropping obsolete readers.
 3. Move the remaining door locks and entry hooks into map data.
