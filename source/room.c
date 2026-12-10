@@ -88,7 +88,7 @@ static const Door schoolDoors[] = {
     {SchoolStreet, GordonHouse, -584908, -609894, 1, 0, 2048},
     // MAP2_S00 points 105/106 and MAP2_S01 points 5/7.
     {SchoolStreet, BalkanChurch, 147456, -380313, 0, 1, 4096},
-    {BalkanChurch, SchoolStreet, 81797, 49930, 0, 1, 4352},
+    {BalkanChurch, SchoolStreet, 81797, 49971, 0, 1, 4352},
     // MAP2_S00 points 49 and 51.
     {SchoolStreet, BridgeControl, 794624, -385024, -1, 0, 2048},
     {BridgeControl, SchoolStreet, -188006, 1417216, 1, 0, 2048},
@@ -331,7 +331,7 @@ static const RoomDescription roomDescriptions[] = {
     [SchoolStreet] = {"schoolstreet", MapOldTown, .sharedChase = true},
     [GordonYard] = {"gordonyard", MapOldTown, .sharedChase = true},
     [GordonHouse] = {"gordonhouse", MapOldTown, .sharedChase = true},
-    [BalkanChurch] = {"balkanchurch", MapChurch},
+    [BalkanChurch] = {"balkanchurch", MapChurch, .sharedChase = true},
     [BridgeControl] = {"bridgecontrol", MapOldTown, .sharedChase = true},
     [NorthHall] = {"north", MapSchoolGround, .sharedChase = true},
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .sharedChase = true},

@@ -239,12 +239,20 @@ static bool streamVoice(void)
     return true;
 }
 
+static CameraPose sceneCamera(const SceneFrame *frame)
+{
+    const int16_t *c = frame->camera;
+    return (CameraPose){16*c[0],16*c[1],16*c[2],16*c[3],16*c[4],16*c[5]};
+}
+
 bool dahliaTick(bool skip, void (*doorSound)(bool closing))
 {
     ++age;
     if (skip || age >= SceneEnd) {
+        // MAP2_S01 uses the last CHRC camera before returning, including on Start.
+        CameraPose finalCamera = sceneCamera(&sequence[DmsFrames-1]);
         release();
-        playerChurchFinish();
+        playerChurchFinish(finalCamera);
         return true;
     }
     if (!streamVoice()) return false;
@@ -256,8 +264,7 @@ bool dahliaTick(bool skip, void (*doorSound)(bool closing))
 
 CameraPose dahliaView(void)
 {
-    const int16_t *c = pose.camera;
-    return (CameraPose){16*c[0],16*c[1],16*c[2],16*c[3],16*c[4],16*c[5]};
+    return sceneCamera(&pose);
 }
 
 int dahliaProjection(void) { return pose.camera[6]; }
