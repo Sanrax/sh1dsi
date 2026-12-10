@@ -81,6 +81,7 @@ bool cameraTickPointChase(CameraMotion *motion, const CameraRoad *road, int x, i
                           int actorSpeed, int angularSpeed, int dt, bool farWatch);
 CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                            int headingSin, int headingCos);
+void cameraLimitRoadWatch(const CameraRoad *road, CameraPose *view, int projection);
 void cameraAdvanceEye(CameraMotion *motion, int dt);
 void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMoveParams *params);
 void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,

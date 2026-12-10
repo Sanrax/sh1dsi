@@ -176,11 +176,6 @@ static const ChaseRoad chaseRoads[] = {
     [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
 };
 
-static bool nearSchoolDoors(void)
-{
-    return x < -262*4096 && z >= -190*4096 && z < -170*4096;
-}
-
 enum { DoorwayDistance = 9421 }; // 2.3 metres, Q12.
 
 static bool advanceDoorRail(void)
@@ -221,7 +216,7 @@ static bool playerCameraFocus(CameraFocus *focus)
 
 static void trackRoadAim(const CameraSubject *subject, int dt)
 {
-    if (!roadCamera.active || cameraRoadMode(roadCamera.road) == CameraSettle) return;
+    if (!roadCamera.active) return;
     CameraVector actor = subject->position;
     int sine = sinLerp(subject->heading*8), cosine = cosLerp(subject->heading*8);
     CameraSubject framed = *subject;
@@ -241,8 +236,10 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
         wanted.watchY = search.y;
         wanted.watchZ = search.z;
     }
-    bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) == CameraChase;
-    if (frameActor && cameraEventRate && roomCurrent() == SplitHeadArena)
+    bool arena = roomCurrent() == SplitHeadArena;
+    cameraLimitRoadWatch(roadCamera.road, &wanted, arena ? cameraEventProjection(cameraEventRate) : 224);
+    bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) != CameraFixedAngle;
+    if (frameActor && cameraEventRate && arena)
         cameraTrackEventAim(&roadCamera.aim, wanted, &framed, cameraEventRate, dt);
     else cameraTrackAim(&roadCamera.aim, wanted, &framed, frameActor, dt);
 }
@@ -295,6 +292,7 @@ static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subje
                            subject, focus, dt, cameraSearch, &watch)) return false;
     CameraHeadWatch headWatch = weight ? cameraBlendDoorHead(&watch, &head, weight, focus != NULL)
                                      : (CameraHeadWatch){0};
+    cameraLimitRoadWatch(roadCamera.road, &watch, 224);
     cameraTrackDoorAim(&roadCamera.aim, watch, subject, headWatch, dt);
     return true;
 }
@@ -458,33 +456,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     if (!followSharedRoad) {
         roadCamera.active = false;
     }
-    if (room == SchoolStreet) {
-        if (nearSchoolDoors()) {
-            roadEyeX = x-11766;
-            roadEyeZ = z+2972;
-            return;
-        }
-        // Midwich and Bradbury's wide roads feed into the narrow
-        // north-south alley. These bounds are from MAP2_S00's camera roads.
-        int angle = (yaw+2048-136)*8;
-        int eyeX = x+4*sinLerp(angle), eyeZ = z+4*cosLerp(angle);
-        if (x > -186*4096 && x < -170*4096 && z >= -212*4096 && z < -148*4096)
-            eyeX = limitToRoad(eyeX, -754432, -736544);
-        else if (x >= -142*4096 && x < -126*4096 && z > -200*4096 && z < -150*4096)
-            eyeX = limitToRoad(eyeX, -563200, -546816);
-        else if (x >= -70*4096 && x < -56*4096 && z > -204*4096 && z < -93*4096)
-            eyeX = limitToRoad(eyeX, -66*4096, -60*4096);
-        else if (x >= -75*4096 && z >= -92*4096 && z < -80*4096)
-            eyeZ = limitToRoad(eyeZ, -88*4096, -80*4096);
-        else if (x < -249*4096 && z > -208*4096)
-            eyeX = limitToRoad(eyeX, -1050624, -1036288);
-        else if (z < -204*4096)
-            eyeZ = limitToRoad(eyeZ, -208*4096, -192*4096);
-        roadEyeX += (eyeX-roadEyeX)/6;
-        roadEyeZ += (eyeZ-roadEyeZ)/6;
-        return;
-    }
-    if (room == GordonYard || room == BalkanChurch || room == BridgeControl) return;
+    if (room == BalkanChurch || room == BridgeControl) return;
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
     if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
@@ -1732,55 +1704,6 @@ int playerSetCamera(void)
         CameraPose aisle = {81920, -6656, eyeZ, x, -2048, z+8192};
         return setEntryView(aisle, origin, originZ, ground, false);
     }
-    if (room == GordonYard) {
-        bool house = x >= 60*4096+2048;
-        CameraPose view = house ? (CameraPose){239616, -10240, 1555200, x+2048, ground-2816, z} :
-                                  (CameraPose){257536, -10496, 1548544, x+8708, ground-2816, z+930};
-        return setEntryView(view, origin, originZ, ground, false);
-    }
-    if (room == SchoolStreet && !nearSchoolDoors()) {
-        if (x > -596000 && x < -579584 && abs(z+609894) < 10240) {
-            static const CameraPose exit = {-559104, -13113, -609555, -581654, -2464, -610015};
-            return setEntryView(exit, origin, originZ, ground, true);
-        }
-        if (x > -185*4096 && x < -170*4096 && z >= -603341 && z < -589414) {
-            // The gate at the east end of the alley has its own event roads.
-            static const CameraPose gate[] = {
-                {-712192, -4352, -598016, -728576, -4352, -598016},
-                {-731904, -7936, -596992, -716016, -3968, -596992}
-            };
-            return setEntryView(gate[x >= -176*4096], origin, originZ, ground, true);
-        }
-        CameraPose view = {roadEyeX, ground-11141, roadEyeZ,
-                           x+sinLerp(yaw*8), ground-2048, z+cosLerp(yaw*8)};
-        return setEntryView(view, origin, originZ, ground, false);
-    }
-    if (room == SchoolStreet) {
-        // MAP2_S00 holds on the doors, then crosses the walkway before
-        // tracking behind Harry. Heights follow the original ramp planes.
-        enum { DoorRoad = -1162958, PathRoad = -1139295, ChaseRoad = -1119858 };
-        static const CameraPose roads[] = {
-            {-1142784, -8964, -740217, -1165322, 2048, -740574},
-            {-1126642, -8785, -733487, -1145120, 1950, -749288},
-            {-1131624, -8664, -737584, -1089623, 4792, -745796}
-        };
-        unsigned road = x > PathRoad;
-        int from = road ? PathRoad : DoorRoad;
-        int to = road ? ChaseRoad : PathRoad;
-        int blend = (limitToRoad(x, from, to)-from)*4096/(to-from);
-        const CameraPose *a = &roads[road], *b = a+1;
-        int forward = x > ChaseRoad ? x-ChaseRoad : 0;
-        int lateral = z+740556;
-        CameraPose view = {
-            a->x + ((b->x-a->x)*blend >> 12) + forward,
-            (x < DoorRoad ? -8601 : a->y + ((b->y-a->y)*blend >> 12)) + ground,
-            a->z + ((b->z-a->z)*blend >> 12) + lateral,
-            a->watchX + ((b->watchX-a->watchX)*blend >> 12) + forward,
-            a->watchY + ((b->watchY-a->watchY)*blend >> 12) + ground,
-            a->watchZ + ((b->watchZ-a->watchZ)*blend >> 12) + lateral
-        };
-        return setEntryView(view, origin, originZ, ground, false);
-    }
     if (room == SplitHeadArena && arenaIntroActive())
         return setCameraPose(&arenaIntroView, origin, originZ);
     CameraPose locker;
@@ -1820,6 +1743,7 @@ int playerSetCamera(void)
         }
         CameraPose view = cameraRoadWatch(roadCamera.road, roadCamera.eye,
                                          x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
+        cameraLimitRoadWatch(roadCamera.road, &view, 224);
         return setEntryView(view, origin, originZ, ground, false);
     }
     int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;

@@ -448,6 +448,21 @@ updates the largest eye difference was 10 Q12 units.
 In melonDS 1.1 DSi mode, both entrance eyes matched and
 Harry crossed the hall and used both doors in both directions.
 
+The Old Town streets and Gordon yard use MAP2_S00 camera
+roads. The wide-road chase uses the original distance bands,
+and flagged roads limit the height of the watch target using
+the viewport angle. Both school exits start on road 36,
+the alley gate uses fixed road 21, and the yard switches
+between roads 91 and 92. Both school exit eyes matched USA 1.1,
+and the largest difference over 332 following updates was
+44 Q12 units. Both yard entrance eyes matched across 136
+walk and turn samples. In melonDS 1.1 DSi mode, both
+school doors worked for the trip out and back. The yard
+switched roads during a walk through both doors and back.
+Bloch Street kept the camera active across sectors 17 and 18
+in both directions. The selector found a road at all 39,854
+sampled floor positions across the 21 outdoor sectors.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -616,7 +631,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Finish migrating the playable route to the shared camera. Cover the remaining Midwich rooms, Old Town, Gordon's yard, Balkan Church and Orridge Bridge. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
+1. Finish migrating the playable route to the shared camera. Cover Balkan Church, Orridge Bridge and the remaining Midwich rooms. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
 2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
 3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.

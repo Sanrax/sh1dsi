@@ -23,7 +23,7 @@
 _Static_assert(sizeof(CameraRoad) == 24, "USA camera road layout");
 
 enum { RoadNormal, RoadEffect, RoadEvent, RoadTypes };
-enum { RoadWarpIn = 2, RoadWarpOut = 4, RoadNoExclusion = 8 };
+enum { RoadWarpIn = 2, RoadWarpOut = 4, RoadNoExclusion = 8, RoadLimitHighWatch = 16 };
 enum { RoadNoEnemy = 32, RoadNearEnemy = 64, RoadMerge = 128 };
 enum { NearRadius = 20*4096 };
 
@@ -218,8 +218,8 @@ static CameraVector stayInRoad(CameraVector position, const CameraArea *bounds)
 static CameraVector idealRoadEye(CameraMotion *motion, const CameraRoad *road, const CameraSubject *subject)
 {
     static const int defaultDistance[] = {7372, 8192, 10240, 10240};
-    static const int blendMin[] = {179, 179, 179, 512};
-    static const int blendMax[] = {512, 768, 768, 1280};
+    static const int blendMin[] = {179, 179, 512, 512};
+    static const int blendMax[] = {512, 768, 1280, 1280};
     unsigned size = road->type & 3;
     int behind = subject->heading+2048;
     int angle = normalizeAngle(motion->idealHeading-behind);
@@ -612,12 +612,25 @@ CameraPose cameraRoadWatch(const CameraRoad *road, CameraVector eye, int x, int 
                         eye.z+16*multiply(horizontal, angleSin(yaw+1024))};
 }
 
+void cameraLimitRoadWatch(const CameraRoad *road, CameraPose *view, int projection)
+{
+    if (!(road->flags & RoadLimitHighWatch) || cameraRoadMode(road) != CameraChase) return;
+    // vcAdjustWatchYLimitHighWhenFarView accounts for the top of the PS1 viewport.
+    int halfHeightAngle = projection == 224 ? 302 : direction(112, projection);
+    int maximumPitch = direction(view->y+5*4096, 13*4096)-halfHeightAngle;
+    int distance = roadLength(view->watchX-view->x, 0, view->watchZ-view->z);
+    int pitch = direction(view->y-view->watchY, distance);
+    if (pitch > maximumPitch && maximumPitch > -1024)
+        view->watchY = view->y-16*((distance>>4)*angleSin(maximumPitch)/angleSin(maximumPitch+1024));
+}
+
 bool cameraPointChase(const CameraRoad *road, int x, int z, int bottomY, int topY,
                       int headingSin, int headingCos, CameraPose *out)
 {
     CameraVector eye;
     if (!pointEye(road, x, z, topY, &eye)) return false;
     *out = cameraRoadWatch(road, eye, x, z, bottomY, headingSin, headingCos);
+    cameraLimitRoadWatch(road, out, 224);
     return true;
 }
 
