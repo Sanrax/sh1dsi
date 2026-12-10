@@ -74,6 +74,17 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Balkan Church uses MAP2_S01 roads 9, 8 and 7 alongside
+  the authored dialogue and altar cameras. Both dialogue
+  handoffs matched the first USA 1.1 gameplay eye in host
+  comparisons. The eye stayed within 42 Q12 units over
+  237 following updates. The altar handoff matched the
+  first eye and stayed within 12 Q12 units over 34 updates.
+  In melonDS 1.1 DSi mode, completing and skipping the
+  dialogue reached the same original eye. The altar shot
+  held through both item pickups and released on departure.
+  A separate replay used the authored church exit point
+  and matched the first Bloch Street eye on road 6.
 - The Orridge Bridge control room uses MAP2_S00 roads 95 and 94.
   The stair-side entrance eye matched USA 1.1. Across 120
   updates and both road changes, the largest host eye difference
@@ -549,10 +560,9 @@ loader and keeps its own notebook files.
   The replay walked the aisle and opened the save pad. The production ROM
   wrote and cold-loaded an SHCB church checkpoint over virtual DLDI.
   A host test verified compatibility with older SHCA saves.
-- The church uses the original geometry and collision data with
-  approximate camera roads and lighter fog than the PS1 reference.
-  The two-chunk street sectors can clip scenery outside the connected
-  route. The altar camera uses the original approach bounds.
+- The church uses the original geometry, collision data and camera
+  roads. Its fog is lighter than the PS1 reference. The two-chunk
+  street sectors can clip scenery outside the connected route.
 - A melonDS 1.1 DSi replay over virtual DLDI checked the alley gate’s
   collision, the keyless lock, the key notice, both directions through
   all three doors, and the post-key school message. The six arrival poses
@@ -851,11 +861,10 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Migrate the Balkan Church gameplay cameras and verify both
-   returns to the aisle after the Dahlia dialogue.
-2. Audit the remaining Midwich room cameras and doorway views.
-3. Inventory the room signatures emitted by the converter before
+1. Audit the remaining Midwich room cameras and doorway fallbacks.
+2. Inventory the room signatures emitted by the converter before
    dropping obsolete readers.
+3. Move the remaining door locks and entry hooks into map data.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

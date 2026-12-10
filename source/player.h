@@ -17,7 +17,7 @@ bool playerLoadCameraRoads(FILE *file);
 bool playerLoadCourtyardLook(FILE *file);
 bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
-void playerChurchFinish(void);
+void playerChurchFinish(CameraPose scene);
 void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget);
 void playerEnterChurchBell(void);

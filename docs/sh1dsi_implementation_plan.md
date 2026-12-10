@@ -94,8 +94,7 @@ look-angle acceleration, braking and character framing. Across 120
 PS1 updates driven by the recorded eye and watch targets, yaw matched
 and pitch differed by at most one Q12 angle unit. The enemy-aware search
 target matched 56 PS1 samples with Split Head active. The search and
-return to the arena view ran in melonDS DSi mode. The full arena road,
-other road modes and remaining room migrations are open. The Equipment
+return to the arena view ran in melonDS DSi mode. The Equipment
 Room's fixed-angle roads now use their original bounds, pitch, yaw
 and height curves. In 226 camera updates across two USA 1.1 replays,
 the road switch matched in both directions and the maximum eye error
@@ -471,6 +470,21 @@ mode, the panel used the fixed road while Harry powered
 and lowered the drawbridge. Harry walked back to the
 door and returned to Bloch Street with the span down.
 
+Balkan Church uses MAP2_S01 roads 9, 8 and 7 for the
+entrance, aisle and altar approach. Finishing or skipping
+Dahlia's dialogue warps from the last CHRC camera to the
+same first gameplay eye. The host comparison matched that
+eye in both USA 1.1 traces and stayed within 42 Q12 units
+across 237 following updates. The original altar close-up
+activates and releases during simulation. The return eye
+matched USA 1.1, with a maximum difference of 12 Q12 units
+over the next 34 updates.
+Both dialogue paths matched the original handoff in
+melonDS 1.1 DSi mode. The authored altar shot stayed in
+place through both pickups. A focused replay of the
+authored exit matched the first eye on Bloch Street
+road 6 and continued north.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -639,7 +653,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Finish migrating the playable route to the shared camera. Cover Balkan Church and the remaining Midwich rooms. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
+1. Finish the Midwich camera cleanup in the music room, Chemistry Lab and Equipment Room. Audit the remaining legacy doorway and chase fallback paths before removing them. Verify arrivals, road changes and reverse traversal against USA 1.1.
 2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
 3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.

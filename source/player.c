@@ -94,6 +94,7 @@ static CameraMotion roadCamera;
 static LockerCameraState lockerCamera;
 static CameraDoorRail arrivalRail;
 static const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516, -98304};
+static const CameraPose chancelCamera = {80158, -11919, 97935, 84746, 3768, 99205};
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
 static unsigned roomVersion;
@@ -403,6 +404,20 @@ static bool tickLockerCamera(const CameraRoads *roads, int dt, int yawDelta)
     return true;
 }
 
+static bool tickChancelCamera(int dt)
+{
+    // MAP2_S01 holds the altar shot within wider bounds once it starts.
+    int across = abs(x-81920), along = abs(z-97894);
+    if (chancelView) {
+        chancelView = across <= 4916 && along <= 4097;
+        if (!chancelView)
+            playerResumeSceneCamera(chancelCamera, playerRoadHeading(), dt, 0);
+        return true;
+    }
+    chancelView = !pickupHidden(DrawbridgeKey) && across < 2867 && along < 2048;
+    return chancelView;
+}
+
 static void advanceRoadCamera(int dt, int yawDelta)
 {
     SchoolRoom room = roomCurrent();
@@ -425,7 +440,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadHeading = heading;
         sampledNearEnemy = nearEnemy;
     }
-    if (room == SplitHeadArena && arenaIntroActive()) return;
+    if (dahliaActive() || (room == SplitHeadArena && arenaIntroActive())) return;
+    if (room == BalkanChurch && tickChancelCamera(dt)) return;
     if (arrivalRail.active) {
         CameraSubject subject = roadSubject(dt, yawDelta);
         subject.nearEnemy = nearEnemy;
@@ -456,7 +472,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
     if (!followSharedRoad) {
         roadCamera.active = false;
     }
-    if (room == BalkanChurch) return;
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
     if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
@@ -913,9 +928,11 @@ static void warp(int worldX, int worldZ, int heading)
     frameQ12 = blendQ12 = 0;
 }
 
-void playerChurchFinish(void)
+void playerChurchFinish(CameraPose scene)
 {
+    int previousHeading = playerRoadHeading();
     warp(82576, 82064, 3320);
+    playerResumeSceneCamera(scene, previousHeading, 4096/20, 4096);
 }
 
 void playerEnterChurchBell(void)
@@ -1679,24 +1696,8 @@ int playerSetCamera(void)
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
-    if (room == BalkanChurch) {
-        int across = abs(x-81920), along = abs(z-97894);
-        if (chancelView) chancelView = across <= 4916 && along <= 4097;
-        else chancelView = !pickupHidden(DrawbridgeKey) && across < 2867 && along < 2048;
-        if (chancelView) {
-            static const CameraPose altar = {80158, -11919, 97935, 84746, 3768, 99205};
-            return setCameraPose(&altar, origin, originZ);
-        }
-        // The shallow entry road gives way to the fixed central aisle.
-        if (z < 15*4096) {
-            CameraPose entrance = {71424, -18432, 62464, x-3317, -5280, z+4160};
-            return setEntryView(entrance, origin, originZ, ground, false);
-        }
-        int eyeZ = limitToRoad(z-9830, 55296, 97894);
-        if (z >= 21*4096) eyeZ = limitToRoad(z-8192, 77824, 96256);
-        CameraPose aisle = {81920, -6656, eyeZ, x, -2048, z+8192};
-        return setEntryView(aisle, origin, originZ, ground, false);
-    }
+    if (room == BalkanChurch && chancelView)
+        return setCameraPose(&chancelCamera, origin, originZ);
     if (room == SplitHeadArena && arenaIntroActive())
         return setCameraPose(&arenaIntroView, origin, originZ);
     CameraPose locker;
