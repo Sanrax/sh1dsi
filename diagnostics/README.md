@@ -590,6 +590,10 @@ the map event router. This fixture exercises the map callback directly.
 It checks flag 74, verifies that the Chemical remains in inventory, and uses
 the pad to decline and accept the gold medallion. The skip variant presses
 Start during the pour. The capture names and log indicate the sampled steps.
+Set `SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1` for both routes to record the
+scripted shot and the first automatic road. Extract the `vc` lines from
+the line announcing step 9 up to the first Gold attempt. Compare these
+segments with `camera_chase --scene-warp 4 34 camera.dat full.log skip.log`.
 
 The `tower-use-gold` and `tower-use-silver` modes seed both medallions beside
 one receptacle. After the original facing test registers the item, the
@@ -751,6 +755,8 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_chase.c source
 "$scratch/chase" --equipment dist/sh1dsi/camera.dat "$scratch/north.log" "$scratch/south.log"
 "$scratch/chase" --equipment-entry dist/sh1dsi/camera.dat "$scratch/equipment-entry.log"
 "$scratch/chase" --music dist/sh1dsi/camera.dat "$scratch/music-arrival.log" "$scratch/music-return.log"
+"$scratch/chase" --arrival 4 34 dist/sh1dsi/camera.dat "$scratch/lab-east.log" "$scratch/lab-west.log"
+"$scratch/chase" --arrival 4 35 dist/sh1dsi/camera.dat "$scratch/equipment-north.log" "$scratch/equipment-south.log"
 
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/camera.c -lm -o "$scratch/rail"
 "$scratch/rail" dist/sh1dsi/camera.dat "$scratch/labroute.log" "$scratch/equipment-entry.log"

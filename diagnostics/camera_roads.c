@@ -60,9 +60,12 @@ int main(int argc, char **argv)
                     actual == 37 && actual == last.expected) {
                     const CameraRoad *road = &maps[row.map].roads[actual];
                     double angle = row.eyeHeading * (6.283185307179586 / 4096);
-                    CameraPose view;
-                    if (cameraPointChase(road, row.x, row.z, row.bottomY, row.topY,
-                                         lround(sin(angle)*4096), lround(cos(angle)*4096), &view)) {
+                    CameraSubject actor = {{row.x, row.bottomY, row.z}, row.topY, row.eyeHeading, 0, 0, row.enemy};
+                    CameraMotion motion = {0};
+                    if (cameraTickRoad(&motion, &maps[row.map], actual, &actor, 0, false)) {
+                        CameraPose view = cameraRoadWatch(road, motion.eye, row.x, row.z, row.bottomY,
+                                                         lround(sin(angle)*4096), lround(cos(angle)*4096));
+                        cameraLimitRoadWatch(road, &view, 224);
                         pointSamples++;
                         if (view.x != row.view.x || view.y != row.view.y || view.z != row.view.z)
                             eyeMismatches++;

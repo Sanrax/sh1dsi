@@ -234,7 +234,9 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
                             roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
         unsigned targetLimit = corridorTurn ? 112 : basementStair ? 104 : teacherTurn || lowerStairs || street ? 96 : 64;
         unsigned arrivalLimit = churchBell || lobby ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
-        return valid && samples && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
+        // A fixed road can stay at its first eye through the whole return.
+        bool observed = samples || (sceneProbe && previous.camera.active);
+        return valid && observed && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
                (!roomProbe || watchError <= (street || yard ? 128u : 96u));
     }
     if (checkSwitches) {

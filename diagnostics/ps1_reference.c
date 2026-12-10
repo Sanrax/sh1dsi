@@ -3264,7 +3264,7 @@ int main(int argc, char **argv)
     bool bellCamera = cameraWall && getenv("SH_BELL_CAMERA");
     bool boilerReturnCamera = cameraWall && getenv("SH_BOILER_RETURN_CAMERA");
     bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") &&
-                             (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera || clockRoute ||
+                             (statue || phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera || clockRoute ||
                               (bossSearch && getenv("SH_ARENA_CAMERA")) || getenv("SH_CHURCH_DIALOGUE"));
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
