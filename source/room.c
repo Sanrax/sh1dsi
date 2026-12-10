@@ -322,7 +322,7 @@ typedef struct {
 } RoomDescription;
 
 static const RoomDescription roomDescriptions[] = {
-    [MusicRoom] = {"room", MapSchoolUpper},
+    [MusicRoom] = {"room", MapSchoolUpper, .sharedChase = true},
     [SchoolCorridor] = {"corridor", MapSchoolUpper, .sharedChase = true},
     [EastCorridor] = {"east", MapSchoolUpper, .sharedChase = true},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
@@ -335,8 +335,8 @@ static const RoomDescription roomDescriptions[] = {
     [BridgeControl] = {"bridgecontrol", MapOldTown, .sharedChase = true},
     [NorthHall] = {"north", MapSchoolGround, .sharedChase = true},
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .sharedChase = true},
-    [ChemistryLab] = {"laboratory", MapSchoolUpper},
-    [EquipmentRoom] = {"equipment", MapSchoolUpper},
+    [ChemistryLab] = {"laboratory", MapSchoolUpper, .sharedChase = true},
+    [EquipmentRoom] = {"equipment", MapSchoolUpper, .sharedChase = true},
     [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies", .sharedChase = true},
     [ClockTower] = {"clockroom", MapSchoolGround, .sharedChase = true},

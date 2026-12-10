@@ -82,7 +82,6 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
-enum { MusicRoomChaseRoad = 37, MusicRoomEffectRoad = 38 };
 static CameraRoads cameraRoads[MapOverlayCount];
 static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
@@ -440,7 +439,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadHeading = heading;
         sampledNearEnemy = nearEnemy;
     }
-    if (dahliaActive() || (room == SplitHeadArena && arenaIntroActive())) return;
+    if (dahliaActive() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
     if (room == BalkanChurch && tickChancelCamera(dt)) return;
     if (arrivalRail.active) {
         CameraSubject subject = roadSubject(dt, yawDelta);
@@ -450,24 +449,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
         followingRoad = true;
     }
     bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
-    if (room == MusicRoom || room == EquipmentRoom) {
-        bool musicChase = roadIndex == MusicRoomChaseRoad || roadIndex == MusicRoomEffectRoad;
-        if (roadIndex != CameraNoRoad &&
-            (room == EquipmentRoom || fixed || (musicChase && (!roomEntry || roadCamera.active)))) {
-            const CameraSubject subject = roadSubject(dt, yawDelta);
-            tickRoad(roads, &subject, dt);
-        } else roadCamera.active = false;
-        return;
-    }
-    if (room == ChemistryLab) {
-        if (roadIndex != CameraNoRoad) {
-            const CameraSubject subject = roadSubject(dt, yawDelta);
-            if (cameraTickPointChase(&roadCamera, &roads->roads[roadIndex], x, z, subject.topY,
-                                     speed, subject.angularSpeed, dt, cameraSearch))
-                trackRoadAim(&subject, dt);
-        } else roadCamera.active = false;
-        return;
-    }
     bool followSharedRoad = roomUsesSharedChase(room);
     if (!followSharedRoad) {
         roadCamera.active = false;
@@ -1543,7 +1524,10 @@ void playerStartSchool(const GameState *point)
     healthSaturation = point ? point->healthSaturation : 0;
     hurtVelocity = 0;
     if (point) playerRestorePose(point);
-    else warp(-409605,81765,1024);
+    else {
+        warp(-409605, 81765, 1024);
+        startArrivalCamera(CameraArrivalWarp);
+    }
 }
 
 bool playerFacingPoint(int worldX, int worldZ)
@@ -1705,10 +1689,8 @@ int playerSetCamera(void)
         return setCameraPose(&locker, origin, originZ);
     if (room == TowerPassage && onLadder())
         return setCameraPose(ladderAscending ? &ladderAscentView : &ladderDescentView, origin, originZ);
-    if (lab && statueCamera()) {
-        static const CameraPose pour = {-244162, -1679, 399278, -240025, -9379, 413163};
-        return setCameraPose(&pour, origin, originZ);
-    }
+    CameraPose pour;
+    if (statueView(&pour)) return setCameraPose(&pour, origin, originZ);
     if (throughDoor) {
         int dx = x-roadEyeX, dz = z-roadEyeZ;
         int distance = sqrt32(dx*dx + dz*dz);

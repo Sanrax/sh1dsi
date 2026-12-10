@@ -485,6 +485,26 @@ place through both pickups. A focused replay of the
 authored exit matched the first eye on Bloch Street
 road 6 and continued north.
 
+The Music Room, Chemistry Lab and Equipment Room now use the common
+road evaluator from the first frame. The Music Room's New Game shot
+starts on road 37. Both lab roads and the two equipment aisle roads
+switched in both directions in melonDS 1.1 DSi mode. The three rooms'
+entrances and exits ran through their regular doorway triggers. The
+largest entrance-eye difference was 2 Q12 units. Across the focused
+USA 1.1 comparisons, the largest eye differences were 5 Q12 units
+over 44 lab updates and 8 Q12 units over 224 equipment aisle updates.
+The lab's authored statue shot returns through the shared scene
+handoff. Finishing and skipping the pour both restored the original
+road 20 eye, with pitch and yaw within 2 Q12 angle units in melonDS.
+
+The current door table and converted transition file account for 232
+of 236 door and campaign-state combinations. Two unmatched
+combinations are the school exit doors before Split Head, which
+gameplay already blocks. The other two connect the restored South
+Hall and the normal courtyard in opposite directions. MAP1_S06
+defines the courtyard interaction as a broken-door event. Verify the
+remaining fallback behavior before deleting the old camera path.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -653,7 +673,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Finish the Midwich camera cleanup in the music room, Chemistry Lab and Equipment Room. Audit the remaining legacy doorway and chase fallback paths before removing them. Verify arrivals, road changes and reverse traversal against USA 1.1.
+1. Remove the legacy doorway and chase camera paths. Resolve the two restored courtyard combinations, then verify the common fallback and scripted handoffs.
 2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
 3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.

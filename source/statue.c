@@ -27,6 +27,8 @@ typedef struct {
 static Particle particles[150];
 static unsigned age, fadeStart;
 static bool closeCamera, fumes, opened;
+static int previousCameraHeading;
+static const CameraPose pourView = {-244162, -1679, 399278, -240025, -9379, 413163};
 
 bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette)
 {
@@ -52,6 +54,13 @@ bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette)
 
 bool statueActive(void) { return age != 0; }
 bool statueCamera(void) { return closeCamera; }
+bool statueView(CameraPose *view)
+{
+    if (!closeCamera) return false;
+    *view = pourView;
+    return true;
+}
+
 bool statueOpened(void) { return opened; }
 unsigned statueFlags(void) { return opened ? HandOpened : 0; }
 void statueRestore(unsigned flags) { opened = (flags & HandOpened) != 0; }
@@ -95,12 +104,15 @@ bool statueTick(unsigned pressed)
         if (fade >= FadeLength) {
             setBrightness(1, -16);
             opened = true;
+            if (closeCamera)
+                playerResumeSceneCamera(pourView, previousCameraHeading, 4096/20, 0);
             closeCamera = false;
             age = 0;
             return true;
         }
         setBrightness(1, -(int)(16*fade/FadeLength));
     } else if (age == WarpAge) {
+        previousCameraHeading = playerRoadHeading();
         playerWarpForPour();
         closeCamera = true;
     } else if (age == SmokeAge) {
