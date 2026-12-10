@@ -928,3 +928,33 @@ For both road switches, unset the door and story probes and
 set `SH_CAMERA_WALK=1`. Walk north from
 `SH_CAMERA_POSE='9 14 407600 76000 0 0'` and south from
 `SH_CAMERA_POSE='9 14 407600 90000 2048 0'`.
+
+
+### Old Town streets and Gordon yard
+
+Run `camerawall` with `SH_CAMERA_TRACE=1 SH_RESTORED_ENTRY=1 SH_DOOR_MAP=10`.
+Set `SH_CAMERA_WALK=1` for both school exits to walk up the ramp after
+the door. Leave it unset for the other entrances to walk and turn.
+
+| Entrance | `SH_CAMERA_POSE` | `SH_DOOR_ARRIVAL` |
+| --- | --- | --- |
+| West school exit | `9 14 405914 68812 2048 0` | `27 -1173914 -740556 1024 140` |
+| East school exit | `9 14 413286 68812 2048 0` | `27 -1173914 -734003 1024 141` |
+| Yard from the alley | `10 26 -705998 -597504 1024 0` | `31 231014 1564672 1024 0` |
+| Yard from the house | `10 38 459980 1214464 3072 0` | `31 265421 1546240 3072 914` |
+| Street from the house | `10 38 520602 1216512 1024 0` | `2 -583270 -609894 1024 162` |
+
+Compare with `camera_chase --arrival 10 ROOM camera.dat trace.log`.
+Use original room 27 for the school ramp, 31 for the yard or 2 for the
+street east of the house. The two yard cameras have fixed eyes and
+moving watch targets. The comparison counts updates to those watch
+targets when the eye stays in place.
+
+Check coverage of the original roads across the converted outdoor
+sectors from the diagnostics worktree.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -shared -fPIC \
+  source/camera.c -lm -o "$scratch/libcamera.so"
+python3 diagnostics/street_camera_coverage.py dist/sh1dsi "$scratch/libcamera.so"
+```

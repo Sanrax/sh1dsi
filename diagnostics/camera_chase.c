@@ -57,6 +57,7 @@ static unsigned watchErrorAt(const CameraRoad *road, const Sample *row)
     double heading = actor->heading * (3.141592653589793 / 2048.0);
     CameraPose view = cameraRoadWatch(road, row->camera.eye, actor->position.x, actor->position.z,
                                      row->bottomY, lround(sin(heading)*4096), lround(cos(heading)*4096));
+    cameraLimitRoadWatch(road, &view, 224);
     return axisError((CameraVector){view.watchX, view.watchY, view.watchZ}, row->watch);
 }
 
@@ -65,6 +66,8 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
 {
     const bool arena = overlay == 8 && room == 2;
     const bool lobby = overlay == 9 && room == 14;
+    const bool yard = overlay == 10 && room == 31;
+    const bool street = overlay == 10 && (room == 2 || room == 27);
     const bool checkSwitches = room != 33 && room != 23;
     const bool basementStair = room == 3 && (overlay == 3 || overlay == 9);
     FILE *file = fopen(path, "r");
@@ -160,7 +163,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
             if (row.road == previous.road && !axisError(camera->eye, previous.camera.eye)) {
                 bool duplicate = !axisError(camera->velocity, previous.camera.velocity) &&
                                  !axisError(camera->target, previous.camera.target);
-                if (duplicate && lobby && axisError(row.watch, previous.watch)) {
+                if (duplicate && (lobby || yard) && axisError(row.watch, previous.watch)) {
                     unsigned error = watchErrorAt(continuous.road, &row);
                     if (error > watchError) watchError = error;
                     previous = row;
@@ -228,10 +231,10 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         bool corridorTurn = overlay == 4 && room == 32;
         unsigned eyeLimit = teacherTurn || lowerStairs || corridorTurn ? 96 :
                             roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
-        unsigned targetLimit = corridorTurn ? 112 : basementStair ? 104 : teacherTurn || lowerStairs ? 96 : 64;
+        unsigned targetLimit = corridorTurn ? 112 : basementStair ? 104 : teacherTurn || lowerStairs || street ? 96 : 64;
         unsigned arrivalLimit = churchBell || lobby ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;
         return valid && samples && arrivalError <= arrivalLimit && targetError <= targetLimit && eyeError <= eyeLimit &&
-               (!roomProbe || watchError <= 96);
+               (!roomProbe || watchError <= (street || yard ? 128u : 96u));
     }
     if (checkSwitches) {
         printf("%u switches, maximum watch error %u Q12 units\n", switches, watchError);

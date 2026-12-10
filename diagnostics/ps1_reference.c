@@ -305,7 +305,7 @@ static struct {
 } cameraPose = {.map = 3, .room = 13, .endRoom = -1, .x = 586000, .z = 78800, .last = 300};
 
 static struct {
-    int room, x, z, yaw;
+    int map, room, x, z, yaw;
     unsigned unlockFlag;
 } doorArrival;
 
@@ -334,7 +334,7 @@ static void seedCameraWall(uint8_t *ram)
     memcpy(slot+0x244, &cameraPose.x, 4);
     memcpy(slot+0x248, &yaw, 2);
     memcpy(slot+0x24c, &cameraPose.z, 4);
-    if (cameraPose.map == 10 && getenv("SH_RESTORED_ENTRY")) {
+    if ((cameraPose.map == 9 || cameraPose.map == 10) && getenv("SH_RESTORED_ENTRY")) {
         slot[0x168+133/8] |= 1u << (133%8);
         slot[0x168+134/8] |= 1u << (134%8);
         slot[0x168+146/8] |= 1u << (146%8);
@@ -1672,7 +1672,7 @@ static bool cameraDoorInput(const uint8_t *ram, unsigned frame)
     static unsigned age, arrived;
     if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
-    unsigned destinationMap = getenv("SH_RESTORED_ENTRY") ? 9 : (unsigned)cameraPose.map;
+    unsigned destinationMap = doorArrival.map;
     if (save[0xa4] != cameraPose.map && save[0xa4] != destinationMap) exit(1);
     if (save[0xa4] == cameraPose.map && save[0xa5] == cameraPose.room) {
         if (++age > 350) exit(1);
@@ -1685,8 +1685,12 @@ static bool cameraDoorInput(const uint8_t *ram, unsigned frame)
         int yaw = word(ram,player+38)&4095;
         fprintf(stderr,"Camera door %u -> %u XYZ %d %d %d yaw %d\n",
                 cameraPose.room,save[0xa5],x,word(ram,player+28),z,yaw);
-        if (save[0xa5] != doorArrival.room || llabs((long long)x-doorArrival.x) > 2 ||
+        if (save[0xa4] != destinationMap || save[0xa5] != doorArrival.room || llabs((long long)x-doorArrival.x) > 2 ||
             llabs((long long)z-doorArrival.z) > 2 || yaw != doorArrival.yaw) exit(1);
+    }
+    if (cameraPose.forward) {
+        if (arrived > 60 && arrived < 480) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+        return arrived > 520;
     }
     if (arrived > 105 && arrived < 170) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
     if (arrived > 185 && arrived < 225) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
@@ -3050,9 +3054,18 @@ int main(int argc, char **argv)
     const char *doorProbe = argc == 5 && !strcmp(argv[1], "camerawall") ? getenv("SH_DOOR_ARRIVAL") : NULL;
     if (doorProbe) {
         char trailing;
+        const char *destinationMap = getenv("SH_DOOR_MAP");
+        doorArrival.map = getenv("SH_RESTORED_ENTRY") ? 9 : cameraPose.map;
+        if (destinationMap &&
+            (sscanf(destinationMap, "%d %c", &doorArrival.map, &trailing) != 1 ||
+             doorArrival.map < 0 || doorArrival.map > 44)) {
+            fputs("SH_DOOR_MAP expects a USA 1.1 map index\n", stderr);
+            return 2;
+        }
         if (!pose || sscanf(doorProbe, "%d %d %d %d %u %c", &doorArrival.room, &doorArrival.x,
                             &doorArrival.z, &doorArrival.yaw, &doorArrival.unlockFlag, &trailing) != 5 ||
-            doorArrival.room < 0 || doorArrival.room > 255 || doorArrival.room == cameraPose.room ||
+            doorArrival.room < 0 || doorArrival.room > 255 ||
+            (doorArrival.map == cameraPose.map && doorArrival.room == cameraPose.room) ||
             doorArrival.yaw < 0 || doorArrival.yaw >= 4096 || doorArrival.unlockFlag >= 1536) {
             fputs("SH_DOOR_ARRIVAL expects room x z yaw unlock_flag with SH_CAMERA_POSE\n", stderr);
             return 2;
