@@ -456,7 +456,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
     if (!followSharedRoad) {
         roadCamera.active = false;
     }
-    if (room == BalkanChurch || room == BridgeControl) return;
+    if (room == BalkanChurch) return;
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
     if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     if (throughDoor && advanceDoorRail()) return;
@@ -1679,13 +1679,6 @@ int playerSetCamera(void)
     CameraPose valve;
     if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
     if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
-    if (room == BridgeControl) {
-        // Keep the camera on the interior side of the original control-room road.
-        int eyeX = limitToRoad(x-6755, -191600, -179810);
-        int eyeZ = limitToRoad(z-2014, 1413700, 1420500);
-        CameraPose view = {eyeX, -22009, eyeZ, eyeX+13696, -13593, eyeZ+3072};
-        return setEntryView(view, origin, originZ, ground, false);
-    }
     if (room == BalkanChurch) {
         int across = abs(x-81920), along = abs(z-97894);
         if (chancelView) chancelView = across <= 4916 && along <= 4097;
