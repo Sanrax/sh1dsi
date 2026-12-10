@@ -463,6 +463,14 @@ Bloch Street kept the camera active across sectors 17 and 18
 in both directions. The selector found a road at all 39,854
 sampled floor positions across the 21 outdoor sectors.
 
+The stair-side Orridge Bridge control room uses MAP2_S00
+roads 95 and 94. The USA 1.1 doorway eye matched and the
+maximum eye difference over 120 updates was 25 Q12 units
+while walking to the panel and back. In melonDS 1.1 DSi
+mode, the panel used the fixed road while Harry powered
+and lowered the drawbridge. Harry walked back to the
+door and returned to Bloch Street with the span down.
+
 ## 4. Map, event and asset architecture — P1
 
 **Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
@@ -631,7 +639,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Finish migrating the playable route to the shared camera. Cover Balkan Church, Orridge Bridge and the remaining Midwich rooms. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
+1. Finish migrating the playable route to the shared camera. Cover Balkan Church and the remaining Midwich rooms. Remove legacy doorway samples and chase approximations room by room after checking arrivals, road changes and reverse traversal against USA 1.1. Preserve the original scripted cameras.
 2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
 3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.

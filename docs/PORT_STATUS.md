@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Orridge Bridge control room uses MAP2_S00 roads 95 and 94.
+  The stair-side entrance eye matched USA 1.1. Across 120
+  updates and both road changes, the largest host eye difference
+  was 25 Q12 units. A melonDS 1.1 DSi replay walked around the
+  furniture, used the Drawbridge Key and lowered the span under
+  the panel camera, then walked back and returned to Bloch Street.
 - The Old Town streets and Gordon yard use their MAP2_S00 roads.
   In the host comparison, both school exit eyes matched USA 1.1,
   and the maximum eye difference while walking was 44 Q12 units
@@ -522,8 +528,7 @@ loader and keeps its own notebook files.
 - The production ROM tested the keyhole, Drawbridge Key, switch decline
   and retry, and the 4.19-second span movement over virtual DLDI.
   A focused pad test wrote and cold-loaded an SHCD checkpoint with the
-  bridge lowered. The port uses the stair-side control room and an
-  approximate camera between the door and panel.
+  bridge lowered. The port uses the stair-side control room.
 - Packing cutouts into unused texture rectangles kept the street within
   208 KiB of scenery VRAM per sector. A host comparison checked 92,853
   face rectangles across Old Town, the church and the control room for
@@ -846,8 +851,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Compare the Balkan Church and Orridge Bridge gameplay cameras
-   with USA 1.1 and migrate their roads.
+1. Migrate the Balkan Church gameplay cameras and verify both
+   returns to the aisle after the Dahlia dialogue.
 2. Audit the remaining Midwich room cameras and doorway views.
 3. Inventory the room signatures emitted by the converter before
    dropping obsolete readers.
