@@ -100,111 +100,13 @@ static unsigned roomVersion;
 static bool ready, halfFrame, runReady, extraMoves, quickTurnRequested;
 static int quickTurnTarget;
 
-static int roadEyeX, roadEyeZ, entryX, entryZ, entryYaw;
 static CameraPose renderedView;
-static bool followingRoad, doorRail, throughDoor, roomEntry;
 static bool chancelView;
 static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
 
 static int limitToRoad(int value, int low, int high)
 {
     return value < low ? low : value > high ? high : value;
-}
-
-static int limitChaseAxis(int value, int low, int high)
-{
-    // vcAdjustXzInLimAreaUsingMIN_IN_ROAD_DIST reserves a metre at each
-    // side of the authored road. Narrow roads use their centre line.
-    const int clearance = 4096;
-    if (high-low < 2*clearance) return (low+high)/2;
-    return limitToRoad(value, low+clearance, high-clearance);
-}
-
-enum { MaxChaseClearance = 4*4096 };
-
-// vcFlipFromCamExclusionArea uses a radius of 1.3 m behind Harry and
-// up to 4 m in front. Interpolate against the cosine to stay in Q12.
-static bool insideChaseClearance(int dx, int dz, int facingX, int facingZ)
-{
-    static const int cosine[] = {4096, 3784, 2896, 1567, 0, -1567, -2896, -3784, -4096};
-    static const int radius[] = {16384, 16384, 15155, 13107, 11059, 9420, 7782, 6144, 5324};
-    if (abs(dx) >= MaxChaseClearance || abs(dz) >= MaxChaseClearance) return false;
-    int distance = sqrt32(dx*dx + dz*dz);
-    if (!distance) return true;
-    int dot = limitToRoad((dx*facingX + dz*facingZ)/distance, -4096, 4096);
-    unsigned span = 1;
-    while (dot < cosine[span]) span++;
-    int clearance = radius[span] + (radius[span-1]-radius[span])*(dot-cosine[span]) /
-                    (cosine[span-1]-cosine[span]);
-    return distance < clearance;
-}
-
-static int chaseAxisOffset(int along, int across, int previous, int facing, int crossFacing)
-{
-    // Keep the current side of Harry if a straight crossing would pass
-    // inside the exclusion radius. Search along the length of the road.
-    bool lower = along < 0;
-    if (lower != (previous < 0) && insideChaseClearance(0, across, facing, crossFacing)) {
-        lower = previous < 0;
-        along = 0;
-    }
-    if (!insideChaseClearance(along, across, facing, crossFacing)) return along;
-
-    int minDistance = abs(along), maxDistance = MaxChaseClearance;
-    while (maxDistance-minDistance > 64) {
-        int trial = (minDistance+maxDistance)/2;
-        if (insideChaseClearance(lower ? -trial : trial, across, facing, crossFacing))
-            minDistance = trial;
-        else
-            maxDistance = trial;
-    }
-    return lower ? -maxDistance : maxDistance;
-}
-
-enum { ChaseArea, ChaseAlongX };
-
-typedef struct {
-    int16_t minX, maxX, minZ, maxZ;
-    uint8_t axis;
-} ChaseRoad;
-
-// Horizontal bounds in the original camera roads' Q4 units.
-static const ChaseRoad chaseRoads[] = {
-    [SouthHall]     = {2086, 2393,   294,  337, ChaseAlongX},
-    [NorthHall]     = {1982, 2289,  3043, 3089, ChaseAlongX},
-    [Courtyard]     = {-436, -196, -1096, -848, ChaseArea},
-    [UpperNorthHall] = {-545, -238,  3038, 3081, ChaseAlongX},
-};
-
-enum { DoorwayDistance = 9421 }; // 2.3 metres, Q12.
-
-static bool advanceDoorRail(void)
-{
-    // vcRetThroughDoorCamEndF. A turn can end the rail after Harry has
-    // moved half a metre, and walking clear always ends it at 2.3 metres.
-    int dx = x-entryX, dz = z-entryZ;
-    int distance = sqrt32(dx*dx + dz*dz);
-    int headingX = sinLerp(yaw*8), headingZ = cosLerp(yaw*8);
-    if (distance > DoorwayDistance || (distance > 2048 && dx*headingX + dz*headingZ < distance*1401)) {
-        throughDoor = false;
-        followingRoad = true;
-        return false;
-    }
-
-    // vcMakeIdealCamPosUseTHROUGH_DOOR_CAM_PARAM, using the school rail.
-    int turn = ((yaw-entryYaw+2048)&4095)-2048;
-    int sweep = abs(turn) > 512 ? (abs(turn)-512)*4/3 : 0;
-    int forward = 3072-(2867*cosLerp(sweep*8) >> 12);
-    int lateral = -(2458*sinLerp(turn*8) >> 12);
-    int railX = sinLerp(entryYaw*8), railZ = cosLerp(entryYaw*8);
-    int along = (dx*railX + dz*railZ) >> 12;
-    // Keep the near plane behind Harry's head during the close entry shot.
-    if (abs(turn) <= 796 && forward > along-1433) forward = along-1433;
-    int targetX = entryX + ((forward*railX + lateral*railZ) >> 12);
-    int targetZ = entryZ + ((forward*railZ - lateral*railX) >> 12);
-    roadEyeX += (targetX-roadEyeX)/10;
-    roadEyeZ += (targetZ-roadEyeZ)/10;
-    return true;
 }
 
 static bool playerCameraFocus(CameraFocus *focus)
@@ -315,22 +217,16 @@ static const CameraRoads *selectArrivalRoad(void)
 
 static bool startArrivalCamera(RoomCameraArrival arrival)
 {
-    if (arrival == CameraArrivalUnknown) return false;
     const CameraRoads *roads = selectArrivalRoad();
     if (roadIndex == CameraNoRoad) return false;
     const CameraSubject subject = roadSubject(0, 0);
     if (arrival == CameraArrivalRail) {
         cameraStartDoorRail(&arrivalRail, subject.position, yaw);
-        if (!tickArrivalRail(roads, &subject, NULL, 0)) {
-            arrivalRail.active = false;
-            return false;
-        }
-    } else {
-        // GameBoot starts the warped road on a single VBlank.
-        if (!tickRoad(roads, &subject, 4096/60)) return false;
-        followingRoad = true;
+        if (tickArrivalRail(roads, &subject, NULL, 0)) return true;
+        arrivalRail.active = false;
     }
-    return true;
+    // GameBoot starts the warped road on a single VBlank.
+    return tickRoad(roads, &subject, 4096/60);
 }
 
 int playerRoadHeading(void)
@@ -352,8 +248,6 @@ void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int 
 {
     const CameraRoads *roads = selectArrivalRoad();
     const CameraSubject subject = roadSubject(0, 0);
-    doorRail = false;
-    followingRoad = true;
     CameraVector eye = {scene.x, scene.y, scene.z};
     if (cameraWarpRoadFromScene(&roadCamera, roads, roadIndex, &subject, eye, previousHeading, dt)) {
         cameraEventRate = eventRate;
@@ -371,7 +265,6 @@ void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclus
     cameraResumeFromScene(&roadCamera, &roads->roads[roadIndex], &subject, scene, eye);
     roadCamera.idealHeading = previousHeading;
     roadCamera.exclusionRadius = exclusionRadius;
-    followingRoad = true;
     cameraEventRate = 4096;
     if (cameraTickRoad(&roadCamera, roads, roadIndex, &subject, dt, false))
         trackRoadAim(&subject, dt);
@@ -420,10 +313,9 @@ static bool tickChancelCamera(int dt)
 static void advanceRoadCamera(int dt, int yawDelta)
 {
     SchoolRoom room = roomCurrent();
-    if (roomEntry && (abs(x-entryX) > DoorwayDistance || abs(z-entryZ) > DoorwayDistance))
-        roomEntry = false;
     MapOverlay overlay = roomOverlay(room);
     if (overlay != cameraOverlay) {
+        roadCamera.active = false;
         roadIndex = CameraNoRoad;
         cameraOverlay = overlay;
     }
@@ -446,47 +338,12 @@ static void advanceRoadCamera(int dt, int yawDelta)
         subject.nearEnemy = nearEnemy;
         if (roadIndex != CameraNoRoad && tickArrivalRail(roads, &subject, nearEnemy ? &focus : NULL, dt)) return;
         arrivalRail.active = false;
-        followingRoad = true;
-    }
-    bool fixed = roadIndex != CameraNoRoad && cameraRoadMode(&roads->roads[roadIndex]) == CameraFixedAngle;
-    bool followSharedRoad = roomUsesSharedChase(room);
-    if (!followSharedRoad) {
-        roadCamera.active = false;
     }
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
     if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
-    if (throughDoor && advanceDoorRail()) return;
-    // Leave the entry view as Harry walks out along the road. The small
-    // chase road places the ideal eye two metres away, twelve degrees to
-    // one side of the heading opposite Harry (vcMakeIdealCamPosUseVC_ROAD_DATA).
-    if (abs(x-entryX) > 8192 || abs(z-entryZ) > 8192)
-        followingRoad = true;
-    if (!followingRoad) return;
-    if (followSharedRoad && roadIndex != CameraNoRoad) {
-        CameraSubject subject = roadSubject(dt, yawDelta);
-        subject.nearEnemy = nearEnemy;
-        // Carry the arrival eye into the evaluator when the doorway releases control.
-        if (!roadCamera.active && !fixed && doorRail) {
-            CameraVector arrival = {roadEyeX, subject.position.y-7987, roadEyeZ};
-            roadCamera = (CameraMotion){.target = arrival, .eye = arrival, .road = &roads->roads[roadIndex],
-                                        .active = true, .idealHeading = yaw+2048, .exclusionRadius = -1};
-        }
-        if (tickRoad(roads, &subject, dt)) return;
-    }
-    int angle = (yaw + 2048 - 136)*8;
-    int sx = x + 2*sinLerp(angle), sz = z + 2*cosLerp(angle);
-    const ChaseRoad *road = &chaseRoads[room];
-    int minX = road->minX*256, maxX = road->maxX*256;
-    int minZ = road->minZ*256, maxZ = road->maxZ*256;
-    sx = limitChaseAxis(sx, minX, maxX);
-    sz = limitChaseAxis(sz, minZ, maxZ);
-    if (road->axis == ChaseAlongX) {
-        int facingX = sinLerp(yaw*8), facingZ = cosLerp(yaw*8);
-        int offset = chaseAxisOffset(sx-x, sz-z, roadEyeX-x, facingX, facingZ);
-        sx = limitChaseAxis(x+offset, minX, maxX);
-    }
-    roadEyeX += (sx-roadEyeX)/10;
-    roadEyeZ += (sz-roadEyeZ)/10;
+    CameraSubject subject = roadSubject(dt, yawDelta);
+    subject.nearEnemy = nearEnemy;
+    tickRoad(roads, &subject, dt);
 }
 
 bool playerReady(void)
@@ -903,8 +760,6 @@ static void warp(int worldX, int worldZ, int heading)
     quickTurnRequested = false;
     speed = 0;
     chancelView = false;
-    throughDoor = roomEntry = false;
-    entryYaw = heading;
     clip = Idle;
     frameQ12 = blendQ12 = 0;
 }
@@ -941,7 +796,6 @@ void playerFinishLockerCamera(CameraPose scene)
     CameraVector eye = {scene.x, scene.y, scene.z};
     cameraResumeFromScene(&roadCamera, &roads->roads[roadIndex], &subject, scene, eye);
     roadCamera.idealHeading = previousHeading;
-    followingRoad = true;
     advanceRoadCamera(0, 0);
 }
 
@@ -964,7 +818,6 @@ void playerLockerFrame(bool hold, unsigned frame, unsigned blend)
 void playerBeginValve(void)
 {
     warp(-46899, -53043, 1024);
-    doorRail = followingRoad = false;
 }
 
 void playerValveFrame(unsigned frame, unsigned blend)
@@ -998,12 +851,6 @@ void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene)
 void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget)
 {
     warp(skipped ? -74465 : -74458, skipped ? -254935 : -254955, 3584);
-    entryX = x;
-    entryZ = z;
-    roadEyeX = x;
-    roadEyeZ = z;
-    followingRoad = true;
-    doorRail = false;
     const CameraRoads *roads = selectArrivalRoad();
     if (roadIndex == CameraNoRoad) return;
     const CameraSubject subject = roadSubject(0, 0);
@@ -1106,7 +953,6 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     SchoolRoom to = roomCurrent();
     if (from == SplitHeadArena && to == BoilerRoom) {
         warp(87859, -62504, 2048);
-        followingRoad = doorRail = false;
         return;
     }
     if (to == SplitHeadArena) {
@@ -1139,50 +985,13 @@ void playerEnterRoom(SchoolRoom from, RoomExit exit)
     const StairExit *stairs = exit.stairs;
     if (stairs) {
         warp(stairs->arrivalX, stairs->arrivalZ, stairs->arrivalYaw);
-        entryX = x;
-        entryZ = z;
-        roomEntry = true;
-        followingRoad = doorRail = false;
-        if (!startArrivalCamera(CameraArrivalWarp)) {
-            roadEyeX = x - 3*sinLerp(yaw*8);
-            roadEyeZ = z - 3*cosLerp(yaw*8);
-        }
+        startArrivalCamera(CameraArrivalWarp);
         return;
     }
     if (!d) return;
     RoomArrival arrival = roomDoorSpawn(from, d, x, z);
-    int heading = arrival.heading;
-    warp(arrival.x, arrival.z, heading);
-    entryX = x;
-    entryZ = z;
-    roomEntry = true;
-    followingRoad = doorRail = false;
-    if (roomUsesSharedChase(to) && startArrivalCamera(arrival.camera)) return;
-    if (roomIsOldTown(to)) {
-        roadEyeX = x-3*sinLerp(heading*8);
-        roadEyeZ = z-3*cosLerp(heading*8);
-        return;
-    }
-    if (from == Courtyard) {
-        roadEyeX = x;
-        roadEyeZ = z+206;
-        doorRail = true;
-    } else if (from == SouthHall) {
-        roadEyeX = x-212;
-        roadEyeZ = z;
-        doorRail = true;
-    } else {
-        // The first eye must be in the destination room even when it
-        // has no sampled entry camera.
-        roadEyeX = x+5324*d->nx;
-        roadEyeZ = z+5324*d->nz;
-    }
-    // Samples nearly on top of Harry need the shallow doorway rail.
-    throughDoor = doorRail && abs(x-roadEyeX) < 1300 && abs(z-roadEyeZ) < 1300;
-    if (throughDoor) {
-        roadEyeX = x-1792*d->nx;
-        roadEyeZ = z-1792*d->nz;
-    }
+    warp(arrival.x, arrival.z, arrival.heading);
+    startArrivalCamera(arrival.camera);
 }
 
 static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz);
@@ -1514,12 +1323,11 @@ bool playerUseMedicine(ItemId item)
 void playerRestorePose(const GameState *point)
 {
     warp(point->x, point->z, point->yaw);
-    if (roomUsesSharedChase(roomCurrent())) startArrivalCamera(CameraArrivalWarp);
+    startArrivalCamera(CameraArrivalWarp);
 }
 
 void playerStartSchool(const GameState *point)
 {
-    doorRail = followingRoad = false;
     harryHealth = point ? point->playerHealth : MaxPlayerHealth;
     healthSaturation = point ? point->healthSaturation : 0;
     hurtVelocity = 0;
@@ -1569,62 +1377,7 @@ static int setCameraPose(const CameraPose *view, int origin, int originZ)
     return setCameraPoseUp(view, origin, originZ, up);
 }
 
-static int cameraAngle(int side, int forward)
-{
-    int a = abs(side), b = abs(forward);
-    if (!a && !b) return 0;
-    int angle = a > b ? degreesToAngle(90)-atanLerp(b*4096/a) : atanLerp(a*4096/b);
-    if (forward < 0) angle = degreesToAngle(180)-angle;
-    return side < 0 ? -angle : angle;
-}
-
-static int setEntryView(CameraPose view, int origin, int originZ, int ground, bool sampled)
-{
-    CameraVector search;
-    if (cameraSearch && roadIndex != CameraNoRoad &&
-        cameraFarWatch(&cameraRoads[cameraOverlay].roads[roadIndex], (CameraVector){x, ground, z}, NULL,
-                       sinLerp(yaw*8), cosLerp(yaw*8), &search)) {
-        view.watchX = search.x;
-        view.watchY = search.y;
-        view.watchZ = search.z;
-        return setCameraPose(&view, origin, originZ);
-    }
-    if (!roomEntry) return setCameraPose(&view, origin, originZ);
-    if (sampled) {
-        // Keep the sample's composition at rest and move its watch
-        // target with the player from the first input.
-        view.watchX += x-entryX + sinLerp(yaw*8)-sinLerp(entryYaw*8);
-        view.watchZ += z-entryZ + cosLerp(yaw*8)-cosLerp(entryYaw*8);
-    }
-    // Match vcAdjCamOfsAngByCharaInScreen at arrivals. Frame the head
-    // inside the gameplay frustum while allowing the feet below it.
-    int dx = (view.watchX-view.x)/16, dz = (view.watchZ-view.z)/16;
-    int px = (x-view.x)/16, pz = (z-view.z)/16;
-    int watchDistance = 16*sqrt32(dx*dx + dz*dz);
-    int playerDistance = 16*sqrt32(px*px + pz*pz);
-    if (watchDistance && playerDistance) {
-        int heading = cameraAngle(dx, dz);
-        int actor = cameraAngle(px, pz);
-        int offset = ((heading-actor+16384)&32767)-16384;
-        int side = degreesToAngle(30);
-        if (abs(offset) > side) {
-            heading = actor+limitToRoad(offset, -side, side);
-            view.watchX = view.x + (watchDistance*sinLerp(heading) >> 12);
-            view.watchZ = view.z + (watchDistance*cosLerp(heading) >> 12);
-        }
-        int pitch = cameraAngle(view.watchY-view.y, watchDistance);
-        int head = cameraAngle(ground-6400-view.y, playerDistance);
-        int vertical = degreesToAngle(24);
-        int framed = limitToRoad(pitch, head-vertical, head+vertical);
-        if (framed != pitch) {
-            framed = limitToRoad(framed, -degreesToAngle(75), degreesToAngle(75));
-            view.watchY = view.y + watchDistance*sinLerp(framed)/cosLerp(framed);
-        }
-    }
-    return setCameraPose(&view, origin, originZ);
-}
-
-bool playerDoorCameraActive(void) { return throughDoor || arrivalRail.active; }
+bool playerDoorCameraActive(void) { return arrivalRail.active; }
 int playerCameraEventProjection(void) { return cameraEventProjection(cameraEventRate); }
 
 bool playerLoadCameraRoads(FILE *file)
@@ -1642,22 +1395,7 @@ bool playerLoadCameraRoads(FILE *file)
 
 int playerSetCamera(void)
 {
-    // vcMakeNormalWatchTgtPos / vcSetWatchTgtXzPos, small chase road.
-    // Its one-metre watch circle extends away from the room camera whenever
-    // the distance to Harry is below four metres.
     SchoolRoom room = roomCurrent();
-    bool corridor = roomIsClassroom(room) || room == OtherworldReception || roomIsTeachersRoom(room) || roomIsLibrary(room) ||
-                    room == SouthHall || room == NorthHall ||
-                    room == UpperNorthHall || room == OtherworldNorthHall || room == OtherworldLobby ||
-                    room == OtherworldSideHall || room == OtherworldEastHall || room == OtherworldUpperEastHall ||
-                    room == OtherworldEastLanding ||
-                    room == OtherworldSouthHall || room == OtherworldWestHall ||
-                    room == OtherworldUpperWestHall || room == OtherworldStorage ||
-                    room == OtherworldUpperNorthHall || room == OtherworldUpperSouthHall;
-    bool equipment = room == EquipmentRoom;
-    bool courtyard = room == Courtyard || room == OtherworldCourtyard;
-    bool lab = room == ChemistryLab;
-    int ground = collisionFloor(x, z).height;
     RoomOrigin roomOffset = roomOrigin();
     int origin = roomOffset.x, originZ = roomOffset.z;
     if (otherworldIntroActive()) {
@@ -1691,76 +1429,22 @@ int playerSetCamera(void)
         return setCameraPose(ladderAscending ? &ladderAscentView : &ladderDescentView, origin, originZ);
     CameraPose pour;
     if (statueView(&pour)) return setCameraPose(&pour, origin, originZ);
-    if (throughDoor) {
-        int dx = x-roadEyeX, dz = z-roadEyeZ;
-        int distance = sqrt32(dx*dx + dz*dz);
-        int extra = 4*4096-distance;
-        int watchX = x + sinLerp(yaw*8), watchZ = z + cosLerp(yaw*8);
-        if (distance) {
-            watchX += dx*extra/distance;
-            watchZ += dz*extra/distance;
+    if (roadCamera.active && roadCamera.aim.active) {
+        CameraPose view = cameraAimView(roadCamera.eye, &roadCamera.aim);
+        if (roadCamera.aim.roll) {
+            int sine = sinLerp(roadCamera.aim.roll*8), cosine = cosLerp(roadCamera.aim.roll*8);
+            int heading = roadCamera.aim.yaw*8, pitch = roadCamera.aim.pitch*8;
+            int tilt = (cosine*sinLerp(pitch))>>12;
+            CameraVector up = {(sine*cosLerp(heading)-tilt*sinLerp(heading))>>12,
+                               (cosine*cosLerp(pitch))>>12,
+                               (sine*sinLerp(heading)+tilt*cosLerp(heading))>>12};
+            return setCameraPoseUp(&view, origin, originZ, up);
         }
-        CameraPose view = {roadEyeX, ground-7987, roadEyeZ, watchX, ground-2100, watchZ};
         return setCameraPose(&view, origin, originZ);
     }
-    if (roadCamera.active) {
-        if (roadCamera.aim.active) {
-            CameraPose view = cameraAimView(roadCamera.eye, &roadCamera.aim);
-            if (roadCamera.aim.roll) {
-                int sine = sinLerp(roadCamera.aim.roll*8), cosine = cosLerp(roadCamera.aim.roll*8);
-                int heading = roadCamera.aim.yaw*8, pitch = roadCamera.aim.pitch*8;
-                int tilt = (cosine*sinLerp(pitch))>>12;
-                CameraVector up = {(sine*cosLerp(heading)-tilt*sinLerp(heading))>>12,
-                                   (cosine*cosLerp(pitch))>>12,
-                                   (sine*sinLerp(heading)+tilt*cosLerp(heading))>>12};
-                return setCameraPoseUp(&view, origin, originZ, up);
-            }
-            return setCameraPose(&view, origin, originZ);
-        }
-        CameraPose view = cameraRoadWatch(roadCamera.road, roadCamera.eye,
-                                         x, z, ground, sinLerp(yaw*8), cosLerp(yaw*8));
-        cameraLimitRoadWatch(roadCamera.road, &view, 224);
-        return setEntryView(view, origin, originZ, ground, false);
-    }
-    int eyeX = -417792, eyeZ = 74752, eyeHeight = 6144, targetHeight = -1024;
-    if (lab) {
-        eyeX = -254720;
-        eyeZ = 419328;
-        eyeHeight = 4608;
-        targetHeight = 1408;
-    } else if (corridor || courtyard || equipment) {
-        eyeX = roadEyeX;
-        eyeZ = roadEyeZ;
-        bool rail = doorRail && !followingRoad;
-        // The authored southern hall road fixes the chase eye at Q4 -27.
-        int chaseHeight = room == SouthHall ? 27*256 : 8600;
-        eyeHeight = ((rail ? 7987 : chaseHeight)-ground)/2;
-        targetHeight = ((rail ? 3533 : 2816)-ground)/2;
-        // The small road limits the camera to 2.5 metres above map origin.
-        if (eyeHeight > 5120) eyeHeight = 5120;
-    }
-    int dx = x-eyeX, dz = z-eyeZ;
-    int length = sqrt32(dx*dx + dz*dz);
-    int extra = length < 4*4096 ? 4*4096-length : 0;
-    int targetX = x + sinLerp(yaw*8), targetZ = z + cosLerp(yaw*8);
-    if (length) {
-        targetX += dx * extra / length;
-        targetZ += dz * extra / length;
-    }
-    if ((corridor || courtyard || lab || equipment) && length && !(doorRail && !followingRoad)) {
-        // vcAdjCamOfsAngByCharaInScreen keeps Harry's feet inside the
-        // vertical half-angle atan(224/224)/2. Work in slopes to avoid
-        // converting the ray to Euler angles and back.
-        int height = eyeHeight*2+ground;
-        int watchX = targetX-eyeX, watchZ = targetZ-eyeZ;
-        int watchDistance = sqrt32(watchX*watchX + watchZ*watchZ);
-        int drop = (int)((int64_t)watchDistance*(height-(length*1697 >> 12)) /
-                         (length+(height*1697 >> 12)));
-        int limit = eyeHeight-drop/2;
-        if (targetHeight > limit) targetHeight = limit;
-    }
-    CameraPose view = {eyeX, -2*eyeHeight, eyeZ, targetX, -2*targetHeight, targetZ};
-    return setEntryView(view, origin, originZ, ground, false);
+    const CameraSubject subject = roadSubject(0, 0);
+    CameraPose view = cameraInitialView(&subject);
+    return setCameraPose(&view, origin, originZ);
 }
 
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root)

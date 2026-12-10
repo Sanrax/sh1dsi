@@ -610,11 +610,10 @@ int main(void)
         stop(message);
     }
     FILE *cameras = openAsset("camera");
-    if (cameras) {
-        bool valid = playerLoadCameraRoads(cameras);
-        fclose(cameras);
-        if (!valid) stop("Invalid camera data.\nRun the asset converter.");
-    }
+    if (!cameras) stop("Missing camera data.\nRun the asset converter.");
+    bool validCameras = playerLoadCameraRoads(cameras);
+    fclose(cameras);
+    if (!validCameras) stop("Invalid camera data.\nRun the asset converter.");
     FILE *transitions = openAsset("transitions");
     if (!transitions) stop("Missing transition data.\nRun the asset converter.");
     bool validTransitions = roomLoadTransitions(transitions);

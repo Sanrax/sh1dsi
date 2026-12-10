@@ -497,13 +497,16 @@ The lab's authored statue shot returns through the shared scene
 handoff. Finishing and skipping the pour both restored the original
 road 20 eye, with pitch and yaw within 2 Q12 angle units in melonDS.
 
-The current door table and converted transition file account for 232
-of 236 door and campaign-state combinations. Two unmatched
-combinations are the school exit doors before Split Head, which
-gameplay already blocks. The other two connect the restored South
-Hall and the normal courtyard in opposite directions. MAP1_S06
-defines the courtyard interaction as a broken-door event. Verify the
-remaining fallback behavior before deleting the old camera path.
+The old doorway and chase camera paths are removed. The shared
+evaluator activated a road for all 238 audited arrivals, including
+112 rail starts. The two unmatched pre-boss school exits were
+omitted from the comparison because gameplay blocks them. MAP1_S06
+defines the restored South Hall's courtyard interaction as a
+broken-door event. The port preserves its existing optional
+courtyard link with both spawn poses and starts the destination
+road directly. That round trip, the East Corridor stairs in both
+directions, the three Midwich room entrances and exits, and the
+skipped statue handoff passed in melonDS 1.1 DSi mode after cleanup.
 
 ## 4. Map, event and asset architecture — P1
 
@@ -673,9 +676,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Remove the legacy doorway and chase camera paths. Resolve the two restored courtyard combinations, then verify the common fallback and scripted handoffs.
-2. Inventory the room signatures emitted by the current converter, including asset aliases. The current package still uses `SHF4` and `SHM2` through `SHM8`. Regenerate the complete package and use that inventory to remove obsolete room readers.
-3. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
-4. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
+1. Remove obsolete room readers using the inventory of the regenerated package. The current package still uses `SHF4` and `SHM2` through `SHM8`, and the sector container includes both `SHME` and `SHMF` chunks.
+2. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
+3. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
