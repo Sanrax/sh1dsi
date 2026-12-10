@@ -67,7 +67,8 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
     const bool arena = overlay == 8 && room == 2;
     const bool lobby = overlay == 9 && room == 14;
     const bool yard = overlay == 10 && room == 31;
-    const bool street = overlay == 10 && (room == 2 || room == 27);
+    const bool churchStreet = overlay == 10 && room == 6;
+    const bool street = churchStreet || (overlay == 10 && (room == 2 || room == 27));
     const bool checkSwitches = room != 33 && room != 23;
     const bool basementStair = room == 3 && (overlay == 3 || overlay == 9);
     FILE *file = fopen(path, "r");
@@ -229,7 +230,7 @@ static bool compare(const CameraRoads *map, const char *path, unsigned overlay, 
         bool lowerStairs = basementStair || (overlay == 3 && room == 12 && start == WarpOnStair);
         bool churchBell = overlay == 9 && room == 12 && sceneProbe;
         bool corridorTurn = overlay == 4 && room == 32;
-        unsigned eyeLimit = teacherTurn || lowerStairs || corridorTurn ? 96 :
+        unsigned eyeLimit = teacherTurn || lowerStairs || corridorTurn || churchStreet ? 96 :
                             roomProbe ? 48 : overlay == 5 && room != 23 ? 64 : 32;
         unsigned targetLimit = corridorTurn ? 112 : basementStair ? 104 : teacherTurn || lowerStairs || street ? 96 : 64;
         unsigned arrivalLimit = churchBell || lobby ? 32 : sceneProbe ? 16 : roomProbe ? 12 : start == WarpOnStair ? 8 : 4;

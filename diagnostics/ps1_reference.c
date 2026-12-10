@@ -339,6 +339,12 @@ static void seedCameraWall(uint8_t *ram)
         slot[0x168+134/8] |= 1u << (134%8);
         slot[0x168+146/8] |= 1u << (146%8);
     }
+    if (getenv("SH_CHURCH_DIALOGUE") && !getenv("SH_CHURCH_FILM"))
+        slot[0x168+181/8] |= 1u << (181%8);
+    if (getenv("SH_CHURCH_ALTAR")) {
+        slot[0x168+179/8] |= 1u << (179%8);
+        slot[0x168+181/8] |= 1u << (181%8);
+    }
     if (doorArrival.unlockFlag)
         slot[0x168+doorArrival.unlockFlag/8] |= 1u << (doorArrival.unlockFlag%8);
     if (cameraPose.handgun) {
@@ -722,8 +728,39 @@ static bool boilerReturnCameraInput(const uint8_t *ram)
     return after > 285;
 }
 
+static bool churchAltarInput(const uint8_t *ram)
+{
+    static unsigned age, hold;
+    if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
+    const unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32);
+    unsigned yaw = word(ram, player+38)&4095;
+    bool scripted = (word(ram, 0xb9cd0+8)&3) == 3;
+    if (++age > 1200) exit(1);
+    if (age < 65) return false;
+    if (!hold) {
+        if (moveTo(x, z, yaw, 81920, 96580, 240)) {
+            if (!scripted) exit(1);
+            hold++;
+            fprintf(stderr,"Altar close-up at XZ %d %d\n",x,z);
+        }
+        return false;
+    }
+    if (hold < 55) {
+        hold++;
+        return false;
+    }
+    if (moveTo(x,z,yaw,81920,86800,300)) {
+        if (scripted) exit(1);
+        fprintf(stderr,"Altar gameplay return at XZ %d %d\n",x,z);
+        return true;
+    }
+    return false;
+}
+
 static bool cameraWallInput(const uint8_t *ram)
 {
+    if (getenv("SH_CHURCH_ALTAR")) return churchAltarInput(ram);
     static unsigned age;
     if (word(ram,GameWork+0x594) != 11 || word(ram,SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
@@ -1667,6 +1704,35 @@ static bool eastLandingDoorInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+static bool churchDialogueInput(const uint8_t *ram, unsigned frame)
+{
+    static bool began;
+    static unsigned sceneAge, after;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    unsigned sys = word(ram, SysWork+8);
+    if (save[0xa4] != 11) {
+        if (!sys && frame%24 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return false;
+    }
+    if (save[0xa5] != 1) exit(1);
+    if (sys == 10 && word(ram, EventParam) == 3) {
+        began = true;
+        if (++sceneAge > 8200) exit(1);
+        if (getenv("SH_CHURCH_SKIP") && sceneAge > 180 && sceneAge%21 < 3)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START;
+        return false;
+    }
+    if (sys || !began) return false;
+    if (++after == 1) {
+        fprintf(stderr,"Dahlia scene lasted %u VBlanks\n",sceneAge);
+        samplePlayer(ram, "Dahlia return");
+    }
+    if (after > 80 && after < 130) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    if (after > 160 && after < 225) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+    return after > 265;
+}
+
 // Walk around the control-room furniture between the entrance and the panel.
 static bool bridgeCameraInput(const uint8_t *ram, unsigned age)
 {
@@ -1699,6 +1765,7 @@ static bool bridgeCameraInput(const uint8_t *ram, unsigned age)
 
 static bool cameraDoorInput(const uint8_t *ram, unsigned frame)
 {
+    if (getenv("SH_CHURCH_DIALOGUE")) return churchDialogueInput(ram, frame);
     static unsigned age, arrived;
     if (word(ram, GameWork+0x594) != 11 || word(ram, SysWork+8)) return false;
     const uint8_t *save = ram+GameWork+0x30c;
@@ -3198,7 +3265,7 @@ int main(int argc, char **argv)
     bool boilerReturnCamera = cameraWall && getenv("SH_BOILER_RETURN_CAMERA");
     bool traceCameraReturn = traceCamera && getenv("SH_CAMERA_RETURN") &&
                              (phone || slotUse || roofEvent == 3 || gateCamera || shotgunCamera || lockerCamera || bellCamera || boilerReturnCamera || clockRoute ||
-                              (bossSearch && getenv("SH_ARENA_CAMERA")));
+                              (bossSearch && getenv("SH_ARENA_CAMERA")) || getenv("SH_CHURCH_DIALOGUE"));
     bool seeded = false, finished = false, landed = false;
     bool declined = false, verifiedDecline = false;
     unsigned afterLanding = 0, doorTicks = 0;

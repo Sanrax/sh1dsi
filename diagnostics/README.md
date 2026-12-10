@@ -966,3 +966,24 @@ Run `camerawall` with `SH_CAMERA_TRACE=1 SH_RESTORED_ENTRY=1 SH_DOOR_MAP=10`,
 `SH_DOOR_ARRIVAL='40 -186368 1417216 1024 163'`. Set `SH_BRIDGE_CAMERA=1`
 to walk around the furniture to the panel and back. Check the change
 from road 95 to 94 and back with `camera_chase --arrival 10 40`.
+
+### Balkan Church
+
+Run `camerawall` with `SH_CAMERA_TRACE=1 SH_CAMERA_RETURN=1`,
+`SH_CHURCH_DIALOGUE=1 SH_RESTORED_ENTRY=1 SH_DOOR_MAP=11`,
+`SH_CAMERA_POSE='10 6 147456 -378675 2048 0'` and
+`SH_DOOR_ARRIVAL='1 81797 51568 0 0'`. Add `SH_CHURCH_SKIP=1` for
+the Start handoff or `SH_CHURCH_FILM=1` to include the entrance movie.
+Both dialogue exits warp from the last CHRC frame to road 8.
+Compare with `camera_chase --scene-warp 11 1`.
+
+For the altar walk, run `camerawall` with
+`SH_CAMERA_TRACE=1 SH_CHURCH_ALTAR=1` and
+`SH_CAMERA_POSE='11 1 81920 90000 0 0'`. The trace holds the
+authored shot close to the items, backs out and returns to road 7.
+Run the same `camera_chase --scene-warp 11 1` comparison.
+
+For the return to Bloch Street, keep `SH_CAMERA_TRACE=1 SH_CHURCH_ALTAR=1`
+and use `SH_DOOR_MAP=10 SH_CAMERA_POSE='11 1 81797 51610 2048 0'`
+with `SH_DOOR_ARRIVAL='6 147456 -378675 0 146'`. Compare against
+`camera_chase --arrival 10 6`.
