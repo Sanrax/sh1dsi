@@ -96,7 +96,6 @@ static const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516,
 static const CameraPose chancelCamera = {80158, -11919, 97935, 84746, 3768, 99205};
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
-static unsigned roomVersion;
 static bool ready, halfFrame, runReady, extraMoves, quickTurnRequested;
 static int quickTurnTarget;
 
@@ -351,15 +350,14 @@ bool playerReady(void)
     return ready;
 }
 
-bool playerLoad(FILE *file, unsigned version)
+bool playerLoad(FILE *file)
 {
-    roomVersion = version;
     if (fread(&vertexCount, 2, 1, file) != 1 || vertexCount > 384 || !vertexCount ||
         fread(&batchCount, 2, 1, file) != 1 || batchCount > 30 || !batchCount ||
         fread(bones, sizeof bones, 1, file) != 1)
         return false;
-    uint16_t clips = 1;
-    if (version >= 3 && (fread(&clips, 2, 1, file) != 1 || clips != (version == 5 ? 7 : version == 4 ? 5 : 3)))
+    uint16_t clips;
+    if (fread(&clips, sizeof clips, 1, file) != 1 || clips != 7)
         return false;
     unsigned count = firstFrame[clips-1] + frameCount[clips-1];
     if (fread(frames, sizeof frames[0], count, file) != count ||
@@ -672,8 +670,6 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
         hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && !wasGrabbed && harryHealth > 0) {
-        if (roomVersion < 3) input.turn = 0;
-        if (roomVersion < 4) input.walk = input.sidestep = 0;
         next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
     }
     CombatContact contact = {0};
@@ -1005,7 +1001,7 @@ RoomExit playerDestination(bool action)
             abs(z - exit->triggerZ) <= exit->halfDepth)
             return (RoomExit){.room = exit->to, .stairs = exit};
     }
-    if (!action || roomVersion < 5) return (RoomExit){.room = room};
+    if (!action) return (RoomExit){.room = room};
     // MAP1_S00 points 19 and 21 face opposite ways inside the towers.
     if ((room == ClockTower && facingEdge(-409600, -249036, 2048, 0, -1)) ||
         (room == FarClockTower && facingEdge(-573440, -242483, 2048, 0, 1)))
@@ -1124,7 +1120,7 @@ bool playerStartAscent(void)
 
 bool playerFacingPiano(void)
 {
-    return roomVersion < 3 || facingEdge(-408371, 81510, 3072, 1, 0);
+    return facingEdge(-408371, 81510, 3072, 1, 0);
 }
 
 bool playerFacingLobbyFan(void)

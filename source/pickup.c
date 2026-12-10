@@ -372,7 +372,7 @@ void pickupStart(void)
         return;
     }
     if (roomCurrent() == ChemistryLab) {
-        if (!roomCanDissolveHand() || !statueOpened() || !playerFacingHand()) return;
+        if (!statueOpened() || !playerFacingHand()) return;
         if (collected & GoldHeld) {
             phase = EmptyHandNotice;
             ticks = shown = 0;

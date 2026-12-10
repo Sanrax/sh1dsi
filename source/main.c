@@ -931,7 +931,7 @@ int main(void)
                         previousTime = systemCounterGetTicks();
                         debt = step;
                     } else if (pressed & KEY_A) {
-                        bool hand = playerFacingHand() && !(roomCanDissolveHand() && statueOpened());
+                        bool hand = playerFacingHand() && !statueOpened();
                         if (tower != NoTowerPoint || hand) {
                             inspectionFadeLength = inspectionFade = hand ? handInspect(assetDir) : towerInspect(assetDir, tower);
                             if (!inspectionFade) stop(hand ? "Missing or invalid hand.dat." : "Missing or invalid tower.dat.");

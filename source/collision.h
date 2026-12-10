@@ -3,9 +3,8 @@
 #include "room.h"
 #include <stdio.h>
 
-typedef enum { NoFloorData, LegacyWalkways, LegacyCourtyardFloors, CountedFloorPlanes,
-               CountedGroundPlanes } FloorLayout;
-typedef enum { LegacyEdges, ExpandedEdges, CountedEdges, HeightEdges, HeightEdgesAndCylinders } EdgeLayout;
+typedef enum { NoFloorData, CountedFloorPlanes, CountedGroundPlanes } FloorLayout;
+typedef enum { FixedEdges, CountedEdges, HeightEdges, HeightEdgesAndCylinders } EdgeLayout;
 bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, FloorLayout floorLayout,
                    RoomOrigin origin);
 typedef struct { int height, slopeX, slopeZ; } Floor;

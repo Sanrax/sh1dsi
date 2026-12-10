@@ -537,6 +537,14 @@ arrival replay and the boot manifest checks. Room links and most other
 event conditions still use the existing runtime tables.
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.
 
+The room loader now accepts the formats emitted by the current
+converter. A fresh USA 1.1 conversion produced the same manifest
+for all 88 assets. The audit included the shared restroom and east
+hall assets, the restored boiler variant, and both sector payload
+formats. In melonDS 1.1 DSi mode, 57 room loads passed, including
+all 25 sector payloads. New Game, the lab round trip and skipping
+the statue pour also ran with the regenerated package.
+
 **Done when:** Adding a typical room or event primarily involves map data and its own implementation, with minimal edits to shared runtime files.
 
 **Implemented:** Room descriptors own asset names and PS1 overlay IDs.
@@ -676,8 +684,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Remove obsolete room readers using the inventory of the regenerated package. The current package still uses `SHF4` and `SHM2` through `SHM8`, and the sector container includes both `SHME` and `SHMF` chunks.
-2. Move door locks, sound classes and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
-3. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
+1. Move door locks, sound pairs and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
+2. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
+3. Run the continuous progression and cold-load regression before campaign expansion.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
