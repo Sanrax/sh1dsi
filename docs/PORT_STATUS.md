@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Removed the remaining room-specific camera fallbacks. The host
+  audit initialized a shared road at 238 doorway arrival poses,
+  including 112 rail starts. In melonDS 1.1 DSi mode, the
+  restored South Hall and courtyard kept their existing two-way
+  link and used the destination roads. The East Corridor stair
+  round trip and seeded Midwich doorway replays passed.
 - The Music Room, Chemistry Lab and Equipment Room start on the
   shared camera roads. In melonDS 1.1 DSi mode, the New Game eye
   matched USA 1.1, the three entrances stayed within 2 Q12 units,
@@ -868,11 +874,11 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Resolve the restored courtyard doorway fallback and remove the
-   legacy camera code.
-2. Inventory the room signatures emitted by the converter before
-   dropping obsolete readers.
-3. Move the remaining door locks and entry hooks into map data.
+1. Drop obsolete readers using the regenerated package's room
+   and sector signatures.
+2. Move the remaining door locks and entry hooks into map data.
+3. Separate the enemy lifecycle and texture allocation from
+   Grey Child behavior.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)

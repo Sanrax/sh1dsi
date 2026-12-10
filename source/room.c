@@ -294,8 +294,10 @@ RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z)
         return pose;
     }
     int heading = arrival->nx ? (arrival->nx > 0 ? 1024 : 3072) : (arrival->nz > 0 ? 0 : 2048);
+    // Links between separately loaded chunks can keep their inward spawn
+    // without claiming a rail when the active overlays have no transition.
     return (RoomArrival){arrival->x + 1638*arrival->nx, arrival->z + 1638*arrival->nz,
-                         heading, CameraArrivalUnknown};
+                         heading, CameraArrivalWarp};
 }
 
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
@@ -318,66 +320,65 @@ typedef struct {
     MapOverlay overlay, restoredOverlay;
     const char *restoredAsset;
     const char *enemyAsset;
-    bool sharedChase;
 } RoomDescription;
 
 static const RoomDescription roomDescriptions[] = {
-    [MusicRoom] = {"room", MapSchoolUpper, .sharedChase = true},
-    [SchoolCorridor] = {"corridor", MapSchoolUpper, .sharedChase = true},
-    [EastCorridor] = {"east", MapSchoolUpper, .sharedChase = true},
-    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
-    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
-    [SchoolStreet] = {"schoolstreet", MapOldTown, .sharedChase = true},
-    [GordonYard] = {"gordonyard", MapOldTown, .sharedChase = true},
-    [GordonHouse] = {"gordonhouse", MapOldTown, .sharedChase = true},
-    [BalkanChurch] = {"balkanchurch", MapChurch, .sharedChase = true},
-    [BridgeControl] = {"bridgecontrol", MapOldTown, .sharedChase = true},
-    [NorthHall] = {"north", MapSchoolGround, .sharedChase = true},
-    [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .sharedChase = true},
-    [ChemistryLab] = {"laboratory", MapSchoolUpper, .sharedChase = true},
-    [EquipmentRoom] = {"equipment", MapSchoolUpper, .sharedChase = true},
-    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies", .sharedChase = true},
-    [ClockTower] = {"clockroom", MapSchoolGround, .sharedChase = true},
-    [FarClockTower] = {"fartower", MapSchoolGround, .sharedChase = true},
-    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .sharedChase = true},
-    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .sharedChase = true},
-    [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround, .sharedChase = true},
-    [OtherworldSideHall] = {"otherworldside", MapOtherworldGround, .sharedChase = true},
-    [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround, .sharedChase = true},
-    [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldUpperSouthHall] = {"otherworlduppersouth", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldLockerRoom] = {"otherworldlocker", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldLibraryReserve] = {"libraryreserve", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldLibrary] = {"library", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldEastClassroomNorth] = {"eastclassroomnorth", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldEastClassroomSouth] = {"eastclassroomsouth", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround, .sharedChase = true},
-    [OtherworldReception] = {"reception", MapOtherworldGround, .sharedChase = true},
-    [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround, .sharedChase = true},
-    [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper, .sharedChase = true},
-    [TeachersSouth] = {"teacherssouth", MapOtherworldGround, .sharedChase = true},
-    [TeachersNorth] = {"teachersnorth", MapOtherworldGround, .sharedChase = true},
-    [OtherworldStorage] = {"storageroom", MapOtherworldGround, .sharedChase = true},
-    [RoofStairs] = {"roofstairs", MapOtherworldUpper, .sharedChase = true},
-    [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .sharedChase = true},
-    [NorthClassroom] = {"classroomnorth", MapOtherworldGround, .sharedChase = true},
-    [SouthClassroom] = {"classroomsouth", MapOtherworldGround, .sharedChase = true},
-    [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper, .sharedChase = true},
-    [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper, .sharedChase = true},
-    [TowerPassage] = {"passage", MapSchoolGround, .sharedChase = true},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .sharedChase = true},
-    [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround, .sharedChase = true},
-    [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .sharedChase = true},
-    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .sharedChase = true},
-    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .sharedChase = true},
-    [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .sharedChase = true},
-    [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround, .sharedChase = true},
-    [OtherworldRestroom] = {"restroom", MapOtherworldGround, .sharedChase = true},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .sharedChase = true},
+    [MusicRoom] = {"room", MapSchoolUpper},
+    [SchoolCorridor] = {"corridor", MapSchoolUpper},
+    [EastCorridor] = {"east", MapSchoolUpper},
+    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored},
+    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored},
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored},
+    [SchoolStreet] = {"schoolstreet", MapOldTown},
+    [GordonYard] = {"gordonyard", MapOldTown},
+    [GordonHouse] = {"gordonhouse", MapOldTown},
+    [BalkanChurch] = {"balkanchurch", MapChurch},
+    [BridgeControl] = {"bridgecontrol", MapOldTown},
+    [NorthHall] = {"north", MapSchoolGround},
+    [UpperNorthHall] = {"uppernorth", MapSchoolUpper},
+    [ChemistryLab] = {"laboratory", MapSchoolUpper},
+    [EquipmentRoom] = {"equipment", MapSchoolUpper},
+    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored},
+    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies"},
+    [ClockTower] = {"clockroom", MapSchoolGround},
+    [FarClockTower] = {"fartower", MapSchoolGround},
+    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround},
+    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround},
+    [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround},
+    [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
+    [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
+    [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
+    [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper},
+    [OtherworldUpperSouthHall] = {"otherworlduppersouth", MapOtherworldUpper},
+    [OtherworldLockerRoom] = {"otherworldlocker", MapOtherworldUpper},
+    [OtherworldLibraryReserve] = {"libraryreserve", MapOtherworldUpper},
+    [OtherworldLibrary] = {"library", MapOtherworldUpper},
+    [OtherworldEastClassroomNorth] = {"eastclassroomnorth", MapOtherworldUpper},
+    [OtherworldEastClassroomSouth] = {"eastclassroomsouth", MapOtherworldUpper},
+    [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround},
+    [OtherworldReception] = {"reception", MapOtherworldGround},
+    [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround},
+    [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper},
+    [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
+    [TeachersSouth] = {"teacherssouth", MapOtherworldGround},
+    [TeachersNorth] = {"teachersnorth", MapOtherworldGround},
+    [OtherworldStorage] = {"storageroom", MapOtherworldGround},
+    [RoofStairs] = {"roofstairs", MapOtherworldUpper},
+    [SchoolRooftop] = {"rooftop", MapOtherworldUpper},
+    [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
+    [SouthClassroom] = {"classroomsouth", MapOtherworldGround},
+    [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
+    [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
+    [TowerPassage] = {"passage", MapSchoolGround},
+    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored},
+    [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
+    [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround},
+    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround},
+    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss},
+    [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround},
+    [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
+    [OtherworldRestroom] = {"restroom", MapOtherworldGround},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler"},
 };
 
 static const RoomDescription *roomDescription(SchoolRoom room)
@@ -404,12 +405,6 @@ MapOverlay roomOverlay(SchoolRoom room)
     const RoomDescription *info = roomDescription(room);
     if (!info) return MapNoOverlay;
     return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
-}
-
-bool roomUsesSharedChase(SchoolRoom room)
-{
-    const RoomDescription *info = roomDescription(room);
-    return info && info->sharedChase;
 }
 
 SchoolRoom roomCurrent(void) { return current; }

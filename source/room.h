@@ -27,7 +27,6 @@ typedef enum { MapNoOverlay, MapSchoolGround = 3, MapSchoolUpper, MapOtherworldG
 const char *roomAssetName(SchoolRoom room);
 const char *roomEnemyAsset(SchoolRoom room);
 MapOverlay roomOverlay(SchoolRoom room);
-bool roomUsesSharedChase(SchoolRoom room);
 int mapRunSpeed(MapOverlay map, int x, int z);
 
 static inline bool roomIsOldTown(SchoolRoom room)
@@ -89,7 +88,7 @@ const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival);
 bool roomLoadTransitions(FILE *file);
-typedef enum { CameraArrivalUnknown, CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;
+typedef enum { CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;
 typedef struct {
     int x, z, heading;
     RoomCameraArrival camera;

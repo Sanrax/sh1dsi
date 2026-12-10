@@ -563,6 +563,16 @@ CameraPose cameraAimView(CameraVector eye, const CameraAim *aim)
     return (CameraPose){eye.x, eye.y, eye.z, watch.x, watch.y, watch.z};
 }
 
+CameraPose cameraInitialView(const CameraSubject *subject)
+{
+    // vcSetCameraUseWarp starts a level view 1.5 metres behind Harry.
+    CameraVector eye = subject->position;
+    eye.y -= 6963;
+    eye = offsetHeading(eye, subject->heading, -6144);
+    CameraAim aim = {.yaw = subject->heading};
+    return cameraAimView(eye, &aim);
+}
+
 static CameraPose followWatch(const CameraRoad *road, CameraVector eye, int x, int z, int bottomY,
                               int headingSin, int headingCos, bool extend)
 {

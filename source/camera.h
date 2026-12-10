@@ -92,6 +92,7 @@ CameraHeadWatch cameraBlendDoorHead(CameraPose *watch, const CameraHead *head, i
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt);
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim);
+CameraPose cameraInitialView(const CameraSubject *subject);
 bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, CameraFocus *focus);
 bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,
                     int headingSin, int headingCos,
