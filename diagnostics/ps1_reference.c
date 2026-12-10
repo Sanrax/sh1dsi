@@ -1667,6 +1667,36 @@ static bool eastLandingDoorInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+// Walk around the control-room furniture between the entrance and the panel.
+static bool bridgeCameraInput(const uint8_t *ram, unsigned age)
+{
+    static const int32_t waypoints[][2] = {
+        {-183500, 1417216}, {-183500, 1421170}, {-172900, 1421170}, {-172900, 1417216},
+        {-172900, 1421170}, {-183500, 1421170}, {-183500, 1417216}, {-186368, 1417216}
+    };
+    static unsigned waypoint, settled;
+    const unsigned player = SysWork+0x4c;
+    int x = word(ram, player+24), z = word(ram, player+32);
+    unsigned yaw = word(ram, player+38)&4095;
+    if (age > 2600) {
+        fprintf(stderr, "Bridge camera stopped at waypoint %u, XZ %d %d, yaw %u\n", waypoint, x, z, yaw);
+        exit(1);
+    }
+    if (age < 60) return false;
+    if (waypoint == 4 && settled < 65) {
+        if (turnTo(yaw, 1024)) settled++;
+        return false;
+    }
+    if (waypoint < sizeof waypoints/sizeof waypoints[0]) {
+        if (moveTo(x, z, yaw, waypoints[waypoint][0], waypoints[waypoint][1], 280)) {
+            fprintf(stderr, "Bridge camera waypoint %u, XZ %d %d\n", waypoint, x, z);
+            waypoint++;
+        }
+        return false;
+    }
+    return turnTo(yaw, 3072);
+}
+
 static bool cameraDoorInput(const uint8_t *ram, unsigned frame)
 {
     static unsigned age, arrived;
@@ -1688,6 +1718,7 @@ static bool cameraDoorInput(const uint8_t *ram, unsigned frame)
         if (save[0xa4] != destinationMap || save[0xa5] != doorArrival.room || llabs((long long)x-doorArrival.x) > 2 ||
             llabs((long long)z-doorArrival.z) > 2 || yaw != doorArrival.yaw) exit(1);
     }
+    if (getenv("SH_BRIDGE_CAMERA")) return bridgeCameraInput(ram, arrived);
     if (cameraPose.forward) {
         if (arrived > 60 && arrived < 480) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_UP;
         return arrived > 520;

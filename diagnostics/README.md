@@ -958,3 +958,11 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -shared -fPIC \
   source/camera.c -lm -o "$scratch/libcamera.so"
 python3 diagnostics/street_camera_coverage.py dist/sh1dsi "$scratch/libcamera.so"
 ```
+
+### Orridge Bridge control room
+
+Run `camerawall` with `SH_CAMERA_TRACE=1 SH_RESTORED_ENTRY=1 SH_DOOR_MAP=10`,
+`SH_CAMERA_POSE='10 33 792986 -385024 1024 0'` and
+`SH_DOOR_ARRIVAL='40 -186368 1417216 1024 163'`. Set `SH_BRIDGE_CAMERA=1`
+to walk around the furniture to the panel and back. Check the change
+from road 95 to 94 and back with `camera_chase --arrival 10 40`.
