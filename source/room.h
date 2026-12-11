@@ -99,7 +99,6 @@ SchoolRoom roomCurrent(void);
 bool roomHasNormals(void);
 void roomTick(void);
 bool roomHasHand(void);
-bool roomCanDissolveHand(void);
 typedef struct { int x, z; } RoomOrigin; // Q12 world coordinates.
 RoomOrigin roomOrigin(void);
 typedef struct {

@@ -48,40 +48,21 @@ static int crossEdge(FloorCorner a, FloorCorner b, int x, int z)
 static bool loadFloorPlanes(RoomInput *input, FloorLayout layout, int maxZ)
 {
     enum { Capacity = sizeof floorPlanes/sizeof floorPlanes[0] };
-    bool counted = layout == CountedFloorPlanes || layout == CountedGroundPlanes;
-    uint16_t count = 14; // SHY2 stores a fixed number of records.
-    if (layout == LegacyWalkways) {
-        // SHY1 stores only the rectangular or trapezoidal entrance walkways.
-        struct { int16_t low0, high0, low1, high1, minZ, maxZ, y, z, slope; } old[4];
-        if (roomRead(old, sizeof old, 1, input) != 1) return false;
-        count = sizeof old/sizeof old[0];
-        for (unsigned i = 0; i < count; i++) {
-            floorPlanes[i] = (FloorPlane){
-                .corner = {{old[i].low0, old[i].minZ}, {old[i].high0, old[i].minZ},
-                           {old[i].high1, old[i].maxZ}, {old[i].low1, old[i].maxZ}},
-                .equation = {.height = old[i].y, .refZ = old[i].z, .slopeZ = old[i].slope},
-                .corners = 4
-            };
-        }
-    } else {
-        if (counted && roomRead(&count, sizeof count, 1, input) != 1) return false;
-        if (!count || count > Capacity) return false;
-        for (unsigned i = 0; i < count; i++) {
-            FloorPlane *plane = &floorPlanes[i];
-            plane->corners = 4;
-            if (counted && roomRead(&plane->corners, 1, 1, input) != 1)
-                return false;
-            if (plane->corners < 3 || plane->corners > sizeof plane->corner/sizeof plane->corner[0] ||
-                roomRead(plane->corner, sizeof(FloorCorner), plane->corners, input) != plane->corners ||
-                roomRead(&plane->equation, sizeof(FloorEquation), 1, input) != 1)
-                return false;
-        }
+    uint16_t count;
+    if (roomRead(&count, sizeof count, 1, input) != 1 || !count || count > Capacity)
+        return false;
+    for (unsigned i = 0; i < count; i++) {
+        FloorPlane *plane = &floorPlanes[i];
+        if (roomRead(&plane->corners, 1, 1, input) != 1 ||
+            plane->corners < 3 || plane->corners > sizeof plane->corner/sizeof plane->corner[0] ||
+            roomRead(plane->corner, sizeof(FloorCorner), plane->corners, input) != plane->corners ||
+            roomRead(&plane->equation, sizeof(FloorEquation), 1, input) != 1)
+            return false;
     }
     for (unsigned i = 0; i < count; i++) {
         const FloorPlane *plane = &floorPlanes[i];
         const FloorEquation *eq = &plane->equation;
         if (abs(eq->refX) > 5120 || abs(eq->refZ) > maxZ ||
-            (!counted && abs(eq->height) > 256) ||
             abs(eq->slopeX) > 4096 || abs(eq->slopeZ) > 4096) return false;
         for (unsigned j = 0; j < plane->corners; j++) {
             if (abs(plane->corner[j].x) > 5120 || abs(plane->corner[j].z) > maxZ)
@@ -103,18 +84,14 @@ static bool loadFloorPlanes(RoomInput *input, FloorLayout layout, int maxZ)
     return true;
 }
 
-static unsigned legacyEdgeCount(SchoolRoom room, EdgeLayout layout)
+static unsigned fixedEdgeCount(SchoolRoom room)
 {
     switch (room) {
     case Infirmary: return 45;
-    case FirstFloor: return layout == ExpandedEdges ? 51 : 39;
-    case SouthHall: return layout == ExpandedEdges ? 47 : 43;
     case NorthHall: return 24;
     case UpperNorthHall: return 32;
     case ChemistryLab: return 30;
     case EquipmentRoom: return 32;
-    case EastCorridor: return 43;
-    case SchoolCorridor: return 20;
     case MusicRoom: return 51;
     default: return 0;
     }
@@ -129,7 +106,7 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
     if (edgeLayout >= CountedEdges) {
         if (roomRead(&count, sizeof count, 1, input) != 1) return false;
     } else {
-        count = legacyEdgeCount(room, edgeLayout);
+        count = fixedEdgeCount(room);
     }
     if (!count || count >= sizeof edges/sizeof edges[0]) return false;
     edgeCount = count;

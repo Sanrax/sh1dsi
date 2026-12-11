@@ -8,7 +8,7 @@
 #include "inspection.h"
 #include <stdio.h>
 
-bool playerLoad(FILE *file, unsigned version);
+bool playerLoad(FILE *file);
 bool playerReady(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,

@@ -67,7 +67,7 @@ void statueRestore(unsigned flags) { opened = (flags & HandOpened) != 0; }
 
 bool statueStart(void)
 {
-    if (age || opened || !roomCanDissolveHand() || !playerFacingHand() ||
+    if (age || opened || !playerFacingHand() ||
         !inventoryAmount(ItemChemical)) return false;
     age = 1;
     fadeStart = 0;

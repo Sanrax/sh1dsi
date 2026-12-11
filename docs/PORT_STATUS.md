@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The room loader uses the current converter's formats. The
+  regenerated 88-asset manifest matched the installed package.
+  A melonDS 1.1 DSi audit loaded 57 room variants and all 25
+  sector payloads, including the east hall and restroom aliases
+  and the restored boiler. New Game, both lab doors and the
+  statue skip passed with the regenerated assets.
 - Removed the remaining room-specific camera fallbacks. The host
   audit initialized a shared road at 238 doorway arrival poses,
   including 112 rail starts. In melonDS 1.1 DSi mode, the
@@ -874,11 +880,10 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Drop obsolete readers using the regenerated package's room
-   and sector signatures.
-2. Move the remaining door locks and entry hooks into map data.
-3. Separate the enemy lifecycle and texture allocation from
+1. Move the remaining door locks, sound pairs and entry hooks into map data.
+2. Separate the enemy lifecycle and texture allocation from
    Grey Child behavior.
+3. Run the continuous progression and cold-load regression.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
