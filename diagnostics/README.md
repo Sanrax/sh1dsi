@@ -1094,3 +1094,11 @@ With manifest version 10, rerun the normal courtyard with a grab and
 escape, the Easy and Hard spawn checks, and the armed re-entry after
 four handgun hits. The ordinary firearms and enemy sweep fixtures also
 check the height passed to their obstruction callbacks.
+
+### Fixed-point direction timing
+
+Build `fixed_angle_bench.c` as the only ARM9 source in a private copy
+of the standard DSi Makefile. Place `source/fixed_angle.h` next to it.
+The app runs in DSi mode and displays timer ticks for both conversions
+over 16,384 calls. The direction error is measured in 4096 units per
+turn. Keep benchmark ROMs and emulator state outside Git.
