@@ -1214,13 +1214,14 @@ void roomDraw(const Medallion *medal)
     glFrustumf32(-horizontal, horizontal, -vertical, vertical, near, inttof32(street ? 9 : 16));
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-    int eyeY = solved ? floattof32(1.30495) : floattof32(1.18495);
+    // Medallion scene cameras in the renderer's Q12 coordinates.
+    int eyeY = solved ? 5345 : 4853;
     if (gameplay) {
         eyeY = playerSetCamera();
     } else if (solved)
-        gluLookAt(-0.695, 1.30495, -1.065, 0.8, 0.07, -1.55, 0, 1, 0);
+        gluLookAtf32(-2846, eyeY, -4362, 3276, 286, -6348, 0, 4096, 0);
     else
-        gluLookAt(1.35, 1.18495, -0.985, -0.185, 1.1, -2.265, 0, 1, 0);
+        gluLookAtf32(5529, eyeY, -4034, -757, 4505, -9277, 0, 4096, 0);
 
     // vbSetWorldScreenMatrix applies the PS1 224/240 vertical correction
     // to camera-relative world coordinates before rotating them.
