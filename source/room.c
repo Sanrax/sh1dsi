@@ -69,21 +69,31 @@ static const Door schoolDoors[] = {
     {SchoolCorridor, MusicRoom, -116326, 75366, 0, 1, 2304},
     {SchoolCorridor, EastCorridor, -42598, 81920, -1, 0, 3584},
     {EastCorridor, SchoolCorridor, -210534, 201113, 1, 0, 3584},
-    {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584},
-    {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584},
+    {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584,
+        .lock = {.flag = RestoredEastLatch, .options = DoorUnlatchFromHere | DoorOriginalLatch}},
+    {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584,
+        .lock = {.flag = RestoredEastLatch, .options = DoorSilentWhenLocked}},
     // MAP1_S06 points 14 and 19. Unlock from the south hall.
-    {SouthHall, SchoolLobby, 573440, 75366, 0, 1, 4864},
-    {SchoolLobby, SouthHall, 409600, 95027, 0, -1, 4864},
+    {SouthHall, SchoolLobby, 573440, 75366, 0, 1, 4864,
+        .lock = {.flag = RestoredLobbyLatch, .options = DoorUnlatchFromHere}},
+    {SchoolLobby, SouthHall, 409600, 95027, 0, -1, 4864,
+        .lock = {.flag = RestoredLobbyLatch, .options = DoorSilentWhenLocked}},
     // MAP1_S06 points 1/2 and MAP2_S00 points 48/49.
-    {SchoolLobby, SchoolStreet, 405913, 67174, 0, 1, 2048},
-    {SchoolStreet, SchoolLobby, -1175552, -740556, 1, 0, 2048},
-    {SchoolLobby, SchoolStreet, 413286, 67174, 0, 1, 2048},
-    {SchoolStreet, SchoolLobby, -1175552, -734003, 1, 0, 2048},
+    {SchoolLobby, SchoolStreet, 405913, 67174, 0, 1, 2048,
+        .lock = {.flag = SchoolExitWestLatch, .options = DoorUnlatchFromHere}},
+    {SchoolStreet, SchoolLobby, -1175552, -740556, 1, 0, 2048,
+        .lock = {.flag = SchoolExitWestLatch, .options = DoorClosesAfterGordon}},
+    {SchoolLobby, SchoolStreet, 413286, 67174, 0, 1, 2048,
+        .lock = {.flag = SchoolExitEastLatch, .options = DoorUnlatchFromHere}},
+    {SchoolStreet, SchoolLobby, -1175552, -734003, 1, 0, 2048,
+        .lock = {.flag = SchoolExitEastLatch, .options = DoorClosesAfterGordon}},
     // MAP2_S00 points 37–42 connect the alley, yard, house and east street.
     {SchoolStreet, GordonYard, -704512, -597606, -1, 0, 1792},
     {GordonYard, SchoolStreet, 229376, 1564672, 1, 0, 1792},
-    {GordonYard, GordonHouse, 267059, 1546240, -1, 0, 2048},
-    {GordonHouse, GordonYard, 458342, 1214464, 1, 0, 2048},
+    {GordonYard, GordonHouse, 267059, 1546240, -1, 0, 2048,
+        .lock = {.flag = GordonDoorUnlocked, .key = ItemGordonKey}},
+    {GordonHouse, GordonYard, 458342, 1214464, 1, 0, 2048,
+        .lock = {.flag = GordonDoorUnlocked, .options = DoorHiddenWhenLocked}},
     {GordonHouse, SchoolStreet, 522240, 1216512, -1, 0, 2048},
     {SchoolStreet, GordonHouse, -584908, -609894, 1, 0, 2048},
     // MAP2_S00 points 105/106 and MAP2_S01 points 5/7.
@@ -123,12 +133,16 @@ static const Door schoolDoors[] = {
     {OtherworldEastHall, OtherworldSouthHall, 436633, 201113, 1, 0, 3584},
     {OtherworldSouthHall, OtherworldEastHall, 612761, 81920, -1, 0, 3584},
     // MAP1_S02 points 27/28 are on opposite sides of the stair enclosure.
-    {OtherworldEastHall, OtherworldEastLanding, 443187, 194764, 0, 1, 3072},
-    {OtherworldEastLanding, OtherworldEastHall, 443187, 194560, 0, -1, 3072},
+    {OtherworldEastHall, OtherworldEastLanding, 443187, 194764, 0, 1, 3072,
+        .lock = {.flag = LowerEastUnlatched}},
+    {OtherworldEastLanding, OtherworldEastHall, 443187, 194560, 0, -1, 3072,
+        .lock = {.flag = LowerEastUnlatched, .options = DoorUnlatchFromHere}},
     {OtherworldSouthHall, OtherworldReception, 539033, 65536, 0, 1, 2304},
     {OtherworldReception, OtherworldSouthHall, 234291, 87244, 0, -1, 2304},
-    {OtherworldReception, OtherworldWestHall, 229376, 79052, 1, 0, 2304},
-    {OtherworldWestHall, OtherworldReception, 255590, 173670, -1, 0, 2304},
+    {OtherworldReception, OtherworldWestHall, 229376, 79052, 1, 0, 2304,
+        .lock = {.kind = DoorLockCardSlot}},
+    {OtherworldWestHall, OtherworldReception, 255590, 173670, -1, 0, 2304,
+        .lock = {.kind = DoorLockCardSlot}},
     // MAP1_S02 points 83/87, 84/88, 86/91 and 89/92.
     {OtherworldWestHall, TeachersSouth, 242483, 196608, 1, 0, 2304},
     {TeachersSouth, OtherworldWestHall, 90931, 391577, -1, 0, 2304},
@@ -139,8 +153,10 @@ static const Door schoolDoors[] = {
     {TeachersSouth, TeachersNorth, 68812, 439910, 0, -1, 2304},
     {TeachersNorth, TeachersSouth, 72908, 547225, 0, 1, 2304},
     // MAP1_S02 points 80 and 56, with a latch on the west-hall side.
-    {OtherworldWestHall, OtherworldNorthHall, 255590, 289996, -1, 0, 3584},
-    {OtherworldNorthHall, OtherworldWestHall, 507494, 784384, 1, 0, 3584},
+    {OtherworldWestHall, OtherworldNorthHall, 255590, 289996, -1, 0, 3584,
+        .lock = {.kind = DoorLockWestHall, .options = DoorUnlatchFromHere}},
+    {OtherworldNorthHall, OtherworldWestHall, 507494, 784384, 1, 0, 3584,
+        .lock = {.kind = DoorLockWestHall}},
     // MAP1_S02 points 58 and 61, the storage room door.
     {OtherworldNorthHall, OtherworldStorage, 512409, 790937, 0, -1, 2304},
     {OtherworldStorage, OtherworldNorthHall, 407142, 395673, 0, 1, 2304},
@@ -163,8 +179,10 @@ static const Door schoolDoors[] = {
     {OtherworldUpperSouthHall, OtherworldLockerRoom, -63897, 75366, 0, 1, 2304},
     {OtherworldLockerRoom, OtherworldUpperSouthHall, -230195, 68812, 0, 1, 2304},
     // MAP1_S03 points 34/37, 38/55 and 54/47.
-    {OtherworldUpperNorthHall, OtherworldLibraryReserve, -65945, 790937, 0, -1, 2304},
-    {OtherworldLibraryReserve, OtherworldUpperNorthHall, -397312, 560332, 0, 1, 2304},
+    {OtherworldUpperNorthHall, OtherworldLibraryReserve, -65945, 790937, 0, -1, 2304,
+        .lock = {.kind = DoorLockReserve, .key = ItemLibraryReserveKey}},
+    {OtherworldLibraryReserve, OtherworldUpperNorthHall, -397312, 560332, 0, 1, 2304,
+        .lock = {.kind = DoorLockReserve}},
     {OtherworldLibraryReserve, OtherworldLibrary, -393216, 580812, -1, 0, 2304},
     {OtherworldLibrary, OtherworldLibraryReserve, -262144, 584908, 1, 0, 2304},
     {OtherworldLibrary, OtherworldUpperEastHall, -258048, 564428, 0, 1, 2304},
@@ -174,17 +192,25 @@ static const Door schoolDoors[] = {
     {OtherworldEastClassroomSouth, OtherworldUpperEastHall, -95027, 223641, 1, 0, 2304},
     {OtherworldUpperEastHall, OtherworldEastClassroomSouth, -197427, 242073, -1, 0, 2304},
     {OtherworldEastClassroomSouth, OtherworldUpperEastHall, -95027, 267878, 1, 0, 2304},
-    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 251904, -1, 0, 2304},
-    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 387481, 1, 0, 2304},
-    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 294502, -1, 0, 2304},
-    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 431718, 1, 0, 2304},
+    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 251904, -1, 0, 2304,
+        .lock = {.flag = ClassroomExitUnlatched}},
+    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 387481, 1, 0, 2304,
+        .lock = {.flag = ClassroomExitUnlatched, .options = DoorUnlatchFromHere}},
+    {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 294502, -1, 0, 2304,
+        .lock = {.flag = ClassroomDoorUnlocked, .key = ItemClassroomKey}},
+    {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 431718, 1, 0, 2304,
+        .lock = {.flag = ClassroomDoorUnlocked}},
     {OtherworldEastClassroomSouth, OtherworldEastClassroomNorth, -72908, 271974, 0, -1, 2304},
     {OtherworldEastClassroomNorth, OtherworldEastClassroomSouth, -72908, 383385, 0, 1, 2304},
     // MAP1_S03 points 26/41 and 32/42 latch from the east hall.
-    {OtherworldUpperSouthHall, OtherworldUpperEastHall, -42598, 81920, -1, 0, 3584},
-    {OtherworldUpperEastHall, OtherworldUpperSouthHall, -210534, 201113, 1, 0, 3584},
-    {OtherworldUpperNorthHall, OtherworldUpperEastHall, -61030, 784384, -1, 0, 3584},
-    {OtherworldUpperEastHall, OtherworldUpperNorthHall, -210534, 292864, 1, 0, 3584},
+    {OtherworldUpperSouthHall, OtherworldUpperEastHall, -42598, 81920, -1, 0, 3584,
+        .lock = {.flag = UpperEastSouthUnlatched}},
+    {OtherworldUpperEastHall, OtherworldUpperSouthHall, -210534, 201113, 1, 0, 3584,
+        .lock = {.flag = UpperEastSouthUnlatched, .options = DoorUnlatchFromHere}},
+    {OtherworldUpperNorthHall, OtherworldUpperEastHall, -61030, 784384, -1, 0, 3584,
+        .lock = {.flag = UpperEastNorthUnlatched}},
+    {OtherworldUpperEastHall, OtherworldUpperNorthHall, -210534, 292864, 1, 0, 3584,
+        .lock = {.flag = UpperEastNorthUnlatched, .options = DoorUnlatchFromHere}},
     // MAP1_S03 points 5 and 6 lead out to the roof.
     {RoofStairs, SchoolRooftop, -231833, -70451, -1, 0, 2304},
     {SchoolRooftop, RoofStairs, -124108, -45056, 1, 0, 2304},
@@ -307,27 +333,13 @@ RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z)
                          heading, CameraArrivalWarp};
 }
 
-unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival)
-{
-    if (arrival && roomUsesEastLandingDoor(from, arrival->room)) return LowerEastUnlatched;
-    if (!arrival || (from != OtherworldUpperEastHall && arrival->room != OtherworldUpperEastHall))
-        return 0;
-    SchoolRoom other = from == OtherworldUpperEastHall ? arrival->room : from;
-    if (other == OtherworldUpperNorthHall) return UpperEastNorthUnlatched;
-    if (other == OtherworldUpperSouthHall) return UpperEastSouthUnlatched;
-    if (other == OtherworldEastClassroomNorth) {
-        bool keyDoor = arrival->z == 431718 || arrival->z == 294502;
-        return keyDoor ? ClassroomDoorUnlocked : ClassroomExitUnlatched;
-    }
-    return 0;
-}
-
 typedef struct {
     const char *asset;
     MapOverlay overlay, restoredOverlay;
     const char *restoredAsset;
     const char *enemyAsset;
     const char *format; // SHM2 by default for non-sector rooms.
+    bool afterSplitHead;
 } RoomDescription;
 
 static const RoomDescription roomDescriptions[] = {
@@ -336,8 +348,8 @@ static const RoomDescription roomDescriptions[] = {
     [EastCorridor] = {"east", MapSchoolUpper},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4"},
     [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored},
-    [SchoolStreet] = {"schoolstreet", MapOldTown},
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .afterSplitHead = true},
+    [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true},
     [GordonYard] = {"gordonyard", MapOldTown},
     [GordonHouse] = {"gordonhouse", MapOldTown},
     [BalkanChurch] = {"balkanchurch", MapChurch},
@@ -413,6 +425,30 @@ MapOverlay roomOverlay(SchoolRoom room)
     const RoomDescription *info = roomDescription(room);
     if (!info) return MapNoOverlay;
     return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
+}
+
+bool roomDoorUnlocked(const DoorLock *lock)
+{
+    switch (lock->kind) {
+    case DoorLockWestHall: return westLatchUnlocked();
+    case DoorLockReserve: return (lockerFlags() & LibraryReserveUnlocked) != 0;
+    case DoorLockCardSlot: return slotUnlocked();
+    default:
+        if ((lock->flag & RestoredDoorFlags) && !arenaCleared())
+            return !(lock->options & DoorOriginalLatch) || latchUnlocked();
+        return !lock->flag || (schoolDoorFlags() & lock->flag);
+    }
+}
+
+bool roomDoorAvailable(const Door *door)
+{
+    const RoomDescription *destination = roomDescription(door->other);
+    if (!destination || !destination->asset || (destination->afterSplitHead && !arenaCleared()))
+        return false;
+    const DoorLock *lock = &door->lock;
+    if (lock->kind == DoorLockCardSlot || (lock->options & DoorHiddenWhenLocked))
+        return roomDoorUnlocked(lock);
+    return true;
 }
 
 SchoolRoom roomCurrent(void) { return current; }

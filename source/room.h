@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include "inventory.h"
 #include "medallion.h"
 
 typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
@@ -39,44 +40,9 @@ static inline bool roomUsesSector(SchoolRoom room)
     return roomIsOldTown(room) || room == BalkanChurch;
 }
 
-static inline bool roomIsClassroom(SchoolRoom room)
-{
-    return room == NorthClassroom || room == SouthClassroom ||
-           room == OtherworldWestClassroomNorth || room == OtherworldWestClassroomSouth ||
-           room == OtherworldEastClassroomNorth || room == OtherworldEastClassroomSouth;
-}
-
-static inline bool roomIsTeachersRoom(SchoolRoom room)
-{
-    return room == TeachersSouth || room == TeachersNorth;
-}
-
 static inline bool roomIsRestroom(SchoolRoom room)
 {
     return room == OtherworldRestroom || room == OtherworldUpperRestroom;
-}
-
-static inline bool roomUsesCardDoor(SchoolRoom from, SchoolRoom to)
-{
-    return (from == OtherworldReception && to == OtherworldWestHall) ||
-           (from == OtherworldWestHall && to == OtherworldReception);
-}
-
-static inline bool roomUsesWestLatch(SchoolRoom from, SchoolRoom to)
-{
-    return (from == OtherworldWestHall && to == OtherworldNorthHall) ||
-           (from == OtherworldNorthHall && to == OtherworldWestHall);
-}
-
-static inline bool roomIsLibrary(SchoolRoom room)
-{
-    return room == OtherworldLibrary || room == OtherworldLibraryReserve;
-}
-
-static inline bool roomUsesEastLandingDoor(SchoolRoom from, SchoolRoom to)
-{
-    return (from == OtherworldEastHall && to == OtherworldEastLanding) ||
-           (from == OtherworldEastLanding && to == OtherworldEastHall);
 }
 
 // Indices into the original SFX_PAIRS table.
@@ -86,16 +52,29 @@ typedef enum {
     RoomSoundOtherworld = 13, RoomSoundRoof = 14, RoomSoundBoiler = 17, RoomSoundCount = 25
 } RoomSoundPair;
 
+typedef enum { DoorLockFlag, DoorLockWestHall, DoorLockReserve, DoorLockCardSlot } DoorLockKind;
+enum {
+    DoorUnlatchFromHere = 1, DoorOriginalLatch = 2, DoorSilentWhenLocked = 4,
+    DoorHiddenWhenLocked = 8, DoorClosesAfterGordon = 16
+};
+typedef struct {
+    uint32_t flag;
+    ItemId key;
+    uint8_t kind, options;
+} DoorLock;
+
 typedef struct {
     SchoolRoom room, other;
     int x, z, nx, nz, halfWidth;
     uint8_t fallbackSound;
+    DoorLock lock;
 } Door;
 extern const unsigned roomDoorCount;
 const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
 RoomSoundPair roomDoorSound(unsigned index);
-unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival);
+bool roomDoorAvailable(const Door *door);
+bool roomDoorUnlocked(const DoorLock *lock);
 bool roomLoadTransitions(FILE *file);
 typedef enum { CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;
 typedef struct {

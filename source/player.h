@@ -104,6 +104,7 @@ typedef struct StairExit StairExit;
 typedef struct {
     SchoolRoom room;
     const StairExit *stairs;
+    const Door *source;
     const Door *arrival;
     RoomSoundPair soundPair;
 } RoomExit;
