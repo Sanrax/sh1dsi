@@ -6,6 +6,7 @@
 
 bool boilerReturnStart(FILE *file);
 bool boilerReturnActive(void);
+void boilerReturnCancel(void);
 bool boilerReturnTick(bool skip);
 CameraPose boilerReturnView(void);
 void boilerReturnDrawSubtitle(int bg);

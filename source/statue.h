@@ -7,6 +7,7 @@
 enum { StatueRevealVBlanks = 33 };
 bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette);
 bool statueActive(void);
+void statueCancel(void);
 bool statueCamera(void);
 bool statueView(CameraPose *view);
 bool statueOpened(void);

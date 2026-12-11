@@ -8,6 +8,7 @@
 bool otherworldLoadIntro(FILE *file, bool loadVoices);
 void otherworldStartIntro(void);
 bool otherworldIntroActive(void);
+void otherworldCancelIntro(void);
 bool otherworldTickIntro(bool skip);
 void otherworldDrawSubtitle(int bg);
 CameraPose otherworldIntroView(void);

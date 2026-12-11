@@ -587,6 +587,11 @@ bool playerLadderActive(void)
     return ladderAge >= 0;
 }
 
+void playerLadderCancel(void)
+{
+    ladderAge = -1;
+}
+
 static bool onLadder(void)
 {
     return ladderAge >= (ladderAscending ? LadderAscentMotion : 0);

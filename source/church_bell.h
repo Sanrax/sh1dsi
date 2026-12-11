@@ -9,6 +9,7 @@ struct CameraPose;
 bool churchBellLoadAudio(FILE *file);
 bool churchBellHasAudio(void);
 void churchBellUnloadAudio(void);
+void churchBellCancel(void);
 void churchBellUpdateAudio(void);
 bool churchBellStart(FILE *file);
 bool churchBellActive(void);

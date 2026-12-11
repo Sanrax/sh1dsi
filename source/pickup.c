@@ -341,6 +341,11 @@ bool pickupActive(void)
     return phase != Inactive;
 }
 
+void pickupCancel(void)
+{
+    phase = Inactive;
+}
+
 static bool kneelingKey(PickupItem item)
 {
     return item == ClassroomKey || item == LibraryReserveKey || item == GordonKey;

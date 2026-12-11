@@ -41,6 +41,14 @@ void shotgunStallRestore(bool open) { stallOpened = open; }
 bool shotgunStallActive(void) { return stallAge >= 0; }
 int shotgunStallAngle(void) { return stallOpened ? StallFullyOpen : stallAngle; }
 
+void shotgunStallCancel(void)
+{
+    audioFree(stallAudio);
+    stallAudio = NULL;
+    stallAge = -1;
+    stallAngle = 0;
+}
+
 static CameraPose stallCamera(void)
 {
     int time = stallAge-StallCameraAge-60;
@@ -62,10 +70,8 @@ bool shotgunStallTick(void)
     unsigned age = ++stallAge;
     if (age >= StallEndAge) {
         playerResumeSceneCamera(stallCamera(), playerRoadHeading(), 4096/30, 4096);
-        audioFree(stallAudio);
-        stallAudio = NULL;
+        shotgunStallCancel();
         stallOpened = true;
-        stallAge = -1;
         return true;
     }
     if (age < StallCameraAge) return playerTick(0, 0, PlayerMove);

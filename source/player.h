@@ -47,6 +47,7 @@ bool playerLoadPour(FILE *file);
 bool playerLoadLadder(FILE *file, bool ascent);
 bool playerStartAscent(void);
 bool playerLadderActive(void);
+void playerLadderCancel(void);
 bool playerLadderTick(bool skip, SchoolRoom *arrival);
 enum { LadderRevealVBlanks = 46 };
 bool playerFacingPiano(void);

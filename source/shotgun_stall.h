@@ -4,6 +4,7 @@
 
 bool shotgunStallStart(const char *dir);
 bool shotgunStallActive(void);
+void shotgunStallCancel(void);
 bool shotgunStallTick(void);
 bool shotgunStallView(CameraPose *view);
 int shotgunStallAngle(void);

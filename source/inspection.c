@@ -372,6 +372,13 @@ void roofDrainRestore(unsigned flags) { drainFlags = flags & RoofFlags; }
 void roofDrainSetFlags(unsigned flags) { drainFlags |= flags & RoofFlags; }
 bool roofDrainActive(void) { return drainPhase != DrainIdle; }
 
+void roofDrainCancel(void)
+{
+    free(drainArt);
+    drainArt = NULL;
+    drainPhase = DrainIdle;
+}
+
 bool roofDrainCanPlug(DrainPoint point)
 {
     return point == RubberBallDrain && inventoryAmount(ItemRubberBall) && !(drainFlags & RoofBallPlugged);
@@ -538,6 +545,7 @@ void slotRestore(bool inspected, bool unlocked)
     slotPhase = SlotInactive;
 }
 bool slotActive(void) { return slotPhase != SlotInactive; }
+void slotCancel(void) { slotPhase = SlotInactive; }
 
 bool slotStart(const char *dir)
 {
@@ -719,14 +727,20 @@ bool lockerView(CameraPose *out)
     return true;
 }
 
-static void finishLocker(bool first)
+void lockerCancel(void)
 {
-    if (first) playerBeginLocker();
-    lockerSetFlags(CatLockerOpened);
     if (lockerChannel >= 0) audioStop(lockerChannel);
     lockerChannel = -1;
     audioFree(lockerArt);
     lockerArt = NULL;
+    lockerRestore(lockerState);
+}
+
+static void finishLocker(bool first)
+{
+    if (first) playerBeginLocker();
+    lockerState |= CatLockerOpened;
+    lockerCancel();
     if (first) playerFinishLockerCamera(lockerCloseup);
     setBrightness(1, -16);
 }

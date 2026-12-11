@@ -7,6 +7,7 @@ typedef enum { ValveCreak, ValveClick, ValveStartWater, ValveStopWater } ValveSo
 bool roofValveAvailable(void);
 bool roofValveStart(const char *dir);
 bool roofValveActive(void);
+void roofValveCancel(void);
 bool roofValveTick(unsigned pressed, void (*sound)(ValveSound));
 bool roofValveView(CameraPose *camera);
 int roofValveBorder(void);

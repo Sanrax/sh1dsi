@@ -53,6 +53,15 @@ bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette)
 }
 
 bool statueActive(void) { return age != 0; }
+
+void statueCancel(void)
+{
+    if (channel >= 0) audioStop(channel);
+    channel = -1;
+    age = 0;
+    closeCamera = fumes = false;
+}
+
 bool statueCamera(void) { return closeCamera; }
 bool statueView(CameraPose *view)
 {

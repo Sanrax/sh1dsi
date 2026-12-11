@@ -23,6 +23,7 @@ static struct {
 _Static_assert(sizeof bell == 12, "bell sound layout");
 static uint8_t *bellSamples;
 static int bellChannel = -1, bellVolume, bellPan;
+static unsigned lobbyAge;
 
 static struct {
     uint16_t palette[16];
@@ -44,6 +45,7 @@ void churchBellUnloadAudio(void)
     bellChannel = -1;
     audioFree(bellSamples);
     bellSamples = NULL;
+    lobbyAge = 0;
 }
 
 bool churchBellLoadAudio(FILE *file)
@@ -67,7 +69,6 @@ bool churchBellLoadAudio(FILE *file)
 void churchBellUpdateAudio(void)
 {
     if (!bellSamples) return;
-    static unsigned lobbyAge;
     SchoolRoom room = roomCurrent();
     bool onFirstFloor = room == FirstFloor || room == SouthHall || room == SchoolLobby;
     int attenuation = onFirstFloor ? 1843 : boilerReturnBellAttenuation();
@@ -154,6 +155,26 @@ static int sceneDarkness(void)
     return 0;
 }
 
+static void releaseMap(void)
+{
+    if (mapShown) {
+        bgHide(3);
+        VRAM_D_CR = savedBank;
+        bgInitHidden(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
+        bgSetPriority(3, 0);
+        mapShown = false;
+    }
+    free(mapPixels);
+    mapPixels = NULL;
+    bellAge = -1;
+}
+
+void churchBellCancel(void)
+{
+    releaseMap();
+    churchBellUnloadAudio();
+}
+
 void churchBellTick(unsigned pressed)
 {
     // NTSC-U VBlank trace, including the map seek under the blackout.
@@ -167,17 +188,8 @@ void churchBellTick(unsigned pressed)
         fadeDarkness = sceneDarkness();
     }
     if (bellAge >= fadeStart+fadeDuration) {
-        if (mapShown) {
-            bgHide(3);
-            VRAM_D_CR = savedBank;
-            bgInitHidden(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
-            bgSetPriority(3, 0);
-            mapShown = false;
-        }
-        free(mapPixels);
-        mapPixels = NULL;
+        releaseMap();
         markedChurch = true;
-        bellAge = -1;
         playerResumeSceneCamera(landingView, landingHeading, 4096/30, 4096);
         setBrightness(1, -16);
         return;

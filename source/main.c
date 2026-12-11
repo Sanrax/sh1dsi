@@ -166,8 +166,8 @@ static void playTone(int id)
 {
     if (id < 0 || (unsigned)id >= ToneCount) return;
     const Tone *tone = &tones[id];
-    audioPlay(samples + tone->offset, tone->bytes,
-                    tone->rate, tone->volume, tone->pan, false, 0);
+    audioPlayOwned(samples, samples + tone->offset, tone->bytes,
+                   tone->rate, tone->volume, tone->pan, false, 0);
 }
 
 static void playChurchDoor(bool closing)
@@ -212,7 +212,7 @@ static void playDrainSound(void)
     playTone(DrainBallSound);
 }
 
-static int waterChannel = -1;
+static int waterChannel = -1, boilerChannel = -1;
 
 static void playValveSound(ValveSound sound)
 {
@@ -226,8 +226,8 @@ static void playValveSound(ValveSound sound)
     }
     if (sound == ValveStartWater) {
         const Tone *tone = &tones[ValveWaterSound];
-        waterChannel = audioPlay(samples + tone->offset, tone->bytes-2u*waterLoop,
-                                       tone->rate, 0, tone->pan, true, waterLoop/2);
+        waterChannel = audioPlayOwned(samples, samples + tone->offset, tone->bytes-2u*waterLoop,
+                                      tone->rate, 0, tone->pan, true, waterLoop/2);
     }
 }
 
@@ -250,18 +250,17 @@ static void playSlotSound(bool unlocked)
 
 static void updateBoilerHum(void)
 {
-    static int channel = -1;
     static unsigned previousVolume;
     unsigned volume = boilerVolume()*tones[BoilerHum].volume/127;
     if (!volume) {
-        if (channel >= 0) audioStop(channel);
-        channel = -1;
-    } else if (channel < 0) {
+        if (boilerChannel >= 0) audioStop(boilerChannel);
+        boilerChannel = -1;
+    } else if (boilerChannel < 0) {
         const Tone *tone = &tones[BoilerHum];
-        channel = audioPlay(samples + tone->offset, tone->bytes-2u*humLoop,
-                                  tone->rate, volume, tone->pan, true, humLoop/2);
+        boilerChannel = audioPlayOwned(samples, samples + tone->offset, tone->bytes-2u*humLoop,
+                                       tone->rate, volume, tone->pan, true, humLoop/2);
     } else if (previousVolume != volume) {
-        audioSetVolume(channel, volume);
+        audioSetVolume(boilerChannel, volume);
     }
     previousVolume = volume;
 }
@@ -626,12 +625,15 @@ int main(void)
         swiWaitForVBlank();
         if (playerGameOverReady()) {
             inventoryUiHide();
-            arenaUnload();
+            fieldEventAbandon(bg);
             enemyUnload();
+            audioStopOwner(samples);
+            waterChannel = boilerChannel = -1;
             if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             inRoom = hasRoom = startSchool(&piano, &medal, &point);
             previousImage = -1;
             inspectionFade = 0;
+            enteringRoom = false;
             previousTime = systemCounterGetTicks();
             debt = pressed = 0;
             continue;
