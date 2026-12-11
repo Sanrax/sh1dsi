@@ -778,6 +778,9 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs diagnostics/c
 "$scratch/combat"
 ```
 
+The transition check covers the original door sound pair indices in version 3.
+
+
 Run `camerawall` with `SH_HANDGUN_FIXTURE=1` and
 `SH_CAMERA_POSE='4 39 -409605 81765 1024 0'` to record the handgun's
 aim, firing and reload timeline. The fixture seeds two
