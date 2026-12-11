@@ -79,13 +79,22 @@ static inline bool roomUsesEastLandingDoor(SchoolRoom from, SchoolRoom to)
            (from == OtherworldEastLanding && to == OtherworldEastHall);
 }
 
+// Indices into the original SFX_PAIRS table.
+typedef enum {
+    RoomSoundNone = 0, RoomSoundDoor = 1, RoomSoundHall = 2, RoomSoundTower = 3,
+    RoomSoundLanding = 8, RoomSoundAlley = 11, RoomSoundSideHall = 12,
+    RoomSoundOtherworld = 13, RoomSoundRoof = 14, RoomSoundBoiler = 17, RoomSoundCount = 25
+} RoomSoundPair;
+
 typedef struct {
     SchoolRoom room, other;
     int x, z, nx, nz, halfWidth;
+    uint8_t fallbackSound;
 } Door;
 extern const unsigned roomDoorCount;
 const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
+RoomSoundPair roomDoorSound(unsigned index);
 unsigned roomEastDoorLock(SchoolRoom from, const Door *arrival);
 bool roomLoadTransitions(FILE *file);
 typedef enum { CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;

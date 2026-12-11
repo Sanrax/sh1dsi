@@ -105,6 +105,7 @@ typedef struct {
     SchoolRoom room;
     const StairExit *stairs;
     const Door *arrival;
+    RoomSoundPair soundPair;
 } RoomExit;
 RoomExit playerDestination(bool action);
 void playerEnterRoom(SchoolRoom from, RoomExit exit);

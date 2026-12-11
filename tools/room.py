@@ -83,12 +83,15 @@ def map_transitions(disc):
             # different placement rules using the destination's triggerParam1.
             placement = arrival >> 24
             flags = rail | (2 if placement >= 2 else 4 if placement == 1 else 0)
-            settings = (flags, (arrival >> 16) & 255)
+            sound_pair = (transition >> 19) & 31  # s_EventData.sfxPairIdx
+            if sound_pair >= 25:
+                raise ValueError(f"invalid area-load sound pair in {name}")
+            settings = (flags | (sound_pair << 3), (arrival >> 16) & 255)
             if transitions.setdefault(key, settings) != settings:
                 raise ValueError(f"conflicting arrival data in {name}")
         else:
             raise ValueError(f"missing event terminator in {name}")
-    result = bytearray(struct.pack("<4sHH", b"SHTR", 2, len(transitions)))
+    result = bytearray(struct.pack("<4sHH", b"SHTR", 3, len(transitions)))
     for key, settings in sorted(transitions.items()):
         result.extend(struct.pack("<4i4B", *key, *settings))
     return result
