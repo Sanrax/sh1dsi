@@ -105,7 +105,7 @@ static bool compare(FILE *data, FILE *trace, unsigned story)
                 .active = true, .aim = {.pitch = row.pitch, .yaw = row.yaw, .active = true}};
         } else if (shot.active) {
             motion.road = &roads.roads[index];
-            cameraTickScenePose(&motion, actor, &shot, row.dt);
+            cameraTickScenePose(&motion, actor, &shot, 0, row.dt);
         } else {
             if (shot.warpEye) {
                 if (!cameraWarpRoadFromScene(&motion, &roads, index, actor, motion.eye, motion.idealHeading, row.dt))

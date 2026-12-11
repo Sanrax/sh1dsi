@@ -165,14 +165,14 @@ The Otherworld courtyard uses the same road after the intro and on
 return from North Hall. Both flashlight states matched the PS1 rail
 target across 147 updates. The largest eye error was 3 Q12 units on the
 rail and 7 across 20 chase updates. Skipping the intro matched the
-initial PS1 eye and stayed within 2 Q12 units across 48 updates. After
-the full intro, the evaluator starts from the last scripted view and
-its authored target. The starting eye differed by 14 Q12 units and
-the maximum difference during the next 130 updates was 593 Q12 units
-(0.145 m). The scene still uses its sampled camera motion.
-The full intro, the skip and the North Hall return all reached the
-shared chase road in melonDS DSi mode. Harry could walk after each
-handoff.
+initial PS1 eye and stayed within 2 Q12 units across 48 updates. The
+full intro now advances the authored camera targets and carries eye
+velocity and look state into the chase road. With USA 1.1 update
+intervals, the host replay ended the scripted pan within 1 Q12 eye
+unit. Across 131 chase updates, it started within 2 units and peaked
+at 140 units (0.034 m). In melonDS 1.1 DSi mode, the live camera
+handed off within 12 Q12 eye units. The full intro and the skip both
+returned to road 54 and accepted walking input.
 
 The Otherworld side hall and storage room use the original doorway
 initialization without a rail. The shared loader now distinguishes
@@ -501,12 +501,12 @@ The old doorway and chase camera paths are removed. The shared
 evaluator activated a road for all 238 audited arrivals, including
 112 rail starts. The two unmatched pre-boss school exits were
 omitted from the comparison because gameplay blocks them. MAP1_S06
-defines the restored South Hall's courtyard interaction as a
-broken-door event. The port preserves its existing optional
-courtyard link with both spawn poses and starts the destination
-road directly. That round trip, the East Corridor stairs in both
-directions, the three Midwich room entrances and exits, and the
-skipped statue handoff passed in melonDS 1.1 DSi mode after cleanup.
+point 5 now uses the original broken-door trigger in restored South
+Hall. The normal-school courtyard still connects both ways before
+Split Head. melonDS 1.1 DSi replays verified the pre-boss round trip
+and the restored-South-Hall notice. The East Corridor stairs, three
+Midwich room entrances and exits, and the skipped statue handoff
+also passed after the camera cleanup.
 
 ## 4. Map, event and asset architecture — P1
 

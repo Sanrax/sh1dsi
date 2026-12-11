@@ -1058,3 +1058,21 @@ the front of Midwich, with the actors within range of the crossing.
 From New Game, press A to inspect the piano and A again to enter its
 keyboard view. The cursor should match the previous layout both at rest
 and when moved right. Its sole sprite now uses Bank F.
+
+### Otherworld courtyard camera handoff
+
+Capture `clock-otherworld-light` with `SH_CAMERA_TRACE=1` and
+`SH_CAMERA_RETURN=1`. This includes the manual camera updates before
+Harry regains control. The host comparison uses the USA 1.1 camera
+intervals and transfers the computed eye and velocity to road 54.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource \
+  source/camera.c source/otherworld_camera.c diagnostics/otherworld_intro_camera.c \
+  -lm -o "$scratch/otherworld-intro-camera"
+"$scratch/otherworld-intro-camera" dist/sh1dsi/camera.dat "$scratch/trace.log"
+```
+
+On DSi, replay the far tower exit with and without Start. The full
+intro should keep its eye and downward velocity when control returns.
+The skip should use the road warp. Walking should work after both.

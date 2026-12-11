@@ -64,7 +64,7 @@ typedef enum {
 typedef enum { DoorLockFlag, DoorLockWestHall, DoorLockReserve, DoorLockCardSlot } DoorLockKind;
 enum {
     DoorUnlatchFromHere = 1, DoorOriginalLatch = 2, DoorSilentWhenLocked = 4,
-    DoorHiddenWhenLocked = 8, DoorClosesAfterGordon = 16
+    DoorHiddenWhenLocked = 8, DoorClosesAfterGordon = 16, DoorClosedAfterSplitHead = 32
 };
 typedef struct {
     uint32_t flag;
