@@ -501,12 +501,12 @@ The old doorway and chase camera paths are removed. The shared
 evaluator activated a road for all 238 audited arrivals, including
 112 rail starts. The two unmatched pre-boss school exits were
 omitted from the comparison because gameplay blocks them. MAP1_S06
-defines the restored South Hall's courtyard interaction as a
-broken-door event. The port preserves its existing optional
-courtyard link with both spawn poses and starts the destination
-road directly. That round trip, the East Corridor stairs in both
-directions, the three Midwich room entrances and exits, and the
-skipped statue handoff passed in melonDS 1.1 DSi mode after cleanup.
+point 5 now uses the original broken-door trigger in restored South
+Hall. The normal-school courtyard still connects both ways before
+Split Head. melonDS 1.1 DSi replays verified the pre-boss round trip
+and the restored-South-Hall notice. The East Corridor stairs, three
+Midwich room entrances and exits, and the skipped statue handoff
+also passed after the camera cleanup.
 
 ## 4. Map, event and asset architecture — P1
 

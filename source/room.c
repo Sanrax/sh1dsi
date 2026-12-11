@@ -110,8 +110,11 @@ static const Door schoolDoors[] = {
     {ChemistryLab, UpperNorthHall, -261324, 396492, 0, 1, 2304},
     {UpperNorthHall, EquipmentRoom, -131481, 790937, 0, -1, 2304},
     {EquipmentRoom, UpperNorthHall, -403865, 396492, 0, 1, 2304},
-    {SouthHall, Courtyard, 573440, 95027, 0, -1, 4864, .fallbackSound = RoomSoundHall},
-    {Courtyard, SouthHall, -80691, -282214, 0, 1, 4864, .fallbackSound = RoomSoundHall},
+    // MAP1_S06 point 5 uses the broken-door event after the basement fight.
+    {SouthHall, Courtyard, 573440, 95027, 0, -1, 4864, .fallbackSound = RoomSoundHall,
+        .lock = {.options = DoorClosedAfterSplitHead}},
+    {Courtyard, SouthHall, -80691, -282214, 0, 1, 4864, .fallbackSound = RoomSoundHall,
+        .lock = {.options = DoorClosedAfterSplitHead}},
     {Courtyard, NorthHall, -80691, -215040, 0, -1, 4864},
     {NorthHall, Courtyard, 546816, 771276, 0, 1, 4864},
     {OtherworldCourtyard, OtherworldNorthHall, -80691, -215040, 0, -1, 4864},
@@ -463,6 +466,7 @@ bool roomDoorAvailable(const Door *door)
     if (!destination || !destination->asset || (destination->afterSplitHead && !arenaCleared()))
         return false;
     const DoorLock *lock = &door->lock;
+    if ((lock->options & DoorClosedAfterSplitHead) && arenaCleared()) return false;
     if (lock->kind == DoorLockCardSlot || (lock->options & DoorHiddenWhenLocked))
         return roomDoorUnlocked(lock);
     return true;

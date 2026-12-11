@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The restored South Hall courtyard door now shows the MAP1_S06
+  broken-door notice. A melonDS 1.1 DSi replay also crossed that door
+  in both directions before Split Head. The medallion camera uses
+  explicit Q12 view coordinates. The ARM9 room object disassembled
+  identically before and after changing the camera constants.
 - Room arrival scenes and their resources now start through the field
   dispatcher. The notebook capture and restore own the church film and
   dialogue flags. melonDS 1.1 DSi replays covered the phone room round
