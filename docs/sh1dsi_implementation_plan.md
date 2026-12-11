@@ -693,6 +693,15 @@ where both floors continue at walkable height. This reopens the hall
 in Gordon's house where the previous converter blocked the original
 crossing. A comparison of the local assets found no collision changes
 in the 21 outdoor Old Town sectors.
+
+Enemy uploads can use three independent 32 KiB texture slots
+in Bank D, each with 16 palette rows in Bank E. A melonDS 1.1
+DSi fixture wrote and read all three slots together and rejected
+out-of-range uploads. Grey Children use the first slot and kept
+their courtyard combat behavior. The normal courtyard averaged
+33.423 ms over 120 render submissions, with a maximum of
+33.565 ms. This layout applies to rooms that dedicate the
+beginning of Bank D to enemy textures.
 Audio handles protect reused channels. Scene-owned buffers wait for
 ARM7 to stop playback before release or reuse. The release paths ran
 in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
@@ -726,7 +735,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Establish Bank D/E allocation and runtime dispatch for multiple concurrent species before adding town or hospital enemies. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery. Encounter-enabled sectors need a scenery budget that leaves room for actor textures.
+1. Extend the encounter loader and combat dispatch to use the three actor texture slots for concurrent species. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery. Encounter-enabled sectors need a scenery budget that leaves room for actor textures.
 2. Finish event cancellation and resource ownership.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 

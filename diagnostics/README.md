@@ -780,7 +780,6 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs diagnostics/c
 
 The transition check covers the original door sound pair indices in version 3.
 
-
 Run `camerawall` with `SH_HANDGUN_FIXTURE=1` and
 `SH_CAMERA_POSE='4 39 -409605 81765 1024 0'` to record the handgun's
 aim, firing and reload timeline. The fixture seeds two
@@ -996,3 +995,16 @@ For the return to Bloch Street, keep `SH_CAMERA_TRACE=1 SH_CHURCH_ALTAR=1`
 and use `SH_DOOR_MAP=10 SH_CAMERA_POSE='11 1 81797 51610 2048 0'`
 with `SH_DOOR_ARRIVAL='6 147456 -378675 0 146'`. Compare against
 `camera_chase --arrival 10 6`.
+
+
+### Enemy texture slots
+
+The host regression uploads three synthetic textures and palettes through
+the production layout. It checks each slot after the other two uploads
+and verifies rejection of invalid indices, lengths, and output pointers.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs \
+  source/vram_layout.c diagnostics/enemy_texture_slots.c -o "$scratch/enemy-texture-slots"
+"$scratch/enemy-texture-slots"
+```

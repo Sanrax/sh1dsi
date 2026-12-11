@@ -37,7 +37,7 @@ typedef struct {
 
 typedef struct {
     uint8_t type;
-    bool (*load)(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter);
+    bool (*load)(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter, unsigned textureSlot);
     void (*unload)(void);
     CombatContact (*tick)(EnemyEncounter *encounter, int *x, int *z, int yaw, int health, int dt, bool struggle);
     void (*soundTick)(const EnemyEncounter *encounter, int playerX, int playerZ, const CameraPose *view, int dt);

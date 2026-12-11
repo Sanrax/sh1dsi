@@ -28,4 +28,11 @@ int sinLerp(int angle);
 int cosLerp(int angle);
 unsigned sqrt32(unsigned value);
 
+extern uint8_t testVramD[], testVramE[];
+#define VRAM_D testVramD
+#define VRAM_E testVramE
+enum { VRAM_D_LCD, VRAM_D_TEXTURE_SLOT1, VRAM_E_LCD, VRAM_E_TEX_PALETTE };
+static inline void vramSetBankD(int mode) {(void)mode;}
+static inline void vramSetBankE(int mode) {(void)mode;}
+
 #endif
