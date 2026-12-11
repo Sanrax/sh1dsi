@@ -1,4 +1,5 @@
 #include "game_state.h"
+#include "field_event.h"
 #include "arena.h"
 #include "boiler_gate.h"
 #include "church_bell.h"
@@ -37,7 +38,7 @@ void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
     state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |
                    pickupFlags() | statueFlags() | towerFlags() |
                    (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);
-    state->schoolFlags = townFlags | roofDrainFlags() | schoolDoorFlags() |
+    state->schoolFlags = townFlags | fieldEventChurchFlags() | roofDrainFlags() | schoolDoorFlags() |
                          pickupSupplyFlags() | pickupChurchFlags() | drawbridgeFlags() |
                          (boilerGateOpened() ? BasementGateOpen : 0) |
                          (shotgunStallOpened() ? ShotgunStallOpen : 0);
@@ -61,6 +62,7 @@ void gameStateRestore(const GameState *state)
     roofDrainRestore(state->schoolFlags);
     schoolDoorRestore(state->schoolFlags);
     pickupRestoreChurch(state->schoolFlags);
+    fieldEventRestoreChurch(state->schoolFlags);
     drawbridgeRestore(state->schoolFlags);
     boilerGateRestore(state->schoolFlags & BasementGateOpen);
     shotgunStallRestore(state->schoolFlags & ShotgunStallOpen);

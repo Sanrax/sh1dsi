@@ -6,8 +6,10 @@
 #include "church_bell.h"
 #include "dahlia.h"
 #include "drawbridge.h"
+#include "game_state.h"
 #include "inspection.h"
 #include "locker_body.h"
+#include "movie.h"
 #include "otherworld.h"
 #include "phone.h"
 #include "pickup.h"
@@ -34,6 +36,94 @@ typedef struct {
     bool (*overlayVisible)(void);
     void (*cancel)(void);
 } FieldEvent;
+
+static unsigned churchFlags;
+
+unsigned fieldEventChurchFlags(void) { return churchFlags; }
+
+void fieldEventRestoreChurch(unsigned flags)
+{
+    churchFlags = flags & (ChurchFilmSeen | DahliaSeen);
+}
+
+static bool readAsset(FieldEventAsset open, const char *name, bool (*read)(FILE *))
+{
+    FILE *file = open(name);
+    if (!file) return false;
+    bool valid = read(file);
+    fclose(file);
+    return valid;
+}
+
+static bool startDahlia(FieldEventAsset open)
+{
+    FILE *scene = open("dahlia");
+    FILE *voices = open("dahliavoices");
+    bool valid = scene && voices && dahliaStart(scene, voices);
+    if (scene) fclose(scene);
+    if (!valid && voices) fclose(voices);
+    return valid;
+}
+
+const char *fieldEventPrepareArrival(SchoolRoom from, SchoolRoom next, const char *directory)
+{
+    unsigned features = roomFeatures(from);
+    if (features & RoomFeaturePhone) phoneUnload();
+    if (next != from) {
+        if (features & RoomFeatureLocker) lockerBodyUnload();
+        if (features & RoomFeatureBoilerLift) {
+            boilerGateUnload();
+            arenaUnloadLift();
+        }
+        if (features & RoomFeatureArena) arenaUnload();
+    }
+    if ((roomFeatures(next) & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(directory))
+        return "Missing or invalid phone.dat.\nRun the asset converter.";
+    return NULL;
+}
+
+const char *fieldEventBeginArrival(SchoolRoom from, SchoolRoom next, const char *directory, FieldEventAsset open)
+{
+    unsigned features = roomFeatures(next);
+    RoomEntryScene scene = roomEntryScene(from, next);
+    if ((features & RoomFeatureBell) && arenaCleared()) {
+        bool playScene = scene == RoomSceneChurchBell && !churchBellMarked();
+        if ((playScene || !churchBellHasAudio()) &&
+            !readAsset(open, "churchbell", playScene ? churchBellStart : churchBellLoadAudio))
+            return "Missing or invalid church bell data.";
+    } else {
+        churchBellUnloadAudio();
+    }
+    if (scene == RoomSceneOtherworldIntro) otherworldStartIntro();
+    if (features & RoomFeatureArena) {
+        if (!splitHeadLoad(directory)) return "Missing or invalid splithead.dat.\nRun the asset converter.";
+        arenaEnter(false);
+    }
+    return NULL;
+}
+
+const char *fieldEventStartBoilerReturn(FieldEventAsset open)
+{
+    if (!readAsset(open, "alessa", moviePlay)) return "Missing or invalid Alessa movie data.";
+    if (!readAsset(open, "boilerreturn", boilerReturnStart)) return "Missing or invalid boiler room dialogue data.";
+    return NULL;
+}
+
+const char *fieldEventStartRoom(SchoolRoom room, bool arrival, FieldEventAsset open)
+{
+    unsigned features = roomFeatures(room);
+    if (features & RoomFeatureChurch) {
+        if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
+        if (arrival && !(churchFlags & ChurchFilmSeen)) {
+            if (!readAsset(open, "churchfilm", moviePlay)) return "Missing or invalid Balkan Church movie data.";
+            churchFlags |= ChurchFilmSeen;
+        }
+        if (!(churchFlags & DahliaSeen) && !startDahlia(open)) return "Missing or invalid church scene data.";
+    }
+    if ((features & RoomFeatureDrawbridge) && !readAsset(open, "bridgepanel", drawbridgeLoad))
+        return "Missing or invalid bridge panel data.";
+    return NULL;
+}
 
 static void updateOtherworld(FieldEventUpdate *event)
 {
@@ -135,7 +225,8 @@ static void updateDahlia(FieldEventUpdate *event)
     event->result->audioError = !dahliaTick(event->pressed & KEY_START, event->sounds->churchDoor);
     event->result->changed = true;
     if (!dahliaActive()) {
-        event->result->churchSceneFinished = true;
+        churchFlags |= DahliaSeen;
+        event->result->clearOverlay = true;
         event->result->fade = DahliaReturnFade;
         event->result->blackout = true;
     }

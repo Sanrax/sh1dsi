@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Room arrival scenes and their resources now start through the field
+  dispatcher. The notebook capture and restore own the church film and
+  dialogue flags. melonDS 1.1 DSi replays covered the phone room round
+  trip, Otherworld intro, restored-school bell, boiler lift and arena
+  intro, and repeat arrivals at the church and bridge.
 - Bank B now holds ordinary enemy textures, and the piano cursor uses
   Bank F. In melonDS 1.1 DSi mode, three synthetic species drew in
   an Old Town sector that filled Bank D, then kept their textures

@@ -600,8 +600,15 @@ interruption. The bridge kept its powered flag and the incomplete
 lowering did not set the lowered flag. All three returned to the Music
 Room on restart. A fatal courtyard attack took the same Game Over path
 and loaded the version 5 infirmary notebook with its saved health. The
-notebook file remained byte-for-byte intact. Further reader and event
-start migration remains open.
+notebook file remained byte-for-byte intact.
+
+The field dispatcher also prepares room-event resources, starts scenes
+after Harry reaches the authored arrival pose, and owns the church
+scene flags through the shared save capture and restore. The same room
+presentation path serves notebook starts and door arrivals. Most
+player-triggered interactions still call their event modules directly.
+The DSi arrival replays verified that the church film flag was set before
+Dahlia began and that the dialogue flag was set when control returned.
 
 ## 5. Shared actor, enemy and combat systems — P1
 
@@ -761,8 +768,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Move the remaining room event starts and resource lifetimes into map data and shared dispatch.
-2. Run the continuous progression and cold-load regression before campaign expansion.
+1. Run the continuous progression and cold-load regression before campaign expansion.
+2. Move more player-triggered interactions into shared event dispatch where the original map triggers supply the conditions.
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
