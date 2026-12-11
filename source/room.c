@@ -1374,8 +1374,12 @@ void roomDraw(const Medallion *medal)
                 glRotateXi(medal->angle * 8);
                 glTranslatef32(-2048, -5488, 7640);
             } else if (turning) {
-                // VALVE_HI is baked at its Q8 pivot in the rooftop stream.
-                int px = (10240-2686)*4, py = 180*4, pz = (3308-10240)*4;
+                // Convert VALVE_HI's baked world pivot into the scaled room geometry.
+                const RoomOrigin pivot = {-2686*16, -3308*16};
+                int scale = 2*geometryScale;
+                int px = (pivot.x-currentOrigin.x)/scale;
+                int py = 180*16/scale;
+                int pz = (currentOrigin.z-pivot.z)/scale;
                 glPushMatrix();
                 glTranslatef32(px,py,pz);
                 glRotateXi(roofValveAngle()*8);
