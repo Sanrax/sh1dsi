@@ -742,6 +742,12 @@ Their textures stayed intact through a forward and reverse sector
 swap. The piano cursor matched the previous layout pixel for pixel
 before and after it moved. Earlier courtyard timing on Bank D
 averaged 33.423 ms over 120 submissions, with a maximum of 33.565 ms.
+The DSi uses the shared fixed-point angle conversion for combat, the
+locker body turn, the roof valve and Split Head's wheel detour. In a
+melonDS DSi microbenchmark the conversion ran about three times as
+fast as `atan2f` on 16,384 calls. The largest difference across the
+sampled directions was one Q12 angle unit. Native replays exercised
+the locker, the roof valve, wheel obstruction and courtyard gunfire.
 Audio handles protect reused channels. Scene-owned buffers wait for
 ARM7 to stop playback before release or reuse. The release paths ran
 in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.

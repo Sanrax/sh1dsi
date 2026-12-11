@@ -2,13 +2,13 @@
 // Weapon hit detection and damage adapted from the original character combat code.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
-#include <math.h>
 #include <stdlib.h>
 #include "combat.h"
+#include "fixed_angle.h"
 
 int combatDirection(int x, int z)
 {
-    return (int)(atan2f(x,z)*(4096.0f/(2*3.141592653589793f))) & 4095;
+    return fixedAngle(x, z) & 4095;
 }
 
 int combatRemainingHealth(int health, int damage)

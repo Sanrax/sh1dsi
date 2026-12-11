@@ -2,7 +2,6 @@
 // States, hit volumes and frame ranges from MAP1_S05 SplitHead_Control.
 // Copyright (C) 2026 shdecompilations
 #include "vram_layout.h"
-#include <math.h>
 #include <nds.h>
 #include "audio.h"
 #include <stdlib.h>
@@ -10,6 +9,7 @@
 #include "arena.h"
 #include "actor_asset.h"
 #include "collision.h"
+#include "fixed_angle.h"
 #include "split_head.h"
 
 enum {
@@ -153,7 +153,7 @@ static void chooseCourse(int x, int z, int toward)
     int dx = (WheelX-bossX)/16, dz = (WheelZ-bossZ)/16;
     int ahead = dx*dx+dz*dz-clearance*clearance;
     int side = bossX > WheelX+512 ? -1 : 1;
-    int tangent = ahead > 0 ? (int)(atan2f(clearance,sqrt32(ahead))*651.89865f) : 1024;
+    int tangent = ahead > 0 ? fixedAngle(clearance, sqrt32(ahead)) : 1024;
     heading = (combatDirection(WheelX-bossX,WheelZ-bossZ)+side*tangent)&4095;
 }
 

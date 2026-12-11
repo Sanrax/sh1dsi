@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Combat and the three remaining scene angle calculations use the
+  same fixed-point routine as the DSi camera. The melonDS microbenchmark
+  took about one-third of the original timer ticks. The locker body
+  scene and the roof key flush completed. Split Head detoured around
+  the wheel, which still blocked the opening shot. The courtyard
+  handgun retained its four-hit damage sequence and defeated slots.
 - The normal courtyard now uses the IPD heights for 119 wall splits.
   Grey Child movement, sight, and combat queries use vertical position.
   The 88-asset conversion uses manifest version 10. Host wall fixtures

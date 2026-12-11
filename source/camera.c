@@ -8,6 +8,7 @@
 // vcRetSelfViewEffectRate and vcMixSelfViewEffectToWatchTgtPos.
 // Copyright (C) 2026 shdecompilations
 #include "camera.h"
+#include "fixed_angle.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -157,12 +158,7 @@ static int normalizeAngle(int angle)
 static int direction(int x, int z)
 {
 #ifdef ARM9
-    int side = abs(x), forward = abs(z);
-    if (!side && !forward) return 0;
-    int angle = side > forward ? 8192-atanLerp((int64_t)forward*4096/side)
-                               : atanLerp((int64_t)side*4096/forward);
-    if (z < 0) angle = 16384-angle;
-    return normalizeAngle((x < 0 ? -angle : angle)/8);
+    return normalizeAngle(fixedAngle(x, z));
 #else
     return normalizeAngle(lround(atan2(x, z)*(2048.0/3.141592653589793)));
 #endif

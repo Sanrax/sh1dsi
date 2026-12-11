@@ -18,6 +18,7 @@
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "firearm.h"
+#include "fixed_angle.h"
 #include "arena.h"
 #include "split_head.h"
 #include "enemy.h"
@@ -800,7 +801,7 @@ void playerBeginLocker(void)
 
 void playerBeginLockerFall(void)
 {
-    int heading = (int)(atan2f(-251494-x, 85196-z)*651.89865f) & 4095;
+    int heading = fixedAngle(-251494-x, 85196-z) & 4095;
     warp(x, z, heading);
 }
 
@@ -1494,7 +1495,7 @@ int playerValveHandAngle(void)
     const ActorMatrix *hand = &world[10];
     int y = (hand->t[1]+actorDot(hand->r[1], grip))*16;
     int forward = hand->t[0]+actorDot(hand->r[0], grip);
-    return (int)(atan2f(y+2867, z-forward*16+52920)*651.89865f);
+    return fixedAngle(y+2867, z-forward*16+52920);
 }
 
 typedef struct {
