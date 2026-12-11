@@ -748,6 +748,9 @@ melonDS DSi microbenchmark the conversion ran about three times as
 fast as `atan2f` on 16,384 calls. The largest difference across the
 sampled directions was one Q12 angle unit. Native replays exercised
 the locker, the roof valve, wheel obstruction and courtyard gunfire.
+The roof valve mesh now uses its baked world pivot and the room origin
+for its rotation. In melonDS DSi mode it stayed in view throughout the
+sampled opening shot and the plugged-drain sequence flushed the key.
 Audio handles protect reused channels. Scene-owned buffers wait for
 ARM7 to stop playback before release or reuse. The release paths ran
 in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.

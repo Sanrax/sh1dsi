@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The red roof valve now rotates around its authored world pivot. Its
+  previous transform used a pivot offset by 20 metres along Z. In
+  melonDS 1.1 DSi mode, the valve stayed in its original screen area
+  in all 11 sampled opening frames. It disappeared in nine of the
+  corresponding samples with the old transform. The plugged drain
+  still flushed the classroom key.
 - Combat and the three remaining scene angle calculations use the
   same fixed-point routine as the DSi camera. The melonDS microbenchmark
   took about one-third of the original timer ticks. The locker body

@@ -1102,3 +1102,13 @@ of the standard DSi Makefile. Place `source/fixed_angle.h` next to it.
 The app runs in DSi mode and displays timer ticks for both conversions
 over 16,384 calls. The direction error is measured in 4096 units per
 turn. Keep benchmark ROMs and emulator state outside Git.
+
+### Roof valve pivot
+
+Start the valve after examining the key drain and plugging the other
+hole. Capture the top screen as RGB24 during the fixed opening shot.
+`valve_red_pixels.py` prints the red-pixel count and bounding box. The
+turning mesh should stay in the same region as the stationary wheel
+near Harry's hands. Check again once the shot returns for closing.
+Use captures only from the fixed valve shot because the middle of the
+scene switches to the drain cameras.
