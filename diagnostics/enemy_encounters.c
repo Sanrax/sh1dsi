@@ -116,10 +116,10 @@ int gameDifficulty(void) { return DifficultyNormal; }
 bool gameEnemyAlive(unsigned map, unsigned slot) { return map == MapSchoolGround && (aliveSlots & (1u << slot)); }
 void gameEnemyDefeat(unsigned map, unsigned slot) { assert(map == MapSchoolGround); aliveSlots &= ~(1u << slot); }
 Floor collisionFloor(int x, int z) { (void)x; (void)z; return (Floor){0}; }
-bool collisionBlocksLine(int x, int z, int toX, int toZ)
+bool collisionBlocksLine(CombatPoint from, CombatPoint to)
 {
-    (void)x; (void)z; (void)toX;
-    return toZ == obstructedZ;
+    (void)from;
+    return to.z == obstructedZ;
 }
 RoomOrigin roomOrigin(void) { return (RoomOrigin){0}; }
 unsigned sqrt32(unsigned value) { return (unsigned)sqrt(value); }

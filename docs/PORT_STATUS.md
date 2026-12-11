@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The normal courtyard now uses the IPD heights for 119 wall splits.
+  Grey Child movement, sight, and combat queries use vertical position.
+  The 88-asset conversion uses manifest version 10. Host wall fixtures
+  checked rays above and below sloping walls. In melonDS 1.1 DSi mode,
+  Easy, Normal and Hard spawned the expected actors, the grab could be
+  escaped, and four handgun shots cleared the same spawn as before.
 - The Otherworld courtyard intro now runs its authored camera targets
   and retains camera velocity through the handoff. Over 131 USA 1.1
   chase updates, the host replay's peak eye error was 140 Q12 units.
@@ -345,7 +351,7 @@ loader and keeps its own notebook files.
   units. In melonDS DSi mode, a grab landed on key 472.21 and a swipe
   from a two-key offset dealt damage before Harry escaped. The
   unarmed round trip and the Split Head wheel obstruction passed.
-  The courtyard still uses ground-plane wall checks.
+  The later wall-height migration applies to this courtyard.
 - The Grey Children now use 107 original collision keys from MAP1_S00.
   The host matched ten fields across 1,866 complete USA 1.1 snapshots,
   including 26 blends. Ten captures interrupted an update, as checked

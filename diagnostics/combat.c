@@ -9,12 +9,10 @@ int sinLerp(int angle) { return lround(sin(angle*(3.141592653589793/16384))*4096
 int cosLerp(int angle) { return sinLerp(angle+8192); }
 unsigned sqrt32(unsigned value) { return (unsigned)sqrt(value); }
 
-static bool blocked(int fromX, int fromZ, int toX, int toZ)
+static bool blocked(CombatPoint from, CombatPoint to)
 {
-    (void)fromX;
-    (void)fromZ;
-    (void)toX;
-    (void)toZ;
+    (void)from;
+    (void)to;
     return true;
 }
 

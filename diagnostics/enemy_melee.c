@@ -38,9 +38,10 @@ static CombatAim handAim(CombatPoint actor, int yaw, int time, CombatPoint origi
                                             16*(hand->t[2]+actorDot(hand->r[2],blade))});
 }
 
-static bool obstruction(int fromX, int fromZ, int toX, int toZ)
+static bool obstruction(CombatPoint from, CombatPoint to)
 {
-    assert(!fromX && !fromZ && !toX && toZ == 3000);
+    assert(!from.x && !from.z && !to.x && to.z == 3000);
+    assert(from.y == -2867 && to.y == from.y);
     return true;
 }
 

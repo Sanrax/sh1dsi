@@ -1,0 +1,50 @@
+// Exercise IPD wall heights independently of any converted disc assets.
+#include <assert.h>
+#include <math.h>
+#include "collision.h"
+
+const unsigned roomDoorCount = 0;
+const Door *roomDoor(unsigned index) { (void)index; return NULL; }
+SchoolRoom roomCurrent(void) { return SchoolCorridor; }
+RoomOrigin roomOrigin(void) { return (RoomOrigin){0}; }
+unsigned lockerFlags(void) { return 0; }
+bool boilerGateOpened(void) { return false; }
+bool shotgunStallOpened(void) { return false; }
+bool drawbridgeLowered(void) { return false; }
+unsigned sqrt32(unsigned value) { return sqrt(value); }
+
+static void loadEdge(EdgeLayout layout)
+{
+    static const int16_t edge[] = {1, 0, 128, 0, -128, 0, 4096, -96, -32};
+    const uint8_t *bytes = (const uint8_t *)edge;
+    RoomInput input = {.next = bytes, .end = bytes+sizeof edge};
+    assert(collisionLoad(&input, SchoolCorridor, layout, NoFloorData, (RoomOrigin){0}));
+}
+
+static bool crosses(int startY, int endY, int z)
+{
+    return collisionBlocksLine((CombatPoint){-1024, startY, z}, (CombatPoint){1024, endY, z});
+}
+
+int main(void)
+{
+    loadEdge(HeightEdges);
+    assert(!crosses(-1536, -1536, 0));
+    assert(crosses(-1024, -1024, 0));
+    assert(crosses(-2048, 0, 0));
+    assert(crosses(0, -2048, 0));
+    assert(crosses(-1024, -1024, 1536));
+    assert(!crosses(-1024, -1024, -1536));
+    assert(!crosses(0, 0, 2500));
+
+    int x = -1024, z = 0;
+    collisionMoveActor(&x, &z, 900, 0, -1536, 512);
+    assert(x == -124 && z == 0);
+    x = -1024;
+    collisionMoveActor(&x, &z, 900, 0, 0, 512);
+    assert(x == -512 && z == 0);
+
+    loadEdge(CountedEdges);
+    assert(crosses(-8192, -8192, 0));
+    puts("Verified low, sloping, and heightless walls for rays and actor movement.");
+}

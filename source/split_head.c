@@ -444,9 +444,9 @@ CombatContact splitHeadContact(int *x, int *z)
     return hit;
 }
 
-static bool wheelBlocksShot(int fromX, int fromZ, int toX, int toZ)
+static bool wheelBlocksShot(CombatPoint from, CombatPoint to)
 {
-    return wheelBlocks(fromX, fromZ, toX, toZ, WheelRadius/16);
+    return wheelBlocks(from.x, from.z, to.x, to.z, WheelRadius/16);
 }
 
 void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw)

@@ -1076,3 +1076,21 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource \
 On DSi, replay the far tower exit with and without Start. The full
 intro should keep its eye and downward velocity when control returns.
 The skip should use the road warp. Walking should work after both.
+
+### Wall heights and combat obstruction
+
+Build the host fixture against the current collision reader. The sloping
+wall uses synthetic endpoints. The two ray heights, both ray directions,
+and two movement heights exercise the same functions as the courtyard.
+The fixture also checks a heightless edge.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs \
+  source/collision.c diagnostics/wall_heights.c -lm -o "$scratch/wall-heights"
+"$scratch/wall-heights"
+```
+
+With manifest version 10, rerun the normal courtyard with a grab and
+escape, the Easy and Hard spawn checks, and the armed re-entry after
+four handgun hits. The ordinary firearms and enemy sweep fixtures also
+check the height passed to their obstruction callbacks.
