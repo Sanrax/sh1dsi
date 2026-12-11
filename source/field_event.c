@@ -10,9 +10,11 @@
 #include "locker_body.h"
 #include "otherworld.h"
 #include "phone.h"
+#include "pickup.h"
 #include "firearm.h"
 #include "shotgun_stall.h"
 #include "split_head.h"
+#include "statue.h"
 
 typedef struct {
     unsigned pressed;
@@ -30,6 +32,7 @@ typedef struct {
     unsigned flags;
     int (*border)(void);
     bool (*overlayVisible)(void);
+    void (*cancel)(void);
 } FieldEvent;
 
 static void updateOtherworld(FieldEventUpdate *event)
@@ -190,24 +193,35 @@ enum {
 // Update order follows the existing route. Overlay and border can belong to
 // a different event, such as the held phone shot after its update completes.
 static const FieldEvent events[] = {
-    [OtherworldIntro] = {otherworldIntroActive, updateOtherworld, otherworldDrawSubtitle, LockFlashlight | OwnEntry, letterbox, NULL},
-    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, letterbox, NULL},
-    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, NULL},
-    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, NULL},
-    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, NULL, NULL},
-    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, roofValveBorder, NULL},
-    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, NULL, NULL},
-    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, letterbox, NULL},
-    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, arenaLiftBorder, NULL},
-    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, letterbox, NULL},
-    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL},
-    [BoilerReturn] = {boilerReturnActive, updateBoilerReturn, boilerReturnDrawSubtitle, LockFlashlight, letterbox, NULL},
-    [DahliaDialogue] = {dahliaActive, updateDahlia, dahliaDrawSubtitle, OwnEntry, NULL, NULL},
-    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, NULL},
-    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneBorder, phoneOverlayVisible},
-    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, letterbox, NULL},
-    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, NULL, NULL},
+    [OtherworldIntro] = {otherworldIntroActive, updateOtherworld, otherworldDrawSubtitle, LockFlashlight | OwnEntry, letterbox, NULL, otherworldCancelIntro},
+    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, letterbox, NULL, churchBellCancel},
+    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, NULL, lockerBodyUnload},
+    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, NULL, lockerCancel},
+    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, NULL, NULL, roofDrainCancel},
+    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, roofValveBorder, NULL, roofValveCancel},
+    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, NULL, NULL, boilerGateUnload},
+    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, letterbox, NULL, shotgunStallCancel},
+    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, arenaLiftBorder, NULL, arenaUnloadLift},
+    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, letterbox, NULL, arenaUnload},
+    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL, NULL},
+    [BoilerReturn] = {boilerReturnActive, updateBoilerReturn, boilerReturnDrawSubtitle, LockFlashlight, letterbox, NULL, boilerReturnCancel},
+    [DahliaDialogue] = {dahliaActive, updateDahlia, dahliaDrawSubtitle, OwnEntry, NULL, NULL, dahliaCancel},
+    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, NULL, drawbridgeUnload},
+    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneBorder, phoneOverlayVisible, phoneUnload},
+    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, letterbox, NULL, slotCancel},
+    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, NULL, NULL, playerLadderCancel},
 };
+
+void fieldEventAbandon(int bg)
+{
+    // Room resources can remain loaded after their event becomes inactive.
+    for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
+        if (events[i].cancel) events[i].cancel();
+    pickupCancel();
+    statueCancel();
+    firearmInterrupt();
+    bgHide(bg);
+}
 
 static const FieldEvent *activeEvent(void)
 {

@@ -82,19 +82,24 @@ static void stopVoices(void)
     }
 }
 
+void boilerReturnCancel(void)
+{
+    stopVoices();
+    audioFree(voiceSamples);
+    voiceSamples = NULL;
+    returnAge = -1;
+}
+
 bool boilerReturnTick(bool skip)
 {
     // VBlank intervals measured from the start of MAP1_S06's event.
     if (++returnAge >= ReturnEnd || (skip && returnAge >= Reveal)) {
-        stopVoices();
-        audioFree(voiceSamples);
-        voiceSamples = NULL;
+        boilerReturnCancel();
         playerScriptedPose(87859, -62504, 2048);
         // MAP1_S06 keeps the second shot and the pre-event road state.
         playerContinueSceneCamera(views[1], -136, 4*4096, 4096/20);
         lightingEnableFlashlight();
         setBrightness(1, 0);
-        returnAge = -1;
         return true;
     }
     if (returnAge <= Reveal)

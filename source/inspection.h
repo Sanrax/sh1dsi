@@ -17,6 +17,7 @@ unsigned teacherDirectoryInspect(const char *dir, bool hasKey);
 
 enum { LockerRevealVBlanks = 26 };
 bool lockerActive(void);
+void lockerCancel(void);
 bool lockerStart(const char *dir);
 bool lockerTick(unsigned pressed);
 bool lockerView(struct CameraPose *out);
@@ -29,6 +30,7 @@ enum { SlotRevealVBlanks = 24 };
 unsigned slotInspect(const char *dir);
 bool slotStart(const char *dir);
 bool slotActive(void);
+void slotCancel(void);
 bool slotUnlocked(void);
 bool slotInspected(void);
 void slotRestore(bool inspected, bool unlocked);
@@ -43,6 +45,7 @@ void roofDrainSetFlags(unsigned flags);
 bool roofDrainCanPlug(DrainPoint point);
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug);
 bool roofDrainActive(void);
+void roofDrainCancel(void);
 bool roofDrainTick(bool *revealRoom, void (*playSound)(void));
 
 #endif

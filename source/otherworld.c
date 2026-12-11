@@ -106,6 +106,14 @@ static void stopVoices(void)
     }
 }
 
+void otherworldCancelIntro(void)
+{
+    stopVoices();
+    audioFree(voiceSamples);
+    voiceSamples = NULL;
+    introAge = -1;
+}
+
 static int lerp(int from, int to, int time, int duration)
 {
     if (time >= duration) return to;
@@ -115,13 +123,10 @@ static int lerp(int from, int to, int time, int duration)
 bool otherworldTickIntro(bool skip)
 {
     if (++introAge >= IntroEnd || (skip && introAge > 7 && introAge < 1543)) {
-        stopVoices();
-        audioFree(voiceSamples);
-        voiceSamples = NULL;
         // Final Event_CameraPositionSet target in MAP1_S02.
         const CameraVector target = {-72867, -20602, -221552};
         playerFinishOtherworld(skip && introAge < IntroEnd, otherworldIntroView(), target);
-        introAge = -1;
+        otherworldCancelIntro();
         setBrightness(1, 0);
         return true;
     }

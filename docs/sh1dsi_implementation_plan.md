@@ -589,7 +589,19 @@ handles active scene updates, overlays, control locks and completion
 effects. The arena introduction, church-bell map and Dahlia dialogue
 were exercised in melonDS DSi mode. The piano loader accepts the
 current converter format and rejects its legacy headers.
-Cancellation ownership and migration of other asset readers remain open.
+
+The field dispatcher releases scene resources before Game Over opens
+the notebook loader. Cancellation clears control locks, closes audio
+streams and restores temporary video state without invoking a scene's
+normal completion logic. In melonDS 1.1 DSi mode, forced interruptions
+stopped the phone voices, restored Bank D after the church map, and
+stopped both bridge motor channels. Harry stayed in place during each
+interruption. The bridge kept its powered flag and the incomplete
+lowering did not set the lowered flag. All three returned to the Music
+Room on restart. A fatal courtyard attack took the same Game Over path
+and loaded the version 5 infirmary notebook with its saved health. The
+notebook file remained byte-for-byte intact. Further reader and event
+start migration remains open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 
@@ -749,8 +761,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Finish event cancellation and resource ownership.
-2. Reserve scenery and actor texture space together before adding original mixed encounters. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery.
+1. Reserve scenery and actor texture space together before adding mixed encounters in streamed rooms. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery.
+2. Move the remaining room event starts and resource lifetimes into map data and shared dispatch.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.

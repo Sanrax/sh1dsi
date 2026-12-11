@@ -53,7 +53,7 @@ static void stopVoices(void)
     }
 }
 
-static void release(void)
+void dahliaCancel(void)
 {
     stopVoices();
     if (speech) fclose(speech);
@@ -201,7 +201,7 @@ static void updatePose(void)
 bool dahliaStart(FILE *scene, FILE *voices)
 {
     if (!loadScene(scene) || !loadVoiceIndex(voices)) {
-        release();
+        dahliaCancel();
         return false;
     }
     speech = voices;
@@ -251,7 +251,7 @@ bool dahliaTick(bool skip, void (*doorSound)(bool closing))
     if (skip || age >= SceneEnd) {
         // MAP2_S01 uses the last CHRC camera before returning, including on Start.
         CameraPose finalCamera = sceneCamera(&sequence[DmsFrames-1]);
-        release();
+        dahliaCancel();
         playerChurchFinish(finalCamera);
         return true;
     }

@@ -1031,3 +1031,17 @@ Use distinct spawn slots and place the two probes at different distances
 from Harry in the courtyard. Both should draw as simple colored quads
 using the second and third texture slots. One handgun shot should update
 only the nearest probe's hit bit in `fixtureHitMask`.
+
+### Interrupting a field event
+
+In the room inspector, press L+R+X during an active field event to enter
+Game Over through the normal teardown. The inspector checks that the
+active event ends and the persistent state, including Harry's pose,
+stays the same until the notebook reload. Use the phone with its voice
+playing, the restored-school bell once the map appears, and the bridge
+with the span partway down. Before the notebook menu, the phone buffers
+and channels should be gone, Bank D should be back in texture mode on
+the landing, and both drawbridge loops should be stopped. The bridge
+should still be powered and its span should be raised. A naturally
+fatal courtyard attack from a low-health notebook is a separate path
+that should lead back to the saved infirmary pose and health.

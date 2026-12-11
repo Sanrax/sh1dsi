@@ -84,7 +84,7 @@ int roofValveBorder(void)
     return 19;
 }
 
-static void finish(void)
+void roofValveCancel(void)
 {
     free(art);
     art = NULL;
@@ -154,7 +154,7 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
     case ValvePrompt:
         age++;
         if (dialogue(pressed, prompt, &accept)) {
-            if (!accept) finish();
+            if (!accept) roofValveCancel();
             else {
                 preSceneHeading = playerRoadHeading();
                 playerBeginValve();
@@ -208,7 +208,7 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
         return true;
     case ValveRestore:
         playerTick(0, 0, PlayerMove);
-        if (++age == 16) finish();
+        if (++age == 16) roofValveCancel();
         return true;
     }
     return false;

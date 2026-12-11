@@ -48,6 +48,7 @@ bool latchUnlocked(void);
 bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette);
 void pickupStart(void);
 bool pickupActive(void);
+void pickupCancel(void);
 PlayerAction pickupAction(void);
 PickupSound pickupTick(unsigned pressed);
 bool pickupHidden(PickupItem item);

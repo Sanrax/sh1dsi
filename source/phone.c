@@ -97,6 +97,8 @@ void phoneUnload(void)
     audioFree(phoneSamples);
     voiceChannels[0] = voiceChannels[1] = effectChannel = -1;
     phoneSamples = NULL;
+    phoneAge = recoveryAge = previousText = -1;
+    skipAge = shown = previousCount = 0;
 }
 
 static void stopVoice(void)

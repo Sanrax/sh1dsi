@@ -50,6 +50,7 @@ static void stopChannel(int *channel)
 
 void drawbridgeUnload(void)
 {
+    audioStopOwner(effects);
     for (unsigned i = 0; i < LoopCount; i++) {
         stopChannel(&playing[i]);
         audioFree(loopsPcm[i]);
@@ -57,6 +58,7 @@ void drawbridgeUnload(void)
     }
     panelLoaded = false;
     panelPhase = Free;
+    spanAngle = drawbridgeLowered() ? 0 : Raised;
 }
 
 static bool loadPanel(FILE *file)

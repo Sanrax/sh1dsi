@@ -74,6 +74,13 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Game Over now releases field events and their audio and overlays
+  before the notebook menu. Forced interruptions in melonDS 1.1
+  DSi mode stopped the phone voices and both drawbridge loops,
+  restored the church map's texture bank, and returned to the Music
+  Room. The cancellations kept Harry's position and the already
+  committed bridge power flag. A fatal Grey Child hit also reached
+  Game Over and loaded the version 5 infirmary notebook.
 - Rooms can load three species assets and update up to six actors
   in original map-spawn order. The encounter layer shares one
   grab owner. In melonDS 1.1 DSi mode, Grey Children rendered
