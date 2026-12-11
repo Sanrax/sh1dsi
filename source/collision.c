@@ -2,6 +2,7 @@
 // come from the IPD splits used by the original character query.
 #include <limits.h>
 #include <nds.h>
+#include <stdlib.h>
 #include "collision.h"
 #include "game_state.h"
 #include "inspection.h"
@@ -380,21 +381,33 @@ static int64_t sideOf(int dx, int dz, int x, int z)
     return (int64_t)dx*z-(int64_t)dz*x;
 }
 
-bool collisionBlocksLine(int fromX, int fromZ, int toX, int toZ)
+static int crossingHeight(int first, int last, int64_t firstSide, int64_t lastSide)
 {
-    int dx = toX-fromX, dz = toZ-fromZ;
+    if (first == last) return first;
+    int fraction = firstSide*4096/(firstSide-lastSide);
+    return first+(int)((((int64_t)last-first)*fraction) >> 12);
+}
+
+bool collisionBlocksLine(CombatPoint from, CombatPoint to)
+{
+    int dx = to.x-from.x, dz = to.z-from.z;
     for (unsigned i = 0; i < edgeCount; i++) {
         const Edge *e = &edges[i];
-        if ((e->ax > fromX && e->ax > toX && e->bx > fromX && e->bx > toX) ||
-            (e->ax < fromX && e->ax < toX && e->bx < fromX && e->bx < toX) ||
-            (e->az > fromZ && e->az > toZ && e->bz > fromZ && e->bz > toZ) ||
-            (e->az < fromZ && e->az < toZ && e->bz < fromZ && e->bz < toZ)) continue;
-        int64_t a = sideOf(dx, dz, e->ax-fromX, e->az-fromZ);
-        int64_t b = sideOf(dx, dz, e->bx-fromX, e->bz-fromZ);
+        if ((e->ax > from.x && e->ax > to.x && e->bx > from.x && e->bx > to.x) ||
+            (e->ax < from.x && e->ax < to.x && e->bx < from.x && e->bx < to.x) ||
+            (e->az > from.z && e->az > to.z && e->bz > from.z && e->bz > to.z) ||
+            (e->az < from.z && e->az < to.z && e->bz < from.z && e->bz < to.z)) continue;
+        int64_t a = sideOf(dx, dz, e->ax-from.x, e->az-from.z);
+        int64_t b = sideOf(dx, dz, e->bx-from.x, e->bz-from.z);
         if ((!a && !b) || (a < 0 && b < 0) || (a > 0 && b > 0)) continue;
-        int64_t from = sideOf(e->bx-e->ax, e->bz-e->az, fromX-e->ax, fromZ-e->az);
-        int64_t to = sideOf(e->bx-e->ax, e->bz-e->az, toX-e->ax, toZ-e->az);
-        if ((from < 0 && to >= 0) || (from > 0 && to <= 0)) return true;
+        int64_t start = sideOf(e->bx-e->ax, e->bz-e->az, from.x-e->ax, from.z-e->az);
+        int64_t end = sideOf(e->bx-e->ax, e->bz-e->az, to.x-e->ax, to.z-e->az);
+        if (!((start < 0 && end >= 0) || (start > 0 && end <= 0))) continue;
+        if (i >= heightEdgeCount) return true;
+        // The PS1 ray compares its Y at the intersection to the IPD split's top in Q8.
+        int rayY = crossingHeight(from.y >> 4, to.y >> 4, start, end);
+        int wallY = crossingHeight(e->ay, e->by, a, b);
+        if (rayY >= wallY) return true;
     }
     return false;
 }

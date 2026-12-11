@@ -49,16 +49,18 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
     int distance = sqrt32(dx*dx+dz*dz)*16;
     int angle = combatDirection(dx, dz);
     int aimError = abs(((angle-yaw+2048)&4095)-2048);
+    CombatPoint center = combatCylinderCenter(target);
+    CombatPoint launch = {actor.x, actor.y+firearm->muzzleY, actor.z};
     bool locked = distance < firearm->aimRange && aimError <= firearm->aimAngle &&
-                  (!blocked || !blocked(actor.x, actor.z, target->x, target->z));
+                  (!blocked || !blocked(launch, center));
     if (locked) yaw = angle;
 
     CombatPoint muzzle = {
         actor.x+((sinLerp(yaw*8)*firearm->muzzleAhead) >> 12),
-        actor.y+firearm->muzzleY,
+        launch.y,
         actor.z+((cosLerp(yaw*8)*firearm->muzzleAhead) >> 12)
     };
-    int pitch = locked ? combatDirection((target->topY+target->bottomY)/2-muzzle.y,
+    int pitch = locked ? combatDirection(center.y-muzzle.y,
                                           distance-firearm->muzzleAhead) : 0;
 
     unsigned damageQ12 = 0;
@@ -67,11 +69,12 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
         int ring = pellet*firearm->ringAdvance+((firearm->ringStep*((int)randomQ12(random)-2048)) >> 12);
         int heading = yaw+((offset*sinLerp(ring*8)) >> 12);
         int elevation = pitch+((offset*cosLerp(ring*8)) >> 12);
-        int sine = sinLerp(heading*8), cosine = cosLerp(heading*8);
-        int along = rayContact(muzzle, target, sine, cosine, sinLerp(elevation*8));
+        int sine = sinLerp(heading*8), cosine = cosLerp(heading*8), rise = sinLerp(elevation*8);
+        int along = rayContact(muzzle, target, sine, cosine, rise);
         if (along < 0 || along > firearm->range) continue;
-        int hitX = muzzle.x+((along*sine) >> 12), hitZ = muzzle.z+((along*cosine) >> 12);
-        if (blocked && blocked(muzzle.x, muzzle.z, hitX, hitZ)) continue;
+        CombatPoint hit = {muzzle.x+((along*sine) >> 12), muzzle.y+((along*rise) >> 12),
+                           muzzle.z+((along*cosine) >> 12)};
+        if (blocked && blocked(muzzle, hit)) continue;
         // Each hit varies between 87.5 and 112.5 percent of the base damage.
         damageQ12 += firearm->pelletDamage*(18432-randomQ12(random))/4;
     }
@@ -151,9 +154,12 @@ CombatContact combatMelee(const CombatMelee *attack, CombatSwing *swing, int ani
     if (abs(dx) > limit || abs(dz) > limit || dx*dx+dz*dz > limit*limit) return hit;
     if (blocked) {
         int heading = combatDirection(dx, dz)*8;
-        if (blocked(aim.origin.x, aim.origin.z,
-                    target->x-(target->radius*sinLerp(heading)>>12),
-                    target->z-(target->radius*cosLerp(heading)>>12))) return hit;
+        int height = aim.origin.y;
+        if (height < target->topY) height = target->topY;
+        if (height > target->bottomY) height = target->bottomY;
+        CombatPoint contact = {target->x-(target->radius*sinLerp(heading)>>12), height,
+                               target->z-(target->radius*cosLerp(heading)>>12)};
+        if (blocked(aim.origin, contact)) return hit;
     }
 
     CombatPoint prevDir = aimDirection(previous.yaw, previous.pitch);

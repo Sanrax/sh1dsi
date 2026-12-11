@@ -29,7 +29,12 @@ typedef struct {
     int checkedUntil;
     bool active, finished;
 } CombatSwing;
-typedef bool (*CombatObstruction)(int fromX, int fromZ, int toX, int toZ);
+typedef bool (*CombatObstruction)(CombatPoint from, CombatPoint to);
+
+static inline CombatPoint combatCylinderCenter(const CombatCylinder *target)
+{
+    return (CombatPoint){target->x, (target->topY+target->bottomY)/2, target->z};
+}
 
 int combatDirection(int x, int z);
 int combatRemainingHealth(int health, int damage);

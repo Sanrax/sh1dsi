@@ -164,8 +164,11 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
 
 void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
 {
+    if (!actorCount) return;
     EnemySlotRef best = {0};
     CombatCylinder cylinder = {0};
+    CombatPoint actor = {x, collisionFloor(x, z).height, z};
+    CombatPoint muzzle = {x, actor.y+firearm->muzzleY, z};
     int closest = firearm->range+4096;
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
@@ -176,15 +179,14 @@ void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
         int distance = enemyDistance(dx, dz);
         if (distance < closest && distance <= firearm->range+target.radius &&
             abs(enemyAngleDelta(combatDirection(dx, dz), yaw)) <= firearm->aimAngle &&
-            !collisionBlocksLine(x, z, target.x, target.z)) {
+            !collisionBlocksLine(muzzle, combatCylinderCenter(&target))) {
             best = ref;
             cylinder = target;
             closest = distance;
         }
     }
     if (!best.encounter) return;
-    int damage = combatFire(firearm, (CombatPoint){x, collisionFloor(x, z).height, z}, yaw,
-                            &cylinder, collisionBlocksLine, &enemyRandomState);
+    int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState);
     if (damage) {
         enemyReleaseGrab(best.encounter, best.index);
         best.encounter->species->takeDamage(best.index, damage*4096);

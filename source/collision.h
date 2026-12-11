@@ -1,5 +1,6 @@
 #ifndef SH1_COLLISION_H
 #define SH1_COLLISION_H
+#include "combat.h"
 #include "room.h"
 #include <stdio.h>
 
@@ -11,6 +12,6 @@ typedef struct { int height, slopeX, slopeZ; } Floor;
 Floor collisionFloor(int x, int z);
 void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight);
 void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius);
-bool collisionBlocksLine(int fromX, int fromZ, int toX, int toZ);
+bool collisionBlocksLine(CombatPoint from, CombatPoint to);
 
 #endif

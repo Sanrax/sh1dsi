@@ -269,7 +269,7 @@ static CombatCylinder move(Enemy *e, int distance)
     CombatCylinder body = enemyShape(e).body;
     int dx = body.x-e->x, dz = body.z-e->z;
     collisionMoveActor(&body.x, &body.z, (sinLerp(e->yaw*8)*distance)>>12,
-                       (cosLerp(e->yaw*8)*distance)>>12, e->y, body.radius);
+                       (cosLerp(e->yaw*8)*distance)>>12, body.bottomY, body.radius);
     e->x = body.x-dx;
     e->z = body.z-dz;
     int y = collisionFloor(e->x, e->z).height;
@@ -320,7 +320,9 @@ static void navigate(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading,
         if (!(roll()&511) || abs(e->x-s->x) > 16384 || abs(e->z-s->z) > 16384)
             e->heading = combatDirection(s->x-e->x+(int)(roll()&32767)-16384,
                                          s->z-e->z+(int)(roll()&32767)-16384);
-        if (collisionBlocksLine(e->x, e->z, e->x+sinLerp(e->yaw*8), e->z+cosLerp(e->yaw*8)))
+        CombatPoint from = {e->x, e->y, e->z};
+        CombatPoint ahead = {e->x+sinLerp(e->yaw*8), e->y, e->z+cosLerp(e->yaw*8)};
+        if (collisionBlocksLine(from, ahead))
             e->heading = (e->yaw+2048)&4095;
         turn(e, e->heading, dt/8, 1);
         return;
@@ -479,11 +481,15 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
     int distance = enemyDistance(dx, dz);
     int heading = distance ? combatDirection(dx, dz) : e->yaw;
     if (e->action <= Pursuit) {
-        bool visible = distance < 15*4096 && !collisionBlocksLine(e->x,e->z,*x,*z);
+        int playerY = collisionFloor(*x,*z).height;
+        // USA 1.1 traces sight at Harry's top extent in the lit school courtyard.
+        int sightY = playerY+PlayerHitTop;
+        bool visible = distance < 15*4096 &&
+                       !collisionBlocksLine((CombatPoint){e->x,sightY,e->z}, (CombatPoint){*x,sightY,*z});
         int range = 30720 + 15*(2048-abs(enemyAngleDelta(heading, e->yaw)));
         bool noticed = visible && (distance <= range || distance < 4096);
         notice(e, noticed, dt);
-        bool canAttack = player->health > 0 && abs(collisionFloor(*x,*z).height-e->y) <= 1228;
+        bool canAttack = player->health > 0 && abs(playerY-e->y) <= 1228;
         navigate(e, &encounter->slots[index].spawn, dx, dz, heading, distance, noticed, dt,
                  canAttack && visible, grabInProgress);
         advance(e, dt);

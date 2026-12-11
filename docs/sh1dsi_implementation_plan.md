@@ -673,9 +673,13 @@ opens its damage window relative to the stride-dependent start key.
 The host matched contact flags in 23 USA 1.1 samples from six
 courtyard replays. The blade aim stayed within two Q12 angle units.
 In melonDS DSi mode, the grab landed, a swipe with a two-key offset
-damaged Harry, and he escaped. The native wall query remains
-ground-plane based. Frame-by-frame enemy movement and reaction
-comparisons remain open. The four original Grey Child voice cues
+damaged Harry, and he escaped. Manifest version 10 adds both IPD
+endpoint heights to each of the courtyard's 119 wall edges. The
+movement solver uses the actor's body height, and sight, melee and
+firearm queries compare the ray height at the wall crossing. The
+rest of the courtyard payload matched the previous conversion.
+Frame-by-frame enemy movement and reaction comparisons remain open.
+The four original Grey Child voice cues
 use the MAP1_S00 bank. The scheduler uses the original delays
 and priorities, and the shared mixer uses the camera and player distances
 for attenuation. melonDS DSi channel captures matched all four playback
