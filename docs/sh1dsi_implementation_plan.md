@@ -545,6 +545,18 @@ all nine converted pairs at the expected opening and closing
 points. The stair traversal stayed silent. The port's restored
 courtyard connection kept its previous hall sound.
 
+Directed door records now carry lock flags, the side that can
+unlatch, and keys accepted at the threshold. Room descriptors
+gate the lobby and school grounds until Split Head. The existing
+notices and save flags still drive the door flow, including the
+two independent school exits and the school's closure after
+Gordon's door is opened. In melonDS 1.1 DSi mode, the original
+and restored stair latches, Otherworld west and east latches,
+library, both school exits and Gordon key path completed. Using
+the classroom key on the touch screen consumed one key, opened
+the classroom door and allowed passage. The tested locked-side
+approaches left their flags and rooms intact.
+
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.
 
 The room loader now accepts the formats emitted by the current
@@ -565,8 +577,8 @@ and boot checks file sizes and headers. A shared event dispatcher
 handles active scene updates, overlays, control locks and completion
 effects. The arena introduction, church-bell map and Dahlia dialogue
 were exercised in melonDS DSi mode. The piano loader accepts the
-current converter format and rejects its legacy headers. Event start
-and cancellation ownership, door metadata and other legacy asset
+current converter format and rejects its legacy headers. Room-entry
+event startup, cancellation ownership and migration of other asset
 readers remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
@@ -694,7 +706,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Move door locks and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
+1. Move room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 2. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 

@@ -1010,11 +1010,9 @@ RoomExit playerDestination(bool action)
         return (RoomExit){.room = OtherworldCourtyard, .soundPair = RoomSoundTower};
     for (unsigned i = 0; i < roomDoorCount; i++) {
         const Door *d = roomDoor(i);
-        if (d->room != room) continue;
-        if ((d->other == SchoolLobby || d->other == SchoolStreet) && !arenaCleared()) continue;
-        if (roomUsesCardDoor(room, d->other) && !slotUnlocked()) continue;
+        if (d->room != room || !roomDoorAvailable(d)) continue;
         if (facingEdge(d->x, d->z, d->halfWidth, -d->nx, -d->nz))
-            return (RoomExit){.room = d->other, .arrival = roomDoorArrival(i), .soundPair = roomDoorSound(i)};
+            return (RoomExit){.room = d->other, .source = d, .arrival = roomDoorArrival(i), .soundPair = roomDoorSound(i)};
     }
     return (RoomExit){.room = room};
 }

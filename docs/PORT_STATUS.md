@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Door locks now live on the directed doors. In melonDS 1.1
+  DSi mode, focused routes covered the original and restored
+  stair latches, both school exits, the Otherworld hall latches,
+  and the library and Gordon keys. The touch inventory used
+  the classroom key and removed one from the stack.
 - Door sound pairs come from the USA 1.1 transition records.
   Focused melonDS 1.1 DSi routes selected all nine converted
   pairs and kept the tested stairs silent. The local asset
@@ -884,7 +889,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Move the remaining door locks and entry hooks into map data.
+1. Move the remaining room-entry hooks into map data.
 2. Separate the enemy lifecycle and texture allocation from
    Grey Child behavior.
 3. Run the continuous progression and cold-load regression.

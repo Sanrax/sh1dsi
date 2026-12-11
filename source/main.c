@@ -263,34 +263,6 @@ static void loadSchoolDoor(bool classroom)
     if (!loaded[classroom]) stop("Invalid school door data.");
 }
 
-static int eastDoorNotice(SchoolRoom from, unsigned lock)
-{
-    loadSchoolDoor(true);
-    if (lock == ClassroomDoorUnlocked && from == OtherworldUpperEastHall &&
-        inventoryAmount(ItemClassroomKey))
-        return schoolDoorStart(ClassroomKeyMessage, lock) ? UseKeySound : -1;
-    if ((lock == ClassroomExitUnlatched && from == OtherworldEastClassroomNorth) ||
-        (lock == LowerEastUnlatched && from == OtherworldEastLanding) ||
-        ((lock & EastHallLatches) && from == OtherworldUpperEastHall))
-        return schoolDoorStart(DoorUnlatchedMessage, lock) ? DoorUnlock : -1;
-    return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
-}
-
-static unsigned restoredSchoolLatch(SchoolRoom from, RoomExit exit)
-{
-    if (!arenaCleared()) return 0;
-    SchoolRoom to = exit.room;
-    if (exit.arrival && from == SchoolLobby && to == SchoolStreet)
-        return exit.arrival->z < -737280 ? SchoolExitWestLatch : SchoolExitEastLatch;
-    if (exit.arrival && from == SchoolStreet && to == SchoolLobby)
-        return exit.arrival->x < 409600 ? SchoolExitWestLatch : SchoolExitEastLatch;
-    if ((from == FirstFloor && to == SouthHall) || (from == SouthHall && to == FirstFloor))
-        return RestoredEastLatch;
-    if ((from == SouthHall && to == SchoolLobby) || (from == SchoolLobby && to == SouthHall))
-        return RestoredLobbyLatch;
-    return 0;
-}
-
 static void loadGordonDoor(void)
 {
     static bool loaded;
@@ -302,41 +274,55 @@ static void loadGordonDoor(void)
     if (!loaded) stop("Invalid Gordon door data.");
 }
 
-static int gordonDoorNotice(void)
+static bool doorKeyMessage(const DoorLock *lock)
 {
-    if (inventoryAmount(ItemGordonKey)) {
+    switch (lock->key) {
+    case ItemLibraryReserveKey:
+        loadSchoolDoor(false);
+        return schoolDoorStart(LibraryKeyMessage, 0);
+    case ItemClassroomKey:
+        loadSchoolDoor(true);
+        return schoolDoorStart(ClassroomKeyMessage, lock->flag);
+    case ItemGordonKey:
         loadGordonDoor();
-        return schoolDoorStart(GordonKeyMessage, GordonDoorUnlocked) ? UseKeySound : -1;
+        return schoolDoorStart(GordonKeyMessage, lock->flag);
+    default:
+        return false;
     }
-    loadSchoolDoor(true);
-    return schoolDoorStart(DoorLockedMessage, 0) ? DoorLocked : -1;
-}
-
-static int unlatchSchoolDoor(unsigned flag)
-{
-    loadSchoolDoor(true);
-    return schoolDoorStart(DoorUnlatchedMessage, flag) ? DoorUnlock : -1;
 }
 
 static bool useDoorKey(ItemId item)
 {
-    SchoolRoom from = roomCurrent();
     RoomExit exit = playerDestination(true);
-    if (item == ItemLibraryReserveKey && from == OtherworldUpperNorthHall &&
-        exit.room == OtherworldLibraryReserve && !(lockerFlags() & LibraryReserveUnlocked)) {
-        loadSchoolDoor(false);
-        if (!schoolDoorStart(LibraryKeyMessage, 0)) return false;
-    } else if (item == ItemClassroomKey && from == OtherworldUpperEastHall &&
-               roomEastDoorLock(from, exit.arrival) == ClassroomDoorUnlocked &&
-               !(schoolDoorFlags() & ClassroomDoorUnlocked)) {
-        loadSchoolDoor(true);
-        if (!schoolDoorStart(ClassroomKeyMessage, ClassroomDoorUnlocked)) return false;
-    } else if (item == ItemGordonKey && from == GordonYard && exit.room == GordonHouse &&
-               !(schoolDoorFlags() & GordonDoorUnlocked)) {
-        loadGordonDoor();
-        if (!schoolDoorStart(GordonKeyMessage, GordonDoorUnlocked)) return false;
-    } else return false;
+    if (!exit.source || exit.source->lock.key != item || roomDoorUnlocked(&exit.source->lock) ||
+        !doorKeyMessage(&exit.source->lock)) return false;
     playTone(UseKeySound);
+    return true;
+}
+
+static bool doorBlocksExit(const Door *door, int *sound)
+{
+    if (!door) return false;
+    const DoorLock *lock = &door->lock;
+    if ((lock->options & DoorClosesAfterGordon) && (schoolDoorFlags() & GordonDoorUnlocked)) {
+        loadGordonDoor();
+        schoolDoorStart(SchoolFinishedMessage, 0);
+        return true;
+    }
+    if (roomDoorUnlocked(lock)) return false;
+    bool unlatch = lock->options & DoorUnlatchFromHere;
+    if ((lock->options & DoorOriginalLatch) && !arenaCleared()) {
+        if (latchStart()) *sound = DoorUnlock;
+    } else if (lock->kind == DoorLockWestHall) {
+        if (westLatchStart(unlatch)) *sound = unlatch ? DoorUnlock : DoorLocked;
+    } else if (lock->key != ItemNone && inventoryAmount(lock->key)) {
+        if (doorKeyMessage(lock)) *sound = UseKeySound;
+    } else if (!(lock->options & DoorSilentWhenLocked)) {
+        loadSchoolDoor(lock->kind != DoorLockReserve);
+        if (unlatch) {
+            if (schoolDoorStart(DoorUnlatchedMessage, lock->flag)) *sound = DoorUnlock;
+        } else if (schoolDoorStart(DoorLockedMessage, 0)) *sound = DoorLocked;
+    }
     return true;
 }
 
@@ -779,49 +765,15 @@ int main(void)
                     previousTime = systemCounterGetTicks();
                     debt = step;
                 } else if (canInteract) {
-                    SchoolRoom from = roomCurrent();
                     RoomExit exit = playerDestination(pressed & KEY_A);
                     TowerPoint tower = pressed & KEY_A ? playerFacingTower() : NoTowerPoint;
                     DrainPoint drain = pressed & KEY_A ? playerFacingRoofDrain() : NoDrainPoint;
                     unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower, .soundPair = RoomSoundTower};
-                    if (from == GordonHouse && exit.room == GordonYard &&
-                        !(schoolDoorFlags() & GordonDoorUnlocked))
-                        exit = (RoomExit){.room = from};
-                    SchoolRoom next = exit.room;
-                    unsigned restored = restoredSchoolLatch(from, exit);
-                    unsigned eastLock = roomEastDoorLock(from, exit.arrival);
-                    bool libraryEntrance = from == OtherworldUpperNorthHall && next == OtherworldLibraryReserve;
-                    bool libraryExit = from == OtherworldLibraryReserve && next == OtherworldUpperNorthHall;
-                    if (from == SchoolStreet && next == SchoolLobby &&
-                        (schoolDoorFlags() & GordonDoorUnlocked)) {
-                        loadGordonDoor();
-                        schoolDoorStart(SchoolFinishedMessage, 0);
-                    } else if (from == GordonYard && next == GordonHouse &&
-                               !(schoolDoorFlags() & GordonDoorUnlocked)) {
-                        sound = gordonDoorNotice();
-                    } else if (restored && !(schoolDoorFlags() & restored)) {
-                        if ((restored == RestoredEastLatch && from == FirstFloor) ||
-                            (restored == RestoredLobbyLatch && from == SouthHall) || next == SchoolStreet)
-                            sound = unlatchSchoolDoor(restored);
-                        else if (from == SchoolStreet) {
-                            loadSchoolDoor(true);
-                            if (schoolDoorStart(DoorLockedMessage, 0)) sound = DoorLocked;
-                        }
-                    } else if (!arenaCleared() && next == SouthHall && from == FirstFloor && !latchUnlocked()) {
-                        if (latchStart()) sound = DoorUnlock;
-                    } else if (roomUsesWestLatch(roomCurrent(), next) && !westLatchUnlocked()) {
-                        bool unlock = roomCurrent() == OtherworldWestHall;
-                        if (westLatchStart(unlock)) sound = unlock ? DoorUnlock : DoorLocked;
-                    } else if ((libraryEntrance || libraryExit) && !(lockerFlags() & LibraryReserveUnlocked)) {
-                        bool unlock = libraryEntrance && inventoryAmount(ItemLibraryReserveKey);
-                        loadSchoolDoor(false);
-                        if (schoolDoorStart(unlock ? LibraryKeyMessage : DoorLockedMessage, 0))
-                            sound = unlock ? UseKeySound : DoorLocked;
-                    } else if (eastLock && !(schoolDoorFlags() & eastLock)) {
-                        sound = eastDoorNotice(from, eastLock);
-                    } else if (next != roomCurrent()) {
+                    if (doorBlocksExit(exit.source, &sound)) {
+                        // The lock or its notice consumes the action.
+                    } else if (exit.room != roomCurrent()) {
                         inspectionFade = 0;
                         changeRoom(exit);
                         enteringRoom = !fieldEventOwnsEntry();
