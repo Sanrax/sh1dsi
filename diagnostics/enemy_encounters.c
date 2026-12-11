@@ -42,7 +42,7 @@ static void drawProbe(unsigned id, RoomOrigin origin, unsigned fog, unsigned col
     const Probe *p = &probes[id];
     glPushMatrix();
     glTranslatef32((p->x-origin.x)/2, 0, (origin.z-p->z)/2);
-    GFX_TEX_FORMAT = ((TextureBankBytes+regions[id].offset)>>3) | (GL_RGB16<<26);
+    GFX_TEX_FORMAT = (regions[id].offset>>3) | (GL_RGB16<<26);
     GFX_PAL_FORMAT = 2*regions[id].firstPalette;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | fog);
     glColor(color);

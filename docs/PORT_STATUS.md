@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Bank B now holds ordinary enemy textures, and the piano cursor uses
+  Bank F. In melonDS 1.1 DSi mode, three synthetic species drew in
+  an Old Town sector that filled Bank D, then kept their textures
+  through two sector swaps. Piano cursor captures matched the previous
+  layout at both tested positions.
 - Game Over now releases field events and their audio and overlays
   before the notebook menu. Forced interruptions in melonDS 1.1
   DSi mode stopped the phone voices and both drawbridge loops,

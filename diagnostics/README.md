@@ -1029,7 +1029,7 @@ accepts diagnostic encounter types 201 and 202. Each diagnostic `SHEF`
 needs a single spawn and one byte containing its type as the payload.
 Use distinct spawn slots and place the two probes at different distances
 from Harry in the courtyard. Both should draw as simple colored quads
-using the second and third texture slots. One handgun shot should update
+using the second and third enemy texture allocations in Bank B. One handgun shot should update
 only the nearest probe's hit bit in `fixtureHitMask`.
 
 ### Interrupting a field event
@@ -1045,3 +1045,16 @@ the landing, and both drawbridge loops should be stopped. The bridge
 should still be powered and its span should be raised. A naturally
 fatal courtyard attack from a low-health notebook is a separate path
 that should lead back to the saved infirmary pose and health.
+
+### Enemy textures alongside streamed scenery
+
+In a private ARM9 build with the probe registry, declare three synthetic
+encounter assets on the `SchoolStreet` descriptor. Start in the Bradbury
+sector centred at x=-180 m, z=-219 m. It fills Bank D with 128 KiB of
+scenery. All three probes should still draw and hold their texels in Bank B
+at byte offsets 0, 32768 and 65536. Repeat a two-way sector crossing near
+the front of Midwich, with the actors within range of the crossing.
+
+From New Game, press A to inspect the piano and A again to enter its
+keyboard view. The cursor should match the previous layout both at rest
+and when moved right. Its sole sprite now uses Bank F.
