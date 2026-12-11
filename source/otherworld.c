@@ -1,14 +1,17 @@
 // MAP1_S02 courtyard event, timing checked against the NTSC-U intro.
 #include <nds.h>
+#include <stdlib.h>
 #include "audio.h"
 #include "glyph.h"
 #include "otherworld.h"
+#include "otherworld_camera.h"
 
 enum { DescendRamp = 785, StopWalking = 1139, IntroEnd = 1611 };
 static const struct {
     int begin, end;
 } subtitles[] = {{226, 299}, {664, DescendRamp}, {1315, 1543}};
 static int introAge = -1;
+static OtherworldCamera introCamera;
 static int displayed = -1;
 static uint16_t palette[16];
 static struct {
@@ -61,6 +64,7 @@ void otherworldStartIntro(void)
 {
     introAge = 0;
     displayed = -1;
+    otherworldCameraStart(&introCamera);
 }
 
 void otherworldDrawDrainWater(unsigned texture, unsigned palette, unsigned fog, unsigned frame)
@@ -123,14 +127,16 @@ static int lerp(int from, int to, int time, int duration)
 bool otherworldTickIntro(bool skip)
 {
     if (++introAge >= IntroEnd || (skip && introAge > 7 && introAge < 1543)) {
-        // Final Event_CameraPositionSet target in MAP1_S02.
-        const CameraVector target = {-72867, -20602, -221552};
-        playerFinishOtherworld(skip && introAge < IntroEnd, otherworldIntroView(), target);
+        playerFinishOtherworld(introAge < IntroEnd ? NULL : &introCamera.motion);
         otherworldCancelIntro();
         setBrightness(1, 0);
         return true;
     }
     if (introAge <= 45) setBrightness(1, -16*(45-introAge)/45);
+    // The camera pan starts on the third VBlank of the walking cue.
+    // Most USA 1.1 manual camera updates span three VBlanks here.
+    if (introAge >= DescendRamp && (introAge-DescendRamp+1)%3 == 0)
+        otherworldCameraAdvance(&introCamera, 4096/20);
     for (unsigned i = 0; i < 3; i++) {
         if (introAge != subtitles[i].begin) continue;
         stopVoices();
@@ -166,25 +172,7 @@ bool otherworldTickIntro(bool skip)
 
 CameraPose otherworldIntroView(void)
 {
-    // MAP1_S02 opens at a fixed view. The scripted pan starts when
-    // Harry walks off the ramp, then moves toward the central courtyard.
-    static const struct { int time; CameraPose view; } views[] = {
-        {DescendRamp, {-81756, -5734, -251699, -70205, -6103, -263249}},
-        {795, {-81958, -5868, -251343, -53657, -4915, -279756}},
-        {960, {-86084, -8679, -243978, -53657, -4915, -279756}},
-        {975, {-86163, -8934, -243340, -80158, 0, -250716}},
-        {1050, {-84171, -10210, -240073, -80158, 0, -250716}},
-        {1500, {-73093, -17875, -221920, -80158, 0, -250716}},
-        {IntroEnd, {-73084, -19727, -221905, -80158, 0, -250716}}
-    };
-    if (introAge <= DescendRamp) return views[0].view;
-    unsigned i = 1;
-    while (introAge > views[i].time) i++;
-    int t = introAge-views[i-1].time, span = views[i].time-views[i-1].time;
-    CameraPose a = views[i-1].view, b = views[i].view;
-    return (CameraPose){lerp(a.x, b.x, t, span), lerp(a.y, b.y, t, span), lerp(a.z, b.z, t, span),
-                        lerp(a.watchX, b.watchX, t, span), lerp(a.watchY, b.watchY, t, span),
-                        lerp(a.watchZ, b.watchZ, t, span)};
+    return cameraAimView(introCamera.motion.eye, &introCamera.motion.aim);
 }
 
 int otherworldIntroProjection(void)

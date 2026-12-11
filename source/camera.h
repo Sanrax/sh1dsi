@@ -81,7 +81,7 @@ void cameraLimitRoadWatch(const CameraRoad *road, CameraPose *view, int projecti
 void cameraAdvanceEye(CameraMotion *motion, int dt);
 void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMoveParams *params);
 void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
-                         const CameraOverride *scene, int dt);
+                         const CameraOverride *scene, unsigned speedShift, int dt);
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
 int cameraEventProjection(int rate);

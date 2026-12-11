@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The Otherworld courtyard intro now runs its authored camera targets
+  and retains camera velocity through the handoff. Over 131 USA 1.1
+  chase updates, the host replay's peak eye error was 140 Q12 units.
+  The full scene and the Start skip both returned to road 54 in
+  melonDS 1.1 DSi mode. The full scene's eye was within 12 Q12 units
+  at the handoff.
 - The restored South Hall courtyard door now shows the MAP1_S06
   broken-door notice. A melonDS 1.1 DSi replay also crossed that door
   in both directions before Split Head. The medallion camera uses

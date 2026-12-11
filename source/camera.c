@@ -418,7 +418,7 @@ int cameraEventProjection(int rate)
 }
 
 static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
-                     bool frameActor, CameraHeadWatch head, int projection, int dt)
+                     bool frameActor, CameraHeadWatch head, int projection, unsigned speedShift, int dt)
 {
     int dx = (wanted.watchX-wanted.x) >> 4, dz = (wanted.watchZ-wanted.z) >> 4;
     int pitch = direction((wanted.y-wanted.watchY+15) >> 4, lengthXZ(dx, dz));
@@ -449,8 +449,8 @@ static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *sub
     }
     int pitchAcceleration = 4915+multiply(1966, head.weight);
     int yawAcceleration = 9011+multiply(3605, head.weight)+clamp(subject->speed, 0, 8192);
-    int pitchLimit = 901+multiply(901, head.weight);
-    int yawLimit = 2867+multiply(2867, head.weight);
+    int pitchLimit = (901+multiply(901, head.weight)) >> speedShift;
+    int yawLimit = (2867+multiply(2867, head.weight)) >> speedShift;
     aim->pitchSpeed = approachSpeed(aim->pitchSpeed, normalizeAngle(pitch-aim->pitch),
                                     pitchAcceleration, pitchLimit, 8*pitchAcceleration, dt);
     aim->yawSpeed = approachSpeed(aim->yawSpeed, normalizeAngle(yaw-aim->yaw),
@@ -466,13 +466,13 @@ static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *sub
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt)
 {
-    return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, dt);
+    return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, 0, dt);
 }
 
 bool cameraTrackEventAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                          int rate, int dt)
 {
-    return trackAim(aim, wanted, subject, true, (CameraHeadWatch){0}, cameraEventProjection(rate), dt);
+    return trackAim(aim, wanted, subject, true, (CameraHeadWatch){0}, cameraEventProjection(rate), 0, dt);
 }
 
 void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
@@ -487,7 +487,7 @@ void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt)
 {
-    trackAim(aim, wanted, subject, false, headWatch, 224, dt);
+    trackAim(aim, wanted, subject, false, headWatch, 224, 0, dt);
 }
 
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus)
@@ -651,26 +651,32 @@ void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMovePa
     eye->z += multiply(velocity->z, dt);
 }
 
+static const CameraMoveParams defaultMove = {10*4096, 3*4096, 6*4096, 2*4096};
+
 void cameraAdvanceEye(CameraMotion *motion, int dt)
 {
-    static const CameraMoveParams standard = {10*4096, 3*4096, 6*4096, 2*4096};
-    cameraAdvanceEyeWithParams(motion, dt, &standard);
+    cameraAdvanceEyeWithParams(motion, dt, &defaultMove);
 }
 
 void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
-                         const CameraOverride *scene, int dt)
+                         const CameraOverride *scene, unsigned speedShift, int dt)
 {
     CameraPose wanted = scene->target;
     motion->target = (CameraVector){wanted.x, wanted.y, wanted.z};
     if (scene->warpEye || !motion->active) {
         motion->eye = motion->target;
         motion->velocity = (CameraVector){0};
-    } else cameraAdvanceEye(motion, dt);
+    } else {
+        CameraMoveParams move = defaultMove;
+        move.maxXZ >>= speedShift;
+        move.maxY >>= speedShift;
+        cameraAdvanceEyeWithParams(motion, dt, &move);
+    }
     wanted.x = motion->eye.x;
     wanted.y = motion->eye.y;
     wanted.z = motion->eye.z;
     if (scene->warpWatch || !motion->active) motion->aim.active = false;
-    cameraTrackAim(&motion->aim, wanted, subject, false, dt);
+    trackAim(&motion->aim, wanted, subject, false, (CameraHeadWatch){0}, 224, speedShift, dt);
     motion->active = true;
 }
 

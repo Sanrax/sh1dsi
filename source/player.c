@@ -286,7 +286,7 @@ static bool tickLockerCamera(const CameraRoads *roads, int dt, int yawDelta)
     const CameraSubject subject = roadSubject(dt, yawDelta);
     if (shot.active) {
         roadCamera.road = &roads->roads[roadIndex];
-        cameraTickScenePose(&roadCamera, &subject, &shot, dt);
+        cameraTickScenePose(&roadCamera, &subject, &shot, 0, dt);
         return true;
     }
     if (!cameraWarpRoadFromScene(&roadCamera, roads, roadIndex, &subject,
@@ -865,16 +865,22 @@ void playerFinishPhone(bool skipped, int previousHeading, CameraPose scene)
     playerResumeSceneCamera(scene, previousHeading, skipped ? 4096/15 : 4096/20, 0);
 }
 
-void playerFinishOtherworld(bool skipped, CameraPose sceneView, CameraVector sceneTarget)
+void playerFinishOtherworld(const CameraMotion *scene)
 {
+    bool skipped = scene == NULL;
     warp(skipped ? -74465 : -74458, skipped ? -254935 : -254955, 3584);
     const CameraRoads *roads = selectArrivalRoad();
     if (roadIndex == CameraNoRoad) return;
     const CameraSubject subject = roadSubject(0, 0);
     // MAP1_S02 keeps the last scene camera on completion and warps on skip.
-    if (!skipped)
-        cameraResumeFromScene(&roadCamera, &roads->roads[roadIndex], &subject, sceneView, sceneTarget);
-    tickRoad(roads, &subject, 0);
+    if (scene) {
+        roadCamera = *scene;
+        roadCamera.road = &roads->roads[roadIndex];
+        roadCamera.idealHeading = subject.heading+2048;
+        roadCamera.exclusionRadius = -1;
+    } else {
+        tickRoad(roads, &subject, 0);
+    }
 }
 
 static void warpToLadder(void)
