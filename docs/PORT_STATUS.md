@@ -74,6 +74,10 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Door sound pairs come from the USA 1.1 transition records.
+  Focused melonDS 1.1 DSi routes selected all nine converted
+  pairs and kept the tested stairs silent. The local asset
+  package uses manifest version 9.
 - The room loader uses the current converter's formats. The
   regenerated 88-asset manifest matched the installed package.
   A melonDS 1.1 DSi audit loaded 57 room variants and all 25
@@ -880,7 +884,7 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Move the remaining door locks, sound pairs and entry hooks into map data.
+1. Move the remaining door locks and entry hooks into map data.
 2. Separate the enemy lifecycle and texture allocation from
    Grey Child behavior.
 3. Run the continuous progression and cold-load regression.

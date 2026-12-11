@@ -519,8 +519,8 @@ from arrival points, including both school street entrances.
 A 240-case ARM9 audit in melonDS DSi mode matched the existing
 door spawn coordinates and headings before and after the boss.
 Six combinations kept their fallback because the current door
-and overlay data supplied no matching transition. The package
-uses manifest version 8. Regenerate the local assets with
+and overlay data supplied no matching transition. The current package
+uses manifest version 9. Regenerate the local assets with
 `tools/prepare_assets.py` when updating an older package.
 
 - Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
@@ -535,6 +535,16 @@ hall's migrated arrivals and the East Corridor return use the source and
 destination map points to resolve that flag. The regenerated package passed the native hall
 arrival replay and the boot manifest checks. Room links and most other
 event conditions still use the existing runtime tables.
+
+The transition file now also carries the original `SFX_PAIRS`
+index. All 247 records retained their coordinates, heading and
+rail flags. Ordinary doors use the extracted pair, including
+cases where similar doors in different overlays have different
+sounds. In melonDS 1.1 DSi mode, input-driven transitions chose
+all nine converted pairs at the expected opening and closing
+points. The stair traversal stayed silent. The port's restored
+courtyard connection kept its previous hall sound.
+
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.
 
 The room loader now accepts the formats emitted by the current
@@ -684,7 +694,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Move door locks, sound pairs and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
+1. Move door locks and room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
 2. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 

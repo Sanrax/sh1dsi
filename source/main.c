@@ -398,68 +398,26 @@ static void loadWestLatch(void)
     if (!valid) stop("Invalid westlatch.dat.");
 }
 
+static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
+    [RoomSoundDoor] = {DoorOpen, DoorClose},
+    [RoomSoundHall] = {HallOpen, HallClose},
+    [RoomSoundTower] = {TowerOpening},
+    [RoomSoundLanding] = {LandingDoorOpen, LandingDoorClose},
+    [RoomSoundAlley] = {AlleyGateOpen, AlleyGateClose},
+    [RoomSoundSideHall] = {SideHallOpen, SideHallClose},
+    [RoomSoundOtherworld] = {OtherworldDoorOpen, OtherworldDoorClose},
+    [RoomSoundRoof] = {RoofDoorOpen, RoofDoorClose},
+    [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
+};
+
 static void changeRoom(RoomExit exit)
 {
     SchoolRoom from = roomCurrent(), next = exit.room;
-    bool east = next == EastCorridor || from == EastCorridor;
     bool otherworldIntro = from == FarClockTower && next == OtherworldCourtyard;
-    bool otherworldHall = from == OtherworldNorthHall || next == OtherworldNorthHall ||
-                          from == OtherworldSouthHall || next == OtherworldSouthHall ||
-                          from == OtherworldUpperNorthHall || next == OtherworldUpperNorthHall ||
-                          from == OtherworldUpperSouthHall || next == OtherworldUpperSouthHall;
-    bool pair12 = from == OtherworldSideHall || next == OtherworldSideHall ||
-                  roomIsClassroom(from) || roomIsClassroom(next) ||
-                  from == OtherworldReception || next == OtherworldReception ||
-                  roomIsRestroom(from) || roomIsRestroom(next) ||
-                  roomIsTeachersRoom(from) || roomIsTeachersRoom(next) ||
-                  roomIsLibrary(from) || roomIsLibrary(next) ||
-                  from == OtherworldBasementStorage || next == OtherworldBasementStorage ||
-                  from == OtherworldBoilerRoom || next == OtherworldBoilerRoom ||
-                  from == OtherworldMensRestroom || next == OtherworldMensRestroom ||
-                  from == OtherworldStorage || next == OtherworldStorage ||
-                  from == OtherworldLockerRoom || next == OtherworldLockerRoom;
-    bool churchDoor = from == BalkanChurch || next == BalkanChurch;
-    bool hall = churchDoor || east || from == Courtyard || next == Courtyard || otherworldHall || pair12 ||
-                (from == FirstFloor && next == SouthHall) || (from == SouthHall && next == FirstFloor) ||
-                from == SchoolLobby || next == SchoolLobby;
-    bool towerDoor = (next == ClockTower && from == Courtyard) || otherworldIntro;
-    bool slotDoor = roomUsesCardDoor(from, next);
-    bool roofDoor = from == SchoolRooftop || next == SchoolRooftop;
-    bool door = !exit.stairs && next != TowerPassage && from != TowerPassage &&
-                next != SplitHeadArena && from != SplitHeadArena;
-    bool boilerDoor = next == BoilerRoom || from == BoilerRoom;
-    int opening = hall ? HallOpen : DoorOpen, closing = hall ? HallClose : DoorClose;
-    bool alleyGate = (from == SchoolStreet && next == GordonYard) ||
-                     (from == GordonYard && next == SchoolStreet);
-    if (alleyGate) {
-        opening = AlleyGateOpen;
-        closing = AlleyGateClose;
-    } else if (towerDoor) {
-        opening = TowerOpening;
-        closing = -1;
-    } else if (roomUsesEastLandingDoor(from, next)) {
-        opening = LandingDoorOpen;
-        closing = LandingDoorClose;
-    } else if (boilerDoor) {
-        opening = BoilerDoorOpen;
-        closing = BoilerDoorClose;
-    } else if (roofDoor) {
-        opening = RoofDoorOpen;
-        closing = RoofDoorClose;
-    } else if (slotDoor) {
-        opening = HallOpen;
-        closing = HallClose;
-    } else if (pair12) {
-        opening = SideHallOpen;
-        closing = SideHallClose;
-    } else if (otherworldHall) {
-        opening = OtherworldDoorOpen;
-        closing = OtherworldDoorClose;
-    }
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
     if (from == BridgeControl) drawbridgeUnload();
-    if (door) playTone(opening);
+    if (doorTones[exit.soundPair].open) playTone(doorTones[exit.soundPair].open);
     uint32_t start = systemCounterGetTicks();
     // Let the last geometry submission retire before remapping texture VRAM.
     setBrightness(1, -16);
@@ -517,7 +475,7 @@ static void changeRoom(RoomExit exit)
     if (!roomIsOldTown(from) || !roomIsOldTown(next))
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
-    if (door) playTone(closing);
+    if (doorTones[exit.soundPair].close) playTone(doorTones[exit.soundPair].close);
     if (next == BalkanChurch) loadChurchItems();
     if (next == BalkanChurch && !churchFilmSeen) {
         FILE *film = openAsset("churchfilm");
@@ -827,7 +785,7 @@ int main(void)
                     DrainPoint drain = pressed & KEY_A ? playerFacingRoofDrain() : NoDrainPoint;
                     unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
-                        exit = (RoomExit){.room = ClockTower};
+                        exit = (RoomExit){.room = ClockTower, .soundPair = RoomSoundTower};
                     if (from == GordonHouse && exit.room == GordonYard &&
                         !(schoolDoorFlags() & GordonDoorUnlocked))
                         exit = (RoomExit){.room = from};
