@@ -153,10 +153,6 @@ static void loadRoomEnemies(SchoolRoom room)
         files[count++] = file;
     }
     if (!count) return;
-    if (roomUsesSector(room) || (roomFeatures(room) & (RoomFeatureArena | RoomFeatureLocker))) {
-        while (count) fclose(files[--count]);
-        stop("Enemy textures overlap this room's Bank D assets.");
-    }
     bool valid = enemyLoad(files, count, roomOverlay(room));
     while (count) fclose(files[--count]);
     if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
@@ -589,7 +585,7 @@ int main(void)
     glInit();
     bgHide(0);
     vramSetBankA(VRAM_A_MAIN_BG);
-    vramSetBankB(VRAM_B_MAIN_SPRITE);
+    vramSetBankF(VRAM_F_MAIN_SPRITE);
     int bg = bgInit(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
     bgSetPriority(0, 1);
     bgSetPriority(bg, 0);

@@ -720,14 +720,14 @@ in Gordon's house where the previous converter blocked the original
 crossing. A comparison of the local assets found no collision changes
 in the 21 outdoor Old Town sectors.
 
-Enemy uploads can use three independent 32 KiB texture slots
-in Bank D, each with 16 palette rows in Bank E. A melonDS 1.1
-DSi fixture wrote and read all three slots together and rejected
-out-of-range uploads. Grey Children use the first slot and kept
-their courtyard combat behavior. The normal courtyard averaged
-33.423 ms over 120 render submissions, with a maximum of
-33.565 ms. This layout applies to rooms that dedicate the
-beginning of Bank D to enemy textures.
+Enemy uploads use three independent 32 KiB slots in Bank B, each
+with 16 palette rows above the church items in Bank E. The piano
+cursor uses Bank F. In melonDS 1.1 DSi mode, three synthetic species
+drew over an Old Town sector that filled all 128 KiB of Bank D.
+Their textures stayed intact through a forward and reverse sector
+swap. The piano cursor matched the previous layout pixel for pixel
+before and after it moved. Earlier courtyard timing on Bank D
+averaged 33.423 ms over 120 submissions, with a maximum of 33.565 ms.
 Audio handles protect reused channels. Scene-owned buffers wait for
 ARM7 to stop playback before release or reuse. The release paths ran
 in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
@@ -761,8 +761,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Reserve scenery and actor texture space together before adding mixed encounters in streamed rooms. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery.
-2. Move the remaining room event starts and resource lifetimes into map data and shared dispatch.
-3. Run the continuous progression and cold-load regression before campaign expansion.
+1. Move the remaining room event starts and resource lifetimes into map data and shared dispatch.
+2. Run the continuous progression and cold-load regression before campaign expansion.
+3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.

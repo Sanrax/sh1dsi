@@ -140,7 +140,7 @@ bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned pa
 bool pickupLoadChurchItems(FILE *file)
 {
     char magic[4];
-    uint16_t palettes[2][16], tiles[2][ChurchItemTileBytes/2];
+    uint16_t palettes[ChurchItemCount][16], tiles[ChurchItemCount][ChurchItemTileBytes/2];
     if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHCI", 4) ||
         fread(tiles, sizeof tiles, 1, file) != 1 ||
         fread(palettes, sizeof palettes, 1, file) != 1 ||

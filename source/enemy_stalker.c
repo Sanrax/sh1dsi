@@ -548,7 +548,7 @@ static ARM_CODE void stalkerDraw(unsigned index, RoomOrigin origin, unsigned fog
     glPushMatrix();
     glTranslatef32((e->x-origin.x)/2,-e->y/2,(origin.z-e->z)/2);
     glRotateYi(-e->yaw*8);
-    GFX_TEX_FORMAT = ((TextureBankBytes+textureRegion.offset)>>3) | (TEXTURE_SIZE_128<<20) |
+    GFX_TEX_FORMAT = (textureRegion.offset>>3) | (TEXTURE_SIZE_128<<20) |
                      (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     glColor(color);
