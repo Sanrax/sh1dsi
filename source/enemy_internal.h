@@ -29,29 +29,41 @@ typedef struct {
     bool active;
 } EnemySlot;
 
+typedef struct EnemySpecies EnemySpecies;
+
 typedef struct {
+    const EnemySpecies *species;
     MapOverlay map;
     unsigned count;
     EnemySlot slots[EnemySlotLimit];
 } EnemyEncounter;
 
 typedef struct {
+    int *x, *z;
+    int yaw, health, dt;
+    bool struggle;
+} EnemyPlayer;
+
+struct EnemySpecies {
     uint8_t type;
     bool (*load)(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter, unsigned textureSlot);
     void (*unload)(void);
-    CombatContact (*tick)(EnemyEncounter *encounter, int *x, int *z, int yaw, int health, int dt, bool struggle);
-    void (*soundTick)(const EnemyEncounter *encounter, int playerX, int playerZ, const CameraPose *view, int dt);
+    void (*spawn)(unsigned index, const EnemySpawn *spawn);
+    CombatContact (*tick)(const EnemyEncounter *encounter, unsigned index, const EnemyPlayer *player,
+                          bool grabInProgress);
+    void (*soundTick)(unsigned index, int playerX, int playerZ, const CameraPose *view, int dt);
     CombatCylinder (*hitShape)(unsigned index);
     void (*takeDamage)(unsigned index, int damage);
     bool (*watchPoint)(unsigned index, CameraVector *position, int *height);
-    void (*draw)(const EnemyEncounter *encounter, unsigned fog, unsigned color);
-    bool (*grabbed)(void);
-    bool (*grabFromBehind)(void);
-    int (*grabFacing)(int playerYaw);
-} EnemySpecies;
+    void (*draw)(unsigned index, RoomOrigin origin, unsigned fog, unsigned color);
+    bool (*grabPending)(unsigned index);
+    bool (*grabFromBehind)(unsigned index);
+    int (*grabFacing)(unsigned index, int playerYaw);
+};
 
 extern const EnemySpecies stalkerSpecies;
 extern uint32_t enemyRandomState;
+const EnemySpecies *enemySpeciesForType(uint8_t type);
 
 static inline int enemyDistance(int dx, int dz)
 {
@@ -64,7 +76,8 @@ static inline int enemyAngleDelta(int target, int current)
     return ((target-current+2048)&4095)-2048;
 }
 
-bool enemyActivateSlot(EnemyEncounter *encounter, unsigned index, int x, int z);
 void enemyRecordDefeat(const EnemyEncounter *encounter, unsigned index);
+bool enemyClaimGrab(const EnemyEncounter *encounter, unsigned index);
+void enemyReleaseGrab(const EnemyEncounter *encounter, unsigned index);
 
 #endif

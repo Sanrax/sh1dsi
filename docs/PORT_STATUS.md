@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Rooms can load three species assets and update up to six actors
+  in original map-spawn order. The encounter layer shares one
+  grab owner. In melonDS 1.1 DSi mode, Grey Children rendered
+  alongside two synthetic species and a handgun shot hit only the
+  nearer probe. A host fixture checked obstructed targeting, grab
+  ownership, duplicate slots and failed-load cleanup.
 - Gunfire and camera focus now select targets through the shared
   encounter layer. In melonDS 1.1 DSi mode, four handgun hits
   reproduced the previous courtyard damage sequence and the

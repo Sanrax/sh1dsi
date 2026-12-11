@@ -5,7 +5,8 @@
 #include "combat.h"
 #include "room.h"
 
-bool enemyLoad(FILE *file, MapOverlay map);
+// Load a room's species assets into an empty encounter.
+bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map);
 void enemyUnload(void);
 void enemyDraw(unsigned fog, unsigned color);
 CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool struggle);

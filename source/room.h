@@ -26,7 +26,7 @@ typedef enum { MapNoOverlay, MapSchoolGround = 3, MapSchoolUpper, MapOtherworldG
                MapOtherworldUpper, MapSchoolBoss = 8, MapSchoolRestored, MapOldTown,
                MapChurch, MapOverlayCount } MapOverlay;
 const char *roomAssetName(SchoolRoom room);
-const char *roomEnemyAsset(SchoolRoom room);
+const char *roomEnemyAsset(SchoolRoom room, unsigned slot);
 MapOverlay roomOverlay(SchoolRoom room);
 int mapRunSpeed(MapOverlay map, int x, int z);
 

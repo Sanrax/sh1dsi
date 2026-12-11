@@ -677,6 +677,13 @@ replay still took four handgun hits to defeat the remaining Grey
 Child. It also confirmed grab damage, escape and defeat persistence
 after the South Hall round trip.
 
+A room can declare up to three species assets for a combined six
+actors. The encounter layer runs actors in original map-spawn order,
+shares one grab owner, and clears successfully loaded species if a
+later file fails validation. The existing courtyard asset and save
+schema still apply. A melonDS 1.1 DSi fixture rendered Grey Children
+with two synthetic species and hit the nearest probe with one shot.
+
 ## 6. Resource management and world streaming — P1
 
 **Files:** `room.c`, `tools/old_town.py`, rendering and audio modules
@@ -742,8 +749,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Extend the encounter loader and combat dispatch to use the three actor texture slots for concurrent species. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery. Encounter-enabled sectors need a scenery budget that leaves room for actor textures.
-2. Finish event cancellation and resource ownership.
+1. Finish event cancellation and resource ownership.
+2. Reserve scenery and actor texture space together before adding original mixed encounters. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.

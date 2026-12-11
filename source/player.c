@@ -612,11 +612,27 @@ bool playerLoadArenaDamage(FILE *file)
     return fread(frames+firstFrame[ArenaDeath], sizeof frames[0], count, file) == count;
 }
 
-bool playerLoadEnemyDamage(FILE *file)
+static size_t enemyDamageBytes(void)
 {
-    unsigned count = firstFrame[GrabReleaseBack]+frameCount[GrabReleaseBack]-firstFrame[GrabFront];
-    return playerLoadArenaDamage(file) &&
-           fread(frames+firstFrame[GrabFront], sizeof frames[0], count, file) == count;
+    unsigned damage = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
+    unsigned grab = firstFrame[GrabReleaseBack]+frameCount[GrabReleaseBack]-firstFrame[GrabFront];
+    return (damage+grab)*sizeof frames[0];
+}
+
+uint8_t *playerReadEnemyDamage(FILE *file)
+{
+    size_t bytes = enemyDamageBytes();
+    uint8_t *motion = malloc(bytes);
+    if (motion && fread(motion, 1, bytes, file) == bytes) return motion;
+    free(motion);
+    return NULL;
+}
+
+void playerInstallEnemyDamage(const uint8_t *motion)
+{
+    size_t damageBytes = (firstFrame[ChurchCall]-firstFrame[ArenaDeath])*sizeof frames[0];
+    memcpy(frames+firstFrame[ArenaDeath], motion, damageBytes);
+    memcpy(frames+firstFrame[GrabFront], motion+damageBytes, enemyDamageBytes()-damageBytes);
 }
 
 bool playerLoadChurchAnimation(FILE *file)

@@ -337,7 +337,7 @@ typedef struct {
     const char *asset;
     MapOverlay overlay, restoredOverlay;
     const char *restoredAsset;
-    const char *enemyAsset;
+    const char *enemyAssets[EnemyTextureSlots];
     const char *format; // SHM2 by default for non-sector rooms.
     bool afterSplitHead;
     uint16_t features;
@@ -363,7 +363,7 @@ static const RoomDescription roomDescriptions[] = {
     [ChemistryLab] = {"laboratory", MapSchoolUpper, .format = "SHL3"},
     [EquipmentRoom] = {"equipment", MapSchoolUpper, .format = "SHQ2"},
     [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .format = "SHI3"},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies"},
+    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4",
@@ -419,10 +419,10 @@ const char *roomAssetName(SchoolRoom room)
     return info->restoredAsset && arenaCleared() ? info->restoredAsset : info->asset;
 }
 
-const char *roomEnemyAsset(SchoolRoom room)
+const char *roomEnemyAsset(SchoolRoom room, unsigned slot)
 {
     const RoomDescription *info = roomDescription(room);
-    return info ? info->enemyAsset : NULL;
+    return info && slot < EnemyTextureSlots ? info->enemyAssets[slot] : NULL;
 }
 
 MapOverlay roomOverlay(SchoolRoom room)
