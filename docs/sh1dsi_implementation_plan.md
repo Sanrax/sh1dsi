@@ -557,6 +557,17 @@ the classroom key on the touch screen consumed one key, opened
 the classroom door and allowed passage. The tested locked-side
 approaches left their flags and rooms intact.
 
+Room descriptors also select local resources and entry scenes.
+The same church and drawbridge loaders serve door arrivals and
+notebook starts. Cross-room scene rules identify the far-tower
+entry to the Otherworld and the restored basement stair arrival
+that starts the church bell. In melonDS 1.1 DSi mode, normal
+transitions loaded and unloaded the phone, returned control after
+the Otherworld and Split Head intros, and marked the church after
+the bell. First entry to the church played the movie and started
+Dahlia's dialogue. The church and bridge loaded correctly from
+both a seeded notebook state and their regular doorways.
+
 - Remove obsolete generated-asset readers once regeneration and compatibility are verified.
 
 The room loader now accepts the formats emitted by the current
@@ -577,9 +588,8 @@ and boot checks file sizes and headers. A shared event dispatcher
 handles active scene updates, overlays, control locks and completion
 effects. The arena introduction, church-bell map and Dahlia dialogue
 were exercised in melonDS DSi mode. The piano loader accepts the
-current converter format and rejects its legacy headers. Room-entry
-event startup, cancellation ownership and migration of other asset
-readers remain open.
+current converter format and rejects its legacy headers.
+Cancellation ownership and migration of other asset readers remain open.
 
 ## 5. Shared actor, enemy and combat systems — P1
 
@@ -706,8 +716,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Move room-entry event hooks into room or map descriptors. Use the extracted transition records to identify the source and destination map points.
-2. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies.
+1. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies. Seven current school street sectors use all 128 KiB of Bank D for scenery, so those sectors need a scenery budget for actor textures when encounters are added.
+2. Finish event cancellation and resource ownership.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
