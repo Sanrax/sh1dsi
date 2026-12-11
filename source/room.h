@@ -30,6 +30,15 @@ const char *roomEnemyAsset(SchoolRoom room);
 MapOverlay roomOverlay(SchoolRoom room);
 int mapRunSpeed(MapOverlay map, int x, int z);
 
+enum {
+    RoomFeatureWestLatch = 1, RoomFeaturePhone = 2, RoomFeatureLocker = 4,
+    RoomFeatureBoilerLift = 8, RoomFeatureArena = 16, RoomFeatureBell = 32,
+    RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256
+};
+typedef enum { RoomSceneNone, RoomSceneOtherworldIntro, RoomSceneChurchBell } RoomEntryScene;
+unsigned roomFeatures(SchoolRoom room);
+RoomEntryScene roomEntryScene(SchoolRoom from, SchoolRoom room);
+
 static inline bool roomIsOldTown(SchoolRoom room)
 {
     return room == SchoolStreet || room == GordonYard || room == GordonHouse || room == BridgeControl;

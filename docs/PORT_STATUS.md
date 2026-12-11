@@ -74,6 +74,12 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Room descriptors now drive entry scenes and resource loading.
+  melonDS 1.1 DSi replays covered the phone resource lifetime,
+  the Otherworld intro, the restored-school church bell, the
+  boiler lift and arena intro, and repeated church and bridge
+  arrivals. The first church visit also played the movie and
+  returned control after a dialogue skip.
 - Door locks now live on the directed doors. In melonDS 1.1
   DSi mode, focused routes covered the original and restored
   stair latches, both school exits, the Otherworld hall latches,
@@ -889,9 +895,9 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Move the remaining room-entry hooks into map data.
-2. Separate the enemy lifecycle and texture allocation from
+1. Separate the enemy lifecycle and texture allocation from
    Grey Child behavior.
+2. Finish event cancellation and resource ownership.
 3. Run the continuous progression and cold-load regression.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026

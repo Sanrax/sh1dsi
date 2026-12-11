@@ -378,11 +378,14 @@ static bool useNearbyItem(unsigned *fade)
 
 static void loadWestLatch(void)
 {
+    static bool loaded;
+    if (loaded) return;
     FILE *file = openAsset("westlatch");
     if (!file) stop("Missing westlatch.dat.\nRun the asset converter.");
     bool valid = westLatchLoad(file) && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!valid) stop("Invalid westlatch.dat.");
+    loaded = true;
 }
 
 static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
@@ -397,16 +400,34 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
 };
 
+static void loadTownEntry(unsigned features, bool entering)
+{
+    if (features & RoomFeatureChurch) {
+        loadChurchItems();
+        if (entering && !churchFilmSeen) {
+            FILE *film = openAsset("churchfilm");
+            if (!film) stop("Missing churchfilm.dat.\nRun the asset converter.");
+            bool valid = moviePlay(film);
+            fclose(film);
+            if (!valid) stop("Invalid Balkan Church movie data.");
+            churchFilmSeen = true;
+        }
+        if (!churchSceneSeen) startDahlia();
+    }
+    if (features & RoomFeatureDrawbridge) loadDrawbridge();
+}
+
 static GameState priorArenaAmmo;
 static bool inspectorAmmo;
 
 static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
 {
     SchoolRoom previous = roomCurrent(), next = exit.room;
-    bool otherworldIntro = !picked && from == FarClockTower && next == OtherworldCourtyard;
+    unsigned leavingFeatures = roomFeatures(previous), enteringFeatures = roomFeatures(next);
+    RoomEntryScene scene = roomEntryScene(from, next);
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
-    if (from == BridgeControl) drawbridgeUnload();
+    if (leavingFeatures & RoomFeatureDrawbridge) drawbridgeUnload();
     if (doorTones[exit.soundPair].open) playTone(doorTones[exit.soundPair].open);
     uint32_t start = systemCounterGetTicks();
     // Let the last geometry submission retire before remapping texture VRAM.
@@ -424,18 +445,14 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         setBrightness(1, 0);
         stop("Invalid school room data.");
     }
-    static bool westLatchLoaded;
-    if (!westLatchLoaded && (next == OtherworldNorthHall || next == OtherworldWestHall)) {
-        loadWestLatch();
-        westLatchLoaded = true;
-    }
-    if (previous == TeachersNorth) phoneUnload();
-    if (previous == OtherworldLockerRoom && next != previous) lockerBodyUnload();
-    if (previous == OtherworldBoilerRoom && next != previous) {
+    if (enteringFeatures & RoomFeatureWestLatch) loadWestLatch();
+    if (leavingFeatures & RoomFeaturePhone) phoneUnload();
+    if ((leavingFeatures & RoomFeatureLocker) && next != previous) lockerBodyUnload();
+    if ((leavingFeatures & RoomFeatureBoilerLift) && next != previous) {
         boilerGateUnload();
         arenaUnloadLift();
     }
-    if (previous == SplitHeadArena && next != previous) {
+    if ((leavingFeatures & RoomFeatureArena) && next != previous) {
         arenaUnload();
         if (inspectorAmmo) {
             pickupRestoreSupplies(priorArenaAmmo.schoolFlags);
@@ -444,8 +461,8 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
             inspectorAmmo = false;
         }
     }
-    if (next == BasementStair && arenaCleared()) lightingExtinguishFlashlight();
-    if (next == TeachersNorth && !phoneComplete() && !phoneLoad(assetDir))
+    if ((enteringFeatures & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
+    if ((enteringFeatures & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(assetDir))
         stop("Missing or invalid phone.dat.\nRun the asset converter.");
     if (picked) {
         if (!playerSelectRoom(from)) stop("Room inspector entry is missing.");
@@ -462,21 +479,20 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         playerEnterRoom(from, exit);
     }
     loadRoomEnemies(next);
-    if (arenaCleared() && (next == BoilerRoom || next == BasementStair || next == FirstFloor ||
-                          next == SouthHall || next == SchoolLobby || next == SchoolStreet)) {
-        bool scene = from == BasementStair && next == FirstFloor && !churchBellMarked();
-        if (scene || !churchBellHasAudio()) {
+    if ((enteringFeatures & RoomFeatureBell) && arenaCleared()) {
+        bool playScene = scene == RoomSceneChurchBell && !churchBellMarked();
+        if (playScene || !churchBellHasAudio()) {
             FILE *bell = openAsset("churchbell");
             if (!bell) stop("Missing churchbell.dat.\nRun the asset converter.");
-            bool valid = scene ? churchBellStart(bell) : churchBellLoadAudio(bell);
+            bool valid = playScene ? churchBellStart(bell) : churchBellLoadAudio(bell);
             fclose(bell);
             if (!valid) stop("Invalid church bell data.");
         }
     } else {
         churchBellUnloadAudio();
     }
-    if (otherworldIntro) otherworldStartIntro();
-    if (next == SplitHeadArena) {
+    if (!picked && scene == RoomSceneOtherworldIntro) otherworldStartIntro();
+    if (enteringFeatures & RoomFeatureArena) {
         if (!splitHeadLoad(assetDir)) stop("Missing or invalid splithead.dat.\nRun the asset converter.");
         if (picked) {
             if (!inspectorAmmo) {
@@ -505,17 +521,7 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (doorTones[exit.soundPair].close) playTone(doorTones[exit.soundPair].close);
-    if (next == BalkanChurch) loadChurchItems();
-    if (next == BalkanChurch && !churchFilmSeen) {
-        FILE *film = openAsset("churchfilm");
-        if (!film) stop("Missing churchfilm.dat.\nRun the asset converter.");
-        bool valid = moviePlay(film);
-        fclose(film);
-        if (!valid) stop("Invalid Balkan Church movie data.");
-        churchFilmSeen = true;
-    }
-    if (next == BalkanChurch && !churchSceneSeen) startDahlia();
-    if (next == BridgeControl) loadDrawbridge();
+    loadTownEntry(enteringFeatures, true);
 }
 
 static void finishArena(void)
@@ -573,11 +579,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool l
     churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
     churchSceneSeen = (point->schoolFlags & DahliaSeen) != 0;
     lightingLoadRoom(true);
-    if (saved && point->room == BalkanChurch) {
-        loadChurchItems();
-        if (!churchSceneSeen) startDahlia();
-    }
-    if (saved && point->room == BridgeControl) loadDrawbridge();
+    if (saved) loadTownEntry(roomFeatures(point->room), false);
     return true;
 }
 

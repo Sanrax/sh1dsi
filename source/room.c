@@ -340,20 +340,24 @@ typedef struct {
     const char *enemyAsset;
     const char *format; // SHM2 by default for non-sector rooms.
     bool afterSplitHead;
+    uint16_t features;
+    SchoolRoom sceneFrom;
+    RoomEntryScene entryScene;
 } RoomDescription;
 
 static const RoomDescription roomDescriptions[] = {
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5"},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},
-    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4"},
-    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .afterSplitHead = true},
-    [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true},
+    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4", .features = RoomFeatureBell,
+        .sceneFrom = BasementStair, .entryScene = RoomSceneChurchBell},
+    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell},
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .afterSplitHead = true, .features = RoomFeatureBell},
+    [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true, .features = RoomFeatureBell},
     [GordonYard] = {"gordonyard", MapOldTown},
     [GordonHouse] = {"gordonhouse", MapOldTown},
-    [BalkanChurch] = {"balkanchurch", MapChurch},
-    [BridgeControl] = {"bridgecontrol", MapOldTown},
+    [BalkanChurch] = {"balkanchurch", MapChurch, .features = RoomFeatureChurch},
+    [BridgeControl] = {"bridgecontrol", MapOldTown, .features = RoomFeatureDrawbridge},
     [NorthHall] = {"north", MapSchoolGround, .format = "SHU1"},
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .format = "SHH1"},
     [ChemistryLab] = {"laboratory", MapSchoolUpper, .format = "SHL3"},
@@ -362,26 +366,27 @@ static const RoomDescription roomDescriptions[] = {
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAsset = "courtyardenemies"},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
-    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4"},
-    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround},
+    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4",
+        .sceneFrom = FarClockTower, .entryScene = RoomSceneOtherworldIntro},
+    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .features = RoomFeatureWestLatch},
     [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround},
     [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
     [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
     [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
     [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper},
     [OtherworldUpperSouthHall] = {"otherworlduppersouth", MapOtherworldUpper},
-    [OtherworldLockerRoom] = {"otherworldlocker", MapOtherworldUpper, .format = "SHM5"},
+    [OtherworldLockerRoom] = {"otherworldlocker", MapOtherworldUpper, .format = "SHM5", .features = RoomFeatureLocker},
     [OtherworldLibraryReserve] = {"libraryreserve", MapOtherworldUpper},
     [OtherworldLibrary] = {"library", MapOtherworldUpper},
     [OtherworldEastClassroomNorth] = {"eastclassroomnorth", MapOtherworldUpper},
     [OtherworldEastClassroomSouth] = {"eastclassroomsouth", MapOtherworldUpper},
     [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround},
     [OtherworldReception] = {"reception", MapOtherworldGround},
-    [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround},
+    [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround, .features = RoomFeatureWestLatch},
     [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper},
     [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
     [TeachersSouth] = {"teacherssouth", MapOtherworldGround},
-    [TeachersNorth] = {"teachersnorth", MapOtherworldGround},
+    [TeachersNorth] = {"teachersnorth", MapOtherworldGround, .features = RoomFeaturePhone},
     [OtherworldStorage] = {"storageroom", MapOtherworldGround},
     [RoofStairs] = {"roofstairs", MapOtherworldUpper},
     [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .format = "SHM3"},
@@ -390,15 +395,15 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
     [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
     [TowerPassage] = {"passage", MapSchoolGround},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored},
+    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff},
     [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
     [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6"},
-    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8"},
-    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss},
+    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift},
+    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .features = RoomFeatureArena},
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler"},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .features = RoomFeatureBell},
 };
 
 static const RoomDescription *roomDescription(SchoolRoom room)
@@ -425,6 +430,18 @@ MapOverlay roomOverlay(SchoolRoom room)
     const RoomDescription *info = roomDescription(room);
     if (!info) return MapNoOverlay;
     return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
+}
+
+unsigned roomFeatures(SchoolRoom room)
+{
+    const RoomDescription *info = roomDescription(room);
+    return info ? info->features : 0;
+}
+
+RoomEntryScene roomEntryScene(SchoolRoom from, SchoolRoom room)
+{
+    const RoomDescription *info = roomDescription(room);
+    return info && info->sceneFrom == from ? info->entryScene : RoomSceneNone;
 }
 
 bool roomDoorUnlocked(const DoorLock *lock)
