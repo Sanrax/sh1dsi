@@ -609,6 +609,9 @@ presentation path serves notebook starts and door arrivals. Most
 player-triggered interactions still call their event modules directly.
 The DSi arrival replays verified that the church film flag was set before
 Dahlia began and that the dialogue flag was set when control returned.
+A separate run placed Harry at the church notebook after that scene,
+saved through the normal menu, and cold-loaded the version 5 record
+from virtual DLDI. Both flags and the notebook pose were restored.
 
 ## 5. Shared actor, enemy and combat systems — P1
 
