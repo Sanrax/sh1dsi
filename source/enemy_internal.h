@@ -41,8 +41,9 @@ typedef struct {
     void (*unload)(void);
     CombatContact (*tick)(EnemyEncounter *encounter, int *x, int *z, int yaw, int health, int dt, bool struggle);
     void (*soundTick)(const EnemyEncounter *encounter, int playerX, int playerZ, const CameraPose *view, int dt);
-    void (*shot)(const EnemyEncounter *encounter, const CombatFirearm *firearm, int x, int z, int yaw);
-    bool (*cameraFocus)(const EnemyEncounter *encounter, int x, int z, CameraFocus *focus);
+    CombatCylinder (*hitShape)(unsigned index);
+    void (*takeDamage)(unsigned index, int damage);
+    bool (*watchPoint)(unsigned index, CameraVector *position, int *height);
     void (*draw)(const EnemyEncounter *encounter, unsigned fog, unsigned color);
     bool (*grabbed)(void);
     bool (*grabFromBehind)(void);
@@ -50,11 +51,17 @@ typedef struct {
 } EnemySpecies;
 
 extern const EnemySpecies stalkerSpecies;
+extern uint32_t enemyRandomState;
 
 static inline int enemyDistance(int dx, int dz)
 {
     int x = dx/16, z = dz/16;
     return 16*sqrt32(x*x+z*z);
+}
+
+static inline int enemyAngleDelta(int target, int current)
+{
+    return ((target-current+2048)&4095)-2048;
 }
 
 bool enemyActivateSlot(EnemyEncounter *encounter, unsigned index, int x, int z);

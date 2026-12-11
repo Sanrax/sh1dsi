@@ -74,6 +74,10 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Gunfire and camera focus now select targets through the shared
+  encounter layer. In melonDS 1.1 DSi mode, four handgun hits
+  reproduced the previous courtyard damage sequence and the
+  defeated slots stayed clear after a room round trip.
 - Three independent enemy texture and palette slots passed the
   Bank D/E readback in melonDS 1.1 DSi mode. The courtyard
   averaged 33.423 ms per submission over 120 intervals

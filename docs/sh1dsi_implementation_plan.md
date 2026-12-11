@@ -670,6 +670,13 @@ other authored slot, and neither slot respawned after the South
 Hall round trip. The USA 1.1 host comparisons matched 1,866
 collision samples and 23 attack samples.
 
+The encounter layer now selects the nearest eligible target for a
+shot and the nearest living enemy for camera focus. Species provide
+their own hit shapes, look points and damage reactions. The courtyard
+replay still took four handgun hits to defeat the remaining Grey
+Child. It also confirmed grab damage, escape and defeat persistence
+after the South Hall round trip.
+
 ## 6. Resource management and world streaming — P1
 
 **Files:** `room.c`, `tools/old_town.py`, rendering and audio modules

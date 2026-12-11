@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 shdecompilations
 #include <stdlib.h>
+#include "collision.h"
 #include "enemy_internal.h"
 #include "game_state.h"
 
@@ -10,6 +11,7 @@ _Static_assert(sizeof(EnemyEncounterHeader) == 24, "enemy encounter header");
 static const EnemySpecies *const speciesTable[] = {&stalkerSpecies};
 static const EnemySpecies *species;
 static EnemyEncounter encounter;
+uint32_t enemyRandomState;
 
 void enemyUnload(void)
 {
@@ -48,6 +50,7 @@ bool enemyLoad(FILE *file, MapOverlay map)
     if (species && species != requested) species->unload();
     encounter = loaded;
     species = requested;
+    enemyRandomState = 0x1624eu;
     return true;
 }
 
@@ -81,12 +84,43 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
 
 void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
 {
-    if (species) species->shot(&encounter, firearm, x, z, yaw);
+    unsigned best = encounter.count;
+    CombatCylinder cylinder = {0};
+    int closest = firearm->range+4096;
+    for (unsigned i = 0; i < encounter.count; i++) {
+        if (!encounter.slots[i].active) continue;
+        CombatCylinder target = species->hitShape(i);
+        int dx = target.x-x, dz = target.z-z;
+        if (!target.radius || abs(dx) > closest || abs(dz) > closest) continue;
+        int distance = enemyDistance(dx, dz);
+        if (distance < closest && distance <= firearm->range+target.radius &&
+            abs(enemyAngleDelta(combatDirection(dx, dz), yaw)) <= firearm->aimAngle &&
+            !collisionBlocksLine(x, z, target.x, target.z)) {
+            best = i;
+            cylinder = target;
+            closest = distance;
+        }
+    }
+    if (best == encounter.count) return;
+    int damage = combatFire(firearm, (CombatPoint){x, collisionFloor(x, z).height, z}, yaw,
+                            &cylinder, collisionBlocksLine, &enemyRandomState);
+    if (damage) species->takeDamage(best, damage*4096);
 }
 
 bool enemyCameraFocus(int x, int z, CameraFocus *focus)
 {
-    return species && species->cameraFocus(&encounter, x, z, focus);
+    bool found = false;
+    for (unsigned i = 0; i < encounter.count; i++) {
+        CameraVector position;
+        int height;
+        CameraFocus candidate;
+        if (!encounter.slots[i].active || !species->watchPoint(i, &position, &height) ||
+            !cameraFocusEnemy((CameraVector){x, 0, z}, position, height, &candidate))
+            continue;
+        if (!found || candidate.distance < focus->distance) *focus = candidate;
+        found = true;
+    }
+    return found;
 }
 
 void enemyDraw(unsigned fog, unsigned color)
