@@ -60,16 +60,13 @@ static Enemy enemies[EnemySlotLimit];
 static EnemyVoice enemyVoices[EnemySlotLimit];
 static AudioTone enemyTones[EnemyVoiceCount];
 static uint8_t *enemySamples;
-static int grabbed = -1;
-static uint32_t randomState, voiceRandom;
+static uint32_t voiceRandom;
 
 static unsigned roll(void)
 {
-    randomState = randomState*1664525u+1013904223u;
-    return randomState >> 17;
+    enemyRandomState = enemyRandomState*1664525u+1013904223u;
+    return enemyRandomState >> 17;
 }
-
-static int angleDelta(int target, int current) { return ((target-current+2048)&4095)-2048; }
 
 static int approach(int value, int target, int step)
 {
@@ -85,7 +82,6 @@ static void stalkerUnload(void)
     shapeIndices = NULL;
     audioFree(enemySamples);
     enemySamples = NULL;
-    grabbed = -1;
 }
 
 static bool readShapes(FILE *file, ActorCollisionKey *keys, uint8_t *indices, unsigned count)
@@ -123,8 +119,9 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
     AudioTone tones[EnemyVoiceCount];
     uint8_t *texture = valid ? malloc(TextureBytes) : NULL;
     valid = texture && fread(palettes, sizeof palettes, 1, file) == 1 &&
-            fread(texture, TextureBytes, 1, file) == 1 && playerLoadEnemyDamage(file);
-    uint8_t *pcm = valid ? audioReadBank(file, tones, EnemyVoiceCount, header->soundBytes) : NULL;
+            fread(texture, TextureBytes, 1, file) == 1;
+    uint8_t *motion = valid ? playerReadEnemyDamage(file) : NULL;
+    uint8_t *pcm = motion ? audioReadBank(file, tones, EnemyVoiceCount, header->soundBytes) : NULL;
     ActorCollisionKey *keys = pcm ? malloc(header->shapes*sizeof *keys + Frames) : NULL;
     uint8_t *indices = keys ? (uint8_t *)(keys+header->shapes) : NULL;
     ActorTextureRegion region;
@@ -133,11 +130,14 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
     free(texture);
     if (!valid) {
         actorReleaseAsset(&loaded);
+        free(motion);
         free(pcm);
         free(keys);
         return false;
     }
     stalkerUnload();
+    playerInstallEnemyDamage(motion);
+    free(motion);
     model = loaded;
     textureRegion = region;
     shapeKeys = keys;
@@ -146,7 +146,6 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
     memcpy(enemyTones, tones, sizeof tones);
     memset(enemies, 0, sizeof enemies);
     memset(enemyVoices, 0, sizeof enemyVoices);
-    randomState = 0x1624eu;
     voiceRandom = 0x1624eu;
     return true;
 }
@@ -183,28 +182,26 @@ static void notice(Enemy *e, bool visible, int dt)
     }
 }
 
-static void stalkerSoundTick(const EnemyEncounter *encounter, int playerX, int playerZ, const CameraPose *view, int dt)
+static void stalkerSoundTick(unsigned i, int playerX, int playerZ, const CameraPose *view, int dt)
 {
-    for (unsigned i = 0; i < encounter->count; i++) {
-        EnemyVoice *voice = &enemyVoices[i];
-        if (!voice->priority) continue;
-        const VoiceTiming *timing = &voiceTimings[voice->cue];
-        voice->time += dt;
-        if (!voice->played && voice->time > timing->start) {
-            voice->played = true;
-            voice->time += 4096;
-            const Enemy *e = &enemies[i];
-            const AudioTone *tone = &enemyTones[voice->cue];
-            if (voice->cue != AlertVoice || (voiceRoll()&7)) {
-                CameraVector player = {playerX, collisionFloor(playerX, playerZ).height, playerZ};
-                SpatialMix mix = audioSpatialMix(view, player, (CameraVector){e->x,e->y,e->z}, tone->volume, 128);
-                if (mix.volume)
-                    voice->handle = audioPlayOwned(enemySamples, enemySamples+tone->offset, tone->bytes,
-                                                   tone->rate, mix.volume, mix.pan, false, 0);
-            }
+    EnemyVoice *voice = &enemyVoices[i];
+    if (!voice->priority) return;
+    const VoiceTiming *timing = &voiceTimings[voice->cue];
+    voice->time += dt;
+    if (!voice->played && voice->time > timing->start) {
+        voice->played = true;
+        voice->time += 4096;
+        const Enemy *e = &enemies[i];
+        const AudioTone *tone = &enemyTones[voice->cue];
+        if (voice->cue != AlertVoice || (voiceRoll()&7)) {
+            CameraVector player = {playerX, collisionFloor(playerX, playerZ).height, playerZ};
+            SpatialMix mix = audioSpatialMix(view, player, (CameraVector){e->x,e->y,e->z}, tone->volume, 128);
+            if (mix.volume)
+                voice->handle = audioPlayOwned(enemySamples, enemySamples+tone->offset, tone->bytes,
+                                               tone->rate, mix.volume, mix.pan, false, 0);
         }
-        if (voice->time > timing->end) voice->priority = 0;
     }
+    if (voice->time > timing->end) voice->priority = 0;
 }
 
 static void start(Enemy *e, EnemyAction action)
@@ -305,13 +302,13 @@ static bool advance(Enemy *e, int dt)
 static void turn(Enemy *e, int heading, int change, int iterations)
 {
     for (int i = 0; i < iterations; i++)
-        e->yaw = approach(e->yaw, e->yaw+angleDelta(heading, e->yaw), change)&4095;
+        e->yaw = approach(e->yaw, e->yaw+enemyAngleDelta(heading, e->yaw), change)&4095;
 }
 
 static void navigate(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading, int distance,
                      bool visible, int dt, bool canAttack, bool grabInProgress)
 {
-    int angle = abs(angleDelta(heading, e->yaw));
+    int angle = abs(enemyAngleDelta(heading, e->yaw));
     if (e->action == Patrol) {
         e->speed = approach(e->speed, 2867, dt/2);
         if (visible) {
@@ -395,7 +392,7 @@ static bool grabContact(Enemy *e, int x, int z)
     CombatCylinder target = playerHitShape(x,z);
     CombatAim aim = {{e->x,e->y+enemyShapeKey(e).aimY,e->z},e->yaw,1024};
     return combatMelee(&grab, &e->swing, e->frame, aim, &target,
-                       collisionBlocksLine, &randomState).stagger;
+                       collisionBlocksLine, &enemyRandomState).stagger;
 }
 
 static CombatContact attack(Enemy *e, const EnemyEncounter *encounter, unsigned index, int x, int z, int playerYaw, int distance,
@@ -416,13 +413,13 @@ static CombatContact attack(Enemy *e, const EnemyEncounter *encounter, unsigned 
     } else if (e->action == GrabStart) {
         turn(e, heading, dt/8, 3);
         e->speed = approach(e->speed, 0, 3*dt/2);
-        if (!e->blend && key >= grab.first && alive && grabbed < 0 && grabContact(e, x, z)) {
+        if (!e->blend && key >= grab.first && alive && !enemyGrabbed() &&
+            grabContact(e, x, z) && enemyClaimGrab(encounter, index)) {
             int facing = (e->yaw-playerYaw)&4095;
             bool behind = facing < 1024 || facing >= 3072;
             start(e, behind ? HoldBack : HoldFront);
             e->drain = 4096;
             e->escape = 0;
-            grabbed = index;
             queueVoice(e, GrabVoice);
         } else if (advance(e, dt) || distance > 8192) start(e, Release);
     } else if (e->action == HoldFront || e->action == HoldBack) {
@@ -434,7 +431,7 @@ static CombatContact attack(Enemy *e, const EnemyEncounter *encounter, unsigned 
         e->speed = 0;
         if (struggle) e->escape += dt;
         if (!alive || e->escape >= escape || distance > 3276) {
-            grabbed = -1;
+            enemyReleaseGrab(encounter, index);
             start(e, Release);
         } else {
             e->drain += dt;
@@ -451,152 +448,119 @@ static CombatContact attack(Enemy *e, const EnemyEncounter *encounter, unsigned 
     return hit;
 }
 
-static bool stalkerGrabbed(void) { return grabbed >= 0; }
-static bool stalkerGrabFromBehind(void) { return grabbed >= 0 && enemies[grabbed].action == HoldBack; }
+static bool stalkerGrabPending(unsigned index) { return enemies[index].action == GrabStart; }
+static bool stalkerGrabFromBehind(unsigned index) { return enemies[index].action == HoldBack; }
 
-static int stalkerGrabFacing(int playerYaw)
+static int stalkerGrabFacing(unsigned index, int playerYaw)
 {
-    if (grabbed < 0) return playerYaw;
-    int heading = enemies[grabbed].yaw+(stalkerGrabFromBehind() ? 0 : 2048);
-    return approach(playerYaw, playerYaw+angleDelta(heading, playerYaw), 128)&4095;
+    int heading = enemies[index].yaw+(stalkerGrabFromBehind(index) ? 0 : 2048);
+    return approach(playerYaw, playerYaw+enemyAngleDelta(heading, playerYaw), 128)&4095;
 }
 
-static CombatContact stalkerTick(EnemyEncounter *encounter, int *x, int *z, int yaw, int health, int dt, bool struggle)
+static void stalkerSpawn(unsigned index, const EnemySpawn *s)
 {
-    CombatContact result = {0};
-    bool grabInProgress = stalkerGrabbed();
-    for (unsigned i = 0; i < encounter->count; i++)
-        grabInProgress |= encounter->slots[i].active && enemies[i].action == GrabStart;
-    for (unsigned i = 0; i < encounter->count; i++) {
-        Enemy *e = &enemies[i];
-        EnemySlot *slot = &encounter->slots[i];
-        const EnemySpawn *s = &slot->spawn;
-        if (!slot->active) {
-            if (!enemyActivateSlot(encounter, i, *x, *z)) continue;
-            *e = (Enemy){.x=s->x, .z=s->z, .yaw=s->yaw, .heading=s->yaw,
-                         .y=collisionFloor(s->x,s->z).height, .alert=10240, .frame=477*4096,
-                         .health=(gameDifficulty() == DifficultyHard ? 600 : 350)*4096};
-        }
-        if (e->action == Dead) {
-            advance(e, dt);
-            continue;
-        }
-        int dx = *x-e->x, dz = *z-e->z;
-        int distance = enemyDistance(dx, dz);
-        int heading = distance ? combatDirection(dx, dz) : e->yaw;
-        CombatContact hit = {0};
-        if (e->action <= Pursuit) {
-            bool visible = distance < 15*4096 && !collisionBlocksLine(e->x,e->z,*x,*z);
-            int range = 30720 + 15*(2048-abs(angleDelta(heading, e->yaw)));
-            bool noticed = visible && (distance <= range || distance < 4096);
-            notice(e, noticed, dt);
-            bool canAttack = health > 0 && abs(collisionFloor(*x,*z).height-e->y) <= 1228;
-            navigate(e, s, dx, dz, heading, distance, noticed, dt, canAttack && visible, grabInProgress);
-            grabInProgress |= e->action == GrabStart;
-            advance(e, dt);
-        } else {
-            hit = attack(e, encounter, i, *x, *z, yaw, distance, heading, struggle, health > 0, dt);
-        }
-        CombatCylinder body = move(e, (e->speed*dt)>>12);
-        int swipeTime = e->frame-e->swipeOffset*4096;
-        // The blade is only published on keys 60 through 65, even with a later attack clock.
-        if (e->action == Swipe && health > 0 && !e->blend && !e->swing.finished &&
-            swipeTime >= swipe.first*4096 && e->frame < 66*4096) {
-            CombatCylinder target = playerHitShape(*x,*z);
-            hit = combatMelee(&swipe, &e->swing, swipeTime, swipeAim(e), &target,
-                              collisionBlocksLine, &randomState);
-        }
-        result.damage += hit.damage;
-        if (hit.stagger) {
-            result.stagger = true;
-            result.pushYaw = hit.pushYaw;
-        }
-        if (!stalkerGrabbed() && e->health > 0) {
-            int radius = body.radius+PlayerRadius;
-            dx = *x-body.x;
-            dz = *z-body.z;
-            if (abs(dx) >= radius || abs(dz) >= radius) continue;
+    enemies[index] = (Enemy){.x=s->x, .z=s->z, .yaw=s->yaw, .heading=s->yaw,
+                            .y=collisionFloor(s->x,s->z).height, .alert=10240, .frame=477*4096,
+                            .health=(gameDifficulty() == DifficultyHard ? 600 : 350)*4096};
+}
+
+static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index,
+                                 const EnemyPlayer *player, bool grabInProgress)
+{
+    Enemy *e = &enemies[index];
+    CombatContact hit = {0};
+    if (e->action == Dead) {
+        advance(e, player->dt);
+        return hit;
+    }
+    int *x = player->x, *z = player->z;
+    int dt = player->dt;
+    int dx = *x-e->x, dz = *z-e->z;
+    int distance = enemyDistance(dx, dz);
+    int heading = distance ? combatDirection(dx, dz) : e->yaw;
+    if (e->action <= Pursuit) {
+        bool visible = distance < 15*4096 && !collisionBlocksLine(e->x,e->z,*x,*z);
+        int range = 30720 + 15*(2048-abs(enemyAngleDelta(heading, e->yaw)));
+        bool noticed = visible && (distance <= range || distance < 4096);
+        notice(e, noticed, dt);
+        bool canAttack = player->health > 0 && abs(collisionFloor(*x,*z).height-e->y) <= 1228;
+        navigate(e, &encounter->slots[index].spawn, dx, dz, heading, distance, noticed, dt,
+                 canAttack && visible, grabInProgress);
+        advance(e, dt);
+    } else {
+        hit = attack(e, encounter, index, *x, *z, player->yaw, distance, heading,
+                     player->struggle, player->health > 0, dt);
+    }
+    CombatCylinder body = move(e, (e->speed*dt)>>12);
+    int swipeTime = e->frame-e->swipeOffset*4096;
+    // The blade is only published on keys 60 through 65, even with a later attack clock.
+    if (e->action == Swipe && player->health > 0 && !e->blend && !e->swing.finished &&
+        swipeTime >= swipe.first*4096 && e->frame < 66*4096) {
+        CombatCylinder target = playerHitShape(*x,*z);
+        hit = combatMelee(&swipe, &e->swing, swipeTime, swipeAim(e), &target,
+                          collisionBlocksLine, &enemyRandomState);
+    }
+    if (!enemyGrabbed() && e->health > 0) {
+        int radius = body.radius+PlayerRadius;
+        dx = *x-body.x;
+        dz = *z-body.z;
+        if (abs(dx) < radius && abs(dz) < radius) {
             distance = enemyDistance(dx,dz);
             int playerY = collisionFloor(*x,*z).height;
             if (distance > 0 && distance < radius && playerY >= body.topY && playerY-6963 <= body.bottomY)
-                collisionMove(x, z, dx*(radius-distance)/distance, dz*(radius-distance)/distance,
-                              playerY);
+                collisionMove(x, z, dx*(radius-distance)/distance, dz*(radius-distance)/distance, playerY);
         }
     }
-    return result;
+    return hit;
 }
 
-static void stalkerShot(const EnemyEncounter *encounter, const CombatFirearm *firearm, int x, int z, int yaw)
+static CombatCylinder stalkerHitShape(unsigned index)
 {
-    Enemy *best = NULL;
-    CombatCylinder cylinder = {0};
-    int closest = firearm->range+4096;
-    for (unsigned i = 0; i < encounter->count; i++) {
-        Enemy *e = &enemies[i];
-        if (!encounter->slots[i].active || !e->health) continue;
-        CombatCylinder target = enemyShape(e).hit;
-        int dx = target.x-x, dz = target.z-z;
-        if (!target.radius || abs(dx) > closest || abs(dz) > closest) continue;
-        int distance = enemyDistance(dx,dz);
-        if (distance < closest && distance <= firearm->range+target.radius &&
-            abs(angleDelta(combatDirection(dx,dz),yaw)) <= firearm->aimAngle &&
-            !collisionBlocksLine(x,z,target.x,target.z)) {
-            best = e;
-            cylinder = target;
-            closest = distance;
-        }
-    }
-    if (!best) return;
-    int damage = combatFire(firearm, (CombatPoint){x, collisionFloor(x,z).height, z}, yaw,
-                            &cylinder, collisionBlocksLine, &randomState);
-    if (!damage) return;
-    queueVoice(best, PainVoice);
-    best->health = combatRemainingHealth(best->health, damage*4096);
-    if (grabbed >= 0 && &enemies[grabbed] == best) grabbed = -1;
-    best->speed = 0;
-    start(best, best->health ? Recoil : Fall);
+    const Enemy *e = &enemies[index];
+    return e->health ? enemyShape(e).hit : (CombatCylinder){0};
 }
 
-static bool stalkerCameraFocus(const EnemyEncounter *encounter, int x, int z, CameraFocus *focus)
+static void stalkerTakeDamage(unsigned index, int damage)
 {
-    bool found = false;
-    for (unsigned i = 0; i < encounter->count; i++) {
-        const Enemy *e = &enemies[i];
-        CameraFocus candidate;
-        if (!encounter->slots[i].active || !e->health ||
-            !cameraFocusEnemy((CameraVector){x,0,z}, (CameraVector){e->x,e->y,e->z}, e->y-2867, &candidate))
-            continue;
-        if (!found || candidate.distance < focus->distance) *focus = candidate;
-        found = true;
-    }
-    return found;
+    Enemy *e = &enemies[index];
+    queueVoice(e, PainVoice);
+    e->health = combatRemainingHealth(e->health, damage);
+    e->speed = 0;
+    start(e, e->health ? Recoil : Fall);
 }
 
-static ARM_CODE void stalkerDraw(const EnemyEncounter *encounter, unsigned fog, unsigned color)
+static bool stalkerWatchPoint(unsigned index, CameraVector *position, int *height)
 {
-    RoomOrigin origin = roomOrigin();
-    for (unsigned i = 0; i < encounter->count; i++) {
-        const Enemy *e = &enemies[i];
-        if (!encounter->slots[i].active) continue;
-        ActorMatrix pose[Bones];
-        ActorPosition positions[ActorVertexLimit];
-        actorBuildPose(pose, &model.rig, enemyPose(e), NULL);
-        actorSkinVertices(positions, pose, model.vertices, model.vertexCount);
-        glPushMatrix();
-        glTranslatef32((e->x-origin.x)/2,-e->y/2,(origin.z-e->z)/2);
-        glRotateYi(-e->yaw*8);
-        GFX_TEX_FORMAT = ((TextureBankBytes+textureRegion.offset)>>3) | (TEXTURE_SIZE_128<<20) |
-                         (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
-        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
-        glColor(color);
-        actorSubmitMesh(positions, model.corners, model.batches, model.batchCount, textureRegion.firstPalette, 3, 0);
-        glPopMatrix(1);
-    }
+    const Enemy *e = &enemies[index];
+    if (!e->health) return false;
+    *position = (CameraVector){e->x, e->y, e->z};
+    *height = e->y-2867;
+    return true;
+}
+
+static ARM_CODE void stalkerDraw(unsigned index, RoomOrigin origin, unsigned fog, unsigned color)
+{
+    const Enemy *e = &enemies[index];
+    ActorMatrix pose[Bones];
+    ActorPosition positions[ActorVertexLimit];
+    actorBuildPose(pose, &model.rig, enemyPose(e), NULL);
+    actorSkinVertices(positions, pose, model.vertices, model.vertexCount);
+    glPushMatrix();
+    glTranslatef32((e->x-origin.x)/2,-e->y/2,(origin.z-e->z)/2);
+    glRotateYi(-e->yaw*8);
+    GFX_TEX_FORMAT = ((TextureBankBytes+textureRegion.offset)>>3) | (TEXTURE_SIZE_128<<20) |
+                     (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
+    glColor(color);
+    actorSubmitMesh(positions, model.corners, model.batches, model.batchCount, textureRegion.firstPalette, 3, 0);
+    glPopMatrix(1);
 }
 
 const EnemySpecies stalkerSpecies = {
-    .type = StalkerType, .load = stalkerLoad, .unload = stalkerUnload, .tick = stalkerTick,
-    .soundTick = stalkerSoundTick, .shot = stalkerShot, .cameraFocus = stalkerCameraFocus,
-    .draw = stalkerDraw, .grabbed = stalkerGrabbed, .grabFromBehind = stalkerGrabFromBehind,
+    .type = StalkerType, .load = stalkerLoad, .unload = stalkerUnload, .spawn = stalkerSpawn,
+    .tick = stalkerTick,
+    .soundTick = stalkerSoundTick, .hitShape = stalkerHitShape, .takeDamage = stalkerTakeDamage,
+    .watchPoint = stalkerWatchPoint,
+    .draw = stalkerDraw, .grabPending = stalkerGrabPending, .grabFromBehind = stalkerGrabFromBehind,
     .grabFacing = stalkerGrabFacing
 };

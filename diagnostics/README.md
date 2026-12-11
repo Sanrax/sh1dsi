@@ -1008,3 +1008,26 @@ cc -std=c11 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs \
   source/vram_layout.c diagnostics/enemy_texture_slots.c -o "$scratch/enemy-texture-slots"
 "$scratch/enemy-texture-slots"
 ```
+
+### Mixed enemy encounters
+
+On the diagnostics checkout, link the production encounter dispatcher to
+three synthetic species. The fixture checks authored slot order, a single
+Harry grab owner, nearest visible firearm and camera targets, and rollback
+after duplicate slots or a failed species load.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs \
+  source/enemy.c source/combat.c source/camera.c diagnostics/enemy_encounters.c \
+  -lm -o "$scratch/enemy-encounters"
+"$scratch/enemy-encounters"
+```
+
+The same fixture can link as the ARM9 species registry in a private build
+in place of `source/enemy_species.c`. It keeps the real Grey Child and
+accepts diagnostic encounter types 201 and 202. Each diagnostic `SHEF`
+needs a single spawn and one byte containing its type as the payload.
+Use distinct spawn slots and place the two probes at different distances
+from Harry in the courtyard. Both should draw as simple colored quads
+using the second and third texture slots. One handgun shot should update
+only the nearest probe's hit bit in `fixtureHitMask`.

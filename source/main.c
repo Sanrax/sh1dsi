@@ -20,6 +20,7 @@
 #include "room_picker.h"
 #include "split_head.h"
 #include "enemy.h"
+#include "vram_layout.h"
 #include "game_over.h"
 #include "movie.h"
 #include "boiler_return.h"
@@ -140,12 +141,25 @@ static void stop(const char *message)
 static void loadRoomEnemies(SchoolRoom room)
 {
     enemyUnload();
-    const char *name = roomEnemyAsset(room);
-    if (!name) return;
-    FILE *file = openAsset(name);
-    if (!file) stop("Missing enemy encounter data.\nRun the asset converter.");
-    bool valid = enemyLoad(file, roomOverlay(room));
-    fclose(file);
+    FILE *files[EnemyTextureSlots];
+    unsigned count = 0;
+    for (unsigned i = 0; i < EnemyTextureSlots; i++) {
+        const char *name = roomEnemyAsset(room, i);
+        if (!name) continue;
+        FILE *file = openAsset(name);
+        if (!file) {
+            while (count) fclose(files[--count]);
+            stop("Missing enemy encounter data.\nRun the asset converter.");
+        }
+        files[count++] = file;
+    }
+    if (!count) return;
+    if (roomUsesSector(room) || (roomFeatures(room) & (RoomFeatureArena | RoomFeatureLocker))) {
+        while (count) fclose(files[--count]);
+        stop("Enemy textures overlap this room's Bank D assets.");
+    }
+    bool valid = enemyLoad(files, count, roomOverlay(room));
+    while (count) fclose(files[--count]);
     if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
 }
 
