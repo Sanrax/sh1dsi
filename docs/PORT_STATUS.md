@@ -78,7 +78,9 @@ loader and keeps its own notebook files.
   dispatcher. The notebook capture and restore own the church film and
   dialogue flags. melonDS 1.1 DSi replays covered the phone room round
   trip, Otherworld intro, restored-school bell, boiler lift and arena
-  intro, and repeat arrivals at the church and bridge.
+  intro, and repeat arrivals at the church and bridge. After Dahlia's
+  scene, a seeded notebook approach saved through the normal menu.
+  A cold DLDI load restored both church flags and the saved pose.
 - Bank B now holds ordinary enemy textures, and the piano cursor uses
   Bank F. In melonDS 1.1 DSi mode, three synthetic species drew in
   an Old Town sector that filled Bank D, then kept their textures
