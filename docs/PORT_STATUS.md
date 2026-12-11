@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- Three independent enemy texture and palette slots passed the
+  Bank D/E readback in melonDS 1.1 DSi mode. The courtyard
+  averaged 33.423 ms per submission over 120 intervals
+  with a maximum of 33.565 ms. Handgun defeat and the courtyard
+  round trip passed with the Grey Child assets in the first slot.
 - The encounter loader owns spawn eligibility and defeat flags.
   Grey Child behavior lives in `enemy_stalker.c`. Focused
   melonDS 1.1 DSi runs checked Normal, Easy, Hard, grab damage,
@@ -900,8 +905,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Allocate actor textures and dispatch multiple species within
-   one encounter.
+1. Extend encounter and combat dispatch to multiple species
+   using the actor texture slots.
 2. Finish event cancellation and resource ownership.
 3. Run the continuous progression and cold-load regression.
 

@@ -53,6 +53,7 @@ static const CombatMelee swipe = {.rangeMin=2867, .rangeMax=3686, .damage=15,
 static const CombatMelee grab = {.rangeMin=1228, .rangeMax=2457,
                                  .first=472, .last=477, .size={1638,1638,0}};
 static ActorAsset model;
+static ActorTextureRegion textureRegion;
 static ActorCollisionKey *shapeKeys;
 static const uint8_t *shapeIndices;
 static Enemy enemies[EnemySlotLimit];
@@ -103,7 +104,8 @@ static bool readShapes(FILE *file, ActorCollisionKey *keys, uint8_t *indices, un
     return true;
 }
 
-static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter)
+static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter,
+                        unsigned textureSlot)
 {
     static const ActorAssetFormat format = {
         .boneCount = Bones, .rotationCount = 15, .translationCount = 1, .translationShift = 1,
@@ -125,9 +127,9 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
     uint8_t *pcm = valid ? audioReadBank(file, tones, EnemyVoiceCount, header->soundBytes) : NULL;
     ActorCollisionKey *keys = pcm ? malloc(header->shapes*sizeof *keys + Frames) : NULL;
     uint8_t *indices = keys ? (uint8_t *)(keys+header->shapes) : NULL;
+    ActorTextureRegion region;
     valid = keys && readShapes(file, keys, indices, header->shapes) && fgetc(file) == EOF && !ferror(file) &&
-            uploadTextureBankD(SharedActorTextureOffset, texture, TextureBytes,
-                               ActorFirstPalette, palettes, sizeof palettes);
+            uploadEnemyTexture(textureSlot, texture, TextureBytes, palettes, sizeof palettes, &region);
     free(texture);
     if (!valid) {
         actorReleaseAsset(&loaded);
@@ -137,6 +139,7 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
     }
     stalkerUnload();
     model = loaded;
+    textureRegion = region;
     shapeKeys = keys;
     shapeIndices = indices;
     enemySamples = pcm;
@@ -582,11 +585,11 @@ static ARM_CODE void stalkerDraw(const EnemyEncounter *encounter, unsigned fog, 
         glPushMatrix();
         glTranslatef32((e->x-origin.x)/2,-e->y/2,(origin.z-e->z)/2);
         glRotateYi(-e->yaw*8);
-        GFX_TEX_FORMAT = ((TextureBankBytes+SharedActorTextureOffset)>>3) | (TEXTURE_SIZE_128<<20) |
+        GFX_TEX_FORMAT = ((TextureBankBytes+textureRegion.offset)>>3) | (TEXTURE_SIZE_128<<20) |
                          (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
         glColor(color);
-        actorSubmitMesh(positions, model.corners, model.batches, model.batchCount, ActorFirstPalette, 3, 0);
+        actorSubmitMesh(positions, model.corners, model.batches, model.batchCount, textureRegion.firstPalette, 3, 0);
         glPopMatrix(1);
     }
 }

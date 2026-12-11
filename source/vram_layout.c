@@ -18,3 +18,15 @@ bool uploadTextureBankD(unsigned offset, const void *texture, size_t textureByte
     vramSetBankE(VRAM_E_TEX_PALETTE);
     return true;
 }
+
+bool uploadEnemyTexture(unsigned slot, const void *texture, size_t textureBytes,
+                        const void *palettes, size_t paletteBytes, ActorTextureRegion *region)
+{
+    if (!region || slot >= EnemyTextureSlots || (textureBytes & 7) || textureBytes > EnemyTextureSlotBytes ||
+        paletteBytes > EnemyPaletteSlotRows*TexturePaletteBytes) return false;
+    ActorTextureRegion location = {slot*EnemyTextureSlotBytes, ActorFirstPalette+slot*EnemyPaletteSlotRows};
+    if (!uploadTextureBankD(location.offset, texture, textureBytes,
+                            location.firstPalette, palettes, paletteBytes)) return false;
+    *region = location;
+    return true;
+}

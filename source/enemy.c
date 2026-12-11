@@ -44,7 +44,7 @@ bool enemyLoad(FILE *file, MapOverlay map)
             return false;
         used |= 1u << spawn->slot;
     }
-    if (!requested->load(file, &header, &loaded)) return false;
+    if (!requested->load(file, &header, &loaded, 0)) return false;
     if (species && species != requested) species->unload();
     encounter = loaded;
     species = requested;
