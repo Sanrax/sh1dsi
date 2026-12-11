@@ -660,6 +660,16 @@ for attenuation. melonDS DSi channel captures matched all four playback
 rates derived from the USA 1.1 SPU pitch. Stereo uses DSi pan quantization
 and the port's current camera.
 
+The shared encounter loader now owns spawn slots, difficulty
+eligibility, activation distance and persistent defeat flags.
+Grey Child animation, AI, collision poses and audio live in
+`enemy_stalker.c`. Focused melonDS 1.1 DSi runs checked Normal,
+Easy, Hard and a previously defeated slot. The normal run went
+through grab damage and escape. Four handgun hits cleared the
+other authored slot, and neither slot respawned after the South
+Hall round trip. The USA 1.1 host comparisons matched 1,866
+collision samples and 23 attack samples.
+
 ## 6. Resource management and world streaming — P1
 
 **Files:** `room.c`, `tools/old_town.py`, rendering and audio modules
@@ -716,7 +726,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Separate enemy slots and lifecycle from Grey Child behavior. Establish Bank D/E allocation for multiple concurrent species before adding town or hospital enemies. Seven current school street sectors use all 128 KiB of Bank D for scenery, so those sectors need a scenery budget for actor textures when encounters are added.
+1. Establish Bank D/E allocation and runtime dispatch for multiple concurrent species before adding town or hospital enemies. Ten of the 21 current school street sectors use all 128 KiB of Bank D for scenery. Encounter-enabled sectors need a scenery budget that leaves room for actor textures.
 2. Finish event cancellation and resource ownership.
 3. Run the continuous progression and cold-load regression before campaign expansion.
 

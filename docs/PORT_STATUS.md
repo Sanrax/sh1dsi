@@ -74,6 +74,11 @@ loader and keeps its own notebook files.
 
 ## Latest verification
 
+- The encounter loader owns spawn eligibility and defeat flags.
+  Grey Child behavior lives in `enemy_stalker.c`. Focused
+  melonDS 1.1 DSi runs checked Normal, Easy, Hard, grab damage,
+  escape and handgun defeat. Both cleared courtyard slots
+  stayed empty after leaving through the South Hall and returning.
 - Room descriptors now drive entry scenes and resource loading.
   melonDS 1.1 DSi replays covered the phone resource lifetime,
   the Otherworld intro, the restored-school church bell, the
@@ -895,8 +900,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Separate the enemy lifecycle and texture allocation from
-   Grey Child behavior.
+1. Allocate actor textures and dispatch multiple species within
+   one encounter.
 2. Finish event cancellation and resource ownership.
 3. Run the continuous progression and cold-load regression.
 
