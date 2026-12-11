@@ -10,7 +10,6 @@
 #include "pickup.h"
 #include "notebook.h"
 #include "statue.h"
-#include "otherworld.h"
 #include "phone.h"
 #include "locker_body.h"
 #include "boiler_gate.h"
@@ -18,14 +17,11 @@
 #include "firearm.h"
 #include "arena.h"
 #include "room_picker.h"
-#include "split_head.h"
+#include "dahlia.h"
 #include "enemy.h"
 #include "vram_layout.h"
 #include "game_over.h"
-#include "movie.h"
-#include "boiler_return.h"
 #include "church_bell.h"
-#include "dahlia.h"
 #include "field_event.h"
 #include "drawbridge.h"
 #include "inventory_ui.h"
@@ -65,8 +61,6 @@ static const int pickupSounds[] = {
 static Tone tones[ToneCount];
 static uint8_t samples[612 * 1024] __attribute__((aligned(32)));
 static unsigned schoolDirectoryFlags;
-static bool churchFilmSeen;
-static bool churchSceneSeen;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
 static FILE *streetFile;
@@ -170,33 +164,6 @@ static void playTone(int id)
 static void playChurchDoor(bool closing)
 {
     playTone(closing ? HallClose : HallOpen);
-}
-
-static void startDahlia(void)
-{
-    FILE *scene = openAsset("dahlia");
-    FILE *voices = openAsset("dahliavoices");
-    bool valid = scene && voices && dahliaStart(scene, voices);
-    if (scene) fclose(scene);
-    if (valid) return;
-    if (voices) fclose(voices);
-    stop("Missing or invalid church scene data.\nRun the asset converter.");
-}
-
-static void loadChurchItems(void)
-{
-    FILE *file = openAsset("churchitems");
-    bool valid = file && pickupLoadChurchItems(file);
-    if (file) fclose(file);
-    if (!valid) stop("Missing or invalid church item data.\nRun the asset converter.");
-}
-
-static void loadDrawbridge(void)
-{
-    FILE *file = openAsset("bridgepanel");
-    bool valid = file && drawbridgeLoad(file);
-    if (file) fclose(file);
-    if (!valid) stop("Missing or invalid bridge panel data.\nRun the asset converter.");
 }
 
 static void playTowerSound(bool chime)
@@ -409,23 +376,6 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
 };
 
-static void loadTownEntry(unsigned features, bool entering)
-{
-    if (features & RoomFeatureChurch) {
-        loadChurchItems();
-        if (entering && !churchFilmSeen) {
-            FILE *film = openAsset("churchfilm");
-            if (!film) stop("Missing churchfilm.dat.\nRun the asset converter.");
-            bool valid = moviePlay(film);
-            fclose(film);
-            if (!valid) stop("Invalid Balkan Church movie data.");
-            churchFilmSeen = true;
-        }
-        if (!churchSceneSeen) startDahlia();
-    }
-    if (features & RoomFeatureDrawbridge) loadDrawbridge();
-}
-
 static GameState priorArenaAmmo;
 static bool inspectorAmmo;
 
@@ -433,7 +383,6 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
 {
     SchoolRoom previous = roomCurrent(), next = exit.room;
     unsigned leavingFeatures = roomFeatures(previous), enteringFeatures = roomFeatures(next);
-    RoomEntryScene scene = roomEntryScene(from, next);
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
     if (leavingFeatures & RoomFeatureDrawbridge) drawbridgeUnload();
@@ -455,24 +404,15 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         stop("Invalid school room data.");
     }
     if (enteringFeatures & RoomFeatureWestLatch) loadWestLatch();
-    if (leavingFeatures & RoomFeaturePhone) phoneUnload();
-    if ((leavingFeatures & RoomFeatureLocker) && next != previous) lockerBodyUnload();
-    if ((leavingFeatures & RoomFeatureBoilerLift) && next != previous) {
-        boilerGateUnload();
-        arenaUnloadLift();
-    }
-    if ((leavingFeatures & RoomFeatureArena) && next != previous) {
-        arenaUnload();
-        if (inspectorAmmo) {
-            pickupRestoreSupplies(priorArenaAmmo.schoolFlags);
-            inventoryRestore(&priorArenaAmmo.inventory);
-            firearmRestore(&priorArenaAmmo);
-            inspectorAmmo = false;
-        }
-    }
     if ((enteringFeatures & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
-    if ((enteringFeatures & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(assetDir))
-        stop("Missing or invalid phone.dat.\nRun the asset converter.");
+    const char *error = fieldEventPrepareArrival(previous, next, assetDir);
+    if (error) stop(error);
+    if ((leavingFeatures & RoomFeatureArena) && next != previous && inspectorAmmo) {
+        pickupRestoreSupplies(priorArenaAmmo.schoolFlags);
+        inventoryRestore(&priorArenaAmmo.inventory);
+        firearmRestore(&priorArenaAmmo);
+        inspectorAmmo = false;
+    }
     if (picked) {
         if (!playerSelectRoom(from)) stop("Room inspector entry is missing.");
         if (next == SchoolStreet && from == SchoolStreet) {
@@ -488,41 +428,26 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         playerEnterRoom(from, exit);
     }
     loadRoomEnemies(next);
-    if ((enteringFeatures & RoomFeatureBell) && arenaCleared()) {
-        bool playScene = scene == RoomSceneChurchBell && !churchBellMarked();
-        if (playScene || !churchBellHasAudio()) {
-            FILE *bell = openAsset("churchbell");
-            if (!bell) stop("Missing churchbell.dat.\nRun the asset converter.");
-            bool valid = playScene ? churchBellStart(bell) : churchBellLoadAudio(bell);
-            fclose(bell);
-            if (!valid) stop("Invalid church bell data.");
+    if ((enteringFeatures & RoomFeatureArena) && picked) {
+        if (!inspectorAmmo) {
+            priorArenaAmmo.schoolFlags = pickupSupplyFlags();
+            priorArenaAmmo.inventory = *inventoryCurrent();
+            firearmSave(&priorArenaAmmo);
+            inspectorAmmo = true;
         }
-    } else {
-        churchBellUnloadAudio();
+        pickupRestoreSupplies(priorArenaAmmo.schoolFlags | ShotgunTaken);
+        inventoryRestore(&priorArenaAmmo.inventory);
+        if (!inventoryAmount(ItemShotgun)) inventoryAdd(ItemShotgun, 1);
+        unsigned reserve = inventoryAmount(ItemShotgunShells);
+        if (reserve < 2*ShotgunCapacity)
+            inventoryAdd(ItemShotgunShells, 2*ShotgunCapacity-reserve);
+        GameState arenaAmmo = priorArenaAmmo;
+        arenaAmmo.equippedWeapon = ItemShotgun;
+        arenaAmmo.shotgunLoaded = ShotgunCapacity;
+        firearmRestore(&arenaAmmo);
     }
-    if (!picked && scene == RoomSceneOtherworldIntro) otherworldStartIntro();
-    if (enteringFeatures & RoomFeatureArena) {
-        if (!splitHeadLoad(assetDir)) stop("Missing or invalid splithead.dat.\nRun the asset converter.");
-        if (picked) {
-            if (!inspectorAmmo) {
-                priorArenaAmmo.schoolFlags = pickupSupplyFlags();
-                priorArenaAmmo.inventory = *inventoryCurrent();
-                firearmSave(&priorArenaAmmo);
-                inspectorAmmo = true;
-            }
-            pickupRestoreSupplies(priorArenaAmmo.schoolFlags | ShotgunTaken);
-            inventoryRestore(&priorArenaAmmo.inventory);
-            if (!inventoryAmount(ItemShotgun)) inventoryAdd(ItemShotgun, 1);
-            unsigned reserve = inventoryAmount(ItemShotgunShells);
-            if (reserve < 2*ShotgunCapacity)
-                inventoryAdd(ItemShotgunShells, 2*ShotgunCapacity-reserve);
-            GameState arenaAmmo = priorArenaAmmo;
-            arenaAmmo.equippedWeapon = ItemShotgun;
-            arenaAmmo.shotgunLoaded = ShotgunCapacity;
-            firearmRestore(&arenaAmmo);
-        }
-        arenaEnter(picked);
-    }
+    error = fieldEventBeginArrival(from, next, assetDir, openAsset, picked);
+    if (error) stop(error);
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
     // one second, including time already spent on disc or card reads.
@@ -530,22 +455,15 @@ static void changeRoom(RoomExit exit, SchoolRoom from, bool picked)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (doorTones[exit.soundPair].close) playTone(doorTones[exit.soundPair].close);
-    loadTownEntry(enteringFeatures, true);
+    error = fieldEventStartRoom(next, true, openAsset);
+    if (error) stop(error);
 }
 
 static void finishArena(void)
 {
     changeRoom((RoomExit){.room = BoilerRoom}, SplitHeadArena, false);
-    FILE *film = openAsset("alessa");
-    if (!film) stop("Missing alessa.dat.\nRun the asset converter.");
-    bool ok = moviePlay(film);
-    fclose(film);
-    if (!ok) stop("Invalid Alessa movie data.");
-    FILE *scene = openAsset("boilerreturn");
-    if (!scene) stop("Missing boilerreturn.dat.\nRun the asset converter.");
-    ok = boilerReturnStart(scene);
-    fclose(scene);
-    if (!ok) stop("Invalid boiler room dialogue data.");
+    const char *error = fieldEventStartBoilerReturn(openAsset);
+    if (error) stop(error);
 }
 
 static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool loadCheckpoint)
@@ -585,10 +503,11 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool l
     playerStartSchool(saved ? point : NULL);
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
-    churchFilmSeen = (point->schoolFlags & ChurchFilmSeen) != 0;
-    churchSceneSeen = (point->schoolFlags & DahliaSeen) != 0;
     lightingLoadRoom(true);
-    if (saved) loadTownEntry(roomFeatures(point->room), false);
+    if (saved) {
+        const char *error = fieldEventStartRoom(point->room, false, openAsset);
+        if (error) stop(error);
+    }
     return true;
 }
 
@@ -738,15 +657,15 @@ int main(void)
                     churchBellRestore(true);
                     pickupRestoreGordonKey(true);
                     schoolDoorRestore(schoolDoorFlags() | GordonDoorUnlocked);
-                    churchFilmSeen = true;
                     // The same-room entry replays the dialogue with fresh altar items.
-                    churchSceneSeen = selected.from != BalkanChurch;
-                    if (!churchSceneSeen) pickupRestoreChurch(0);
+                    bool replay = selected.from == BalkanChurch;
+                    fieldEventRestoreChurch(ChurchFilmSeen | (replay ? 0 : DahliaSeen));
+                    if (replay) pickupRestoreChurch(0);
                     selected.from = SchoolStreet;
                 } else if (selected.room == BridgeControl) {
                     arenaRestore(true);
                     churchBellRestore(true);
-                    churchFilmSeen = churchSceneSeen = true;
+                    fieldEventRestoreChurch(ChurchFilmSeen | DahliaSeen);
                     pickupRestoreChurch(pickupChurchFlags() | DrawbridgeKeyTaken);
                     if (!inventoryAmount(ItemDrawbridgeKey)) inventoryAdd(ItemDrawbridgeKey, 1);
                 } else if (selected.room == FirstFloor && selected.from == BasementStair) {
@@ -828,10 +747,7 @@ int main(void)
                 }
                 if (event.fade) inspectionFadeLength = inspectionFade = event.fade;
                 if (event.blackout) setBrightness(1, -16);
-                if (event.churchSceneFinished) {
-                    churchSceneSeen = true;
-                    bgHide(bg);
-                }
+                if (event.clearOverlay) bgHide(bg);
                 if (event.resetClock) {
                     previousTime = systemCounterGetTicks();
                     debt = step;
@@ -952,10 +868,7 @@ int main(void)
                         drawbridgeStart(false);
                         roomChanged = true;
                     } else if ((pressed & KEY_A) && playerFacingNotebook()) {
-                        unsigned townFlags = schoolDirectoryFlags |
-                                             (churchFilmSeen ? ChurchFilmSeen : 0) |
-                                             (churchSceneSeen ? DahliaSeen : 0);
-                        gameStateCapture(&point, piano.solved, townFlags);
+                        gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
                         inventoryUiHide();
                         if (notebookMenu(assetDir, false, &point) == NotebookMissingArt)
                             stop("Missing notebook.dat");
