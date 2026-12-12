@@ -65,8 +65,10 @@ The continuous replay now starts at the piano, saves and cold-loads
 at the infirmary, then returns upstairs for the Chemical. It uses the
 Chemical through the bottom-screen inventory and collects the gold
 medallion. Both medallions and the Chemical remain in inventory, in
-agreement with USA 1.1. The route beyond the Chemistry Lab still
-needs continuous coverage.
+agreement with USA 1.1. The run also acquired a Health Drink and a
+First Aid Kit, saved them in a second notebook slot, and kept both
+through a cold load and the chemistry puzzle. The route beyond the
+Chemistry Lab still needs continuous coverage.
 
 ## 3. Original camera system — P0
 
@@ -625,6 +627,9 @@ opened the menu for the corresponding valve. Facing away and attempting
 to plug an occupied drain left the events and flags intact.
 The full version 11 conversion reproduced all 88 existing assets byte
 for byte and added `interactions.dat`.
+USA 1.1 reopens the valve sign before the key is found and after it is
+flushed. Both DSi cases now return to the sign and keep the stored
+puzzle flags intact. The native tests read it twice in each state.
 The DSi arrival replays verified that the church film flag was set before
 Dahlia began and that the dialogue flag was set when control returned.
 A separate run placed Harry at the church notebook after that scene,

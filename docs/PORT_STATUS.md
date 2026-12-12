@@ -962,6 +962,9 @@ storage path. The console SD run then climbed the east stairs, collected
 the Chemical in the Equipment Room, used it through the touch inventory
 and took the gold medallion. It finished with both medallions and the
 Chemical, as in USA 1.1. The runner is on `diagnostics/dsi`.
+An extended replay collected a Health Drink and First Aid Kit, cold
+loaded a second infirmary slot, and carried both through the chemistry
+puzzle.
 
 The roof drains, roof valve and Otherworld boiler valves use seven
 facing points extracted from the USA 1.1 map event tables. In melonDS
@@ -969,6 +972,8 @@ DSi mode, both key-drain approaches worked, touch Use plugged the
 second drain from either side, the valve flushed the key, and both
 boiler controls opened the correct menu. The manifest is now version
 11. The existing 88 assets reproduced byte for byte during conversion.
+The valve sign can be read again before finding the key and after
+flushing it, as in USA 1.1.
 
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes
