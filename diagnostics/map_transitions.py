@@ -7,14 +7,16 @@ import sys
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cue", type=Path)
 parser.add_argument("asset", type=Path)
+parser.add_argument("--interactions", type=Path)
 parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
 args = parser.parse_args()
 sys.path.insert(0, str(args.repo.resolve() / "tools"))
 from disc import open_disc
-from room import map_transitions
+from room import map_interactions, map_transitions
 
 with open_disc(args.cue) as disc:
     data = map_transitions(disc)
+    interactions = map_interactions(disc) if args.interactions else None
 assert data == args.asset.read_bytes()
 magic, version, count = struct.unpack_from("<4sHH", data)
 assert (magic, version, count) == (b"SHTR", 3, 247)
@@ -52,3 +54,20 @@ for key, pair in (
 ):
     assert transitions[key][2] == pair
 print(f"Verified {count} transitions, the hall and lobby arrival poses, and the original door sound pairs.")
+
+
+if interactions is not None:
+    assert interactions == args.interactions.read_bytes()
+    assert struct.unpack_from("<4sHH", interactions) == (b"SHIE", 1, 7)
+    # Check the positions and original cardinal headings against the
+    # shipped roof and gate interactions preceding the data migration.
+    assert list(struct.iter_unpack("<iiBBBB", interactions[8:])) == [
+        (-68812, -72089, 36, 0, 0, 5),
+        (-69632, -71680, 36, 0, 1, 3),
+        (-42598, -72089, 36, 1, 0, 8),
+        (-42598, -72089, 36, 1, 3, 8),
+        (-43008, -52838, 36, 2, 3, 6),
+        (247808, -241254, 49, 3, 1, 4),
+        (247808, -250265, 49, 4, 1, 4),
+    ]
+    print("Verified the seven roof and boiler interaction points and their facing widths.")

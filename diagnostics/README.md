@@ -803,7 +803,8 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_rail.c source/
 "$scratch/rail" --south dist/sh1dsi/camera.dat "$scratch/courtyard-south-hall.log" "$scratch/infirmary.log"
 "$scratch/rail" --south --head dist/sh1dsi/camera.dat "$scratch/courtyard-head.log" "$scratch/infirmary-head.log"
 
-python3 diagnostics/map_transitions.py "$CUE" dist/sh1dsi/transitions.dat
+python3 diagnostics/map_transitions.py "$CUE" dist/sh1dsi/transitions.dat \
+    --interactions dist/sh1dsi/interactions.dat
 
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource diagnostics/camera_aim.c source/camera.c -lm -o "$scratch/aim"
 "$scratch/aim" "$scratch/turn.log" "$scratch/search.log"
@@ -816,6 +817,12 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs diagnostics/c
 ```
 
 The transition check covers the original door sound pair indices in version 3.
+The interaction check compares the seven roof and boiler positions, inward
+headings and widths with the previous geometry. In DSi mode, check both
+approaches to each drain, use the Rubber Ball through the touch inventory,
+and turn the roof valve after examining the key. At the Otherworld boiler,
+face each control from the east and check that it selects its own valve.
+Facing away should keep the player in free movement.
 
 Run `camerawall` with `SH_HANDGUN_FIXTURE=1` and
 `SH_CAMERA_POSE='4 39 -409605 81765 1024 0'` to record the handgun's
