@@ -58,10 +58,12 @@ print(f"Verified {count} transitions, the hall and lobby arrival poses, and the 
 
 if interactions is not None:
     assert interactions == args.interactions.read_bytes()
-    assert struct.unpack_from("<4sHH", interactions) == (b"SHIE", 1, 7)
-    # Check the positions and original cardinal headings against the
-    # shipped roof and gate interactions preceding the data migration.
+    assert struct.unpack_from("<4sHH", interactions) == (b"SHIE", 1, 10)
+    # Check the positions, original cardinal headings and facing widths
+    # against the pre-migration interactions.
     assert list(struct.iter_unpack("<iiBBBB", interactions[8:])) == [
+        (84377, -71680, 2, 5, 1, 6),
+        (-409600, -242483, 20, 6, 2, 6),
         (-68812, -72089, 36, 0, 0, 5),
         (-69632, -71680, 36, 0, 1, 3),
         (-42598, -72089, 36, 1, 0, 8),
@@ -69,5 +71,6 @@ if interactions is not None:
         (-43008, -52838, 36, 2, 3, 6),
         (247808, -241254, 49, 3, 1, 4),
         (247808, -250265, 49, 4, 1, 4),
+        (409600, 583270, 26, 7, 2, 19),
     ]
-    print("Verified the seven roof and boiler interaction points and their facing widths.")
+    print("Verified ten interaction points and their facing widths.")

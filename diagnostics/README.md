@@ -821,12 +821,16 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs diagnostics/c
 ```
 
 The transition check covers the original door sound pair indices in version 3.
-The interaction check compares the seven roof and boiler positions, inward
-headings and widths with the previous geometry. In DSi mode, check both
+The interaction check compares ten original positions, inward headings
+and widths with the previous geometry. In DSi mode, check both
 approaches to each drain, use the Rubber Ball through the touch inventory,
 and turn the roof valve after examining the key. At the Otherworld boiler,
 face each control from the east and check that it selects its own valve.
-Facing away should keep the player in free movement.
+At the normal boiler, check the switch before placing the Moon, after
+placing it, and once the boiler is running. The switch remains inactive
+in the restored boiler room. Also dismiss the notices at the inside
+clock-tower door and the Otherworld lobby fan. Facing away should keep
+the player in free movement.
 
 Run `camerawall` with `SH_HANDGUN_FIXTURE=1` and
 `SH_CAMERA_POSE='4 39 -409605 81765 1024 0'` to record the handgun's
