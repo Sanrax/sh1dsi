@@ -2,6 +2,7 @@
 // Adapted from MAP1_S01 event 6 and the original smoke parameters.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include <stdlib.h>
 #include "audio.h"
 #include "statue.h"
 #include "player.h"
@@ -16,7 +17,7 @@ static struct {
     uint16_t reserved;
 } audio;
 _Static_assert(sizeof audio == 12, "statue sound layout");
-static int16_t samples[40*1024] __attribute__((aligned(32)));
+static uint8_t *samples;
 static unsigned smokeTexture, smokePalette;
 static int channel = -1;
 
@@ -33,17 +34,21 @@ static const CameraPose pourView = {-244162, -1679, 399278, -240025, -9379, 4131
 bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette)
 {
     if (fread(&audio, sizeof audio, 1, file) != 1 || !audio.bytes ||
-        audio.bytes > sizeof samples || !audio.rate || (audio.bytes & 3) ||
+        audio.bytes > 80*1024 || !audio.rate || (audio.bytes & 3) ||
         (audio.loop & 1) || 2u*audio.loop >= audio.bytes || audio.volume > 127 || audio.pan > 127 ||
         audio.reserved)
         return false;
-    audioStopOwner(samples);
+    statueUnload();
+    samples = malloc(audio.bytes);
+    if (!samples) return false;
     // Keep the sample in the room stream's read-ahead window.
     for (unsigned offset = 0; offset < audio.bytes;) {
         unsigned bytes = audio.bytes-offset;
         if (bytes > 2048) bytes = 2048;
-        if (fread((uint8_t *)samples + offset, 1, bytes, file) != bytes)
+        if (fread(samples + offset, 1, bytes, file) != bytes) {
+            statueUnload();
             return false;
+        }
         offset += bytes;
     }
     DC_FlushRange(samples, audio.bytes);
@@ -54,12 +59,19 @@ bool statueLoad(FILE *file, unsigned textureOffset, unsigned palette)
 
 bool statueActive(void) { return age != 0; }
 
-void statueCancel(void)
+static void statueCancel(void)
 {
     if (channel >= 0) audioStop(channel);
     channel = -1;
     age = 0;
     closeCamera = fumes = false;
+}
+
+void statueUnload(void)
+{
+    statueCancel();
+    audioFree(samples);
+    samples = NULL;
 }
 
 bool statueCamera(void) { return closeCamera; }
@@ -76,7 +88,7 @@ void statueRestore(unsigned flags) { opened = (flags & HandOpened) != 0; }
 
 bool statueStart(void)
 {
-    if (age || opened || !inventoryAmount(ItemChemical)) return false;
+    if (!samples || age || opened || !inventoryAmount(ItemChemical)) return false;
     age = 1;
     fadeStart = 0;
     fumes = false;

@@ -2,6 +2,7 @@
 #define SH1_ROOM_CATALOG_H
 
 #include "room.h"
+#include "field_audio.h"
 #include "vram_layout.h"
 
 typedef struct {
@@ -11,6 +12,7 @@ typedef struct {
     const char *enemyAssets[EnemyTextureSlots];
     const char *format; // SHM2 by default for non-sector rooms.
     RoomStorage storage;
+    FieldBank audio;
     RoomId sharedLayout;
     bool afterSplitHead;
     uint16_t features;
@@ -19,6 +21,7 @@ typedef struct {
 } RoomDescription;
 
 extern const unsigned roomIdLimit;
+FieldBank roomAudioBank(RoomId room);
 const RoomDescription *roomDescription(RoomId room);
 
 #endif

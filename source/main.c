@@ -5,7 +5,7 @@
 #include <string.h>
 #include "asset_manifest.h"
 #include "piano.h"
-#include "room.h"
+#include "room_catalog.h"
 #include "player.h"
 #include "pickup.h"
 #include "notebook.h"
@@ -37,26 +37,11 @@ static struct {
 
 _Static_assert(sizeof assets == 99860, "piano file layout");
 
-typedef struct {
-    uint32_t offset, bytes;
-    uint16_t rate;
-    uint8_t volume, pan;
-} Tone;
-
-enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
-       PromptMove, PromptCancel, PromptConfirm, InsertMedallion, TowerChime,
-       BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
-       OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
-       RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
-       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, ToneCount };
 static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
 };
-static Tone tones[ToneCount];
-static uint8_t samples[612 * 1024] __attribute__((aligned(32)));
 static unsigned schoolDirectoryFlags;
-static uint16_t humLoop, waterLoop;
 static const char *assetDir;
 
 static FILE *openAsset(const char *name)
@@ -75,26 +60,6 @@ static FILE *openRoom(RoomId room)
     return file;
 }
 
-static bool loadTones(FILE *file)
-{
-    if (fread(tones, sizeof tones, 1, file) != 1 ||
-        fread(&humLoop, sizeof humLoop, 1, file) != 1 ||
-        fread(&waterLoop, sizeof waterLoop, 1, file) != 1 ||
-        (humLoop & 1) || 2u*humLoop >= tones[BoilerHum].bytes ||
-        (waterLoop & 1) || 2u*waterLoop >= tones[ValveWaterSound].bytes)
-        return false;
-    size_t size = fread(samples, 1, sizeof samples, file);
-    for (unsigned i = 0; i < ToneCount; i++) {
-        const Tone *tone = &tones[i];
-        if (!tone->rate || !tone->bytes || ((tone->offset | tone->bytes) & 3) ||
-            tone->offset > size || tone->bytes > size - tone->offset ||
-            tone->volume > 127 || tone->pan > 127)
-            return false;
-    }
-    DC_FlushRange(samples, size);
-    return true;
-}
-
 static bool loadPiano(void)
 {
     // DSi SD and DLDI can mount independently. Try the launcher's drive first.
@@ -110,7 +75,7 @@ static bool loadPiano(void)
     if (!file)
         return false;
     bool valid = fread(&assets, 1, sizeof assets, file) == sizeof assets &&
-                 !memcmp(assets.magic, "SHPL", 4) && loadTones(file) &&
+                 !memcmp(assets.magic, "SHPL", 4) &&
                  fgetc(file) == EOF && !ferror(file);
     fclose(file);
     return valid;
@@ -147,46 +112,42 @@ static void loadRoomEnemies(RoomId room)
     if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
 }
 
-static void playTone(int id)
-{
-    if (id < 0 || (unsigned)id >= ToneCount) return;
-    const Tone *tone = &tones[id];
-    audioPlayOwned(samples, samples + tone->offset, tone->bytes,
-                   tone->rate, tone->volume, tone->pan, false, 0);
-}
-
 static void playChurchDoor(bool closing)
 {
-    playTone(closing ? HallClose : HallOpen);
+    fieldAudioPlay(closing ? HallClose : HallOpen);
 }
 
 static void playTowerSound(bool chime)
 {
-    playTone(chime ? TowerChime : InsertMedallion);
+    fieldAudioPlay(chime ? TowerChime : InsertMedallion);
 }
 
 static void playDrainSound(void)
 {
-    playTone(DrainBallSound);
+    fieldAudioPlay(DrainBallSound);
 }
 
 static int waterChannel = -1, boilerChannel = -1;
 
+static void selectRoomAudio(RoomId room)
+{
+    FieldBank bank = roomAudioBank(room);
+    if (!fieldAudioSelect(bank, openAsset)) stop("Missing or invalid field sound bank.");
+    if (bank != FxRoof) waterChannel = -1;
+    if (bank != FxBoiler) boilerChannel = -1;
+}
+
 static void playValveSound(ValveSound sound)
 {
     if (sound == ValveCreak || sound == ValveClick) {
-        playTone(sound == ValveCreak ? ValveCreakSound : ValveClickSound);
+        fieldAudioPlay(sound == ValveCreak ? ValveCreakSound : ValveClickSound);
         return;
     }
     if (waterChannel >= 0) {
         audioStop(waterChannel);
         waterChannel = -1;
     }
-    if (sound == ValveStartWater) {
-        const Tone *tone = &tones[ValveWaterSound];
-        waterChannel = audioPlayOwned(samples, samples + tone->offset, tone->bytes-2u*waterLoop,
-                                      tone->rate, 0, tone->pan, true, waterLoop/2);
-    }
+    if (sound == ValveStartWater) waterChannel = fieldAudioLoop(ValveWaterSound, 0);
 }
 
 static void updateValveWater(void)
@@ -196,27 +157,25 @@ static void updateValveWater(void)
         previous = 0;
         return;
     }
-    unsigned volume = roofValveVolume()*tones[ValveWaterSound].volume/4096;
+    unsigned volume = roofValveVolume()*fieldAudioVolume(ValveWaterSound)/4096;
     if (volume != previous) audioSetVolume(waterChannel, volume);
     previous = volume;
 }
 
 static void playSlotSound(bool unlocked)
 {
-    playTone(unlocked ? CardUnlock : CardSlide);
+    fieldAudioPlay(unlocked ? CardUnlock : CardSlide);
 }
 
 static void updateBoilerHum(void)
 {
     static unsigned previousVolume;
-    unsigned volume = boilerVolume()*tones[BoilerHum].volume/127;
+    unsigned volume = boilerVolume()*fieldAudioVolume(BoilerHum)/127;
     if (!volume) {
         if (boilerChannel >= 0) audioStop(boilerChannel);
         boilerChannel = -1;
     } else if (boilerChannel < 0) {
-        const Tone *tone = &tones[BoilerHum];
-        boilerChannel = audioPlayOwned(samples, samples + tone->offset, tone->bytes-2u*humLoop,
-                                       tone->rate, volume, tone->pan, true, humLoop/2);
+        boilerChannel = fieldAudioLoop(BoilerHum, volume);
     } else if (previousVolume != volume) {
         audioSetVolume(boilerChannel, volume);
     }
@@ -267,7 +226,7 @@ static bool useDoorKey(ItemId item)
     RoomExit exit = playerDestination(true);
     if (!exit.source || exit.source->lock.key != item || roomDoorUnlocked(&exit.source->lock) ||
         !doorKeyMessage(&exit.source->lock)) return false;
-    playTone(UseKeySound);
+    fieldAudioPlay(UseKeySound);
     return true;
 }
 
@@ -327,12 +286,13 @@ static void changeRoom(RoomExit exit, RoomId from, bool picked)
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
     fieldEventLeaveRoom(previous);
-    if (doorTones[exit.soundPair].open) playTone(doorTones[exit.soundPair].open);
+    if (doorTones[exit.soundPair].open) fieldAudioPlay(doorTones[exit.soundPair].open);
     uint32_t start = systemCounterGetTicks();
     // Let the last geometry submission retire before remapping texture VRAM.
     setBrightness(1, -16);
     bgHide(0);
     swiWaitForVBlank();
+    selectRoomAudio(next);
     int x = exit.arrival ? exit.arrival->x : 0, z = exit.arrival ? exit.arrival->z : 0;
     if (picked && roomStorage(next) != RoomFlat) {
         if (next == SchoolStreet && from == SchoolStreet) {
@@ -392,7 +352,7 @@ static void changeRoom(RoomExit exit, RoomId from, bool picked)
     if (!roomKeepsOverlay(previous, next))
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
-    if (doorTones[exit.soundPair].close) playTone(doorTones[exit.soundPair].close);
+    if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
     error = fieldEventStartRoom(next, true, openAsset);
     if (error) stop(error);
 }
@@ -433,6 +393,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool l
         piano->solved = (point->flags & PianoSolved) != 0;
         medal->phase = piano->solved ? MedalFinished : MedalHanging;
     }
+    selectRoomAudio(roomCurrent());
     playerStartSchool(saved ? point : NULL);
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
@@ -459,6 +420,7 @@ int main(void)
         snprintf(message, sizeof message, "Game data needs updating.\nCheck %s.\nRun the asset converter.", failedAsset);
         stop(message);
     }
+    if (!fieldAudioInit(openAsset)) stop("Missing or invalid common sound bank.");
     FILE *cameras = openAsset("camera");
     if (!cameras) stop("Missing camera data.\nRun the asset converter.");
     bool validCameras = playerLoadCameraRoads(cameras);
@@ -533,7 +495,7 @@ int main(void)
                     stop("Abandoning the event left a lock or changed saved state.");
             }
             enemyUnload();
-            audioStopOwner(samples);
+            fieldAudioReset();
             waterChannel = boilerChannel = -1;
             if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             inspectorAmmo = false;
@@ -800,7 +762,7 @@ int main(void)
                     medallionStart(&medal);
                 }
             }
-            playTone(sound);
+            fieldAudioPlay(sound);
             pressed = 0;
             debt -= step;
         }
