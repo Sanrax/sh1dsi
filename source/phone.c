@@ -114,8 +114,8 @@ static void playVoice(unsigned clip)
     stopVoice();
     const uint8_t *pcm = phoneSamples+(clip ? 2*header.voiceBytes[0] : 0);
     unsigned bytes = header.voiceBytes[clip];
-    voiceChannels[0] = audioPlayOwned(phoneSamples, pcm, bytes, 37800, 84, 0, false, 0);
-    voiceChannels[1] = audioPlayOwned(phoneSamples, pcm+bytes, bytes, 37800, 84, 127, false, 0);
+    voiceChannels[0] = audioPlayPriority(AudioDialogue, phoneSamples, pcm, bytes, 37800, 84, 0, false, 0);
+    voiceChannels[1] = audioPlayPriority(AudioDialogue, phoneSamples, pcm+bytes, bytes, 37800, 84, 127, false, 0);
 }
 
 static void playEffect(unsigned id)

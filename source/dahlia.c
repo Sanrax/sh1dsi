@@ -233,7 +233,7 @@ static bool streamVoice(void)
     stopVoices();
     DC_FlushRange(buffer, 2*bytes);
     for (unsigned side = 0; side < 2; side++)
-        channels[side] = audioPlayOwned(buffer, buffer+side*bytes, bytes, 37800, 84, 127*side, false, 0);
+        channels[side] = audioPlayPriority(AudioDialogue, buffer, buffer+side*bytes, bytes, 37800, 84, 127*side, false, 0);
     nextVoice++;
     voiceRead = 0;
     return true;

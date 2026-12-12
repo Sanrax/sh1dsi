@@ -106,7 +106,7 @@ bool moviePlay(FILE *file)
                 bgShow(bg);
                 setBrightness(1,0);
                 for (unsigned side = 0; side < 2; side++)
-                    audioPlayOwned(audio, audio+side*info.audioBytes, info.audioBytes,
+                    audioPlayPriority(AudioDialogue, audio, audio+side*info.audioBytes, info.audioBytes,
                                    37800, 100, 127*side, false, 0);
             }
             if (index+1 == info.frames) waitFrame(start+info.frames*frameTicks);

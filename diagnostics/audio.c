@@ -20,6 +20,14 @@ int soundPlaySample(const void *pcm, int format, uint32_t bytes, uint16_t rate, 
     assert(pcm && format == SoundFormat_16Bit && bytes == 8 && rate == 37800);
     assert(volume == 84 && pan <= 127 && !loop && !repeat);
     applyStops();
+    if (nextChannel == -2) {
+        for (unsigned i = 0; i < 16; i++) {
+            if (playing & (1u<<i)) continue;
+            playing |= 1u<<i;
+            return i;
+        }
+        return -1;
+    }
     if (nextChannel >= 0) playing |= 1u << nextChannel;
     return nextChannel;
 }
@@ -108,6 +116,24 @@ int main(void)
     assert(audioPlay(second, 8, 37800, 84, 0, false, 0) == -1);
     audioFree(second);
     assert(!playing && !pending);
+    nextChannel = -2;
+    unsigned char data[8] = {0};
+    int effects[15];
+    for (unsigned i = 0; i < 15; i++)
+        effects[i] = audioPlay(data, 8, 37800, 84, 64, false, 0);
+    int radio = audioPlayPriority(AudioRadio, data, data, 8, 37800, 84, 64, false, 0);
+    assert(playing == 65535 && audioOwnsChannel(radio));
+    assert(audioPlayPriority(AudioRadio, data, data, 8, 37800, 84, 64, false, 0) < 0);
+    int effect = audioPlay(data, 8, 37800, 84, 64, false, 0);
+    assert(!audioOwnsChannel(radio) && audioOwnsChannel(effect));
+    assert(audioPlay(data, 8, 37800, 84, 64, false, 0) < 0);
+    for (int side = 0; side < 2; side++) {
+        int voice = audioPlayPriority(AudioDialogue, data, data, 8, 37800, 84, 127*side, false, 0);
+        assert(!audioOwnsChannel(effects[side]) && audioOwnsChannel(voice));
+    }
+    audioStop(radio);
+    audioStopOwner(data);
+    assert(playing == 65532 && audioOwnsChannel(effect) && audioOwnsChannel(effects[2]));
     checkBank();
     puts("Verified bank bounds, stale handles and release before reuse.");
 }
