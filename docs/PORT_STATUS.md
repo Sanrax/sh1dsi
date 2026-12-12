@@ -958,7 +958,10 @@ over virtual console SD. The replay solved the piano, declined and then
 collected one silver medallion, checked the original door and stair
 arrival poses, and saved through the notebook menu. A new emulator
 process loaded the saved pose, latch, inventory and health on each
-storage path. The regression runner is on `diagnostics/dsi`.
+storage path. The console SD run then climbed the east stairs, collected
+the Chemical in the Equipment Room, used it through the touch inventory
+and took the gold medallion. It finished with both medallions and the
+Chemical, as in USA 1.1. The runner is on `diagnostics/dsi`.
 
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes

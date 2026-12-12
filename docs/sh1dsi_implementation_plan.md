@@ -61,9 +61,12 @@ anchor. In seeded melonDS DSi scenes, touch Use dissolved the hand with
 the Chemical, opened the west hall with the Picture Card, and plugged
 the roof drain with the Rubber Ball. All three items remained in
 inventory, including the ball as confirmed by the USA 1.1 replay.
-The Music Room to infirmary replay now covers the piano, the silver
-medallion and a cold load. The remaining puzzle and post-boss routes
-still need one continuous replay.
+The continuous replay now starts at the piano, saves and cold-loads
+at the infirmary, then returns upstairs for the Chemical. It uses the
+Chemical through the bottom-screen inventory and collects the gold
+medallion. Both medallions and the Chemical remain in inventory, in
+agreement with USA 1.1. The route beyond the Chemistry Lab still
+needs continuous coverage.
 
 ## 3. Original camera system — P0
 
@@ -796,6 +799,11 @@ including save and cold load through `sd:/sh1dsi`, with the production
 ROM and its standard BlocksDS ARM7 core.
 [melonDS SD/MMC fix](https://github.com/melonDS-emu/melonDS/pull/2438)
 
+The same nightly continued from the cold load through the east stair
+ascent, Equipment Room and Chemistry Lab. The tested arrivals matched
+USA 1.1. Using the Chemical by touch opened the hand and the pickup
+awarded one gold medallion.
+
 ## Execution order
 
 1. Repair regression fixtures and establish the new game-state/save schema.
@@ -808,7 +816,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Extend the continuous infirmary replay through the tower, Otherworld, Split Head, church and bridge before campaign expansion.
+1. Extend the continuous replay from the Chemistry Lab through the tower, Otherworld, Split Head, church and bridge before campaign expansion.
 2. Move more player-triggered interactions into shared event dispatch where the original map triggers supply the conditions.
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
