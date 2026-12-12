@@ -268,8 +268,8 @@ static CombatCylinder move(Enemy *e, int distance)
 {
     CombatCylinder body = enemyShape(e).body;
     int dx = body.x-e->x, dz = body.z-e->z;
-    collisionMoveActor(&body.x, &body.z, (sinLerp(e->yaw*8)*distance)>>12,
-                       (cosLerp(e->yaw*8)*distance)>>12, body.bottomY, body.radius);
+    enemyMoveBody(&stalkerSpecies, e-enemies, &body, (sinLerp(e->yaw*8)*distance)>>12,
+                  (cosLerp(e->yaw*8)*distance)>>12);
     e->x = body.x-dx;
     e->z = body.z-dz;
     int y = collisionFloor(e->x, e->z).height;
@@ -520,6 +520,12 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
     return hit;
 }
 
+static CombatCylinder stalkerBodyShape(unsigned index)
+{
+    const Enemy *e = &enemies[index];
+    return e->health ? enemyShape(e).body : (CombatCylinder){0};
+}
+
 static CombatCylinder stalkerHitShape(unsigned index)
 {
     const Enemy *e = &enemies[index];
@@ -535,13 +541,16 @@ static void stalkerTakeDamage(unsigned index, int damage)
     start(e, e->health ? Recoil : Fall);
 }
 
-static bool stalkerWatchPoint(unsigned index, CameraVector *position, int *height)
+static EnemyLocation stalkerLocation(unsigned index)
 {
     const Enemy *e = &enemies[index];
-    if (!e->health) return false;
-    *position = (CameraVector){e->x, e->y, e->z};
-    *height = e->y-2867;
-    return true;
+    return (EnemyLocation){.position = {e->x, e->y, e->z}, .watchY = e->y-2867, .alive = e->health > 0};
+}
+
+static void stalkerDeactivate(unsigned index)
+{
+    audioStop(enemyVoices[index].handle);
+    enemyVoices[index] = (EnemyVoice){0};
 }
 
 static ARM_CODE void stalkerDraw(unsigned index, RoomOrigin origin, unsigned fog, unsigned color)
@@ -564,9 +573,9 @@ static ARM_CODE void stalkerDraw(unsigned index, RoomOrigin origin, unsigned fog
 
 const EnemySpecies stalkerSpecies = {
     .type = StalkerType, .load = stalkerLoad, .unload = stalkerUnload, .spawn = stalkerSpawn,
-    .tick = stalkerTick,
+    .tick = stalkerTick, .bodyShape = stalkerBodyShape,
     .soundTick = stalkerSoundTick, .hitShape = stalkerHitShape, .takeDamage = stalkerTakeDamage,
-    .watchPoint = stalkerWatchPoint,
+    .location = stalkerLocation, .deactivate = stalkerDeactivate,
     .draw = stalkerDraw, .grabPending = stalkerGrabPending, .grabFromBehind = stalkerGrabFromBehind,
     .grabFacing = stalkerGrabFacing
 };

@@ -9,7 +9,7 @@ enum { ProbeA = 201, ProbeCount = 3 };
 typedef struct { int x, z, health; unsigned slot; } Probe;
 static Probe probes[ProbeCount];
 static unsigned published[ProbeCount], freed[ProbeCount];
-static bool testGrab;
+static bool testGrab, silent[ProbeCount];
 static unsigned order[ProbeCount], steps;
 volatile unsigned fixtureDrawMask, fixtureHitMask;
 volatile unsigned fixtureTextureOffsets[ProbeCount];
@@ -84,16 +84,16 @@ static CombatContact tickProbe(const EnemyEncounter *encounter, unsigned index,
     { (void)index; return (CombatCylinder){probes[N].x, probes[N].z, -6144, 0, probes[N].health ? 700 : 0}; } \
     static void damage##N(unsigned index, int damage) \
     { (void)index; probes[N].health = combatRemainingHealth(probes[N].health, damage); fixtureHitMask |= 1u << N; } \
-    static bool watch##N(unsigned index, CameraVector *pos, int *height) \
-    { (void)index; *pos = (CameraVector){probes[N].x, 0, probes[N].z}; *height = -2048-N; return probes[N].health != 0; } \
+    static EnemyLocation location##N(unsigned index) \
+    { (void)index; return (EnemyLocation){{probes[N].x, 0, probes[N].z}, -2048-N, probes[N].health != 0, silent[N]}; } \
     static void draw##N(unsigned index, RoomOrigin origin, unsigned fog, unsigned color) \
     { (void)index; drawProbe(N, origin, fog, color); } \
     static bool behind##N(unsigned index) { (void)index; return N == 1; } \
     static int facing##N(unsigned index, int yaw) { (void)index; return yaw + N; } \
     static const EnemySpecies species##N = { \
         .type = ProbeA+N, .load = load##N, .unload = unload##N, .spawn = spawn##N, .tick = tickProbe, \
-        .hitShape = hit##N, .takeDamage = damage##N, .watchPoint = watch##N, .draw = draw##N, \
-        .grabFromBehind = behind##N, .grabFacing = facing##N \
+        .bodyShape = hit##N, .hitShape = hit##N, .takeDamage = damage##N, .location = location##N, .draw = draw##N, \
+        .grabFromBehind = N ? behind##N : NULL, .grabFacing = N ? facing##N : NULL \
     };
 
 PROBE_SPECIES(0)
@@ -115,6 +115,13 @@ static uint32_t aliveSlots = UINT32_MAX;
 int gameDifficulty(void) { return DifficultyNormal; }
 bool gameEnemyAlive(unsigned map, unsigned slot) { return map == MapSchoolGround && (aliveSlots & (1u << slot)); }
 void gameEnemyDefeat(unsigned map, unsigned slot) { assert(map == MapSchoolGround); aliveSlots &= ~(1u << slot); }
+void collisionMoveActor(int *x, int *z, int dx, int dz, int floor, int radius)
+{
+    (void)floor;
+    (void)radius;
+    *x += dx;
+    *z += dz;
+}
 Floor collisionFloor(int x, int z) { (void)x; (void)z; return (Floor){0}; }
 bool collisionBlocksLine(CombatPoint from, CombatPoint to)
 {
@@ -175,10 +182,29 @@ int main(void)
     }
     assert(!enemyCameraFocus(0, 0, &focus));
     int x = 0, z = 0;
+    EnemyRadioSource sources[EnemyRadioLimit];
+    assert(!enemyRadioSources(0, 0, false, sources));
     testGrab = true;
     enemyTick(&x, &z, 0, 100*4096, 136, false);
     assert(steps == ProbeCount && order[0] == 4 && order[1] == 8 && order[2] == 12);
     assert(enemyGrabbed() && enemyGrabFromBehind() && enemyGrabFacing(200) == 201);
+    assert(enemyRadioSources(0, 0, true, sources) == 3);
+    assert(sources[0].slot == 8 && sources[0].distanceSquared == 4 &&
+           sources[1].slot == 12 && sources[2].slot == 4);
+    assert(!enemyRadioSources(0, -1, true, sources));
+    assert(enemyRadioSources(0, -1, false, sources) == 3);
+    assert(!enemyRadioSources(0, -30*4096, false, sources));
+    CombatCylinder body = {0, 8192, -6144, 0, 700};
+    enemyMoveBody(&species2, 0, &body, 0, 0);
+    assert(!body.x && body.z == 8192);
+    enemyMoveBody(&species1, 0, &body, 0, 0);
+    assert(body.x == 1400 && body.z == 8192);
+    body = (CombatCylinder){0, 8192, -9000, -6145, 700};
+    enemyMoveBody(&species1, 0, &body, 0, 300);
+    assert(!body.x && body.z == 8492);
+    silent[2] = true;
+    assert(enemyRadioSources(0, 0, true, sources) == 2 && sources[0].slot == 12);
+    silent[2] = false;
     testGrab = false;
     enemyDraw(0, 0);
     assert(fixtureDrawMask == 7);
@@ -191,9 +217,25 @@ int main(void)
     obstructedZ = 3*4096;
     enemyShot(&gun, x, z, 0);
     assert(fixtureHitMask == 6 && !enemyGrabbed());
+    assert(enemyRadioSources(0, 0, true, sources) == 1 && sources[0].slot == 12);
+    gameEnemyDefeat(MapSchoolGround, 4);
+    gameEnemyDefeat(MapSchoolGround, 8);
+    x = 41*4096;
+    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    fixtureDrawMask = 0;
+    enemyDraw(0, 0);
+    assert(!fixtureDrawMask);
+    testGrab = true;
+    x = 0;
+    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    assert(enemyGrabbed() && !enemyGrabFromBehind() && enemyGrabFacing(200) == 200);
+    assert(enemyRadioSources(0, 0, true, sources) == 1 && sources[0].slot == 12);
+    x = 41*4096;
+    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    assert(!enemyGrabbed());
     enemyUnload();
     assert(!enemyGrabbed() && !enemyCameraFocus(0, 0, &focus) && freed[2] == 1);
-    puts("Verified three species, authored slot order, grab arbitration, nearest visible shots, and failed-load cleanup.");
+    puts("Verified mixed slots, optional grabs, radio filtering, distance unload, respawn masks and rollback.");
     return 0;
 }
 #endif

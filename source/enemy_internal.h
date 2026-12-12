@@ -44,6 +44,12 @@ typedef struct {
     bool struggle;
 } EnemyPlayer;
 
+typedef struct {
+    CameraVector position;
+    int watchY;
+    bool alive, radioSilent;
+} EnemyLocation;
+
 struct EnemySpecies {
     uint8_t type;
     bool (*load)(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter, unsigned textureSlot);
@@ -51,11 +57,14 @@ struct EnemySpecies {
     void (*spawn)(unsigned index, const EnemySpawn *spawn);
     CombatContact (*tick)(const EnemyEncounter *encounter, unsigned index, const EnemyPlayer *player,
                           bool grabInProgress);
-    void (*soundTick)(unsigned index, int playerX, int playerZ, const CameraPose *view, int dt);
+    CombatCylinder (*bodyShape)(unsigned index);
     CombatCylinder (*hitShape)(unsigned index);
     void (*takeDamage)(unsigned index, int damage);
-    bool (*watchPoint)(unsigned index, CameraVector *position, int *height);
+    EnemyLocation (*location)(unsigned index);
     void (*draw)(unsigned index, RoomOrigin origin, unsigned fog, unsigned color);
+    // Optional per-actor effects and grab behavior.
+    void (*deactivate)(unsigned index);
+    void (*soundTick)(unsigned index, int playerX, int playerZ, const CameraPose *view, int dt);
     bool (*grabPending)(unsigned index);
     bool (*grabFromBehind)(unsigned index);
     int (*grabFacing)(unsigned index, int playerYaw);
@@ -76,6 +85,7 @@ static inline int enemyAngleDelta(int target, int current)
     return ((target-current+2048)&4095)-2048;
 }
 
+void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz);
 void enemyRecordDefeat(const EnemyEncounter *encounter, unsigned index);
 bool enemyClaimGrab(const EnemyEncounter *encounter, unsigned index);
 void enemyReleaseGrab(const EnemyEncounter *encounter, unsigned index);

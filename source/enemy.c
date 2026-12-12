@@ -43,7 +43,9 @@ static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *head
         header->reserved)
         return false;
     const EnemySpecies *species = enemySpeciesForType(header->type);
-    if (!species) return false;
+    if (!species || !species->load || !species->unload || !species->spawn || !species->tick ||
+        !species->bodyShape || !species->hitShape || !species->takeDamage || !species->location || !species->draw)
+        return false;
     *encounter = (EnemyEncounter){.species = species, .map = map, .count = header->count};
     for (unsigned i = 0; i < encounter->count; i++) {
         EnemySpawn *spawn = &encounter->slots[i].spawn;
@@ -61,7 +63,7 @@ static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *head
 
 bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
 {
-    if (!files || !count || count > EnemyTextureSlots || encounterCount) return false;
+    if (!files || !count || count > EnemyTextureSlots || encounterCount || map >= MapOverlayCount) return false;
     EnemyEncounterHeader headers[EnemyTextureSlots];
     unsigned total = 0;
     uint32_t used = 0;
@@ -93,7 +95,7 @@ bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
     return true;
 }
 
-static bool enemyActivateSlot(EnemySlotRef ref, int x, int z)
+static void enemyActivateSlot(EnemySlotRef ref, int x, int z)
 {
     EnemySlot *slot = enemySlot(ref);
     const EnemySpawn *spawn = &slot->spawn;
@@ -101,10 +103,9 @@ static bool enemyActivateSlot(EnemySlotRef ref, int x, int z)
     if (spawn->difficulty > gameDifficulty() || !gameEnemyAlive(ref.encounter->map, spawn->slot) ||
         abs(spawn->x-x) > distance || abs(spawn->z-z) > distance ||
         enemyDistance(spawn->x-x, spawn->z-z) > distance)
-        return false;
+        return;
     ref.encounter->species->spawn(ref.index, spawn);
     slot->active = true;
-    return true;
 }
 
 void enemyRecordDefeat(const EnemyEncounter *current, unsigned index)
@@ -131,16 +132,94 @@ static bool grabPending(EnemySlotRef ref)
     return enemySlot(ref)->active && species->grabPending && species->grabPending(ref.index);
 }
 
+// npc_main.c converts each coordinate to Q6 before squaring and truncates
+// each axis separately. Values past the unload threshold need no precision.
+static unsigned distanceSquared(int x, int z, CameraVector pos)
+{
+    int dx = (pos.x >> 6) - (x >> 6), dz = (pos.z >> 6) - (z >> 6);
+    if (abs(dx) >= 41*64 || abs(dz) >= 41*64) return 41*41;
+    return (dx*dx >> 12) + (dz*dz >> 12);
+}
+
+static int radioChunk(int position)
+{
+    return (position + 4*40*4096)/(40*4096);
+}
+
+unsigned enemyRadioSources(int x, int z, bool sameChunkOnly, EnemyRadioSource out[EnemyRadioLimit])
+{
+    unsigned count = 0;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (!enemySlot(ref)->active) continue;
+        EnemyLocation actor = ref.encounter->species->location(ref.index);
+        if (!actor.alive || actor.radioSilent) continue;
+        CameraVector pos = actor.position;
+        unsigned distance = distanceSquared(x, z, pos);
+        if (distance >= 32*32 || (sameChunkOnly &&
+            (radioChunk(x) != radioChunk(pos.x) || radioChunk(z) != radioChunk(pos.z)))) continue;
+        unsigned j = 0;
+        while (j < count && out[j].distanceSquared <= distance) j++;
+        if (j == EnemyRadioLimit) continue;
+        if (count < EnemyRadioLimit) count++;
+        for (unsigned k = count-1; k > j; k--) out[k] = out[k-1];
+        out[j] = (EnemyRadioSource){pos.x, pos.z, enemySlot(ref)->spawn.slot, distance};
+    }
+    return count;
+}
+
+// Use the animated body cylinder for separation. Damage uses a distinct shape.
+// Apply corrections through the same wall and prop constraints as regular motion.
+void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz)
+{
+    collisionMoveActor(&body->x, &body->z, dx, dz, body->bottomY, body->radius);
+    if (!body->radius) return;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        const EnemySpecies *other = ref.encounter->species;
+        if (!enemySlot(ref)->active || (other == species && ref.index == index)) continue;
+        CombatCylinder obstacle = other->bodyShape(ref.index);
+        if (!obstacle.radius || body->topY > obstacle.bottomY || body->bottomY < obstacle.topY) continue;
+        int radius = body->radius + obstacle.radius;
+        int x = body->x-obstacle.x, z = body->z-obstacle.z;
+        if (abs(x) >= radius || abs(z) >= radius) continue;
+        unsigned distance = sqrt32((unsigned)x*x + (unsigned)z*z);
+        if (distance >= (unsigned)radius) continue;
+        int depth = radius-(int)distance;
+        int pushX = distance ? x*depth/(int)distance : radius;
+        int pushZ = distance ? z*depth/(int)distance : 0;
+        collisionMoveActor(&body->x, &body->z, pushX, pushZ, body->bottomY, body->radius);
+    }
+}
+
+static void updateActiveSlots(int x, int z)
+{
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (!enemySlot(ref)->active) {
+            enemyActivateSlot(ref, x, z);
+            continue;
+        }
+        const EnemySpecies *species = ref.encounter->species;
+        EnemyLocation actor = species->location(ref.index);
+        if (distanceSquared(x, z, actor.position) <= 40*40) continue;
+        enemyReleaseGrab(ref.encounter, ref.index);
+        if (species->deactivate) species->deactivate(ref.index);
+        enemySlot(ref)->active = false;
+    }
+}
+
 CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool struggle)
 {
     EnemyPlayer player = {x, z, yaw, health, dt, struggle};
     CombatContact result = {0};
+    updateActiveSlots(*x, *z);
     bool grabInProgress = enemyGrabbed();
     for (unsigned i = 0; i < actorCount && !grabInProgress; i++)
         grabInProgress = grabPending(actors[i]);
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
-        if (!enemySlot(ref)->active && !enemyActivateSlot(ref, *x, *z)) continue;
+        if (!enemySlot(ref)->active) continue;
         CombatContact hit = ref.encounter->species->tick(ref.encounter, ref.index, &player, grabInProgress);
         grabInProgress = grabInProgress || enemyGrabbed() || grabPending(ref);
         result.damage += hit.damage;
@@ -198,11 +277,10 @@ bool enemyCameraFocus(int x, int z, CameraFocus *focus)
     bool found = false;
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
-        CameraVector position;
-        int height;
+        if (!enemySlot(ref)->active) continue;
+        EnemyLocation actor = ref.encounter->species->location(ref.index);
         CameraFocus candidate;
-        if (!enemySlot(ref)->active || !ref.encounter->species->watchPoint(ref.index, &position, &height) ||
-            !cameraFocusEnemy((CameraVector){x, 0, z}, position, height, &candidate))
+        if (!actor.alive || !cameraFocusEnemy((CameraVector){x, 0, z}, actor.position, actor.watchY, &candidate))
             continue;
         if (!found || candidate.distance < focus->distance) *focus = candidate;
         found = true;
@@ -223,10 +301,12 @@ void enemyDraw(unsigned fog, unsigned color)
 bool enemyGrabbed(void) { return grabOwner.encounter != NULL; }
 bool enemyGrabFromBehind(void)
 {
-    return grabOwner.encounter && grabOwner.encounter->species->grabFromBehind(grabOwner.index);
+    return grabOwner.encounter && grabOwner.encounter->species->grabFromBehind &&
+           grabOwner.encounter->species->grabFromBehind(grabOwner.index);
 }
 
 int enemyGrabFacing(int playerYaw)
 {
-    return grabOwner.encounter ? grabOwner.encounter->species->grabFacing(grabOwner.index, playerYaw) : playerYaw;
+    if (!grabOwner.encounter || !grabOwner.encounter->species->grabFacing) return playerYaw;
+    return grabOwner.encounter->species->grabFacing(grabOwner.index, playerYaw);
 }

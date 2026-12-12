@@ -138,6 +138,10 @@ class Replay:
                 window = row.split()[0]
                 prop = sp.check_output(["xprop", "-id", window, "_NET_WM_PID"], text=True)
                 if prop.strip().endswith(f"= {self.proc.pid}"):
+                    # Qt can publish the PID before the window accepts focus.
+                    info = sp.run(["xwininfo", "-id", window], capture_output=True, text=True)
+                    if "Map State: IsViewable" not in info.stdout:
+                        continue
                     self.window = int(window, 16)
                     self.x11.XSetInputFocus(self.display, self.window, 2, 0)
                     self.x11.XFlush(self.display)
