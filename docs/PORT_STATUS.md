@@ -673,9 +673,10 @@ loader and keeps its own notebook files.
   The console-SD replay verified the same route and loaded that checkpoint.
 - The new SHCA checkpoint version preserves SHC9 reads. A host test
   verified round-trip state, pose bounds and the key prerequisite.
-  On melonDS virtual console SD, writing stalls at `fclose`. A standalone
-  BlocksDS DSi program reproduced the same stall with a 40-byte file on
-  48 MiB FAT and 256 MiB FAT32 images. Physical SD writes still need testing.
+  melonDS 1.1 stalled at `fclose` on virtual console SD. A standalone
+  BlocksDS DSi program reproduced it with a 40-byte file. The emulator's
+  single-sector write fix merged after the 1.1 release.
+  [melonDS SD/MMC fix](https://github.com/melonDS-emu/melonDS/pull/2438)
 - The house uses the original model stream, save pad and fog tint.
   Town music layers and house supply pickups are pending.
 - A melonDS 1.1 DSi replay over virtual console SD walked from the west
@@ -951,6 +952,14 @@ lighting comparisons, with reproduction notes in the diagnostics worktree.
 
 ## Remaining work
 
+The production build completed a fresh Music Room to infirmary replay in
+melonDS 1.1 DSi mode over virtual DLDI and official nightly `068ef39`
+over virtual console SD. The replay solved the piano, declined and then
+collected one silver medallion, checked the original door and stair
+arrival poses, and saved through the notebook menu. A new emulator
+process loaded the saved pose, latch, inventory and health on each
+storage path. The regression runner is on `diagnostics/dsi`.
+
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes
 and audio, and the remaining save points. School lighting and collision
@@ -963,10 +972,12 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Extend encounter and combat dispatch to multiple species
-   using the actor texture slots.
-2. Finish event cancellation and resource ownership.
-3. Run the continuous progression and cold-load regression.
+1. Extend the continuous replay through the tower, Otherworld, Split Head,
+   church and bridge.
+2. Route more facing and item triggers from the original map event tables
+   through the shared event dispatcher.
+3. Verify mixed encounters and measure streaming and notebook writes on
+   physical DSi hardware.
 
 Based on the original GPL-3.0 decompilation, Copyright (C) 2026
 shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
