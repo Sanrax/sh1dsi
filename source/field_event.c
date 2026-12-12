@@ -43,6 +43,7 @@ static unsigned churchFlags;
 // IDs emitted by map_interactions in tools/room.py.
 typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
+    PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
     InteractionCount
 } Interaction;
 
@@ -92,9 +93,24 @@ FieldInteraction fieldEventInteract(const char *directory, ItemId item)
             !playerFacingMapEdge(point->x, point->z, point->axis, point->width))
             continue;
 
-        if (point->action == TurnNorthValve || point->action == TurnSouthValve) {
+        switch (point->action) {
+        case PressBoilerSwitch:
+            if (arenaCleared()) continue;
+            boilerStart();
+            return (FieldInteraction){.handled = true, .changed = true};
+        case InspectTowerInside:
+            towerDoorStart();
+            return (FieldInteraction){.handled = true, .changed = true};
+        case InspectLobbyFan:
+            lobbyFanStart();
+            return (FieldInteraction){.handled = true, .changed = true};
+        case TurnNorthValve:
+        case TurnSouthValve: {
             unsigned valve = point->action == TurnNorthValve ? 1 : 2;
             return (FieldInteraction){.handled = true, .changed = boilerGateStart(valve)};
+        }
+        default:
+            break;
         }
         const char *error;
         if (point->action == TurnRoofValve) {

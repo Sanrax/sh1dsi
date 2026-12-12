@@ -109,6 +109,7 @@ def map_interactions(disc):
     # Keep this order aligned with Interaction in field_event.c. The
     # callbacks there retain the live port's inventory and puzzle state.
     key_drain, ball_drain, roof_valve, north_valve, south_valve = range(5)
+    boiler_switch, tower_inside, lobby_fan = range(5, 8)
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -116,7 +117,10 @@ def map_interactions(disc):
     inspect_drain = (button, 0, callback, 7)
     use_ball = (item, 99, callback, 15)
     turn_gate = (button, 0, callback, 18)
+    switch_events = tuple((button, 0, callback, action) for action in (18, 19, 23))
     scenes = (
+        ("MAP1_S00", 2, ((30, boiler_switch, switch_events),)),
+        ("MAP1_S00", 20, ((20, tower_inside, ((button, 0, message, 21),)),)),
         ("MAP1_S03", 36, (
             (17, key_drain, (inspect_drain,)),
             (18, key_drain, (inspect_drain,)),
@@ -125,6 +129,7 @@ def map_interactions(disc):
             (21, roof_valve, ((button, 0, callback, 8), (button, 0, message, 31))),
         )),
         ("MAP1_S02", 49, ((39, north_valve, (turn_gate,)), (40, south_valve, (turn_gate,)))),
+        ("MAP1_S02", 26, ((46, lobby_fan, ((button, 0, message, 48),)),)),
     )
     records = []
     for name, room, points_to_export in scenes:
