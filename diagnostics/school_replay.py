@@ -12,6 +12,7 @@ import re
 import shutil
 import struct
 import subprocess as sp
+import sys
 import tempfile
 import time
 
@@ -109,7 +110,7 @@ class Replay:
             config, count = re.subn(rf'^\[{re.escape(section)}\]\n.*?(?=^\[|\Z)',
                                     lambda _: block, config, flags=re.M | re.S)
             assert count == 1, section
-        keys = {"A": 39, "B": 47, "Up": 87, "Down": 83, "Left": 65, "Right": 68}
+        keys = {"A": 39, "B": 47, "Up": 87, "Down": 83, "Left": 65, "Right": 68, "Select": 70}
         keyboard = "[Instance0.Keyboard]\n" + "".join(f"{k} = {v}\n" for k, v in keys.items())
         config, count = re.subn(r'^\[Instance0.Keyboard\]\n.*?(?=^\[|\Z)',
                                 lambda _: keyboard + "\n", config, flags=re.M | re.S)
@@ -485,7 +486,14 @@ def main():
                         help="continue through the chemistry puzzle after cold load")
     parser.add_argument("--with-supplies", action="store_true",
                         help="collect the infirmary medicine and cold-load a second notebook")
+    parser.add_argument("--through-courtyard", action="store_true",
+                        help="place both medallions and return to South Hall after the chemistry puzzle")
+    parser.add_argument("--through-otherworld", action="store_true",
+                        help="continue through the courtyard, boiler and tower to the Otherworld")
     args = parser.parse_args()
+    courtyard = args.through_courtyard or args.through_otherworld
+    if courtyard and sys.platform != "linux":
+        parser.error("the courtyard and Otherworld routes use live ARM9 RAM reads on Linux")
     worktree = Path(__file__).resolve().parents[1]
     if args.scratch.is_relative_to(worktree) and not args.scratch.is_relative_to(worktree / "tmp"):
         parser.error("use a private scratch directory outside tracked source")
@@ -505,10 +513,17 @@ def main():
         replay.verify_record(saved, slot=2)
     with replay:
         restored = replay.load_notebook(saved)
-        if args.through_gold:
+        if args.through_gold or courtyard:
             replay.return_to_equipment(restored.items)
             items = replay.collect_chemical(restored.items)
             replay.collect_gold(items)
+            if courtyard:
+                from school_courtyard import complete_courtyard
+                items |= {GOLD: 1}
+                complete_courtyard(replay, items)
+                if args.through_otherworld:
+                    from school_tower import complete_tower
+                    complete_tower(replay, items)
 
 
 if __name__ == "__main__":

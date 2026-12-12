@@ -70,6 +70,19 @@ comparisons. It starts at the original piano via a private Continue slot.
 The `stairs`, `labroute`, `chemical` and `statue` reference runs cover
 the upstairs return and the second medallion.
 
+Use `--through-courtyard` on Linux to continue through both medallion
+slots and return to South Hall alive. This includes the chemistry
+puzzle and can be combined with `--with-supplies`. The runner reads
+the ARM9 RAM mapping of its own melonDS process during the encounter
+and sends normal DSi inputs. The `tower-use-silver` and
+`tower-use-gold` reference runs cover the original inventory and
+placement flags.
+Use `--through-otherworld` to continue across the basement boiler, back
+through the courtyard and down the clock-tower ladder. The route compares
+both boiler door arrivals, the two basement stair arrivals and the tower
+entrance. It checks that the boiler is still on and both medallion flags
+and the inventory survive the transition into the Otherworld.
+
 ## USA 1.1 PS1 reference
 
 `ps1_reference.c` is a headless frontend for the software Beetle PSX libretro
