@@ -50,22 +50,32 @@ def camera_roads(disc):
     return result
 
 
-def map_transitions(disc):
+def map_point_tables(disc, name):
     # USA 1.1 s_MapOverlayHdr addresses are relative to the overlay's load base.
     load_base = 0x800C9578
+    data = disc.read(f"VIN/{name}.BIN")
+    points, functions, events = (p - load_base for p in struct.unpack_from("<III", data, 0x20))
+    if not 0 <= points < functions <= events < len(data) or (functions - points) % 12:
+        raise ValueError(f"invalid map point or event table in {name}")
+    return data, points, (functions - points) // 12, events
+
+
+def map_events(data, offset, name):
+    for pos in range(offset, len(data) - 11, 12):
+        trigger, point, item, _, action = struct.unpack_from("<BBBBI", data, pos + 4)
+        if trigger & 15 == 15:  # EventTriggerType_EndOfArray
+            return
+        yield trigger, point, item, action
+    raise ValueError(f"missing event terminator in {name}")
+
+
+def map_transitions(disc):
     record_bytes = 12
     routes = dict(ROUTE_OVERLAYS)
     transitions = {}
     for map_id, name in ROUTE_OVERLAYS:
-        data = disc.read(f"VIN/{name}.BIN")
-        points, functions, events = (p - load_base for p in struct.unpack_from("<III", data, 0x20))
-        if not 0 <= points < functions <= events < len(data) or (functions - points) % record_bytes:
-            raise ValueError(f"invalid map point or event table in {name}")
-        point_count = (functions - points) // record_bytes
-        for offset in range(events, len(data) - record_bytes + 1, record_bytes):
-            trigger, source, _, _, transition = struct.unpack_from("<BBBBI", data, offset + 4)
-            if trigger & 15 == 15:  # EventTriggerType_EndOfArray
-                break
+        data, points, point_count, events = map_point_tables(disc, name)
+        for _, source, _, transition in map_events(data, events, name):
             state = transition & 31
             if state not in (5, 6):  # SysState_LoadOverlay or SysState_LoadRoom
                 continue
@@ -89,12 +99,48 @@ def map_transitions(disc):
             settings = (flags | (sound_pair << 3), (arrival >> 16) & 255)
             if transitions.setdefault(key, settings) != settings:
                 raise ValueError(f"conflicting arrival data in {name}")
-        else:
-            raise ValueError(f"missing event terminator in {name}")
     result = bytearray(struct.pack("<4sHH", b"SHTR", 3, len(transitions)))
     for key, settings in sorted(transitions.items()):
         result.extend(struct.pack("<4i4B", *key, *settings))
     return result
+
+
+def map_interactions(disc):
+    # Keep this order aligned with Interaction in field_event.c. The
+    # callbacks there retain the live port's inventory and puzzle state.
+    key_drain, ball_drain, roof_valve, north_valve, south_valve = range(5)
+    # Entries list the activation + trigger, item, system state and
+    # callback or message required at each USA 1.1 map point.
+    button, item = 0x23, 0x33  # TouchObbFacing
+    callback, message = 10, 7
+    inspect_drain = (button, 0, callback, 7)
+    use_ball = (item, 99, callback, 15)
+    turn_gate = (button, 0, callback, 18)
+    scenes = (
+        ("MAP1_S03", 36, (
+            (17, key_drain, (inspect_drain,)),
+            (18, key_drain, (inspect_drain,)),
+            (19, ball_drain, (inspect_drain, use_ball)),
+            (20, ball_drain, (inspect_drain, use_ball)),
+            (21, roof_valve, ((button, 0, callback, 8), (button, 0, message, 31))),
+        )),
+        ("MAP1_S02", 49, ((39, north_valve, (turn_gate,)), (40, south_valve, (turn_gate,)))),
+    )
+    records = []
+    for name, room, points_to_export in scenes:
+        data, points, point_count, offset = map_point_tables(disc, name)
+        events = defaultdict(set)
+        for trigger, point, required_item, action in map_events(data, offset, name):
+            events[point].add((trigger, required_item, action & 31, (action >> 5) & 255))
+        for point, interaction, expected in points_to_export:
+            if point >= point_count or not events[point].issuperset(expected):
+                raise ValueError(f"unexpected interaction at {name} point {point}")
+            x, params, z = struct.unpack_from("<iIi", data, points + 12 * point)
+            angle, width = (params >> 16) & 255, params >> 24
+            if angle % 64 or not width:
+                raise ValueError(f"unsupported facing edge at {name} point {point}")
+            records.append(struct.pack("<iiBBBB", x, z, room, interaction, angle // 64, width))
+    return struct.pack("<4sHH", b"SHIE", 1, len(records)) + b"".join(records)
 
 
 ROOM_LAYOUTS = {

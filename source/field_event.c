@@ -1,4 +1,5 @@
 #include <nds.h>
+#include <string.h>
 #include "field_event.h"
 #include "arena.h"
 #include "boiler_gate.h"
@@ -38,6 +39,80 @@ typedef struct {
 } FieldEvent;
 
 static unsigned churchFlags;
+
+// IDs emitted by map_interactions in tools/room.py.
+typedef enum {
+    InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
+    InteractionCount
+} Interaction;
+
+typedef struct {
+    int32_t x, z;
+    uint8_t room, action, axis, width;
+} InteractionPoint;
+
+_Static_assert(sizeof(InteractionPoint) == 12, "interaction point layout");
+enum { MaxInteractionPoints = 32 };
+static InteractionPoint interactionPoints[MaxInteractionPoints];
+static unsigned interactionCount;
+
+bool fieldEventLoadInteractions(FILE *file)
+{
+    struct { char magic[4]; uint16_t version, count; } header;
+    InteractionPoint points[MaxInteractionPoints];
+    if (fread(&header, sizeof header, 1, file) != 1 || memcmp(header.magic, "SHIE", 4) ||
+        header.version != 1 || !header.count || header.count > MaxInteractionPoints ||
+        fread(points, sizeof points[0], header.count, file) != header.count ||
+        fgetc(file) != EOF || ferror(file))
+        return false;
+
+    unsigned actions = 0;
+    const int limit = 512*4096;
+    for (unsigned i = 0; i < header.count; i++) {
+        const InteractionPoint *point = &points[i];
+        if (!roomAssetName(point->room) || point->action >= InteractionCount ||
+            point->axis >= 4 || !point->width ||
+            point->x < -limit || point->x > limit || point->z < -limit || point->z > limit)
+            return false;
+        actions |= 1u << point->action;
+    }
+    if (actions != (1u << InteractionCount)-1) return false;
+    memcpy(interactionPoints, points, header.count*sizeof points[0]);
+    interactionCount = header.count;
+    return true;
+}
+
+FieldInteraction fieldEventInteract(const char *directory, ItemId item)
+{
+    SchoolRoom room = roomCurrent();
+    for (unsigned i = 0; i < interactionCount; i++) {
+        const InteractionPoint *point = &interactionPoints[i];
+        if (point->room != room ||
+            (item != ItemNone && (item != ItemRubberBall || point->action != InspectBallDrain)) ||
+            !playerFacingMapEdge(point->x, point->z, point->axis, point->width))
+            continue;
+
+        if (point->action == TurnNorthValve || point->action == TurnSouthValve) {
+            unsigned valve = point->action == TurnNorthValve ? 1 : 2;
+            return (FieldInteraction){.handled = true, .changed = boilerGateStart(valve)};
+        }
+        const char *error;
+        if (point->action == TurnRoofValve) {
+            if (!roofValveAvailable()) continue;
+            error = roofValveStart(directory) ? NULL : "Missing or invalid roofvalve.dat.";
+        } else {
+            bool plug = item == ItemRubberBall;
+            DrainPoint drain = point->action == InspectKeyDrain ? HangingKeyDrain : RubberBallDrain;
+            if ((drain == HangingKeyDrain && (roofDrainFlags() & ClassroomKeyTaken)) ||
+                (plug && !roofDrainCanPlug(drain))) continue;
+            error = roofDrainStart(directory, drain, plug) ? NULL : "Missing or invalid roofdrain.dat.";
+        }
+        if (error) return (FieldInteraction){.error = error, .handled = true};
+        setBrightness(1, 0);
+        return (FieldInteraction){.handled = true, .changed = true, .resetClock = true};
+    }
+    return (FieldInteraction){0};
+}
 
 unsigned fieldEventChurchFlags(void) { return churchFlags; }
 

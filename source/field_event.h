@@ -1,6 +1,7 @@
 #ifndef SH1_FIELD_EVENT_H
 #define SH1_FIELD_EVENT_H
 
+#include "inventory.h"
 #include "room.h"
 #include "valve.h"
 
@@ -18,7 +19,15 @@ typedef struct {
     bool clearOverlay, arenaVictory, audioError;
 } FieldEventResult;
 
+typedef struct {
+    const char *error;
+    bool handled, changed, resetClock;
+} FieldInteraction;
+
 typedef FILE *(*FieldEventAsset)(const char *name);
+
+bool fieldEventLoadInteractions(FILE *file);
+FieldInteraction fieldEventInteract(const char *directory, ItemId item);
 
 // Prepare resources before positioning Harry, then start the arrival scene.
 const char *fieldEventPrepareArrival(SchoolRoom from, SchoolRoom next, const char *directory);

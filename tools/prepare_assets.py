@@ -15,7 +15,7 @@ from movie import movie_data
 from phone import phone_data
 from pickup import church_pickups, jammed_doors, prompt_data
 from vab import convert_tones, school_bank
-from room import camera_roads, map_transitions, school_room
+from room import camera_roads, map_interactions, map_transitions, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
@@ -193,6 +193,7 @@ def prepare(cue):
     with open_disc(cue) as disc:
         cameras = camera_roads(disc)
         transitions = map_transitions(disc)
+        interactions = map_interactions(disc)
         movement = movement_data(disc)
         maps = paper_map_data(disc)
         overlay = disc.read("VIN/MAP1_S01.BIN")
@@ -296,6 +297,7 @@ def prepare(cue):
     assets = {
         "camera.dat": cameras,
         "transitions.dat": transitions,
+        "interactions.dat": interactions,
         "movement.dat": movement,
         "papermap.dat": maps,
         "notebook.dat": notebook,
