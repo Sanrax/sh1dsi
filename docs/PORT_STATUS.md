@@ -22,4 +22,4 @@
 
 Campaign expansion remains on hold at Orridge Bridge. See the [implementation plan](sh1dsi_implementation_plan.md) for acceptance criteria and the [verification archive](VERIFICATION_ARCHIVE.md) for historical traces and measurements. Keep the archive out of routine session reads.
 
-[Primary decompilation revision](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
+New work follows the [latest upstream decompilation](https://github.com/shdecompilations/silent-hill-decomp). Earlier comparisons retain their [recorded reference revision](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce).

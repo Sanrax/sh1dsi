@@ -1,6 +1,6 @@
 # Silent Hill DSi engine improvement plan
 
-Establish a maintainable PS1-faithful engine before extending the campaign beyond Orridge Bridge. Use [the pinned decompilation](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce) and the USA 1.1 disc as behavioral references.
+Establish a maintainable PS1-faithful engine before extending the campaign beyond Orridge Bridge. Use the latest commit on the [upstream decompilation’s default branch](https://github.com/shdecompilations/silent-hill-decomp) and the USA 1.1 disc as behavioral references. Record the exact upstream commit used for each change or comparison so results remain reproducible.
 
 ## Acceptance criteria
 
