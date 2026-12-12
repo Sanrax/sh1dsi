@@ -311,6 +311,7 @@ static struct {
 
 static unsigned roofEvent;
 static bool roofValveUnplugged;
+static enum { ValvePuzzle, SignBeforeKey, SignAfterFlush } roofSign;
 
 static void seedCameraWall(uint8_t *ram)
 {
@@ -363,6 +364,8 @@ static void seedCameraWall(uint8_t *ram)
         if (roofEvent == 3 && !roofValveUnplugged)
             slot[0x168+111/8] |= 1u << (111%8);
         if (roofEvent == 3) slot[0x168+112/8] |= 1u << (112%8);
+        if (roofSign == SignBeforeKey) slot[0x168+112/8] &= ~(1u << (112%8));
+        if (roofSign == SignAfterFlush) slot[0x168+113/8] |= 1u << (113%8);
     }
 }
 
@@ -1305,8 +1308,36 @@ static bool roofRouteInput(const uint8_t *ram, unsigned frame)
     return false;
 }
 
+static bool repeatValveSign(const uint8_t *ram)
+{
+    static unsigned idle, reads, held;
+    static bool reading;
+    if (word(ram, GameWork+0x594) != 11) return false;
+    const uint8_t *save = ram+GameWork+0x30c;
+    if (save[0xa4] != 6 || save[0xa5] != 41) exit(1);
+    int sys = word(ram, SysWork+8);
+    if (sys == 7 && word(ram, EventParam) == 31) {
+        reading = true;
+        if (++held > 90 && held%16 < 3)
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    } else if (!sys) {
+        if (reading) {
+            bool marked = (save[0x168+1364/8] >> (1364%8)) & 1;
+            fprintf(stderr, "Sign read %u, map marker %u\n", ++reads, marked);
+            if (!marked) exit(1);
+            if (reads == 2) return true;
+            reading = false;
+            idle = held = 0;
+        }
+        if (++idle > 450) exit(1);
+        if (idle > 100 && idle%18 < 3) buttons = 1u << RETRO_DEVICE_ID_JOYPAD_B;
+    }
+    return false;
+}
+
 static bool roofEventInput(uint8_t *ram)
 {
+    if (roofSign != ValvePuzzle) return repeatValveSign(ram);
     static const unsigned events[] = {0,7,15,8};
     static const unsigned flags[] = {0,112,111,113};
     static const char *captures[] = {NULL,"roof-key-hole.ppm","roof-ball-hole.ppm","roof-valve-turn.ppm"};
@@ -2965,6 +2996,13 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[1], "otherworld-roof-valve")) {
             roofEvent = 3;
             roofValveUnplugged = getenv("SH_ROOF_NO_BALL") != NULL;
+            const char *sign = getenv("SH_ROOF_SIGN");
+            if (sign && !strcmp(sign, "before")) roofSign = SignBeforeKey;
+            else if (sign && !strcmp(sign, "after")) roofSign = SignAfterFlush;
+            else if (sign) {
+                fputs("SH_ROOF_SIGN expects before or after\n", stderr);
+                return 2;
+            }
         }
     }
     bool roofRoute = argc == 5 && !strcmp(argv[1], "otherworld-roof-roundtrip");

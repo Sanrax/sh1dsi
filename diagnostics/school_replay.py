@@ -19,6 +19,7 @@ import time
 ACTION, BACK = "'", "/"
 MUSIC, CORRIDOR, EAST, LANDING, SOUTH, INFIRMARY = 39, 32, 31, 12, 13, 9
 UPPER_NORTH, LAB, EQUIPMENT = 33, 34, 35
+HEALTH_DRINK, FIRST_AID_KIT = 32, 33
 CHEMICAL, GOLD, SILVER = 96, 97, 98
 FORMATS = {
     "current": "B", "x": "i", "z": "i", "yaw": "i", "harryHealth": "i",
@@ -337,15 +338,54 @@ class Replay:
         self.press(BACK)
         return saved
 
-    def return_to_equipment(self):
+    def save_supplies(self):
+        self.go(250961, 584790, 380)
+        self.turn(0)
+        self.press(ACTION)
+        time.sleep(2)
+        self.press(ACTION)
+        drink = self.wait(lambda s: s.items.get(HEALTH_DRINK) == 1)
+        assert drink.collected & 16, drink
+        print("health drink", drink, flush=True)
+
+        self.go(250055, 583680, 360)
+        self.turn(3072)
+        self.press(ACTION)
+        time.sleep(2)
+        self.press(ACTION)
+        supplies = self.wait(lambda s: s.items.get(FIRST_AID_KIT) == 1)
+        assert supplies.items == {SILVER: 1, HEALTH_DRINK: 1, FIRST_AID_KIT: 1}, supplies
+        assert supplies.collected & 48 == 48, supplies
+        print("first aid kit", supplies, flush=True)
+
+        self.go(251350, 576130, 270)
+        self.turn(1024)
+        saved = self.frame()
+        self.press(ACTION)
+        time.sleep(.4)
+        self.press("s")  # Move from slot one to the empty slot.
+        self.press(ACTION)
+        self.press(ACTION)
+        time.sleep(.4)
+        self.press(BACK)
+        return saved
+
+    def load_notebook(self, saved):
+        self.press(ACTION)
+        restored = self.wait(lambda s: s.room == INFIRMARY and s.items == saved.items)
+        assert restored == saved, (saved, restored)
+        print("cold load restored the infirmary pose, latch, health and inventory", restored, flush=True)
+        return restored
+
+    def return_to_equipment(self, items):
         self.go(233472, 576150, 400)
         self.go(233472, 587366, 320)
         self.turn(0)
-        self.door(SOUTH, (591462, 77004, 0))
+        self.door(SOUTH, (591462, 77004, 0), items)
         self.go(591462, 81920, 450)
         self.go(611123, 81920, 300)
         self.turn(1024)
-        self.door(LANDING, (438271, 201113, 1024))
+        self.door(LANDING, (438271, 201113, 1024), items)
         self.go(443100, 201113, 430)
         self.go(443100, 188006, 430)
         self.turn(1024)
@@ -357,19 +397,20 @@ class Replay:
         else:
             raise AssertionError(("east stair ascent", upstairs))
         assert (upstairs.x, upstairs.z, upstairs.yaw) == (-192512, 174899, 3072), upstairs
+        assert upstairs.items == items, upstairs
         time.sleep(1.1)
         print("ascended east stairs", upstairs, flush=True)
         self.go(-204800, 174900, 500)
         self.go(-204800, 292864, 650)
         self.go(-208896, 292864, 280)
         self.turn(3072)
-        self.door(UPPER_NORTH, (-62668, 784384, 3072))
+        self.door(UPPER_NORTH, (-62668, 784384, 3072), items)
         self.go(-131481, 784384, 400)
         self.go(-131481, 789300, 260)
         self.turn(0)
-        self.door(EQUIPMENT, (-403865, 398130, 0))
+        self.door(EQUIPMENT, (-403865, 398130, 0), items)
 
-    def collect_chemical(self):
+    def collect_chemical(self, items):
         # Walk around the south end of the equipment shelves.
         self.go(-403865, 401300, 270)
         self.go(-411700, 401300, 280)
@@ -380,17 +421,18 @@ class Replay:
         time.sleep(2.7)
         self.press(ACTION)
         chemical = self.wait(lambda s: s.items.get(CHEMICAL) == 1)
-        assert chemical.collected & 64, chemical
+        expected = items | {CHEMICAL: 1}
+        assert chemical.items == expected and chemical.collected & 64, chemical
         print("chemical pickup", chemical, flush=True)
         self.go(-411700, 401300, 280)
         self.go(-403865, 401300, 270)
         self.go(-403865, 398130, 280)
         self.turn(2048)
-        items = {SILVER: 1, CHEMICAL: 1}
-        self.door(UPPER_NORTH, (-131481, 789299, 2048), items)
+        self.door(UPPER_NORTH, (-131481, 789299, 2048), expected)
         self.go(-118374, 789299, 260)
         self.turn(0)
-        self.door(LAB, (-261324, 398130, 0), items)
+        self.door(LAB, (-261324, 398130, 0), expected)
+        return chemical.items
 
     def tap(self, x, y):
         event = KeyEvent(display=self.display, window=self.window, same=1,
@@ -401,7 +443,7 @@ class Replay:
             self.x11.XFlush(self.display)
             time.sleep(.18)
 
-    def collect_gold(self):
+    def collect_gold(self, items):
         self.go(-260700, 404250, 480)
         self.go(-242483, 404950, 275)
         self.turn(0)
@@ -409,7 +451,7 @@ class Replay:
         if not re.search(r"Width: 256\s+Height: 414\b", geometry):
             raise RuntimeError("Set melonDS to stacked 1x screens with a visible menu bar")
         self.tap(42, 179)   # Inventory
-        self.tap(42, 43)    # Chemical in the second row
+        self.tap(42, 35 + 8*list(items).index(CHEMICAL))
         self.tap(112, 147)  # Examine
         self.tap(32, 147)   # Use
         self.wait(lambda s: (s.x, s.z, s.yaw) == (-242483, 405094, 0))
@@ -418,17 +460,18 @@ class Replay:
         time.sleep(2.7)
         self.press(ACTION)
         gold = self.wait(lambda s: s.items.get(GOLD) == 1)
-        assert gold.items == {SILVER: 1, CHEMICAL: 1, GOLD: 1} and gold.collected & 256, gold
+        assert gold.items == (items | {GOLD: 1}) and gold.collected & 256, gold
         print("gold pickup after using the Chemical by touch", gold, flush=True)
 
-    def verify_record(self, state):
-        record = self.mtools("mtype", "::/sh1dsi/note01a.sav", capture_output=True).stdout
+    def verify_record(self, state, slot=1):
+        record = self.mtools("mtype", f"::/sh1dsi/note{slot:02d}a.sav", capture_output=True).stdout
         magic, version, size, generation = struct.unpack_from("<4sHHI", record)
         assert (magic, version, size, generation, len(record)) == (b"SHGS", 5, 508, 1, 524)
         x, z, ticks, saves, health = struct.unpack_from("<iiIIi", record, 12)
         yaw, flags, room = struct.unpack_from("<HHB", record, 244)
         assert (x, z, yaw, room, health) == (state.x, state.z, state.yaw, state.room, state.health)
-        assert ticks > 0 and saves == 1 and flags & 15 == 15, (ticks, saves, flags)
+        expected = 15 | state.collected
+        assert ticks > 0 and saves == slot and flags & expected == expected, (ticks, saves, flags)
         print("production save written", ticks, "simulation ticks", flush=True)
 
 
@@ -440,6 +483,8 @@ def main():
     parser.add_argument("--storage", choices=("dldi", "sd"), default="dldi")
     parser.add_argument("--through-gold", action="store_true",
                         help="continue through the chemistry puzzle after cold load")
+    parser.add_argument("--with-supplies", action="store_true",
+                        help="collect the infirmary medicine and cold-load a second notebook")
     args = parser.parse_args()
     worktree = Path(__file__).resolve().parents[1]
     if args.scratch.is_relative_to(worktree) and not args.scratch.is_relative_to(worktree / "tmp"):
@@ -453,15 +498,17 @@ def main():
         replay.visit_infirmary()
         saved = replay.save_infirmary()
     replay.verify_record(saved)
+    if args.with_supplies:
+        with replay:
+            replay.load_notebook(saved)
+            saved = replay.save_supplies()
+        replay.verify_record(saved, slot=2)
     with replay:
-        replay.press(ACTION)
-        restored = replay.wait(lambda s: s.room == INFIRMARY and s.items.get(SILVER) == 1)
-        assert restored == saved, (saved, restored)
-        print("cold load restored the infirmary pose, latch, health and inventory", restored, flush=True)
+        restored = replay.load_notebook(saved)
         if args.through_gold:
-            replay.return_to_equipment()
-            replay.collect_chemical()
-            replay.collect_gold()
+            replay.return_to_equipment(restored.items)
+            items = replay.collect_chemical(restored.items)
+            replay.collect_gold(items)
 
 
 if __name__ == "__main__":

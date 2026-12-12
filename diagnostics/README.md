@@ -57,6 +57,10 @@ python3 "$diag/diagnostics/school_replay.py" \
 The default uses virtual DLDI. Use `--storage sd` with a melonDS build
 that includes the [SD/MMC controller fix](https://github.com/melonDS-emu/melonDS/pull/2438).
 The original 1.1 release can stall on a single-sector console SD write.
+Use `--with-supplies` to collect the infirmary Health Drink and First Aid
+Kit after the first cold load, save in a second slot and cold-load the
+pose, latch and item quantities from that slot. This option works with
+`--through-gold`.
 Use `--through-gold` to leave the restored infirmary, climb the east
 stairs, collect the Chemical, use it via the bottom screen and pick up
 the gold medallion. Set melonDS to vertically stacked 1x screens, with
@@ -1156,3 +1160,10 @@ turning mesh should stay in the same region as the stationary wheel
 near Harry's hands. Check again once the shot returns for closing.
 Use captures only from the fixed valve shot because the middle of the
 scene switches to the drain cameras.
+
+Run `otherworld-roof-valve` with `SH_ROOF_SIGN=before` and then
+`SH_ROOF_SIGN=after` to compare reading the sign before finding the key
+and after flushing it. Each PS1 test reads the sign twice and verifies
+that the map marker stays set. In DSi mode, inspect the sign twice in
+each state and confirm that both readings return control without moving
+the valve.
