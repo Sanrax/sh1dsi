@@ -1,5 +1,3 @@
-# Silent Hill for Nintendo DSi
-
 ![Silent Hill Nintendo DSi Port banner](assets/sh1dsi_banner.jpeg)
 
 A native Nintendo DSi port of the original PlayStation game, in development.
