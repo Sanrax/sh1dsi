@@ -57,8 +57,14 @@ python3 "$diag/diagnostics/school_replay.py" \
 The default uses virtual DLDI. Use `--storage sd` with a melonDS build
 that includes the [SD/MMC controller fix](https://github.com/melonDS-emu/melonDS/pull/2438).
 The original 1.1 release can stall on a single-sector console SD write.
+Use `--through-gold` to leave the restored infirmary, climb the east
+stairs, collect the Chemical, use it via the bottom screen and pick up
+the gold medallion. Set melonDS to vertically stacked 1x screens, with
+the top screen first and the menu bar visible, for the touch steps.
 The USA 1.1 `save` reference below provides arrival and inventory
 comparisons. It starts at the original piano via a private Continue slot.
+The `stairs`, `labroute`, `chemical` and `statue` reference runs cover
+the upstairs return and the second medallion.
 
 ## USA 1.1 PS1 reference
 
