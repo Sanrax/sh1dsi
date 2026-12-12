@@ -31,7 +31,7 @@ static FloorPlane floorPlanes[14];
 static unsigned floorPlaneCount;
 static int floorMaxZ;
 static bool groundPlanes;
-static SchoolRoom floorPlaneRoom;
+static RoomId floorPlaneRoom;
 enum { StreetCells = 160, StreetPlanes = 84, StreetChunkQ8 = 40*256 };
 static struct {
     int x, z; // Q8, relative to the sector origin.
@@ -85,7 +85,7 @@ static bool loadFloorPlanes(RoomInput *input, FloorLayout layout, int maxZ)
     return true;
 }
 
-static unsigned fixedEdgeCount(SchoolRoom room)
+static unsigned fixedEdgeCount(RoomId room)
 {
     switch (room) {
     case Infirmary: return 45;
@@ -98,7 +98,7 @@ static unsigned fixedEdgeCount(SchoolRoom room)
     }
 }
 
-bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, FloorLayout floorLayout,
+bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLayout floorLayout,
                    RoomOrigin origin)
 {
     cylinderCount = 0;
@@ -115,7 +115,7 @@ bool collisionLoad(RoomInput *input, SchoolRoom room, EdgeLayout edgeLayout, Flo
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
-    bool street = roomUsesSector(room);
+    bool street = roomStorage(room) != RoomFlat;
     bool hallSeam = room == OtherworldEastHall || room == OtherworldWestHall ||
                     room == OtherworldEastLanding || room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
     int maxZ = street ? 42*4096 : room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
@@ -210,8 +210,8 @@ static bool floorContains(const FloorPlane *plane, int x, int z)
 
 Floor collisionFloor(int x, int z)
 {
-    SchoolRoom room = roomCurrent();
-    if (roomUsesSector(room)) {
+    RoomId room = roomCurrent();
+    if (roomStorage(room) != RoomFlat) {
         RoomOrigin origin = roomOrigin();
         int sectorX = (x-origin.x) >> 4, sectorZ = (z-origin.z) >> 4;
         for (unsigned i = 0; i < streetFloorCount; i++) {

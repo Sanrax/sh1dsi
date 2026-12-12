@@ -24,7 +24,7 @@
 
 ## 1. Generalize Map, Streaming & Events
 - [ ] **Namespaces & descriptors:** Replace `SchoolRoom` / school-specific enums with full-game map/room descriptors owning overlay ID, asset path, environment, audio, encounters, and events.
-- [ ] **Sector streaming:** Replace `roomIsOldTown()`, `roomUsesSector()`, and `streetFile = next == SchoolStreet` (`room.h:42-50`, `main.c`) with a generic streamed-map flag + sector asset path so Central Silent Hill and Resort Area share the exact same pipeline.
+- [x] **Sector streaming:** Replace `roomIsOldTown()`, `roomUsesSector()`, and `streetFile = next == SchoolStreet` (`room.h:42-50`, `main.c`) with a generic streamed-map flag + sector asset path so Central Silent Hill and Resort Area share the exact same pipeline.
 - [ ] **Dynamic objects & triggers:** Generalize interactive props (moving platforms, switches, animated doors, puzzle objects) and move remaining `useRoomItem()` / room-feature switches out of `main.c` into descriptor-driven `field_event.c` dispatch.
 
 ## 2. Complete Player, Health & Weapons

@@ -1863,3 +1863,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
+
+## Room catalog and sector ownership
+
+- Reference is USA 1.1 (CUE track SHA-1 `34278d31d9b9b12b3b5db5e45bcbe548991ecbc7`) and [the pinned map indices](https://github.com/shdecompilations/silent-hill-decomp/blob/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce/include/bodyprog/map/map.h). Overlay zero is valid. The two unused test IDs remain addressable.
+- BlocksDS sample returned true from `isDSiMode()` in melonDS 1.1. Production `make -j4 sdcard` verified 89 assets. A private DLDI boot reached room 39 at (-409605, 81765), yaw 1024, health 409600. ARM9 BSS fell from 2,011,528 to 2,002,168 bytes. This excludes heap and stack.
+- Host sector checks compared all 21 prefetched payloads byte for byte, starting from the bridge end. Maximum payload was 496,392 bytes, with at most 8,192 bytes per call. Checked four single-sector interiors, restored boiler selection, rejection outside coverage, a synthetic 30-sector index, seam walls and run-speed boundaries. Regeneration matched 247 transitions and ten interactions. No campaign replay or hardware timing was performed.

@@ -5,7 +5,7 @@
 #include "player.h"
 #include "actor.h"
 #include "collision.h"
-#include "room.h"
+#include "room_catalog.h"
 #include "statue.h"
 #include "otherworld.h"
 #include "boiler_return.h"
@@ -71,7 +71,7 @@ static const unsigned scripted[] = {
 };
 static int ladderAge = -1;
 static int ladderHeight;
-static SchoolRoom ladderTower;
+static RoomId ladderTower;
 static bool ladderAscending, ladderAscentReady;
 static const CameraPose ladderDescentView = {-231055, -23224, -226877, -231014, -7659, -221839};
 static const CameraPose ladderAscentView = {-232407, -7249, -225812, -227041, -22528, -223477};
@@ -83,7 +83,10 @@ static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
-static CameraRoads cameraRoads[MapOverlayCount];
+// Reserve roads only for the packaged overlays, independent of their PS1 IDs.
+enum { CameraMapCapacity = 8 };
+static CameraRoads cameraRoads[CameraMapCapacity];
+static const CameraRoads *roadsByMap[MapOverlayCount];
 static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
 static bool sampledNearEnemy;
@@ -210,7 +213,7 @@ static bool tickRoad(const CameraRoads *roads, const CameraSubject *subject, int
 static const CameraRoads *selectArrivalRoad(void)
 {
     cameraOverlay = roomOverlay(roomCurrent());
-    const CameraRoads *roads = &cameraRoads[cameraOverlay];
+    const CameraRoads *roads = roadsByMap[cameraOverlay];
     roadIndex = cameraSelectRoad(roads, CameraNoRoad, x, z, yaw, false);
     return roads;
 }
@@ -312,14 +315,14 @@ static bool tickChancelCamera(int dt)
 
 static void advanceRoadCamera(int dt, int yawDelta)
 {
-    SchoolRoom room = roomCurrent();
+    RoomId room = roomCurrent();
     MapOverlay overlay = roomOverlay(room);
     if (overlay != cameraOverlay) {
         roadCamera.active = false;
         roadIndex = CameraNoRoad;
         cameraOverlay = overlay;
     }
-    const CameraRoads *roads = &cameraRoads[overlay];
+    const CameraRoads *roads = roadsByMap[overlay];
     int heading = speed ? moveHeading : yaw;
     CameraFocus focus;
     bool nearEnemy = playerCameraFocus(&focus);
@@ -892,7 +895,7 @@ static void warpToLadder(void)
     ladderHeight = ladderAscending ? -9322 : -9420;
 }
 
-bool playerLadderTick(bool skip, SchoolRoom *arrival)
+bool playerLadderTick(bool skip, RoomId *arrival)
 {
     // The original ascent starts with a fade over the current passage view.
     int start = ladderAscending ? LadderAscentMotion : 5;
@@ -946,7 +949,7 @@ void playerWarpForPour(void)
 }
 
 struct StairExit {
-    SchoolRoom from, to;
+    RoomId from, to;
     int triggerX, triggerZ, halfWidth, halfDepth;
     int arrivalX, arrivalZ, arrivalYaw;
 };
@@ -972,9 +975,9 @@ static const StairExit stairExits[] = {
     {RoofStairs, OtherworldUpperWestHall, -258048, -70451, 6144, 6144, -413696, 303104, 1024}
 };
 
-void playerEnterRoom(SchoolRoom from, RoomExit exit)
+void playerEnterRoom(RoomId from, RoomExit exit)
 {
-    SchoolRoom to = roomCurrent();
+    RoomId to = roomCurrent();
     if (from == SplitHeadArena && to == BoilerRoom) {
         warp(87859, -62504, 2048);
         return;
@@ -1022,7 +1025,7 @@ static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz);
 
 RoomExit playerDestination(bool action)
 {
-    SchoolRoom room = roomCurrent();
+    RoomId room = roomCurrent();
     for (unsigned i = 0; i < sizeof stairExits/sizeof stairExits[0]; i++) {
         const StairExit *exit = &stairExits[i];
         if (exit->from == room && abs(x - exit->triggerX) <= exit->halfWidth &&
@@ -1366,20 +1369,28 @@ int playerCameraEventProjection(void) { return cameraEventProjection(cameraEvent
 
 bool playerLoadCameraRoads(FILE *file)
 {
-    static const MapOverlay overlays[] = {
-        MapSchoolGround, MapSchoolUpper, MapOtherworldGround, MapOtherworldUpper,
-        MapSchoolBoss, MapSchoolRestored, MapOldTown, MapChurch
-    };
-    for (unsigned i = 0; i < sizeof overlays/sizeof overlays[0]; i++) {
-        MapOverlay map = overlays[i];
-        if (fseek(file, 0, SEEK_SET) || !cameraLoadRoads(file, map, &cameraRoads[map])) return false;
+    unsigned count = 0;
+    memset(roadsByMap, 0, sizeof roadsByMap);
+    for (unsigned i = 0; i < roomIdLimit; i++) {
+        const RoomDescription *info = roomDescription(i);
+        if (!info) continue;
+        const MapOverlay maps[] = {info->overlay, info->restoredOverlay};
+        unsigned variants = info->restoredOverlay ? 2 : 1;
+        for (unsigned j = 0; j < variants; j++) {
+            MapOverlay map = maps[j];
+            if (map >= MapOverlayCount) return false;
+            if (roadsByMap[map]) continue;
+            if (count == CameraMapCapacity || fseek(file, 0, SEEK_SET) ||
+                !cameraLoadRoads(file, map, &cameraRoads[count])) return false;
+            roadsByMap[map] = &cameraRoads[count++];
+        }
     }
     return true;
 }
 
 int playerSetCamera(void)
 {
-    SchoolRoom room = roomCurrent();
+    RoomId room = roomCurrent();
     RoomOrigin roomOffset = roomOrigin();
     int origin = roomOffset.x, originZ = roomOffset.z;
     if (otherworldIntroActive()) {

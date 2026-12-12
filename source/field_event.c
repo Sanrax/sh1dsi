@@ -85,7 +85,7 @@ bool fieldEventLoadInteractions(FILE *file)
 
 FieldInteraction fieldEventInteract(const char *directory, ItemId item)
 {
-    SchoolRoom room = roomCurrent();
+    RoomId room = roomCurrent();
     for (unsigned i = 0; i < interactionCount; i++) {
         const InteractionPoint *point = &interactionPoints[i];
         if (point->room != room ||
@@ -155,7 +155,7 @@ static bool startDahlia(FieldEventAsset open)
     return valid;
 }
 
-const char *fieldEventPrepareArrival(SchoolRoom from, SchoolRoom next, const char *directory)
+const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory)
 {
     unsigned features = roomFeatures(from);
     if (features & RoomFeaturePhone) phoneUnload();
@@ -172,7 +172,7 @@ const char *fieldEventPrepareArrival(SchoolRoom from, SchoolRoom next, const cha
     return NULL;
 }
 
-const char *fieldEventBeginArrival(SchoolRoom from, SchoolRoom next, const char *directory, FieldEventAsset open)
+const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open)
 {
     unsigned features = roomFeatures(next);
     RoomEntryScene scene = roomEntryScene(from, next);
@@ -199,7 +199,7 @@ const char *fieldEventStartBoilerReturn(FieldEventAsset open)
     return NULL;
 }
 
-const char *fieldEventStartRoom(SchoolRoom room, bool arrival, FieldEventAsset open)
+const char *fieldEventStartRoom(RoomId room, bool arrival, FieldEventAsset open)
 {
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
@@ -351,7 +351,7 @@ static void updateCardSlot(FieldEventUpdate *event)
 
 static void updateLadder(FieldEventUpdate *event)
 {
-    SchoolRoom arrival = roomCurrent();
+    RoomId arrival = roomCurrent();
     event->result->changed = playerLadderTick(event->pressed & KEY_START, &arrival);
     if (arrival != roomCurrent()) {
         event->result->destination = arrival;

@@ -1,7 +1,7 @@
 #include <nds.h>
 #include <string.h>
 #include <sys/stat.h>
-#include "room.h"
+#include "room_catalog.h"
 #include "player.h"
 #include "collision.h"
 #include "pickup.h"
@@ -56,7 +56,7 @@ static struct {
 } header;
 static Page pages[7], skin;
 enum { RoomEdgeHeights = 1, RoomFloorPlanes = 2, RoomWideVertices = 4, RoomGroundPlanes = 8, RoomBoilerEvent = 16, RoomDoorNotice = 32, RoomLadderAscent = 64, RoomNormals = 128 };
-static SchoolRoom current = MusicRoom;
+static RoomId current = MusicRoom;
 static RoomOrigin currentOrigin = {-100*4096, 20*4096};
 static bool wideGeometry;
 static unsigned fanAngle[2];
@@ -277,8 +277,8 @@ bool roomLoadTransitions(FILE *file)
         return false;
     for (unsigned i = 0; i < count; i++) {
         const RoomTransition *entry = &transitions[i];
-        if (!entry->sourceMap || entry->sourceMap >= MapOverlayCount ||
-            !entry->arrivalMap || entry->arrivalMap >= MapOverlayCount ||
+        if (entry->sourceMap >= MapOverlayCount ||
+            entry->arrivalMap >= MapOverlayCount ||
             (entry->flags >> TransitionSoundShift) >= RoomSoundCount ||
             (entry->flags & TransitionPlacement) == TransitionPlacement)
             return false;
@@ -311,7 +311,7 @@ RoomSoundPair roomDoorSound(unsigned index)
     return entry ? entry->flags >> TransitionSoundShift : door->fallbackSound;
 }
 
-RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z)
+RoomArrival roomDoorSpawn(RoomId from, const Door *arrival, int x, int z)
 {
     for (unsigned i = 0; i < roomDoorCount; i++) {
         const Door *door = roomDoor(i);
@@ -334,117 +334,6 @@ RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z)
     // without claiming a rail when the active overlays have no transition.
     return (RoomArrival){arrival->x + 1638*arrival->nx, arrival->z + 1638*arrival->nz,
                          heading, CameraArrivalWarp};
-}
-
-typedef struct {
-    const char *asset;
-    MapOverlay overlay, restoredOverlay;
-    const char *restoredAsset;
-    const char *enemyAssets[EnemyTextureSlots];
-    const char *format; // SHM2 by default for non-sector rooms.
-    bool afterSplitHead;
-    uint16_t features;
-    SchoolRoom sceneFrom;
-    RoomEntryScene entryScene;
-} RoomDescription;
-
-static const RoomDescription roomDescriptions[] = {
-    [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5"},
-    [SchoolCorridor] = {"corridor", MapSchoolUpper},
-    [EastCorridor] = {"east", MapSchoolUpper},
-    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4", .features = RoomFeatureBell,
-        .sceneFrom = BasementStair, .entryScene = RoomSceneChurchBell},
-    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .afterSplitHead = true, .features = RoomFeatureBell},
-    [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true, .features = RoomFeatureBell},
-    [GordonYard] = {"gordonyard", MapOldTown},
-    [GordonHouse] = {"gordonhouse", MapOldTown},
-    [BalkanChurch] = {"balkanchurch", MapChurch, .features = RoomFeatureChurch},
-    [BridgeControl] = {"bridgecontrol", MapOldTown, .features = RoomFeatureDrawbridge},
-    [NorthHall] = {"north", MapSchoolGround, .format = "SHU1"},
-    [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .format = "SHH1"},
-    [ChemistryLab] = {"laboratory", MapSchoolUpper, .format = "SHL3"},
-    [EquipmentRoom] = {"equipment", MapSchoolUpper, .format = "SHQ2"},
-    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .format = "SHI3"},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}},
-    [ClockTower] = {"clockroom", MapSchoolGround},
-    [FarClockTower] = {"fartower", MapSchoolGround},
-    [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4",
-        .sceneFrom = FarClockTower, .entryScene = RoomSceneOtherworldIntro},
-    [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .features = RoomFeatureWestLatch},
-    [OtherworldLobby] = {"otherworldlobby", MapOtherworldGround},
-    [OtherworldSideHall] = {"otherworldside", MapOtherworldGround},
-    [OtherworldEastLanding] = {"otherworldeast", MapOtherworldGround},
-    [OtherworldUpperEastHall] = {"otherworlduppereast", MapOtherworldUpper},
-    [OtherworldUpperNorthHall] = {"otherworlduppernorth", MapOtherworldUpper},
-    [OtherworldUpperSouthHall] = {"otherworlduppersouth", MapOtherworldUpper},
-    [OtherworldLockerRoom] = {"otherworldlocker", MapOtherworldUpper, .format = "SHM5", .features = RoomFeatureLocker},
-    [OtherworldLibraryReserve] = {"libraryreserve", MapOtherworldUpper},
-    [OtherworldLibrary] = {"library", MapOtherworldUpper},
-    [OtherworldEastClassroomNorth] = {"eastclassroomnorth", MapOtherworldUpper},
-    [OtherworldEastClassroomSouth] = {"eastclassroomsouth", MapOtherworldUpper},
-    [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround},
-    [OtherworldReception] = {"reception", MapOtherworldGround},
-    [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround, .features = RoomFeatureWestLatch},
-    [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper},
-    [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
-    [TeachersSouth] = {"teacherssouth", MapOtherworldGround},
-    [TeachersNorth] = {"teachersnorth", MapOtherworldGround, .features = RoomFeaturePhone},
-    [OtherworldStorage] = {"storageroom", MapOtherworldGround},
-    [RoofStairs] = {"roofstairs", MapOtherworldUpper},
-    [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .format = "SHM3"},
-    [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
-    [SouthClassroom] = {"classroomsouth", MapOtherworldGround},
-    [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
-    [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
-    [TowerPassage] = {"passage", MapSchoolGround},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff},
-    [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
-    [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6"},
-    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift},
-    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .features = RoomFeatureArena},
-    [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
-    [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
-    [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .features = RoomFeatureBell},
-};
-
-static const RoomDescription *roomDescription(SchoolRoom room)
-{
-    return (unsigned)room < sizeof roomDescriptions/sizeof roomDescriptions[0] ?
-           &roomDescriptions[room] : NULL;
-}
-
-const char *roomAssetName(SchoolRoom room)
-{
-    const RoomDescription *info = roomDescription(room);
-    if (!info) return NULL;
-    return info->restoredAsset && arenaCleared() ? info->restoredAsset : info->asset;
-}
-
-const char *roomEnemyAsset(SchoolRoom room, unsigned slot)
-{
-    const RoomDescription *info = roomDescription(room);
-    return info && slot < EnemyTextureSlots ? info->enemyAssets[slot] : NULL;
-}
-
-MapOverlay roomOverlay(SchoolRoom room)
-{
-    const RoomDescription *info = roomDescription(room);
-    if (!info) return MapNoOverlay;
-    return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
-}
-
-unsigned roomFeatures(SchoolRoom room)
-{
-    const RoomDescription *info = roomDescription(room);
-    return info ? info->features : 0;
-}
-
-RoomEntryScene roomEntryScene(SchoolRoom from, SchoolRoom room)
-{
-    const RoomDescription *info = roomDescription(room);
-    return info && info->sceneFrom == from ? info->entryScene : RoomSceneNone;
 }
 
 bool roomDoorUnlocked(const DoorLock *lock)
@@ -472,7 +361,7 @@ bool roomDoorAvailable(const Door *door)
     return true;
 }
 
-SchoolRoom roomCurrent(void) { return current; }
+RoomId roomCurrent(void) { return current; }
 bool roomHasHand(void) { return current == ChemistryLab; }
 RoomOrigin roomOrigin(void) { return currentOrigin; }
 
@@ -491,7 +380,7 @@ void roomTick(void)
     }
 }
 
-static RoomOrigin fixedRoomOrigin(SchoolRoom room)
+static RoomOrigin fixedRoomOrigin(RoomId room)
 {
     switch (room) {
     case MusicRoom: return (RoomOrigin){-100*4096, 20*4096};
@@ -646,7 +535,7 @@ static bool loadLitGeometry(RoomInput *input, LitCorner *vertices, unsigned coun
     return true;
 }
 
-static bool loadStreetGeometry(RoomInput *input, long bytes, SchoolRoom room)
+static bool loadStreetGeometry(RoomInput *input, long bytes, RoomId room)
 {
     struct { uint32_t chunks, words; } count;
     if (bytes < (long)sizeof count || roomRead(&count, sizeof count, 1, input) != 1 ||
@@ -702,14 +591,14 @@ static long roomFileSize(FILE *file, long position)
     return fseek(file, position, SEEK_SET) ? -1 : size;
 }
 
-static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd, const uint8_t *memory)
+static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, const uint8_t *memory)
 {
     RoomInput input = {file, memory, memory ? memory+sectionEnd : NULL};
     const RoomDescription *info = roomDescription(room);
     if (!info || !info->asset || roomRead(&header, sizeof header, 1, &input) != 1)
         return false;
     bool music = room == MusicRoom;
-    bool street = roomUsesSector(room);
+    bool street = info->storage != RoomFlat;
     bool restoredBoiler = room == BoilerRoom && arenaCleared();
     const char *format = restoredBoiler ? "SHMA" : info->format ? info->format : "SHM2";
     bool heightCylinders = street && !memcmp(header.magic, "SHMF", 4);
@@ -728,9 +617,7 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     bool rubberBall = room == OtherworldStorage;
     bool litOverlay = info->overlay == MapOtherworldGround || info->overlay == MapOtherworldUpper ||
                       info->overlay == MapSchoolBoss || restoredBoiler;
-    // The east landing shares the hall chunk. Both restrooms share one stream.
-    SchoolRoom streamRoom = roomIsRestroom(room) ? OtherworldRestroom :
-                            room == OtherworldEastLanding ? OtherworldEastHall : room;
+    RoomId streamRoom = info->sharedLayout ? info->sharedLayout : room;
     struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
     if (streamed && (roomRead(&layout, sizeof layout, 1, &input) != 1 ||
                      layout.room != streamRoom || (street ? !layout.pageSplit : layout.pageSplit != 0) ||
@@ -1002,102 +889,32 @@ static bool loadRoom(FILE *file, SchoolRoom room, bool scenery, long sectionEnd,
     return true;
 }
 
-static SectorIndex streetIndex;
-static unsigned streetPending = NoSector, streetRead;
-static uint8_t *streetBuffer;
-static int previousStreetX, previousStreetZ;
-static int streetDirectionX, streetDirectionZ;
-static unsigned streetIdle;
-static bool knowStreetPosition;
+static SectorStream stream;
 
-void roomStreetRelease(void)
+void roomStreamRelease(void) { sectorStreamClose(&stream); }
+bool roomStreaming(void) { return stream.file != NULL; }
+
+bool roomLoad(FILE *file, RoomId room, int x, int z)
 {
-    sectorIndexRelease(&streetIndex);
-    free(streetBuffer);
-    streetBuffer = NULL;
-    streetRead = 0;
-    streetPending = NoSector;
-    knowStreetPosition = false;
-    streetDirectionX = streetDirectionZ = 0;
-    streetIdle = 0;
+    roomStreamRelease();
+    RoomStorage storage = roomStorage(room);
+    if (storage == RoomFlat) {
+        bool ok = loadRoom(file, room, true, 0, NULL);
+        fclose(file);
+        return ok;
+    }
+    long end = sectorStreamOpen(&stream, file, roomFileSize(file, 0), x, z, storage == RoomStreamed);
+    bool ok = end > 0 && loadRoom(file, room, true, end, NULL);
+    if (!ok || storage != RoomStreamed) roomStreamRelease();
+    return ok;
 }
 
-bool roomLoad(FILE *file, SchoolRoom room, const Door *arrival)
+int roomStreamUpdate(int x, int z)
 {
-    roomStreetRelease();
-    if (!roomUsesSector(room)) return loadRoom(file, room, true, 0, NULL);
-    long bytes = roomFileSize(file, 0);
-    if (!sectorIndexLoad(&streetIndex, file, bytes)) return false;
-    unsigned active = arrival ? sectorIndexFind(&streetIndex, arrival->x, arrival->z) : 0;
-    if (active == NoSector) return false;
-    sectorIndexActivate(&streetIndex, active);
-    const WorldSector *first = &streetIndex.sectors[active];
-    if (ftell(file) != (long)first->offset && fseek(file, first->offset, SEEK_SET)) return false;
-    return loadRoom(file, room, true, first->offset+first->size, NULL);
-}
-
-int roomStreetUpdate(FILE *file, int x, int z)
-{
-    int dx = knowStreetPosition ? x-previousStreetX : 0;
-    int dz = knowStreetPosition ? z-previousStreetZ : 0;
-    previousStreetX = x;
-    previousStreetZ = z;
-    knowStreetPosition = true;
-    if (dx || dz) {
-        streetDirectionX = dx;
-        streetDirectionZ = dz;
-        streetIdle = 0;
-    } else if (++streetIdle >= 4) {
-        streetDirectionX = streetDirectionZ = 0;
-        streetIdle = 4;
-    }
-
-    int margin;
-    unsigned next = sectorIndexNeighbor(&streetIndex, x, z, &margin);
-    int activeMargin = sectorMargin(&streetIndex.sectors[streetIndex.active], x, z);
-    if (next == NoSector && activeMargin < 0) {
-        // Scripted warps can land beyond all of the loaded sector's neighbors.
-        next = sectorIndexFind(&streetIndex, x, z);
-        if (next != NoSector) margin = sectorMargin(&streetIndex.sectors[next], x, z);
-    }
-    int threshold = activeMargin < 2*4096 ? 0 : 4*4096;
-    bool canSwitch = next != NoSector && margin > activeMargin+threshold;
-    dx = streetDirectionX;
-    dz = streetDirectionZ;
-    if (!canSwitch && (dx || dz)) {
-        // Look ahead along actual movement and keep the current collision
-        // active until the player enters the adjoining sector.
-        int size = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
-        if (size <= 1024) {
-            int aheadX = x+dx*(8*4096)/size, aheadZ = z+dz*(8*4096)/size;
-            int predictedMargin;
-            unsigned predicted = sectorIndexNeighbor(&streetIndex, aheadX, aheadZ, &predictedMargin);
-            if (predicted != NoSector &&
-                predictedMargin >= sectorMargin(&streetIndex.sectors[streetIndex.active], aheadX, aheadZ)) {
-                next = predicted;
-                margin = sectorMargin(&streetIndex.sectors[next], x, z);
-            }
-        }
-    }
-    if (next == NoSector || margin+8*4096 < activeMargin) return 0;
-    const WorldSector *target = &streetIndex.sectors[next];
-    if (next != streetPending) {
-        uint8_t *buffer = realloc(streetBuffer, target->size);
-        if (!buffer) return -1;
-        streetBuffer = buffer;
-        if (fseek(file, target->offset, SEEK_SET)) return -1;
-        streetRead = 0;
-        streetPending = next;
-    }
-    unsigned n = target->size-streetRead;
-    if (n) {
-        if (n > 8192) n = 8192;
-        if (fread(streetBuffer+streetRead, 1, n, file) != n) return -1;
-        streetRead += n;
-    }
-    if (!canSwitch || streetRead != target->size) return 0;
-    if (!loadRoom(NULL, current, true, target->size, streetBuffer)) return -1;
-    sectorIndexActivate(&streetIndex, next);
+    int ready = sectorStreamRead(&stream, x, z);
+    if (ready <= 0) return ready;
+    if (!loadRoom(NULL, current, true, stream.read, stream.buffer)) return -1;
+    sectorIndexActivate(&stream.index, stream.pending);
     return 1;
 }
 
@@ -1196,7 +1013,7 @@ void roomDraw(const Medallion *medal)
     bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
-    bool street = roomUsesSector(current);
+    bool street = roomStorage(current) != RoomFlat;
     bool house = current == GordonHouse;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = boilerReturnActive() || churchBellActive();

@@ -13,7 +13,7 @@ typedef struct {
 } FieldEventSounds;
 
 typedef struct {
-    SchoolRoom destination;
+    RoomId destination;
     unsigned fade;
     bool changed, resetClock, revealRoom, blackout;
     bool clearOverlay, arenaVictory, audioError;
@@ -30,10 +30,10 @@ bool fieldEventLoadInteractions(FILE *file);
 FieldInteraction fieldEventInteract(const char *directory, ItemId item);
 
 // Prepare resources before positioning Harry, then start the arrival scene.
-const char *fieldEventPrepareArrival(SchoolRoom from, SchoolRoom next, const char *directory);
-const char *fieldEventBeginArrival(SchoolRoom from, SchoolRoom next, const char *directory, FieldEventAsset open);
+const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory);
+const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
 const char *fieldEventStartBoilerReturn(FieldEventAsset open);
-const char *fieldEventStartRoom(SchoolRoom room, bool arrival, FieldEventAsset open);
+const char *fieldEventStartRoom(RoomId room, bool arrival, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
 void fieldEventRestoreChurch(unsigned flags);
 bool fieldEventActive(void);

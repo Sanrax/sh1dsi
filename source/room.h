@@ -19,15 +19,15 @@ typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYa
                TowerPassage = 22, FarClockTower = 21, ClockTower = 20,
                FirstFloor = 12, OtherworldSouthHall = 11, SouthHall = 13, NorthHall = 16, OtherworldWestHall = 10, OtherworldReception = 8, Infirmary = 9,
                OtherworldRestroom = 14, OtherworldUpperRestroom = 15, OtherworldUpperWestHall = 17, RoofStairs = 18, OtherworldStorage = 19,
-               TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } SchoolRoom;
+               TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } RoomId;
 
 // USA 1.1 overlay IDs. A room may use a different overlay after Split Head.
-typedef enum { MapNoOverlay, MapSchoolGround = 3, MapSchoolUpper, MapOtherworldGround,
+typedef enum { MapSchoolGround = 3, MapSchoolUpper, MapOtherworldGround,
                MapOtherworldUpper, MapSchoolBoss = 8, MapSchoolRestored, MapOldTown,
-               MapChurch, MapOverlayCount } MapOverlay;
-const char *roomAssetName(SchoolRoom room);
-const char *roomEnemyAsset(SchoolRoom room, unsigned slot);
-MapOverlay roomOverlay(SchoolRoom room);
+               MapChurch, MapOverlayCount = 45, MapNoOverlay = 255 } MapOverlay;
+const char *roomAssetName(RoomId room);
+const char *roomEnemyAsset(RoomId room, unsigned slot);
+MapOverlay roomOverlay(RoomId room);
 int mapRunSpeed(MapOverlay map, int x, int z);
 
 enum {
@@ -36,23 +36,13 @@ enum {
     RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256
 };
 typedef enum { RoomSceneNone, RoomSceneOtherworldIntro, RoomSceneChurchBell } RoomEntryScene;
-unsigned roomFeatures(SchoolRoom room);
-RoomEntryScene roomEntryScene(SchoolRoom from, SchoolRoom room);
+unsigned roomFeatures(RoomId room);
+RoomEntryScene roomEntryScene(RoomId from, RoomId room);
 
-static inline bool roomIsOldTown(SchoolRoom room)
-{
-    return room == SchoolStreet || room == GordonYard || room == GordonHouse || room == BridgeControl;
-}
-
-static inline bool roomUsesSector(SchoolRoom room)
-{
-    return roomIsOldTown(room) || room == BalkanChurch;
-}
-
-static inline bool roomIsRestroom(SchoolRoom room)
-{
-    return room == OtherworldRestroom || room == OtherworldUpperRestroom;
-}
+// Indexed interiors share the sector decoder but only outdoor streams prefetch.
+typedef enum { RoomFlat, RoomIndexed, RoomStreamed } RoomStorage;
+RoomStorage roomStorage(RoomId room);
+bool roomKeepsOverlay(RoomId from, RoomId next);
 
 // Indices into the original SFX_PAIRS table.
 typedef enum {
@@ -73,7 +63,7 @@ typedef struct {
 } DoorLock;
 
 typedef struct {
-    SchoolRoom room, other;
+    RoomId room, other;
     int x, z, nx, nz, halfWidth;
     uint8_t fallbackSound;
     DoorLock lock;
@@ -90,9 +80,9 @@ typedef struct {
     int x, z, heading;
     RoomCameraArrival camera;
 } RoomArrival;
-RoomArrival roomDoorSpawn(SchoolRoom from, const Door *arrival, int x, int z);
+RoomArrival roomDoorSpawn(RoomId from, const Door *arrival, int x, int z);
 
-SchoolRoom roomCurrent(void);
+RoomId roomCurrent(void);
 bool roomHasNormals(void);
 void roomTick(void);
 bool roomHasHand(void);
@@ -113,10 +103,12 @@ static inline size_t roomRead(void *out, size_t size, size_t count, RoomInput *i
     return count;
 }
 
-bool roomLoad(FILE *file, SchoolRoom room, const Door *arrival);
+// Takes ownership of file, including on error. Coordinates are world Q12.
+bool roomLoad(FILE *file, RoomId room, int x, int z);
 bool roomLoadShared(FILE *file);
-int roomStreetUpdate(FILE *file, int x, int z);
-void roomStreetRelease(void);
+bool roomStreaming(void);
+int roomStreamUpdate(int x, int z);
+void roomStreamRelease(void);
 void roomDraw(const Medallion *medal);
 
 #endif

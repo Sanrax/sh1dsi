@@ -60,7 +60,6 @@ static uint8_t samples[612 * 1024] __attribute__((aligned(32)));
 static unsigned schoolDirectoryFlags;
 static uint16_t humLoop, waterLoop;
 static const char *assetDir;
-static FILE *streetFile;
 
 static FILE *openAsset(const char *name)
 {
@@ -69,7 +68,7 @@ static FILE *openAsset(const char *name)
     return fopen(path, "rb");
 }
 
-static FILE *openRoom(SchoolRoom room)
+static FILE *openRoom(RoomId room)
 {
     const char *name = roomAssetName(room);
     if (!name) return NULL;
@@ -129,7 +128,7 @@ static void stop(const char *message)
     for (;;) swiWaitForVBlank();
 }
 
-static void loadRoomEnemies(SchoolRoom room)
+static void loadRoomEnemies(RoomId room)
 {
     enemyUnload();
     FILE *files[EnemyTextureSlots];
@@ -373,7 +372,7 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
 
 static void changeRoom(RoomExit exit)
 {
-    SchoolRoom from = roomCurrent(), next = exit.room;
+    RoomId from = roomCurrent(), next = exit.room;
     unsigned leavingFeatures = roomFeatures(from), enteringFeatures = roomFeatures(next);
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
@@ -384,16 +383,10 @@ static void changeRoom(RoomExit exit)
     setBrightness(1, -16);
     bgHide(0);
     swiWaitForVBlank();
-    bool ok = roomLoad(file, next, exit.arrival);
-    if (streetFile) fclose(streetFile);
-    streetFile = next == SchoolStreet ? file : NULL;
-    if (!streetFile) {
-        fclose(file);
-        if (from == SchoolStreet) roomStreetRelease();
-    }
+    bool ok = roomLoad(file, next, exit.arrival ? exit.arrival->x : 0, exit.arrival ? exit.arrival->z : 0);
     if (!ok) {
         setBrightness(1, 0);
-        stop("Invalid school room data.");
+        stop("Invalid room data.");
     }
     if (enteringFeatures & RoomFeatureWestLatch) loadWestLatch();
     if ((enteringFeatures & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
@@ -406,7 +399,7 @@ static void changeRoom(RoomExit exit)
     updateBoilerHum();
     // GameBoot_InGameStartup step 11 keeps the load screen for at least
     // one second, including time already spent on disc or card reads.
-    if (!roomIsOldTown(from) || !roomIsOldTown(next))
+    if (!roomKeepsOverlay(from, next))
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (doorTones[exit.soundPair].close) playTone(doorTones[exit.soundPair].close);
@@ -424,11 +417,7 @@ static void finishArena(void)
 static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
 {
     churchBellUnloadAudio();
-    if (streetFile) {
-        fclose(streetFile);
-        streetFile = NULL;
-        roomStreetRelease();
-    }
+    roomStreamRelease();
     *piano = (Piano){0};
     *medal = (Medallion){0};
     gameStateInit(point);
@@ -443,14 +432,13 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
     gameStateRestore(point);
     if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
         stop("Missing or invalid handgun.dat.\nRun the asset converter.");
-    bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, NULL);
-    fclose(roomFile);
+    bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, 0, 0);
+    if (saved) fclose(roomFile);
     if (!ok) stop("Invalid music room data");
     if (saved) {
         FILE *file = openRoom(point->room);
         if (!file) stop("Missing saved room data.");
-        ok = roomLoad(file, point->room, NULL);
-        fclose(file);
+        ok = roomLoad(file, point->room, point->x, point->z);
         if (!ok) stop("Invalid saved room data.");
         piano->solved = (point->flags & PianoSolved) != 0;
         medal->phase = piano->solved ? MedalFinished : MedalHanging;
@@ -795,11 +783,11 @@ int main(void)
             debt -= step;
         }
 
-        if (streetFile) {
+        if (roomStreaming()) {
             GameState pose;
             playerSavePose(&pose);
-            int changed = roomStreetUpdate(streetFile, pose.x, pose.z);
-            if (changed < 0) stop("Invalid Old Town sector data.");
+            int changed = roomStreamUpdate(pose.x, pose.z);
+            if (changed < 0) stop("Invalid sector data.");
             if (changed) {
                 previousTime = systemCounterGetTicks();
                 roomChanged = true;

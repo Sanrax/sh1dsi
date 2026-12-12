@@ -14,7 +14,7 @@ typedef struct {
 } MapArt;
 typedef struct { int x, y; } MapPoint;
 
-static int pageForRoom(SchoolRoom room)
+static int pageForRoom(RoomId room)
 {
     MapOverlay overlay = roomOverlay(room);
     if (overlay == MapChurch || overlay == MapOldTown) return PaperTown;

@@ -1,0 +1,24 @@
+#ifndef SH1_ROOM_CATALOG_H
+#define SH1_ROOM_CATALOG_H
+
+#include "room.h"
+#include "vram_layout.h"
+
+typedef struct {
+    const char *asset;
+    MapOverlay overlay, restoredOverlay;
+    const char *restoredAsset;
+    const char *enemyAssets[EnemyTextureSlots];
+    const char *format; // SHM2 by default for non-sector rooms.
+    RoomStorage storage;
+    RoomId sharedLayout;
+    bool afterSplitHead;
+    uint16_t features;
+    RoomId sceneFrom;
+    RoomEntryScene entryScene;
+} RoomDescription;
+
+extern const unsigned roomIdLimit;
+const RoomDescription *roomDescription(RoomId room);
+
+#endif
