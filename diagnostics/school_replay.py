@@ -5,7 +5,7 @@ import ctypes as C
 from dataclasses import dataclass
 import json
 import math
-import mmap
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -24,7 +24,7 @@ HEALTH_DRINK, FIRST_AID_KIT = 32, 33
 CHEMICAL, GOLD, SILVER = 96, 97, 98
 FORMATS = {
     "current": "B", "x": "i", "z": "i", "yaw": "i", "harryHealth": "i",
-    "collected": "I", "unlocked": "B", "inventory": "80s", "OamMemory": "HH", "assetDir": "I"
+    "placed": "I", "powered": "B", "collected": "I", "unlocked": "B", "inventory": "80s", "OamMemory": "HH", "assetDir": "I"
 }
 
 
@@ -73,6 +73,8 @@ class Replay:
         if self.symbols.keys() != FORMATS.keys():
             raise RuntimeError(f"Missing ELF symbols: {FORMATS.keys() - self.symbols.keys()}")
         self.x11 = C.CDLL("libX11.so.6")
+        self.x11.XStringToKeysym.argtypes = [C.c_char_p]
+        self.x11.XStringToKeysym.restype = C.c_ulong
         self.x11.XOpenDisplay.restype = C.c_void_p
         self.display = C.c_void_p(self.x11.XOpenDisplay(None))
         if not self.display:
@@ -110,7 +112,8 @@ class Replay:
             config, count = re.subn(rf'^\[{re.escape(section)}\]\n.*?(?=^\[|\Z)',
                                     lambda _: block, config, flags=re.M | re.S)
             assert count == 1, section
-        keys = {"A": 39, "B": 47, "Up": 87, "Down": 83, "Left": 65, "Right": 68, "Select": 70}
+        keys = {"A": 39, "B": 47, "Up": 87, "Down": 83, "Left": 65, "Right": 68, "Select": 70,
+                "Start": 16777220, "X": 88, "Y": 89, "L": 81, "R": 69}
         keyboard = "[Instance0.Keyboard]\n" + "".join(f"{k} = {v}\n" for k, v in keys.items())
         config, count = re.subn(r'^\[Instance0.Keyboard\]\n.*?(?=^\[|\Z)',
                                 lambda _: keyboard + "\n", config, flags=re.M | re.S)
@@ -136,6 +139,8 @@ class Replay:
                 prop = sp.check_output(["xprop", "-id", window, "_NET_WM_PID"], text=True)
                 if prop.strip().endswith(f"= {self.proc.pid}"):
                     self.window = int(window, 16)
+                    self.x11.XSetInputFocus(self.display, self.window, 2, 0)
+                    self.x11.XFlush(self.display)
                     time.sleep(1)
                     return self
             if self.proc.poll() is not None:
@@ -145,6 +150,9 @@ class Replay:
         raise RuntimeError(f"No emulator window. See {self.log.name}")
 
     def __exit__(self, *_):
+        if getattr(self, "memory", None) is not None:
+            os.close(self.memory)
+            self.memory = None
         if self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -155,7 +163,9 @@ class Replay:
         self.log.close()
 
     def press(self, key, hold=.08):
-        code = self.x11.XKeysymToKeycode(self.display, ord(key))
+        symbol = ord(key) if len(key) == 1 else self.x11.XStringToKeysym(key.encode())
+        code = self.x11.XKeysymToKeycode(self.display, symbol)
+        assert code, key
         self.x11.XSetInputFocus(self.display, self.window, 2, 0)
         assert self.xtest.XTestFakeKeyEvent(self.display, code, 1, 0)
         self.x11.XFlush(self.display)
@@ -166,16 +176,9 @@ class Replay:
             self.x11.XFlush(self.display)
         time.sleep(.10)
 
-    def frame(self):
+    def capture_snapshot(self):
         before = self.snapshot.stat().st_mtime_ns if self.snapshot.exists() else 0
-        # Read live RAM from Qt's Shift+F8 snapshot in slot eight.
-        event = KeyEvent(display=self.display, window=self.window, state=1, same=1,
-                         keycode=self.x11.XKeysymToKeycode(self.display, 0xffc5))
-        for event_type in (2, 3):
-            event.type = event_type
-            self.x11.XSendEvent(self.display, self.window, 0, 1 << (event_type - 2), C.byref(event))
-            self.x11.XFlush(self.display)
-            time.sleep(.05)
+        self.snapshot_hotkey()
         for _ in range(100):
             if self.snapshot.exists():
                 stat = self.snapshot.stat()
@@ -184,13 +187,50 @@ class Replay:
             time.sleep(.02)
         else:
             raise RuntimeError("melonDS did not write a Shift+F8 snapshot")
-        with self.snapshot.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            assert data[:4] == b"MELN" and data[16:20] == b"NDSG"
-            state = {key: struct.unpack_from("<" + fmt, data, 36 + self.symbols[key])
-                     for key, fmt in FORMATS.items()}
-            pointer, = state["assetDir"]
-            offset = 36 + pointer - 0x02000000
-            drive = data[offset:offset + 20].split(b"\0", 1)[0] if pointer else b""
+        return self.snapshot
+
+    def read(self, symbol):
+        if getattr(self, "memory", None) is None:
+            from school_courtyard import find_main_ram, wait_until
+            rom = self.rom.read_bytes()
+            offset, _, address, size = struct.unpack_from("<4I", rom, 0x20)
+            probes = (0x5000, 0x6000)
+            assert address == 0x02000000 and size >= probes[-1] + 64
+            signatures = {pos: rom[offset + pos:offset + pos + 64] for pos in probes}
+            self.memory = os.open(f"/proc/{self.proc.pid}/mem", os.O_RDONLY)
+
+            def locate():
+                self.base = find_main_ram(self.proc.pid, self.memory, signatures)
+                return self.base is not None
+
+            if not wait_until(locate, 8):
+                raise RuntimeError("Could not locate the melonDS ARM9 RAM mapping")
+        fmt = "<" + FORMATS[symbol]
+        return struct.unpack(fmt, os.pread(self.memory, struct.calcsize(fmt),
+                                            self.base + self.symbols[symbol]))
+
+    def snapshot_hotkey(self):
+        event = KeyEvent(display=self.display, window=self.window, state=1, same=1,
+                         keycode=self.x11.XKeysymToKeycode(self.display, 0xffc5))
+        for event_type in (2, 3):
+            event.type = event_type
+            self.x11.XSendEvent(self.display, self.window, 0, 1 << (event_type - 2), C.byref(event))
+            self.x11.XFlush(self.display)
+            time.sleep(.05)
+
+    def load_snapshot(self):
+        self.x11.XSetInputFocus(self.display, self.window, 2, 0)
+        code = self.x11.XKeysymToKeycode(self.display, 0xffc5)
+        for down in (1, 0):
+            assert self.xtest.XTestFakeKeyEvent(self.display, code, down, 0)
+            self.x11.XFlush(self.display)
+            time.sleep(.22)
+
+    def frame(self):
+        state = {key: self.read(key) for key in FORMATS}
+        pointer, = state["assetDir"]
+        drive = (os.pread(self.memory, 20, self.base + pointer - 0x02000000).split(b"\0", 1)[0]
+                 if 0x02000000 <= pointer < 0x03000000 else b"")
         packed, = state["inventory"]
         items = {item: amount for item, amount in zip(packed[::2], packed[1::2]) if item}
         attr0, attr1 = state["OamMemory"]
@@ -204,7 +244,26 @@ class Replay:
             state = self.frame()
             if predicate(state):
                 return state
+            time.sleep(.016)
         raise AssertionError(state)
+
+    def action(self, key=ACTION, hold=.08):
+        self.press(key, hold)
+
+    def wait_room(self, room, timeout=8):
+        return self.wait(lambda state: state.room == room, timeout)
+
+    def assert_state(self, room, pose=None, items=None):
+        state = self.frame()
+        assert state.room == room and state.health > 0, state
+        if pose is not None:
+            assert (state.x, state.z, state.yaw) == tuple(pose), state
+        if items is not None:
+            assert state.items == items, state
+        return state
+
+    def move(self, *args):
+        return self.go(*args)
 
     def turn(self, heading, tolerance=34):
         for _ in range(15):
@@ -214,6 +273,10 @@ class Replay:
                 return
             self.press("d" if error > 0 else "a", max(.032, min(.8, abs(error) / 1820)))
         raise AssertionError(("turn", heading, state))
+
+    def log_step(self, *values, **kwargs):
+        if not getattr(self.args, "quiet", False):
+            print(*values, **kwargs)
 
     def go(self, x, z, tolerance=370):
         for _ in range(25):
@@ -232,7 +295,7 @@ class Replay:
         time.sleep(1.1)
         assert (state.x, state.z, state.yaw) == pose, state
         assert state.items == ({SILVER: 1} if items is None else items) and state.collected & 2, state
-        print("entered", state, flush=True)
+        self.log_step("entered", state, flush=True)
         return state
 
     def solve_piano(self):
@@ -259,7 +322,7 @@ class Replay:
             time.sleep(.55)
         self.wait(lambda s: s.cursor is None and s.yaw == 3840)
         time.sleep(7)
-        print("piano solved", self.frame(), flush=True)
+        self.log_step("piano solved", self.frame(), flush=True)
 
     def visit_infirmary(self):
         self.go(-405993, 91946, 290)
@@ -275,7 +338,7 @@ class Replay:
         self.press(ACTION)
         silver = self.wait(lambda s: s.items.get(SILVER) == 1)
         assert silver.collected & 2, silver
-        print("silver pickup", silver, flush=True)
+        self.log_step("silver pickup", silver, flush=True)
         time.sleep(1.4)
         self.go(-417780, 95437, 330)
         self.turn(0)
@@ -302,7 +365,7 @@ class Replay:
         time.sleep(1.1)
         assert (landing.x, landing.z, landing.yaw) == (454656, 188006, 3072), landing
         assert landing.items == {SILVER: 1} and landing.collected & 2, landing
-        print("descended east stairs", landing, flush=True)
+        self.log_step("descended east stairs", landing, flush=True)
         self.go(442900, 188000, 600)
         self.go(442900, 201100, 480)
         self.go(438200, 201100, 320)
@@ -311,7 +374,7 @@ class Replay:
         time.sleep(1.5)
         self.press(ACTION)
         latched = self.wait(lambda s: s.latch)
-        print("east landing latch", latched, flush=True)
+        self.log_step("east landing latch", latched, flush=True)
         self.door(SOUTH, (611123, 81920, 3072))
         self.go(591500, 81920, 500)
         self.go(591500, 77000, 350)
@@ -327,7 +390,7 @@ class Replay:
         self.go(251350, 576130, 270)
         self.turn(1024)
         saved = self.frame()
-        print("infirmary notebook", saved, flush=True)
+        self.log_step("infirmary notebook", saved, flush=True)
         self.press(ACTION)
         time.sleep(.5)
         # Reveal and dismiss the introductory note, then select and confirm.
@@ -347,7 +410,7 @@ class Replay:
         self.press(ACTION)
         drink = self.wait(lambda s: s.items.get(HEALTH_DRINK) == 1)
         assert drink.collected & 16, drink
-        print("health drink", drink, flush=True)
+        self.log_step("health drink", drink, flush=True)
 
         self.go(250055, 583680, 360)
         self.turn(3072)
@@ -357,7 +420,7 @@ class Replay:
         supplies = self.wait(lambda s: s.items.get(FIRST_AID_KIT) == 1)
         assert supplies.items == {SILVER: 1, HEALTH_DRINK: 1, FIRST_AID_KIT: 1}, supplies
         assert supplies.collected & 48 == 48, supplies
-        print("first aid kit", supplies, flush=True)
+        self.log_step("first aid kit", supplies, flush=True)
 
         self.go(251350, 576130, 270)
         self.turn(1024)
@@ -375,7 +438,7 @@ class Replay:
         self.press(ACTION)
         restored = self.wait(lambda s: s.room == INFIRMARY and s.items == saved.items)
         assert restored == saved, (saved, restored)
-        print("cold load restored the infirmary pose, latch, health and inventory", restored, flush=True)
+        self.log_step("cold load restored the infirmary pose, latch, health and inventory", restored, flush=True)
         return restored
 
     def return_to_equipment(self, items):
@@ -400,7 +463,7 @@ class Replay:
         assert (upstairs.x, upstairs.z, upstairs.yaw) == (-192512, 174899, 3072), upstairs
         assert upstairs.items == items, upstairs
         time.sleep(1.1)
-        print("ascended east stairs", upstairs, flush=True)
+        self.log_step("ascended east stairs", upstairs, flush=True)
         self.go(-204800, 174900, 500)
         self.go(-204800, 292864, 650)
         self.go(-208896, 292864, 280)
@@ -424,7 +487,7 @@ class Replay:
         chemical = self.wait(lambda s: s.items.get(CHEMICAL) == 1)
         expected = items | {CHEMICAL: 1}
         assert chemical.items == expected and chemical.collected & 64, chemical
-        print("chemical pickup", chemical, flush=True)
+        self.log_step("chemical pickup", chemical, flush=True)
         self.go(-411700, 401300, 280)
         self.go(-403865, 401300, 270)
         self.go(-403865, 398130, 280)
@@ -462,7 +525,7 @@ class Replay:
         self.press(ACTION)
         gold = self.wait(lambda s: s.items.get(GOLD) == 1)
         assert gold.items == (items | {GOLD: 1}) and gold.collected & 256, gold
-        print("gold pickup after using the Chemical by touch", gold, flush=True)
+        self.log_step("gold pickup after using the Chemical by touch", gold, flush=True)
 
     def verify_record(self, state, slot=1):
         record = self.mtools("mtype", f"::/sh1dsi/note{slot:02d}a.sav", capture_output=True).stdout
@@ -473,7 +536,65 @@ class Replay:
         assert (x, z, yaw, room, health) == (state.x, state.z, state.yaw, state.room, state.health)
         expected = 15 | state.collected
         assert ticks > 0 and saves == slot and flags & expected == expected, (ticks, saves, flags)
-        print("production save written", ticks, "simulation ticks", flush=True)
+        self.log_step("production save written", ticks, "simulation ticks", flush=True)
+
+
+MILESTONES = {"infirmary": INFIRMARY, "courtyard": SOUTH, "otherworld": 24,
+              "split_head": 51, "church": 56}
+
+
+def play_steps(replay, steps, items):
+    from school_courtyard import CourtyardControls, wait_until
+    controls = CourtyardControls(replay)
+    operations = {name: getattr(replay, name) for name in
+                  ("move", "turn", "door", "action", "wait_room", "assert_state")}
+    operations.update(live_move=controls.move, live_turn=controls.turn, delay=time.sleep)
+
+    def wait_symbol(name, expected, timeout):
+        assert wait_until(lambda: replay.read(name)[0] == expected, timeout), replay.frame()
+
+    def wait_pose(room, x, z, yaw, timeout):
+        replay.wait(lambda frame: (frame.room, frame.x, frame.z, frame.yaw) == (room, x, z, yaw), timeout)
+
+    operations.update(wait_symbol=wait_symbol, wait_pose=wait_pose, tap=replay.tap)
+    for operation, *args in steps:
+        if operation in ("door", "assert_state") and isinstance(args[1], list):
+            args[1] = tuple(args[1])
+        operations[operation](*(items if arg == "@items" else arg for arg in args))
+
+
+def digest(path):
+    with path.open("rb") as file:
+        sha = hashlib.sha256()
+        for block in iter(lambda: file.read(1024 * 1024), b""):
+            sha.update(block)
+        return sha.hexdigest()
+
+
+def checkpoint_paths(path):
+    return path, path.with_suffix(".sav"), path.with_suffix(".ml8.json")
+
+
+def compatibility(args):
+    return {"rom": digest(args.nds), "elf": digest(args.elf),
+            "emulator": digest(args.emulator), "manifest": digest(args.data / "manifest.dat"),
+            "storage": args.storage}
+
+
+def publish_checkpoint(replay, pose, items, milestone):
+    snapshot, card, metadata = checkpoint_paths(replay.args.save_state)
+    snapshot.parent.mkdir(parents=True, exist_ok=True)
+    # Publish metadata last. A partial pair cannot be resumed.
+    for source, output in ((replay.snapshot, snapshot), (replay.media, card)):
+        with source.open("rb") as source_file, output.open("xb") as output_file:
+            shutil.copyfileobj(source_file, output_file)
+    with metadata.open("x") as file:
+        json.dump({
+            "version": 1, "milestone": milestone, "compatibility": compatibility(replay.args),
+            "snapshot": digest(snapshot), "card": digest(card),
+            "pose": pose, "items": sorted(items.items()),
+        }, file)
+        file.write("\n")
 
 
 def main():
@@ -482,48 +603,121 @@ def main():
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--nm", default="arm-none-eabi-nm")
     parser.add_argument("--storage", choices=("dldi", "sd"), default="dldi")
-    parser.add_argument("--through-gold", action="store_true",
-                        help="continue through the chemistry puzzle after cold load")
-    parser.add_argument("--with-supplies", action="store_true",
-                        help="collect the infirmary medicine and cold-load a second notebook")
-    parser.add_argument("--through-courtyard", action="store_true",
-                        help="place both medallions and return to South Hall after the chemistry puzzle")
-    parser.add_argument("--through-otherworld", action="store_true",
-                        help="continue through the courtyard, boiler and tower to the Otherworld")
+    parser.add_argument("--through-gold", action="store_true")
+    parser.add_argument("--with-supplies", action="store_true")
+    parser.add_argument("--through-courtyard", action="store_true")
+    parser.add_argument("--through-otherworld", action="store_true")
+    parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--milestone", choices=MILESTONES, help="stop at this milestone")
+    parser.add_argument("--route-file", type=Path, help="additional milestone step lists in JSON")
+    parser.add_argument("--save-state", type=Path)
+    parser.add_argument("--resume-state", type=Path)
     args = parser.parse_args()
-    courtyard = args.through_courtyard or args.through_otherworld
-    if courtyard and sys.platform != "linux":
-        parser.error("the courtyard and Otherworld routes use live ARM9 RAM reads on Linux")
+    if sys.platform != "linux":
+        parser.error("the runner requires Linux live ARM9 RAM reads")
+
+    routes = json.loads(Path(__file__).with_name("school_routes.json").read_text())
+    if args.route_file:
+        routes.update(json.loads(args.route_file.read_text()))
+    order = list(MILESTONES)
+    target = args.milestone or ("otherworld" if args.through_otherworld else
+                               "courtyard" if args.through_courtyard else "infirmary")
+    for path in (args.save_state, args.resume_state):
+        if path and path.suffix != ".ml8":
+            parser.error("checkpoint paths must end in .ml8")
+    if args.save_state and (args.through_gold and target == "infirmary"):
+        parser.error("choose a named milestone when saving a checkpoint")
+    if args.save_state and any(path.exists() for path in checkpoint_paths(args.save_state)):
+        parser.error("checkpoint output already exists")
+
+    start = -1
+    if args.resume_state:
+        snapshot, card, metadata = checkpoint_paths(args.resume_state)
+        previous = json.loads(metadata.read_text())
+        if (previous["version"] != 1 or previous["compatibility"] != compatibility(args) or
+                previous["snapshot"] != digest(snapshot) or previous["card"] != digest(card)):
+            parser.error("checkpoint pair or build, emulator, assets, or storage mismatch")
+        start = order.index(previous["milestone"])
+        if args.milestone is None and not (args.through_otherworld or args.through_courtyard or args.through_gold):
+            target = order[min(start + 1, len(order) - 1)]
+        if order.index(target) < start:
+            parser.error("choose the saved milestone or a later one")
+
+    stop = order.index(target)
+    for name in order[max(2, start + 1):stop + 1]:
+        if name not in routes:
+            parser.error(f"{name} needs a segment in --route-file")
+
     worktree = Path(__file__).resolve().parents[1]
     if args.scratch.is_relative_to(worktree) and not args.scratch.is_relative_to(worktree / "tmp"):
         parser.error("use a private scratch directory outside tracked source")
     args.scratch.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="school-", dir=args.scratch))
-    print(directory, flush=True)
+    if not args.quiet:
+        print(directory, flush=True)
     replay = Replay(args, directory)
-    with replay:
-        replay.solve_piano()
-        replay.visit_infirmary()
-        saved = replay.save_infirmary()
-    replay.verify_record(saved)
-    if args.with_supplies:
+    if start < 0:
         with replay:
-            replay.load_notebook(saved)
-            saved = replay.save_supplies()
-        replay.verify_record(saved, slot=2)
+            replay.solve_piano()
+            replay.visit_infirmary()
+            saved = replay.save_infirmary()
+        replay.verify_record(saved)
+        if args.with_supplies:
+            with replay:
+                replay.load_notebook(saved)
+                saved = replay.save_supplies()
+            replay.verify_record(saved, slot=2)
+    else:
+        shutil.copyfile(card, replay.media)
+        shutil.copyfile(snapshot, replay.snapshot)
+
     with replay:
-        restored = replay.load_notebook(saved)
-        if args.through_gold or courtyard:
-            replay.return_to_equipment(restored.items)
-            items = replay.collect_chemical(restored.items)
+        if start < 0:
+            state = replay.load_notebook(saved)
+            print("PASS infirmary", flush=True)
+        else:
+            drive = b"sd:/sh1dsi" if args.storage == "sd" else b"fat:/sh1dsi"
+            replay.wait(lambda frame: frame.drive == drive)
+            # Clear the boot notebook before sending the emulator hotkey.
+            time.sleep(.7)
+            replay.action()
+            time.sleep(.4)
+            replay.load_snapshot()
+            state = replay.wait_room(MILESTONES[previous["milestone"]])
+            replay.assert_state(state.room, previous["pose"], dict(previous["items"]))
+        items = state.items
+        if start <= 0 and (stop > 0 or args.through_gold):
+            replay.return_to_equipment(items)
+            items = replay.collect_chemical(items)
             replay.collect_gold(items)
-            if courtyard:
+            items |= {GOLD: 1}
+            if stop > 0:
                 from school_courtyard import complete_courtyard
-                items |= {GOLD: 1}
+                play_steps(replay, routes["courtyard_approach"], items)
                 complete_courtyard(replay, items)
-                if args.through_otherworld:
-                    from school_tower import complete_tower
-                    complete_tower(replay, items)
+                print("PASS courtyard", flush=True)
+            else:
+                print("PASS gold", flush=True)
+
+        for name in order[max(2, start + 1):stop + 1]:
+            play_steps(replay, routes[name], items)
+            items = replay.assert_state(MILESTONES[name]).items
+            print(f"PASS {name}", flush=True)
+        if stop == start and not args.through_gold:
+            print(f"PASS {target}", flush=True)
+        if args.save_state:
+            replay.capture_snapshot()
+            with replay.snapshot.open("rb") as file:
+                file.seek(36)
+                ram = file.read(16 * 1024**2)
+            def saved_field(name):
+                return struct.unpack_from("<" + FORMATS[name], ram, replay.symbols[name])[0]
+            assert saved_field("current") == MILESTONES[target], replay.frame()
+            pose = [saved_field(name) for name in ("x", "z", "yaw")]
+            packed = saved_field("inventory")
+            items = {item: count for item, count in zip(packed[::2], packed[1::2]) if item}
+    if args.save_state:
+        publish_checkpoint(replay, pose, items, target)
 
 
 if __name__ == "__main__":

@@ -4,48 +4,12 @@ from contextlib import contextmanager
 import math
 import os
 from pathlib import Path
-import struct
-import subprocess as sp
 import time
 
-from school_replay import ACTION, BACK, CHEMICAL, EAST, GOLD, LANDING, SILVER, SOUTH, UPPER_NORTH
+from school_replay import ACTION, BACK, CHEMICAL, GOLD, SILVER, SOUTH
 
 COURTYARD = 23
 SUN_PLACED, MOON_PLACED = 512, 1024
-
-
-def enter_courtyard(replay, items):
-    replay.go(-242483, 404250, 275)
-    replay.go(-260700, 404250, 480)
-    replay.go(-260800, 398130, 310)
-    replay.turn(2048)
-    replay.door(UPPER_NORTH, (-118374, 789299, 2048), items)
-    replay.go(-118374, 784384, 390)
-    replay.go(-62670, 784384, 290)
-    replay.turn(1024)
-    replay.door(EAST, (-208896, 292864, 1024), items)
-    replay.go(-204800, 292864, 630)
-    replay.go(-204800, 174600, 510)
-    replay.turn(1024)
-    replay.press("w", 3)
-    for _ in range(10):
-        landing = replay.frame()
-        if landing.room == LANDING:
-            break
-        replay.press("w", .24)
-    else:
-        raise AssertionError(("east stair descent", landing))
-    assert (landing.x, landing.z, landing.yaw) == (454656, 188006, 3072), landing
-    time.sleep(1.1)
-    replay.go(442900, 188000, 600)
-    replay.go(442900, 201100, 480)
-    replay.go(438200, 201100, 320)
-    replay.turn(3072)
-    replay.door(SOUTH, (611123, 81920, 3072), items)
-    replay.go(573440, 81920, 520)
-    replay.go(573440, 93400, 260)
-    replay.turn(0)
-    replay.door(COURTYARD, (-80691, -280576, 0), items)
 
 
 def wait_until(condition, timeout):
@@ -57,19 +21,8 @@ def wait_until(condition, timeout):
     return False
 
 
-def find_main_ram(pid, fd, snapshot, offsets):
-    # Match three pieces of the ROM's resident code against the emulator's
-    # own snapshot. Linux permits a parent to read the child it launched.
-    start = 36  # First byte of main RAM in the NDSG section.
-    image = snapshot.read_bytes()
-    signatures = {pos: image[start + pos:start + pos + 64] for pos in (0x4000, 0x5000, 0x6000)}
-    assert all(signature and any(signature) for signature in signatures.values())
-    # The emulator can retain heap copies of recently loaded savestates.
-    # Its live mapping is page-aligned and must match the current pose.
-    for name in ("current", "x", "z", "yaw", "placed"):
-        pos = offsets[name]
-        length = 1 if name == "current" else 4
-        signatures[pos] = image[start + pos:start + pos + length]
+def find_main_ram(pid, fd, signatures):
+    # A loaded savestate may leave heap copies. The live mapping is aligned.
     probe, code = next(iter(signatures.items()))
     page_bytes = os.sysconf("SC_PAGE_SIZE")
     with Path(f"/proc/{pid}/maps").open() as maps:
@@ -92,29 +45,15 @@ def find_main_ram(pid, fd, snapshot, offsets):
                 ):
                     return base
                 match = data.find(code, match + 1)
-    raise RuntimeError("Could not locate the melonDS ARM9 RAM mapping")
+    return None
 
 
 class CourtyardControls:
-    formats = {"current": "B", "x": "i", "z": "i", "yaw": "i", "harryHealth": "i", "placed": "I"}
-
-    def __init__(self, replay, fd):
-        self.replay, self.fd = replay, fd
-        self.offsets = {}
-        output = sp.check_output([replay.args.nm, "-an", replay.args.elf], text=True)
-        for line in output.splitlines():
-            fields = line.split()
-            if len(fields) == 3 and fields[2] in self.formats:
-                address, _, name = fields
-                assert name not in self.offsets, name
-                self.offsets[name] = int(address, 16) - 0x02000000
-        assert self.offsets.keys() == self.formats.keys(), self.offsets.keys()
-        self.base = find_main_ram(replay.proc.pid, fd, replay.snapshot, self.offsets)
+    def __init__(self, replay):
+        self.replay = replay
 
     def read(self, name):
-        fmt = "<" + self.formats[name]
-        address = self.base + self.offsets[name]
-        return struct.unpack(fmt, os.pread(self.fd, struct.calcsize(fmt), address))[0]
+        return self.replay.read(name)[0]
 
     def position(self):
         return self.read("x"), self.read("z")
@@ -176,7 +115,7 @@ class CourtyardControls:
             self.tap("f")  # Select uses the item for the nearby slot.
             for _ in range(16):
                 if self.read("placed") & flag:
-                    print("placed medallion", flag, self.position(), flush=True)
+                    self.replay.log_step("placed medallion", flag, self.position(), flush=True)
                     return
                 time.sleep(.224)
                 self.tap(BACK)
@@ -186,23 +125,20 @@ class CourtyardControls:
 def complete_courtyard(replay, items):
     # Locate RAM before entering so snapshot I/O does not give the enemies
     # extra time to move while Harry lines up with a slot.
-    replay.frame()
-    with Path(f"/proc/{replay.proc.pid}/mem").open("rb", buffering=0) as memory:
-        controls = CourtyardControls(replay, memory.fileno())
-        enter_courtyard(replay, items)
-        assert not controls.read("placed")
-        controls.move(-75000, -278800, 520)
-        controls.move(-62520, -278740, 540)
-        controls.place(-57753, -283033, 1024, MOON_PLACED)
-        controls.move(-59030, -277760, 600)
-        controls.place(-49971, -275661, 2048, SUN_PLACED)
-        controls.move(-66969, -278937, 760)
-        controls.move(-80281, -278937, 620)
-        controls.move(-80691, -280920, 490)
-        controls.turn(2048, 68)
-        controls.tap(ACTION)
-        escaped = replay.wait(lambda frame: frame.room == SOUTH, timeout=4)
-        assert controls.read("placed") == SUN_PLACED | MOON_PLACED
+    controls = CourtyardControls(replay)
+    assert not controls.read("placed")
+    controls.move(-75000, -278800, 520)
+    controls.move(-62520, -278740, 540)
+    controls.place(-57753, -283033, 1024, MOON_PLACED)
+    controls.move(-59030, -277760, 600)
+    controls.place(-49971, -275661, 2048, SUN_PLACED)
+    controls.move(-66969, -278937, 760)
+    controls.move(-80281, -278937, 620)
+    controls.move(-80691, -280920, 490)
+    controls.turn(2048, 68)
+    controls.tap(ACTION)
+    escaped = replay.wait(lambda frame: frame.room == SOUTH, timeout=4)
+    assert controls.read("placed") == SUN_PLACED | MOON_PLACED
     assert escaped.health > 0 and escaped.items == items, escaped
     assert all(escaped.items[item] == 1 for item in (CHEMICAL, GOLD, SILVER)), escaped
-    print("returned to the south hall with both slots filled", escaped, flush=True)
+    replay.log_step("returned to the south hall with both slots filled", escaped, flush=True)

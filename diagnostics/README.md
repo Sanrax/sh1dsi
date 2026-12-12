@@ -70,18 +70,30 @@ comparisons. It starts at the original piano via a private Continue slot.
 The `stairs`, `labroute`, `chemical` and `statue` reference runs cover
 the upstairs return and the second medallion.
 
-Use `--through-courtyard` on Linux to continue through both medallion
-slots and return to South Hall alive. This includes the chemistry
-puzzle and can be combined with `--with-supplies`. The runner reads
-the ARM9 RAM mapping of its own melonDS process during the encounter
-and sends normal DSi inputs. The `tower-use-silver` and
-`tower-use-gold` reference runs cover the original inventory and
-placement flags.
-Use `--through-otherworld` to continue across the basement boiler, back
-through the courtyard and down the clock-tower ladder. The route compares
-both boiler door arrivals, the two basement stair arrivals and the tower
-entrance. It checks that the boiler is still on and both medallion flags
-and the inventory survive the transition into the Otherworld.
+Use `--quiet` for one PASS line per completed milestone. All observation
+uses Linux `/proc/<pid>/mem` and the matching ELF. The runner finds the
+emulator's main RAM by matching ARM9 ROM bytes. Host-side emulator logs
+remain in the private trial directory.
+
+Use `--milestone courtyard --save-state "$SCRATCH/courtyard.ml8"` to
+save after both medallions are placed and Harry is back in South Hall.
+Then use `--resume-state "$SCRATCH/courtyard.ml8" --milestone otherworld`
+to replay only the boiler and tower passage. The next milestone is the
+default when resuming. The runner copies the matched `.sav` virtual
+card image and checks it against the `.ml8.json` metadata and exact ROM,
+ELF, melonDS binary, asset manifest and storage mode. Keep all three files
+together in private scratch space. These files contain original game data.
+
+Checkpoint boundaries are the cold-loaded infirmary, South Hall after
+medallion placement, the Otherworld after its full intro, Split Head's
+arena and Balkan Church. The built-in route ends at the Otherworld.
+Supply a `--route-file` with step lists keyed by `split_head` and/or
+`church` to develop those later segments. Use the built-in
+`school_routes.json` as the format reference. It covers movement,
+turns, doors, button actions, room and state assertions and timed waits.
+`"@items"` refers to inventory at the segment start.
+
+Run the linked route from the piano before merging a route milestone.
 
 ## USA 1.1 PS1 reference
 
