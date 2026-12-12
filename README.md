@@ -1,5 +1,7 @@
 # Silent Hill for Nintendo DSi
 
+![Silent Hill Nintendo DSi Port banner](assets/sh1dsi_banner.jpeg)
+
 A native Nintendo DSi port of the original PlayStation game, in development.
 The playable route starts at Midwich's piano and reaches Orridge Bridge.
 The game runs at 256 × 192 on the top screen, with a touch inventory below.
