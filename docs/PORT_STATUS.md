@@ -14,12 +14,13 @@
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Field events handle contextual item use, arrival features and 22 original interaction points. The room inspector verified key use and lowering the drawbridge. Shared dynamic prop transforms remain open.
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
+- Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
 - Engine acceptance remains open. No new frame pacing or physical hardware measurements.
 
 ## Next work
 
-1. Verify channel priority and contention for effects, loops and dialogue.
-2. Connect the radio query to the original interference loops and inventory toggle.
+1. Connect the radio query to the original interference loops and inventory toggle.
+2. Persist flashlight and radio toggles across notebook loads.
 3. Extract WorldEnv presets for the current overlays.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

@@ -112,7 +112,7 @@ bool boilerReturnTick(bool skip)
         unsigned bytes = voices[i].channelBytes;
         const uint8_t *pcm = voiceSamples+i*2*voices[0].channelBytes;
         for (unsigned side = 0; side < 2; side++)
-            channels[side] = audioPlayOwned(voiceSamples, pcm+side*bytes, bytes, 37800, 84, 127*side, false, 0);
+            channels[side] = audioPlayPriority(AudioDialogue, voiceSamples, pcm+side*bytes, bytes, 37800, 84, 127*side, false, 0);
     }
     return playerTick(0, 0, PlayerMove) || returnAge == SecondShot;
 }

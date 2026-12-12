@@ -1892,3 +1892,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Rebuilt the USA 1.1 package. The new six field banks preserved PCM, rates, levels and pan for all 45 previous tone IDs, including both sample repeat offsets. The other 88 assets were unchanged. `make -B -j4 sdcard` checked 95 files.
 - ARM9 BSS decreased from 2,002,160 to 1,228,208 bytes. Dynamic field PCM is 315,392 common bytes plus at most one of 71,344 (keys), 29,624 (medals), 76,776 (boiler), 17,864 (card) or 112,504 (roof). Separate room allocations cap statue PCM at 80 KiB and bridge one-shots at 64 KiB. The old statue array held 40,960 **16-bit samples**. These figures exclude other audio, stack and general heap usage.
 - ASan/UBSan host tests covered switching, same-bank reuse, malformed selection, stale handles, loop points and queued stop fences. Production boot reached the piano in melonDS 1.1 DSi mode. The inspector observed common and keys pointers at startup, common only on bridge entry and a successful motor and lowering sequence. Audible mix and hardware latency remain unverified.
+
+### Channel priority
+
+- A sanitizer host mixer filled 16 channels, rejected same-priority starts, displaced radio before effects, then admitted stereo dialogue by replacing the oldest effects. Stale stop and owner release preserved the replacements. The 95-asset build booted at the piano in melonDS DSi mode. Hardware contention and listening checks remain open.

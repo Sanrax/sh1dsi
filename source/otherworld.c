@@ -141,8 +141,8 @@ bool otherworldTickIntro(bool skip)
         if (introAge != subtitles[i].begin) continue;
         stopVoices();
         unsigned size = dialogue[i].channelBytes;
-        channels[0] = audioPlayOwned(voiceSamples, dialogue[i].pcm, size, 37800, 84, 0, false, 0);
-        channels[1] = audioPlayOwned(voiceSamples, dialogue[i].pcm+size/2, size, 37800, 84, 127, false, 0);
+        channels[0] = audioPlayPriority(AudioDialogue, voiceSamples, dialogue[i].pcm, size, 37800, 84, 0, false, 0);
+        channels[1] = audioPlayPriority(AudioDialogue, voiceSamples, dialogue[i].pcm+size/2, size, 37800, 84, 127, false, 0);
     }
     PlayerAction action = PlayerMove;
     if (introAge >= DescendRamp && introAge < StopWalking) {

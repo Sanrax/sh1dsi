@@ -6,6 +6,7 @@ enum { Channels = 16 };
 static struct {
     const void *owner;
     int handle;
+    AudioPriority priority;
 } channels[Channels];
 static unsigned generation;
 
@@ -30,17 +31,47 @@ uint8_t *audioReadBank(FILE *file, AudioTone *tones, unsigned count, unsigned by
     return pcm;
 }
 
-int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume,
-                   uint8_t pan, bool loop, uint16_t repeat)
+// Let the ARM7 use an idle channel first. Only preempt a strictly lower
+// priority voice, preferring the oldest one within a priority class.
+static int victim(AudioPriority priority)
+{
+    int handle = -1;
+    unsigned oldest = 0;
+    for (unsigned i = 0; i < Channels; i++) {
+        if (!channels[i].handle || channels[i].priority >= priority) continue;
+        unsigned age = (generation - (unsigned)channels[i].handle/Channels) & ((1u<<27)-1);
+        if (handle > 0 && (channels[i].priority > channels[handle%Channels].priority ||
+            (channels[i].priority == channels[handle%Channels].priority && age <= oldest))) continue;
+        handle = channels[i].handle;
+        oldest = age;
+    }
+    return handle;
+}
+
+int audioPlayPriority(AudioPriority priority, const void *owner, const void *pcm, uint32_t bytes,
+                      uint16_t rate, uint8_t volume, uint8_t pan, bool loop, uint16_t repeat)
 {
     int channel = soundPlaySample(pcm, SoundFormat_16Bit, bytes, rate, volume, pan, loop, repeat);
+    if (channel < 0) {
+        int handle = victim(priority);
+        if (handle < 0) return -1;
+        audioStop(handle);
+        channel = soundPlaySample(pcm, SoundFormat_16Bit, bytes, rate, volume, pan, loop, repeat);
+    }
     if (channel < 0 || channel >= Channels) return -1;
     // Keep the sign clear and reserve zero for a released handle.
     if (++generation == (1u << 27)) generation = 1;
     int handle = (int)(generation*Channels+channel);
+    channels[channel].priority = priority;
     channels[channel].owner = owner;
     channels[channel].handle = handle;
     return handle;
+}
+
+int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume,
+                   uint8_t pan, bool loop, uint16_t repeat)
+{
+    return audioPlayPriority(AudioEffect, owner, pcm, bytes, rate, volume, pan, loop, repeat);
 }
 
 int audioPlay(const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
@@ -54,6 +85,11 @@ static int ownedChannel(int handle)
     if (handle <= 0) return -1;
     int channel = handle % Channels;
     return channels[channel].handle == handle ? channel : -1;
+}
+
+bool audioOwnsChannel(int handle)
+{
+    return ownedChannel(handle) >= 0;
 }
 
 void audioStop(int handle)

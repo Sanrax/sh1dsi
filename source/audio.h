@@ -8,6 +8,12 @@
 typedef struct { uint32_t offset, bytes; uint16_t rate; uint8_t volume, pan; } AudioTone;
 uint8_t *audioReadBank(FILE *file, AudioTone *tones, unsigned count, unsigned bytes);
 
+typedef enum { AudioRadio, AudioEffect, AudioDialogue } AudioPriority;
+int audioPlayPriority(AudioPriority priority, const void *owner, const void *pcm, uint32_t bytes,
+                      uint16_t rate, uint8_t volume, uint8_t pan, bool loop, uint16_t repeat);
+// For loops only. A one-shot may have ended without its handle being reused.
+bool audioOwnsChannel(int handle);
+
 int audioPlay(const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
               bool loop, uint16_t repeat);
 int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume,

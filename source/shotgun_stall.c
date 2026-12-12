@@ -30,8 +30,8 @@ bool shotgunStallStart(const char *dir)
     }
     stallAudio = audio;
     DC_FlushRange(audio, header.bytes*2);
-    audioPlayOwned(audio, audio, header.bytes, 37800, 84, 0, false, 0);
-    audioPlayOwned(audio, audio+header.bytes, header.bytes, 37800, 84, 127, false, 0);
+    audioPlayPriority(AudioDialogue, audio, audio, header.bytes, 37800, 84, 0, false, 0);
+    audioPlayPriority(AudioDialogue, audio, audio+header.bytes, header.bytes, 37800, 84, 127, false, 0);
     stallAge = stallAngle = 0;
     return true;
 }
