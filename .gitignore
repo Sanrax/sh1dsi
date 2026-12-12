@@ -29,3 +29,6 @@ __pycache__/
 *.log
 /captures/
 /tmp/
+
+*.ml8
+*.ml8.json
