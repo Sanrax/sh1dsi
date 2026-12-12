@@ -2,7 +2,7 @@
 #include "arena.h"
 
 static const RoomDescription roomDescriptions[] = {
-    [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5"},
+    [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4", .features = RoomFeatureBell,
@@ -19,7 +19,7 @@ static const RoomDescription roomDescriptions[] = {
     [ChemistryLab] = {"laboratory", MapSchoolUpper, .format = "SHL3"},
     [EquipmentRoom] = {"equipment", MapSchoolUpper, .format = "SHQ2"},
     [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .format = "SHI3"},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}},
+    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}, .audio = FxMedals},
     [ClockTower] = {"clockroom", MapSchoolGround},
     [FarClockTower] = {"fartower", MapSchoolGround},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4",
@@ -37,7 +37,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldEastClassroomNorth] = {"eastclassroomnorth", MapOtherworldUpper},
     [OtherworldEastClassroomSouth] = {"eastclassroomsouth", MapOtherworldUpper},
     [OtherworldSouthHall] = {"otherworldsouth", MapOtherworldGround},
-    [OtherworldReception] = {"reception", MapOtherworldGround},
+    [OtherworldReception] = {"reception", MapOtherworldGround, .audio = FxSlot},
     [OtherworldWestHall] = {"otherworldwest", MapOtherworldGround, .features = RoomFeatureWestLatch},
     [OtherworldUpperRestroom] = {"restroom", MapOtherworldUpper, .sharedLayout = OtherworldRestroom},
     [OtherworldUpperWestHall] = {"otherworldupperwest", MapOtherworldUpper},
@@ -45,13 +45,13 @@ static const RoomDescription roomDescriptions[] = {
     [TeachersNorth] = {"teachersnorth", MapOtherworldGround, .features = RoomFeaturePhone},
     [OtherworldStorage] = {"storageroom", MapOtherworldGround},
     [RoofStairs] = {"roofstairs", MapOtherworldUpper},
-    [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .format = "SHM3"},
+    [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .format = "SHM3", .audio = FxRoof},
     [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
     [SouthClassroom] = {"classroomsouth", MapOtherworldGround},
     [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
     [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
     [TowerPassage] = {"passage", MapSchoolGround},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff},
+    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff, .audio = FxBoiler},
     [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
     [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6"},
     [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift},
@@ -59,7 +59,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .features = RoomFeatureBell},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .features = RoomFeatureBell, .audio = FxBoiler},
 };
 
 const unsigned roomIdLimit = sizeof roomDescriptions/sizeof roomDescriptions[0];
@@ -112,4 +112,11 @@ bool roomKeepsOverlay(RoomId from, RoomId next)
 {
     return roomStorage(from) != RoomFlat && roomStorage(next) != RoomFlat &&
            roomOverlay(from) == roomOverlay(next);
+}
+
+FieldBank roomAudioBank(RoomId room)
+{
+    const RoomDescription *info = roomDescription(room);
+    if (!info || (info->restoredOverlay && arenaCleared())) return FxNone;
+    return info->audio;
 }

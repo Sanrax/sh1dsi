@@ -19,21 +19,16 @@ typedef struct {
     Glyph glyphs[64];
 } Message;
 typedef struct {
-    uint32_t offset, bytes;
-    uint16_t rate;
-    uint8_t volume, pan;
-} Tone;
-typedef struct {
     uint32_t bytes;
     uint16_t repeat, rate;
     uint8_t volume, padding[3];
 } Loop;
-_Static_assert(sizeof(Tone) == 12 && sizeof(Loop) == 12, "drawbridge sound layout");
+_Static_assert(sizeof(Loop) == 12, "drawbridge sound layout");
 
 static Message messages[MessageCount];
-static Tone tones[ToneCount];
+static AudioTone tones[ToneCount];
 static Loop loops[LoopCount];
-static uint8_t effects[64*1024] __attribute__((aligned(4)));
+static uint8_t *effects;
 static uint8_t *loopsPcm[LoopCount];
 static int playing[LoopCount] = {-1, -1};
 static enum { Free, Notice, StartingMotor, Ask, PressedSwitch, Lowering } panelPhase;
@@ -50,7 +45,8 @@ static void stopChannel(int *channel)
 
 void drawbridgeUnload(void)
 {
-    audioStopOwner(effects);
+    audioFree(effects);
+    effects = NULL;
     for (unsigned i = 0; i < LoopCount; i++) {
         stopChannel(&playing[i]);
         audioFree(loopsPcm[i]);
@@ -73,15 +69,8 @@ static bool loadPanel(FILE *file)
             (i == SwitchQuestion ? m->length == m->count : m->length != m->count) ||
             !glyphsRead(file, m->glyphs, m->count)) return false;
     }
-    if (fread(tones, sizeof tones, 1, file) != 1) return false;
-    for (unsigned i = 0; i < ToneCount; i++) {
-        const Tone *t = &tones[i];
-        if (!t->rate || !t->bytes || ((t->offset | t->bytes) & 3) || t->volume > 127 ||
-            t->pan > 127 || t->offset > h.bytes || t->bytes > h.bytes-t->offset) return false;
-    }
-    audioStopOwner(effects);
-    if (fread(effects, h.bytes, 1, file) != 1) return false;
-    DC_FlushRange(effects, h.bytes);
+    effects = audioReadBank(file, tones, ToneCount, h.bytes);
+    if (!effects) return false;
     for (unsigned i = 0; i < LoopCount; i++) {
         Loop *loop = &loops[i];
         if (fread(loop, sizeof *loop, 1, file) != 1 || !loop->rate || !loop->repeat ||
@@ -96,7 +85,7 @@ static bool loadPanel(FILE *file)
 
 static void sound(unsigned id)
 {
-    const Tone *t = &tones[id];
+    const AudioTone *t = &tones[id];
     audioPlayOwned(effects, effects+t->offset, t->bytes, t->rate, t->volume, t->pan, false, 0);
 }
 

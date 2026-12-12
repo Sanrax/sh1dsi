@@ -83,7 +83,7 @@ def statue_sound(vab):
                        volume, vab[tone+3]) + pcm
 
 
-def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, town_vab):
+def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, town_vab):
     # MAP1_S01 and g_Vab_InfoTable: SFX_PAIRS[1, 2] use BASE.VAB.
     samples = bytearray()
     notes = [(1, n, 127) for n in (48, 51, 52, 53, 54, 56, 59, 61)]
@@ -144,4 +144,30 @@ def school_bank(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(town_vab, [(1, 51, 127), (1, 52, 127)], samples))
     # MapEvent_DoorJammed plays BASE.VAB effect 1334 at half volume.
     tones.extend(convert_tones(base_vab, [(1, 72, 64)], samples))
-    return tones + struct.pack("<HH", starts[0], repeat) + samples
+    # Keep the authored tone numbers stable across bank changes. Door pairs
+    # straddle loads, so both halves stay in the common bank.
+    groups = (
+        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 45)], 0),
+        ("keys", range(10), 0),
+        ("medals", (18, 19), 0),
+        ("boiler", (20, 21, 24), starts[0]),
+        ("slot", (30, 31), 0),
+        ("roof", range(35, 39), repeat),
+    )
+    row = struct.Struct("<IIHBB")
+    if sorted(i for _, ids, _ in groups for i in ids) != list(range(len(tones) // row.size)):
+        raise ValueError("field tone assignment mismatch")
+    banks = {}
+    for name, ids, loop in groups:
+        pcm = bytearray()
+        offsets = {}
+        rows = bytearray()
+        for i in ids:
+            offset, size, rate, volume, pan = row.unpack_from(tones, row.size * i)
+            if offset not in offsets:
+                offsets[offset] = len(pcm)
+                pcm.extend(samples[offset:offset + size])
+            rows.extend(row.pack(offsets[offset], size, rate, volume, pan))
+        header = struct.pack("<4sIHH", b"SHFX", len(pcm), len(ids), loop)
+        banks[f"fx{name}.dat"] = header + bytes(ids) + rows + pcm
+    return banks

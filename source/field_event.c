@@ -256,6 +256,7 @@ static bool startDahlia(FieldEventAsset open)
 
 void fieldEventLeaveRoom(RoomId from)
 {
+    statueUnload();
     if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
 }
 
@@ -513,7 +514,7 @@ void fieldEventAbandon(int bg)
     for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
-    statueCancel();
+    statueUnload();
     firearmInterrupt();
     bgHide(bg);
 }

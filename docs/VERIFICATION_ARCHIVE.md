@@ -1886,3 +1886,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - USA 1.1 regeneration matched 88 unchanged assets. Only the interaction table and its manifest entry and version changed. The transition fixture verified all 247 transitions and 22 facing points, including both approaches to the Gordon notebook. Host and native manifest checks passed malformed and truncated package cases.
 - The melonDS DSi inspector started room 57 with key 72. Select at the entrance left the panel idle. After walking around the obstruction via z = 1421170, Select at (−172534, 1416665), yaw 1073, started the motor. The prompt completed with flags 0x0c000000 and panel phase zero. No campaign progression was run.
+
+## Manifest 14 and PCM residency
+
+- Rebuilt the USA 1.1 package. The new six field banks preserved PCM, rates, levels and pan for all 45 previous tone IDs, including both sample repeat offsets. The other 88 assets were unchanged. `make -B -j4 sdcard` checked 95 files.
+- ARM9 BSS decreased from 2,002,160 to 1,228,208 bytes. Dynamic field PCM is 315,392 common bytes plus at most one of 71,344 (keys), 29,624 (medals), 76,776 (boiler), 17,864 (card) or 112,504 (roof). Separate room allocations cap statue PCM at 80 KiB and bridge one-shots at 64 KiB. The old statue array held 40,960 **16-bit samples**. These figures exclude other audio, stack and general heap usage.
+- ASan/UBSan host tests covered switching, same-bank reuse, malformed selection, stale handles, loop points and queued stop fences. Production boot reached the piano in melonDS 1.1 DSi mode. The inspector observed common and keys pointers at startup, common only on bridge entry and a successful motor and lowering sequence. Audible mix and hardware latency remain unverified.
