@@ -10,13 +10,14 @@
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays with a separate USA 1.1 ID lookup.
-- The production build verified 89 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The streaming change still needs a live boundary crossing.
+- The production build verified 89 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Engine acceptance remains open. No new frame pacing or physical hardware measurements.
 
 ## Next work
 
 1. Route item use and arrival features through field events.
-2. Verify optional enemy callbacks and proximity queries for radio playback.
+2. Connect the radio query to the original interference loops and inventory toggle.
 3. Attach environment and audio settings to the room catalog.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

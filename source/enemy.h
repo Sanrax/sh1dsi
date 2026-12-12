@@ -17,4 +17,12 @@ int enemyGrabFacing(int playerYaw);
 void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw);
 bool enemyCameraFocus(int x, int z, CameraFocus *focus);
 
+// Nearest first. USA 1.1 tracks three candidates for two radio channels.
+enum { EnemyRadioLimit = 3 };
+typedef struct {
+    int x, z;
+    unsigned slot, distanceSquared; // Integer square metres.
+} EnemyRadioSource;
+unsigned enemyRadioSources(int x, int z, bool sameChunkOnly, EnemyRadioSource out[EnemyRadioLimit]);
+
 #endif

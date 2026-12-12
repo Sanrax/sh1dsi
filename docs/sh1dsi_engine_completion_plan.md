@@ -34,10 +34,10 @@
 - [ ] **Combat completeness:** Add finishing kicks/stomps, downed-enemy recovery, configurable auto-aim/weapon-ready, and shooting/fighting kill counters for results/rankings.
 
 ## 3. Complete Enemy AI & Collision
-- [ ] **Safety & lifecycle:** Add `NULL` guards for `grabFromBehind`/`grabFacing` (`enemy.c:224-232`); audit optional callbacks, deactivation/respawn rules, slot limits, and enemy-to-enemy collision.
+- [x] **Safety & lifecycle:** Add `NULL` guards for `grabFromBehind`/`grabFacing` (`enemy.c:224-232`); audit optional callbacks, deactivation/respawn rules, slot limits, and enemy-to-enemy collision.
 - [ ] **Representative species validation:** Implement at least one quadruped (Groaner), one flyer (Air Screamer), and one small ground enemy (Creeper) in isolated fixtures to verify vertical/flying movement, detection (proximity/flashlight/sound), and hit queries alongside Grey Child and Split Head.
 - [ ] **Collision gaps:** Verify multi-elevation/overlapping floors, ledges, dynamic object collision, sector-boundary collision, and vertical flying hit queries.
-- [ ] **Radio hook:** Expose nearest active enemy distance query for Pocket Radio static.
+- [x] **Radio hook:** Expose nearest active enemy distance query for Pocket Radio static.
 
 ## 4. Data-Driven Graphics, Lighting & Atmosphere
 - [ ] **Unified `RoomEnvironment`:** Replace hardcoded `lightingFog()`, `lightingEntranceFog()`, and `lightingStreetFog()` (`lighting.c`, `room.c:1239`) and Split Head's hardcoded arena light with per-overlay/room presets extracted from PS1 `WorldEnv` (backdrop/clear color, fog color/shift/offset/curve, ambient RGB, flashlight tint/attenuation, fog-with-flashlight behavior, event-driven light overrides).
