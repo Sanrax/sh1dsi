@@ -965,8 +965,11 @@ Chemical, as in USA 1.1. The runner is on `diagnostics/dsi`.
 An extended replay collected a Health Drink and First Aid Kit, cold
 loaded a second infirmary slot, and carried both through the chemistry
 puzzle. A run from that notebook placed both medallions in the
-courtyard with the Grey Children active and reached the South Hall
-alive.
+courtyard with the Grey Children active and reached the basement
+at full health. A separate run resumed that emulator state, started
+the boiler, crossed the courtyard again and used the tower ladders
+to enter the Otherworld. It kept all five items and both medallion
+flags. The boiler and basement arrivals matched the USA 1.1 replay.
 
 The roof drains, roof valve and Otherworld boiler valves use seven
 facing points extracted from the USA 1.1 map event tables. In melonDS
@@ -993,8 +996,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Link the courtyard replay to the boiler, tower passage, Otherworld,
-   Split Head, church and bridge.
+1. Link the school and tower replays, then continue through the
+   Otherworld, Split Head, church and bridge.
 2. Route more facing and item triggers from the original map event tables
    through the shared event dispatcher.
 3. Verify mixed encounters and measure streaming and notebook writes on

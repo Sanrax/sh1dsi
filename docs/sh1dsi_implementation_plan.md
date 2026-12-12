@@ -70,8 +70,10 @@ First Aid Kit, saved them in a second notebook slot, and kept both
 through a cold load and the chemistry puzzle. A replay from that
 stocked notebook continued through the Chemistry Lab to the courtyard,
 placed both medallions with the Grey Children active, and reached the
-South Hall alive. The boiler and the route beyond it still need to be
-linked to that replay.
+basement stairs at full health with all five items. A separate run resumed
+that emulator state, started the boiler, returned through the courtyard
+and crossed the tower passage into the Otherworld. The continuous replay
+still needs to link these segments and cover the rest of the route.
 
 ## 3. Original camera system — P0
 
@@ -842,7 +844,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Link the courtyard replay to the boiler, tower passage, Otherworld, Split Head, church and bridge before campaign expansion.
+1. Link the school and tower replays, then extend the continuous run through the Otherworld, Split Head, church and bridge before campaign expansion.
 2. Extend the extracted interaction table and shared dispatch to more player-triggered events.
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
