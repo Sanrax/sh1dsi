@@ -28,8 +28,10 @@ DSi mode, the production ROM loaded a seeded infirmary notebook, overwrote it th
 DLDI and cold-loaded the result. It restored every mask, difficulty, health, both magazines,
 equipped weapon and school event flags. A seeded courtyard fight wrote a
 newly defeated enemy's bit through the infirmary notebook. A cold reload
-and courtyard re-entry kept that spawn empty. Console SD writes and the
-broader progression replay remain open.
+and courtyard re-entry kept that spawn empty. The continuous infirmary
+replay also saved and cold-loaded over virtual console SD in a melonDS
+nightly build with the upstream single-sector write fix. Physical SD
+writes and the rest of the progression replay remain open.
 
 ## 2. Core inventory, item management and controls — P0
 
@@ -59,7 +61,9 @@ anchor. In seeded melonDS DSi scenes, touch Use dissolved the hand with
 the Chemical, opened the west hall with the Picture Card, and plugged
 the roof drain with the Rubber Ball. All three items remained in
 inventory, including the ball as confirmed by the USA 1.1 replay.
-The full school puzzle route and cold-load regression remain open.
+The Music Room to infirmary replay now covers the piano, the silver
+medallion and a cold load. The remaining puzzle and post-boss routes
+still need one continuous replay.
 
 ## 3. Original camera system — P0
 
@@ -520,7 +524,7 @@ A 240-case ARM9 audit in melonDS DSi mode matched the existing
 door spawn coordinates and headings before and after the boss.
 Six combinations kept their fallback because the current door
 and overlay data supplied no matching transition. The current package
-uses manifest version 9. Regenerate the local assets with
+uses manifest version 10. Regenerate the local assets with
 `tools/prepare_assets.py` when updating an older package.
 
 - Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
@@ -542,8 +546,8 @@ rail flags. Ordinary doors use the extracted pair, including
 cases where similar doors in different overlays have different
 sounds. In melonDS 1.1 DSi mode, input-driven transitions chose
 all nine converted pairs at the expected opening and closing
-points. The stair traversal stayed silent. The port's restored
-courtyard connection kept its previous hall sound.
+points. The stair traversal stayed silent. After Split Head, the South
+Hall approach to the courtyard uses the USA 1.1 broken-door event.
 
 Directed door records now carry lock flags, the side that can
 unlatch, and keys accepted at the threshold. Room descriptors
@@ -772,6 +776,26 @@ verification, larger maps and atmosphere work remain open.
 - Measure frame pacing, missed VBlanks, peak RAM, VRAM/geometry usage, SD reads and audio on melonDS and physical DSi/DSpico when available. Investigate the documented console-SD save stall.
 - Keep native 256×192 output and original gameplay timing independent of rendering cadence. Preserve working original asset extraction and hardware rendering optimizations.
 
+The production ROM now completes a continuous replay from a fresh Music
+Room start to a new infirmary notebook. It solves the piano, declines and
+then accepts the silver medallion, backtracks through the Music Room and
+infirmary doors, descends the east stairs and opens the landing latch.
+The tested door and stair arrival poses match the USA 1.1 reference.
+A fresh melonDS process restores the saved pose, full health, latch and
+one silver medallion from the generated version 5 notebook. The replay
+runner lives on `diagnostics/dsi`.
+
+The released melonDS 1.1 can stall when its DSi SD controller receives
+a single-sector write before data reaches the FIFO. A 40-byte BlocksDS
+probe reproduced the failure on FAT16 and FAT32 virtual cards. The same
+probe wrote its full payload when a diagnostic ARM7 build sent the
+one-sector requests through the multi-block command. The upstream
+controller fix is included in builds descended from `d7a3c91`. The
+official nightly at `068ef39` ran the complete infirmary replay,
+including save and cold load through `sd:/sh1dsi`, with the production
+ROM and its standard BlocksDS ARM7 core.
+[melonDS SD/MMC fix](https://github.com/melonDS-emu/melonDS/pull/2438)
+
 ## Execution order
 
 1. Repair regression fixtures and establish the new game-state/save schema.
@@ -784,7 +808,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Run the continuous progression and cold-load regression before campaign expansion.
+1. Extend the continuous infirmary replay through the tower, Otherworld, Split Head, church and bridge before campaign expansion.
 2. Move more player-triggered interactions into shared event dispatch where the original map triggers supply the conditions.
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
