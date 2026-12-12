@@ -98,7 +98,6 @@ FieldInteraction fieldEventInteract(const char *directory, ItemId item)
         }
         const char *error;
         if (point->action == TurnRoofValve) {
-            if (!roofValveAvailable()) continue;
             error = roofValveStart(directory) ? NULL : "Missing or invalid roofvalve.dat.";
         } else {
             bool plug = item == ItemRubberBall;

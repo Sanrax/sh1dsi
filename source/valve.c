@@ -27,12 +27,6 @@ static int angle, handAngle, volume;
 static int preSceneHeading;
 static bool plugged, prompt, movedLast;
 
-bool roofValveAvailable(void)
-{
-    unsigned flags = roofDrainFlags();
-    return !(flags & RoofValveSign) || ((flags & RoofKeySeen) && !(flags & RoofKeyFlushed));
-}
-
 static bool readText(FILE *file, ValveText *text, bool choices)
 {
     return fread(text, offsetof(ValveText, glyphs), 1, file) == 1 &&
@@ -54,6 +48,7 @@ bool roofValveStart(const char *dir)
     // The two shots share the first movement. The ball enables a third shot.
     static const uint16_t expected[] = {0, 4096, 16384, 22528, 40960, 49152};
     unsigned flags = roofDrainFlags();
+    // MAP1_S03 falls back to the repeatable map sign outside the valve puzzle.
     prompt = (flags & RoofKeySeen) && !(flags & RoofKeyFlushed);
     plugged = flags & RoofBallPlugged;
     ok = ok && !memcmp(art->times, expected, sizeof expected) &&
