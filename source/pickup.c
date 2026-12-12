@@ -6,6 +6,7 @@
 #include "arena.h"
 #include <string.h>
 #include "pickup.h"
+#include "field_event.h"
 #include "glyph.h"
 #include "statue.h"
 #include "shotgun_stall.h"
@@ -377,7 +378,7 @@ void pickupStart(void)
         return;
     }
     if (roomCurrent() == ChemistryLab) {
-        if (!statueOpened() || !playerFacingHand()) return;
+        if (!statueOpened() || !fieldEventFacingHand()) return;
         if (collected & GoldHeld) {
             phase = EmptyHandNotice;
             ticks = shown = 0;

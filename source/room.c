@@ -362,7 +362,6 @@ bool roomDoorAvailable(const Door *door)
 }
 
 RoomId roomCurrent(void) { return current; }
-bool roomHasHand(void) { return current == ChemistryLab; }
 RoomOrigin roomOrigin(void) { return currentOrigin; }
 
 void roomTick(void)

@@ -110,6 +110,7 @@ def map_interactions(disc):
     # callbacks there retain the live port's inventory and puzzle state.
     key_drain, ball_drain, roof_valve, north_valve, south_valve = range(5)
     boiler_switch, tower_inside, lobby_fan = range(5, 8)
+    hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -118,6 +119,7 @@ def map_interactions(disc):
     use_ball = (item, 99, callback, 15)
     turn_gate = (button, 0, callback, 18)
     switch_events = tuple((button, 0, callback, action) for action in (18, 19, 23))
+    save = 9
     scenes = (
         ("MAP1_S00", 2, ((30, boiler_switch, switch_events),)),
         ("MAP1_S00", 20, ((20, tower_inside, ((button, 0, message, 21),)),)),
@@ -130,6 +132,18 @@ def map_interactions(disc):
         )),
         ("MAP1_S02", 49, ((39, north_valve, (turn_gate,)), (40, south_valve, (turn_gate,)))),
         ("MAP1_S02", 26, ((46, lobby_fan, ((button, 0, message, 48),)),)),
+        ("MAP1_S01", 34, ((12, hand, ((button, 0, callback, 4), (item, 96, callback, 6))),)),
+        ("MAP1_S02", 8, ((26, card, ((button, 0, callback, 10), (item, 85, callback, 11))),)),
+        ("MAP1_S02", 50, ((37, stall, ((button, 0, callback, 15),)),)),
+        ("MAP1_S03", 38, ((76, locker, ((button, 0, callback, 11), (button, 0, callback, 12))),)),
+        ("MAP1_S00", 13, ((91, directory, ((button, 0, callback, 21),)),)),
+        ("MAP2_S00", 57, ((54, bridge, ((item, 72, callback, 21), (button, 0, callback, 22))),)),
+        ("MAP1_S00", 9, ((89, notebook, ((button, 0, save, 4),)),)),
+        ("MAP2_S00", 55, ((109, notebook, ((button, 0, save, 6),)),
+                          (110, notebook, ((button, 0, save, 6),)))),
+        ("MAP2_S00", 57, ((111, notebook, ((button, 0, save, 18),)),)),
+        ("MAP2_S01", 56, ((10, notebook, ((button, 0, save, 7),)),)),
+        ("MAP1_S02", 7, ((91, phone, ((0x13, 0, callback, 14),)),)),
     )
     records = []
     for name, room, points_to_export in scenes:
