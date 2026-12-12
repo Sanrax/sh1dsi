@@ -29,6 +29,37 @@ A diagnostic launch starts a fresh session. Jumping between rooms keeps the
 current puzzle and item state. The notebook writes to separate
 `diag*.sav` files while the production build uses `note*.sav`.
 
+## Piano to infirmary replay
+
+Run the production ROM through a fresh Music Room start, the piano, the
+silver medallion prompt, both directions of the music-room door, the east
+corridor stairs and the infirmary. The replay uses keyboard input, checks
+the USA 1.1 arrival poses and creates a new version 5 notebook through the
+game menu. It then closes melonDS and loads that notebook in a new process.
+The ELF is used to read pose, inventory and flags from melonDS snapshots.
+All gameplay changes come from controller input.
+
+Use a private scratch directory, a working melonDS DSi profile, the
+matching production ROM and ELF, and the locally generated asset package.
+The runner needs Python 3.10+, X11, XTest, xwininfo, xprop, mtools and
+the BlocksDS ARM nm tool. It creates a private config and copies the
+configured NAND and firmware. It stores the virtual card, snapshots and
+logs in a trial directory under the scratch directory.
+
+```sh
+python3 "$diag/diagnostics/school_replay.py" \
+    --nds "$prod/sh1dsi.nds" --elf "$prod/build/sh1dsi.elf" \
+    --data "$prod/dist/sh1dsi" --emulator "$MELONDS" \
+    --config "$MELONDS_DSI_PROFILE" --mtools "$MTOOLS_BIN" \
+    --nm "$ARM_NM" --scratch "$SCRATCH"
+```
+
+The default uses virtual DLDI. Use `--storage sd` with a melonDS build
+that includes the [SD/MMC controller fix](https://github.com/melonDS-emu/melonDS/pull/2438).
+The original 1.1 release can stall on a single-sector console SD write.
+The USA 1.1 `save` reference below provides arrival and inventory
+comparisons. It starts at the original piano via a private Continue slot.
+
 ## USA 1.1 PS1 reference
 
 `ps1_reference.c` is a headless frontend for the software Beetle PSX libretro
