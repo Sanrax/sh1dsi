@@ -964,16 +964,22 @@ and took the gold medallion. It finished with both medallions and the
 Chemical, as in USA 1.1. The runner is on `diagnostics/dsi`.
 An extended replay collected a Health Drink and First Aid Kit, cold
 loaded a second infirmary slot, and carried both through the chemistry
-puzzle.
+puzzle. A run from that notebook placed both medallions in the
+courtyard with the Grey Children active and reached the South Hall
+alive.
 
 The roof drains, roof valve and Otherworld boiler valves use seven
 facing points extracted from the USA 1.1 map event tables. In melonDS
 DSi mode, both key-drain approaches worked, touch Use plugged the
 second drain from either side, the valve flushed the key, and both
-boiler controls opened the correct menu. The manifest is now version
-11. The existing 88 assets reproduced byte for byte during conversion.
-The valve sign can be read again before finding the key and after
-flushing it, as in USA 1.1.
+boiler controls opened the correct menu. The valve sign can be read
+again before finding the key and after flushing it, as in USA 1.1.
+The normal boiler switch, inside tower-door notice and Otherworld
+lobby fan now use the same dispatcher. In melonDS DSi mode the boiler
+started only with the Moon placed, reported its running state, and
+stayed inactive in the restored room. Both notices were tested.
+Manifest version 12 changes the interaction table and keeps the 88
+other assets byte-for-byte identical.
 
 The full game is incomplete. The port starts at the school and still needs the
 opening, linked campaign progression, enemies and hit detection, remaining cutscenes
@@ -987,8 +993,8 @@ Campaign expansion is on hold at Orridge Bridge while the engine work is in
 progress. Shared inventory tracks quantities separately from whether a world
 pickup has been collected.
 
-1. Extend the continuous replay through the tower, Otherworld, Split Head,
-   church and bridge.
+1. Link the courtyard replay to the boiler, tower passage, Otherworld,
+   Split Head, church and bridge.
 2. Route more facing and item triggers from the original map event tables
    through the shared event dispatcher.
 3. Verify mixed encounters and measure streaming and notebook writes on

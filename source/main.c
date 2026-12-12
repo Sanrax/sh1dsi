@@ -769,13 +769,7 @@ int main(void)
                             roomChanged = true;
                             previousTime = systemCounterGetTicks();
                             debt = step;
-                        } else if (playerFacingLobbyFan())
-                            lobbyFanStart();
-                        else if (playerFacingTowerExit())
-                            towerDoorStart();
-                        else if (playerFacingBoiler())
-                            boilerStart();
-                        else if (roomCurrent() == MusicRoom && !piano.solved && playerFacingPiano())
+                        } else if (roomCurrent() == MusicRoom && !piano.solved && playerFacingPiano())
                             inRoom = false;
                         else if (playerFacingJammedDoor()) {
                             if (schoolDoorStart(DoorJammedMessage, 0)) sound = DoorJammed;

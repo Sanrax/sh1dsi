@@ -67,8 +67,11 @@ Chemical through the bottom-screen inventory and collects the gold
 medallion. Both medallions and the Chemical remain in inventory, in
 agreement with USA 1.1. The run also acquired a Health Drink and a
 First Aid Kit, saved them in a second notebook slot, and kept both
-through a cold load and the chemistry puzzle. The route beyond the
-Chemistry Lab still needs continuous coverage.
+through a cold load and the chemistry puzzle. A replay from that
+stocked notebook continued through the Chemistry Lab to the courtyard,
+placed both medallions with the Grey Children active, and reached the
+South Hall alive. The boiler and the route beyond it still need to be
+linked to that replay.
 
 ## 3. Original camera system — P0
 
@@ -529,7 +532,7 @@ A 240-case ARM9 audit in melonDS DSi mode matched the existing
 door spawn coordinates and headings before and after the boss.
 Six combinations kept their fallback because the current door
 and overlay data supplied no matching transition. The current package
-uses manifest version 11. Regenerate the local assets with
+uses manifest version 12. Regenerate the local assets with
 `tools/prepare_assets.py` when updating an older package.
 
 - Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
@@ -630,6 +633,13 @@ for byte and added `interactions.dat`.
 USA 1.1 reopens the valve sign before the key is found and after it is
 flushed. Both DSi cases now return to the sign and keep the stored
 puzzle flags intact. The native tests read it twice in each state.
+The normal boiler switch, inside tower-door notice and Otherworld
+lobby fan also use extracted facing points. USA 1.1 powered the
+boiler with the Moon in place and returned upstairs. The DSi tests
+covered the unpowered response, successful startup, running notice
+and inactive restored boiler. The tower and fan notices opened and
+dismissed. Facing away left all three events inactive. The version
+12 conversion kept the 88 other assets byte-for-byte identical.
 The DSi arrival replays verified that the church film flag was set before
 Dahlia began and that the dialogue flag was set when control returned.
 A separate run placed Harry at the church notebook after that scene,
@@ -832,7 +842,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 ### Current priorities
 
-1. Extend the continuous replay from the Chemistry Lab through the tower, Otherworld, Split Head, church and bridge before campaign expansion.
+1. Link the courtyard replay to the boiler, tower passage, Otherworld, Split Head, church and bridge before campaign expansion.
 2. Extend the extracted interaction table and shared dispatch to more player-triggered events.
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 

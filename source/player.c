@@ -1157,24 +1157,6 @@ bool playerFacingPiano(void)
     return facingEdge(-408371, 81510, 3072, 1, 0);
 }
 
-bool playerFacingLobbyFan(void)
-{
-    // MAP1_S02 point 46 lies at the end of the fan alcove.
-    return roomCurrent() == OtherworldLobby && facingEdge(409600, 583270, 4864, 0, 1);
-}
-
-bool playerFacingTowerExit(void)
-{
-    // The interior side of MAP1_S00 point 20 uses the closed-door message.
-    return roomCurrent() == ClockTower && facingEdge(-409600, -242483, 1536, 0, 1);
-}
-
-bool playerFacingBoiler(void)
-{
-    // MAP1_S00 point 30 faces west across a six-sixteenths-of-a-metre edge.
-    return roomCurrent() == BoilerRoom && !arenaCleared() && facingEdge(84377, -71680, 1536, -1, 0);
-}
-
 bool playerFacingShotgunStall(void)
 {
     // MAP1_S02 point 37.
