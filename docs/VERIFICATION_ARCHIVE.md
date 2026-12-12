@@ -1,0 +1,1865 @@
+# Verification archive
+
+Historical records through 0fa4a58. Open for targeted reference checks only.
+
+# Port status
+
+## Playable route
+
+The DSi build starts at the Midwich piano. Harry can solve the piano puzzle,
+collect the silver medallion, reach the chemistry lab and equipment room,
+and use the Chemical to obtain the gold medallion. The first-floor routes
+reach the infirmary notebook, the basement boiler and the courtyard. Both
+medallion slots, the boiler switch, the clock tower and the underground
+passage work. Harry can cross into the Otherworld, watch or skip the arrival
+scene, and use the flashlight.
+
+Grey Children patrol the normal-school courtyard. Harry can evade them
+unarmed or fight them with an equipped firearm. Movement or action input
+breaks a leg grab. Defeated spawn slots persist across room changes and
+notebook loads.
+
+The Otherworld route reaches reception via the north hall, side hall and
+classrooms. The Picture Card opens the west hall. The restroom and west
+stairs connect its floors. Harry can cross the teachers' rooms, hear the
+phone call and unlatch the north-hall doors. The storage room has the Rubber
+Ball. On the roof Harry can inspect the drains, use the ball and turn the
+valve. After the key washes down, Harry can return to the courtyard and
+take the classroom key. The upstairs west hall now leads to the north
+hall and through the two west classrooms around the broken floor to the
+south hall and locker room. Harry can open and reinspect the cat locker,
+trigger the body scene and recover the Library Reserve Key. It opens the
+passage from the upstairs north hall through the Library Reserve and
+library to the upstairs east hall. The classroom key opens the northern
+east classroom. Its adjoining classroom leads around the broken floor to
+the south landing. Both upstairs east hall double doors unlatch from
+inside the east hall. The east staircase connects both floors and descends
+to the Otherworld basement approach. The downstairs stair enclosure
+unlatches from the landing. The basement corridor connects to the storage
+and boiler rooms. Both boiler valves move the paired doors, and Harry can
+walk through once both are open. The lift beyond the gate takes Harry into
+Split Head's arena for the fire introduction. Split Head circles the wheel,
+lunges and changes to its open-jaw attack after taking enough damage. The
+shotgun can hit the body, do extra damage through the open jaws and finish
+the fight with the original collapse animation. The arena dims and plays
+the Alessa movie. Harry wakes in the normal school boiler room for the
+two-shot dialogue scene before control returns.
+Harry can take the K. Gordon key from the boiler-room floor. The church bell
+starts during the dialogue and carries into the basement stairs. Climbing
+to the first floor plays the bell scene and marks Balkan Church on the
+Old Town map. Notebook saves preserve both milestones.
+The restored stair landing connects through the south hall to the normal
+school lobby. The teacher directory records K. Gordon's address when Harry
+has the key. Each front door unlatches independently and leads to the
+school grounds in Old Town. Harry can walk south on Midwich Street, follow
+Bradbury Street east and turn north up the alley. The gate leads to
+K. Gordon’s yard. Harry can use the boiler-room key at the back door, save
+at the original red pad, and exit onto the east-side street. Both house
+doors and the alley gate work in both directions after unlocking. The
+school closes after the key is spent. From Gordon's east door, Harry can
+follow Bradbury Street, Bachman Road and Bloch Street to Balkan Church.
+The first church visit plays the original entrance movie and Dahlia's
+in-game dialogue. Harry can
+take the Flauros and Drawbridge Key at the altar, save near the entrance,
+and return to Bloch Street. The east end of Bloch Street leads up the
+Orridge Bridge stairs to the control room. The outdoor route spans 21
+overlapping sectors. Harry can power the panel with the Drawbridge Key,
+operate the switch, save, and step past the barrier when the span is down.
+Split Head can also hurt Harry and end the attempt with its bite. Game over
+returns to the notebook loader. The storage room contains an ampoule and
+two boxes of shells.
+The first-floor west hall connects to the men's restroom, where the stall
+scene reveals the shotgun.
+
+Checkpoint saves restore Harry’s pose, health, inventory, equipment and story flags at
+the infirmary, Gordon house, Balkan Church or Orridge Bridge.
+The diagnostic room inspector on `diagnostics/dsi` uses the normal room
+loader and keeps its own notebook files.
+
+## Latest verification
+
+- The red roof valve now rotates around its authored world pivot. Its
+  previous transform used a pivot offset by 20 metres along Z. In
+  melonDS 1.1 DSi mode, the valve stayed in its original screen area
+  in all 11 sampled opening frames. It disappeared in nine of the
+  corresponding samples with the old transform. The plugged drain
+  still flushed the classroom key.
+- Combat and the three remaining scene angle calculations use the
+  same fixed-point routine as the DSi camera. The melonDS microbenchmark
+  took about one-third of the original timer ticks. The locker body
+  scene and the roof key flush completed. Split Head detoured around
+  the wheel, which still blocked the opening shot. The courtyard
+  handgun retained its four-hit damage sequence and defeated slots.
+- The normal courtyard now uses the IPD heights for 119 wall splits.
+  Grey Child movement, sight, and combat queries use vertical position.
+  The 88-asset conversion uses manifest version 10. Host wall fixtures
+  checked rays above and below sloping walls. In melonDS 1.1 DSi mode,
+  Easy, Normal and Hard spawned the expected actors, the grab could be
+  escaped, and four handgun shots cleared the same spawn as before.
+- The Otherworld courtyard intro now runs its authored camera targets
+  and retains camera velocity through the handoff. Over 131 USA 1.1
+  chase updates, the host replay's peak eye error was 140 Q12 units.
+  The full scene and the Start skip both returned to road 54 in
+  melonDS 1.1 DSi mode. The full scene's eye was within 12 Q12 units
+  at the handoff.
+- The restored South Hall courtyard door now shows the MAP1_S06
+  broken-door notice. A melonDS 1.1 DSi replay also crossed that door
+  in both directions before Split Head. The medallion camera uses
+  explicit Q12 view coordinates. The ARM9 room object disassembled
+  identically before and after changing the camera constants.
+- Room arrival scenes and their resources now start through the field
+  dispatcher. The notebook capture and restore own the church film and
+  dialogue flags. melonDS 1.1 DSi replays covered the phone room round
+  trip, Otherworld intro, restored-school bell, boiler lift and arena
+  intro, and repeat arrivals at the church and bridge. After Dahlia's
+  scene, a seeded notebook approach saved through the normal menu.
+  A cold DLDI load restored both church flags and the saved pose.
+- Bank B now holds ordinary enemy textures, and the piano cursor uses
+  Bank F. In melonDS 1.1 DSi mode, three synthetic species drew in
+  an Old Town sector that filled Bank D, then kept their textures
+  through two sector swaps. Piano cursor captures matched the previous
+  layout at both tested positions.
+- Game Over now releases field events and their audio and overlays
+  before the notebook menu. Forced interruptions in melonDS 1.1
+  DSi mode stopped the phone voices and both drawbridge loops,
+  restored the church map's texture bank, and returned to the Music
+  Room. The cancellations kept Harry's position and the already
+  committed bridge power flag. A fatal Grey Child hit also reached
+  Game Over and loaded the version 5 infirmary notebook.
+- Rooms can load three species assets and update up to six actors
+  in original map-spawn order. The encounter layer shares one
+  grab owner. In melonDS 1.1 DSi mode, Grey Children rendered
+  alongside two synthetic species and a handgun shot hit only the
+  nearer probe. A host fixture checked obstructed targeting, grab
+  ownership, duplicate slots and failed-load cleanup.
+- Gunfire and camera focus now select targets through the shared
+  encounter layer. In melonDS 1.1 DSi mode, four handgun hits
+  reproduced the previous courtyard damage sequence and the
+  defeated slots stayed clear after a room round trip.
+- Three independent enemy texture and palette slots passed the
+  Bank D/E readback in melonDS 1.1 DSi mode. The courtyard
+  averaged 33.423 ms per submission over 120 intervals
+  with a maximum of 33.565 ms. Handgun defeat and the courtyard
+  round trip passed with the Grey Child assets in the first slot.
+- The encounter loader owns spawn eligibility and defeat flags.
+  Grey Child behavior lives in `enemy_stalker.c`. Focused
+  melonDS 1.1 DSi runs checked Normal, Easy, Hard, grab damage,
+  escape and handgun defeat. Both cleared courtyard slots
+  stayed empty after leaving through the South Hall and returning.
+- Room descriptors now drive entry scenes and resource loading.
+  melonDS 1.1 DSi replays covered the phone resource lifetime,
+  the Otherworld intro, the restored-school church bell, the
+  boiler lift and arena intro, and repeated church and bridge
+  arrivals. The first church visit also played the movie and
+  returned control after a dialogue skip.
+- Door locks now live on the directed doors. In melonDS 1.1
+  DSi mode, focused routes covered the original and restored
+  stair latches, both school exits, the Otherworld hall latches,
+  and the library and Gordon keys. The touch inventory used
+  the classroom key and removed one from the stack.
+- Door sound pairs come from the USA 1.1 transition records.
+  Focused melonDS 1.1 DSi routes selected all nine converted
+  pairs and kept the tested stairs silent. The local asset
+  package uses manifest version 9.
+- The room loader uses the current converter's formats. The
+  regenerated 88-asset manifest matched the installed package.
+  A melonDS 1.1 DSi audit loaded 57 room variants and all 25
+  sector payloads, including the east hall and restroom aliases
+  and the restored boiler. New Game, both lab doors and the
+  statue skip passed with the regenerated assets.
+- Removed the remaining room-specific camera fallbacks. The host
+  audit initialized a shared road at 238 doorway arrival poses,
+  including 112 rail starts. In melonDS 1.1 DSi mode, the
+  restored South Hall and courtyard kept their existing two-way
+  link and used the destination roads. The East Corridor stair
+  round trip and seeded Midwich doorway replays passed.
+- The Music Room, Chemistry Lab and Equipment Room start on the
+  shared camera roads. In melonDS 1.1 DSi mode, the New Game eye
+  matched USA 1.1, the three entrances stayed within 2 Q12 units,
+  and the regular doorway triggers worked in both directions.
+  Harry crossed the lab and equipment aisle road boundaries both ways.
+  The statue pour held its authored shot and returned to the original
+  road 20 eye after both completion and a skip during the pour.
+- Balkan Church uses MAP2_S01 roads 9, 8 and 7 alongside
+  the authored dialogue and altar cameras. Both dialogue
+  handoffs matched the first USA 1.1 gameplay eye in host
+  comparisons. The eye stayed within 42 Q12 units over
+  237 following updates. The altar handoff matched the
+  first eye and stayed within 12 Q12 units over 34 updates.
+  In melonDS 1.1 DSi mode, completing and skipping the
+  dialogue reached the same original eye. The altar shot
+  held through both item pickups and released on departure.
+  A separate replay used the authored church exit point
+  and matched the first Bloch Street eye on road 6.
+- The Orridge Bridge control room uses MAP2_S00 roads 95 and 94.
+  The stair-side entrance eye matched USA 1.1. Across 120
+  updates and both road changes, the largest host eye difference
+  was 25 Q12 units. A melonDS 1.1 DSi replay walked around the
+  furniture, used the Drawbridge Key and lowered the span under
+  the panel camera, then walked back and returned to Bloch Street.
+- The Old Town streets and Gordon yard use their MAP2_S00 roads.
+  In the host comparison, both school exit eyes matched USA 1.1,
+  and the maximum eye difference while walking was 44 Q12 units
+  over 332 updates. Both yard arrival eyes matched. In melonDS
+  1.1 DSi mode, both school doors completed the ramp walk and
+  return trip. The yard switched roads between its two doors,
+  and the camera stayed active across the sector boundary on
+  Bloch Street in both directions.
+- Gordon's house uses the MAP2_S00 camera roads. Both
+  entrance eyes matched USA 1.1 in melonDS 1.1 DSi mode.
+  Harry crossed the hall in both directions and used both
+  doors. The converter now opens the seam where the two
+  floor surfaces meet at walkable height. Regenerate the
+  local assets to pick up the collision correction. The
+  host camera comparison stayed within 10 Q12 eye units
+  across 320 updates.
+- Split Head's arena uses MAP1_S05 road 70 after the fire
+  introduction. In melonDS 1.1 DSi mode, the full introduction
+  matched the original first gameplay eye and the skipped
+  introduction differed by 6 Q12 units. Both started at
+  projection 376 and returned to 224. Search tracked the
+  live boss, then released back into walking. A seeded
+  shotgun victory held Harry in place during the fade,
+  played all 248 Alessa movie frames, and returned control
+  in the boiler room on road 62. The host comparison
+  stayed within 19 Q12 eye units across 279 USA 1.1 updates.
+- The clock tower passage uses MAP1_S00 roads 50 and 51.
+  Both USA 1.1 ladder handoffs matched in the host comparison,
+  and the camera stayed within 17 Q12 eye units over 474 updates.
+  A linked melonDS 1.1 DSi run descended from the main tower,
+  walked to the far tower, climbed up, skipped the descent, and
+  crossed back onto road 50. The first eyes differed by at most
+  7 Q12 units.
+- The two clock towers use MAP1_S00 fixed roads 52 and 53.
+  Their eyes and watch coordinates matched 2,319 USA 1.1
+  samples. In melonDS 1.1 DSi mode, the courtyard entrance
+  and both ladder ascents selected the original fixed eyes.
+  Both hatches still led down to their passage landings.
+- Door arrivals now use the original map points, heading and
+  placement rule. The restored lobby uses roads 12 and 13.
+  In melonDS 1.1 DSi mode, the South Hall eye differed by
+  20 Q12 units and both street entrance eyes matched. All
+  three round trips passed. A 240-case audit found no changes
+  to the existing door spawn positions or headings.
+- The upstairs School Corridor uses MAP1_S01 road 18. In
+  melonDS 1.1 DSi mode, the Music Room doorway used a direct
+  warp and the East Corridor doorway used the original rail.
+  The two starting eyes were within 2 Q12 units of USA 1.1,
+  and both return crossings worked.
+- The normal-school boiler room uses its original roads. The
+  full and skipped wake-up scenes resumed movement on road 62
+  at the same first eye in melonDS 1.1 DSi mode. The normal switch
+  set its power flag and the return door picked up the basement
+  rail. The largest eye difference over 261 USA 1.1 updates after
+  the scene was 38 Q12 units.
+- The normal-school basement stair uses road 60 before and
+  after the boss. In melonDS 1.1 DSi mode, both stair crossings
+  worked in both overlays, with a maximum initial eye difference
+  of 127 Q12 units. Both boiler doorway eyes matched USA 1.1,
+  and their rails released into chase. Stair entries now use
+  the shared camera on every connected floor.
+- The ground-floor landing uses road 8 and the authored South
+  Hall doorway rail. In melonDS 1.1 DSi mode the doorway eye
+  matched USA 1.1, and the two stair arrivals stayed within 126
+  Q12 units. Playing or skipping the church bell scene returned
+  to the shared road within 23 Q12 units of the original first
+  eye. Walking resumed in both cases.
+- The infirmary uses roads 39–41 before and after the boss. Eight
+  USA 1.1 walking replays crossed every road boundary both ways,
+  with a maximum eye difference of 15 Q12 units over 363 updates.
+  Cold-loading the desk and crossing back from the South Hall in
+  melonDS 1.1 DSi mode matched the original camera eyes in both
+  overlays.
+- The normal-school East Corridor uses MAP1_S01 road 16 from
+  both doors and the ground-floor stairs. In seeded melonDS
+  1.1 DSi runs, the School Corridor doorway eye matched USA 1.1
+  before the rail released into chase. The stair arrival eye
+  was within 92 Q12 units. The replay crossed both routes in
+  both directions.
+- The locker room uses its original roads and the shared scripted
+  eye and aim. Across 1,082 USA 1.1 updates the eye stayed within
+  5 Q12 units. In melonDS DSi mode the entry eye matched, the aisle
+  returned to both roads, and the full and skipped inspections
+  restored the waiting and moving shots. The full replay collected
+  the Library Reserve Key and returned to the upper south hall.
+  A seeded walk in melonDS averaged 33.408 ms before the change
+  and 33.429 ms after it over 30 render intervals per build.
+- The men's restroom uses the original chase and fixed-angle roads.
+  In melonDS DSi mode the stall scene returned to the original eye,
+  the shotgun pickup loaded six shells, and the return door kept
+  the shotgun and entered the west-hall rail. Across 95 USA 1.1
+  camera updates after the scene, the eye stayed within 6 Q12 units.
+- Both women's restrooms use their original fixed-angle roads.
+  The USA 1.1 aisle replays matched the eye, watch offsets and
+  switches in both overlays. In melonDS DSi mode the camera
+  switched around both stall partitions and picked up the
+  original west-hall rails on exit.
+- The Otherworld boiler room uses its three original fixed-angle
+  roads and the shared eye movement for the gate interaction.
+  Across 559 USA 1.1 updates, including two returns from the
+  gate menu, the largest eye difference was 16 Q12 units (0.004 m).
+  The first eye matched in melonDS DSi mode. The replay operated
+  both controls, crossed the open gate in both directions and
+  returned to the basement rail.
+- The Otherworld basement stair and storage room use the shared
+  MAP1_S02 camera. The three doorway eyes matched USA 1.1 in
+  seeded melonDS DSi runs. The storage round trip worked and
+  the storage and boiler return rails released into chase. The
+  stairs crossed both ways, with an initial eye difference of
+  128 Q12 units going down and 106 coming up.
+- The roof and roof stairs now use the shared MAP1_S03 camera. A
+  seeded melonDS DSi round trip crossed the stair and door in both
+  directions and switched between roof roads 60 and 61. The first
+  eye was within 128 Q12 units of USA 1.1. The largest eye error
+  across 1,220 complete reference updates was 40 Q12 units. Both
+  valve outcomes restored movement, with the first eye within
+  3 Q12 units of USA 1.1.
+- The Otherworld south hall, reception and teachers' rooms now use
+  the shared MAP1_S02 camera. Nine doorway arrivals ran in melonDS
+  DSi mode with the original roads and a maximum initial eye error
+  of 3 Q12 units. The south-hall rail released into chase, and the
+  east door worked in both directions. The largest eye error over
+  1,416 complete USA 1.1 direct-arrival chase updates was 70 Q12
+  units (0.017 m). In seeded full and skipped phone replays, the first
+  gameplay eye stayed within 15 Q12 units of USA 1.1 and walking
+  resumed under the shared camera. The touch replay retained the
+  Picture Card and crossed the unlocked door into the west-hall rail.
+  A matched walk in the teachers' room averaged 33.430 ms per
+  render submission before and after migration in melonDS DSi mode.
+- The doorway rail now uses Harry's animated head for the original
+  close-range watch blend, aim speed and roll. Across 634 blended
+  updates in the USA 1.1 courtyard, north, infirmary and lab route
+  replays, the largest watch-target error was 279 Q12 units (0.068 m).
+  The largest pitch or yaw error was 3 Q12 angle units and the roll
+  error stayed within 2. In melonDS DSi mode, the infirmary
+  doorway turn reached a blend weight of 1433 and tracked camera
+  roll while the rail was active. The route still crossed between
+  South Hall, the courtyard, infirmary and First Floor.
+- South Hall now uses the shared doorway rail and chase camera.
+  The USA 1.1 courtyard and infirmary replays covered three arrivals
+  and 277 rail updates. The target matched and the largest rail-eye
+  error was 7 Q12 units. The eye stayed within 46 Q12 units over 125
+  chase updates. In melonDS DSi mode, the courtyard,
+  infirmary and First Floor arrivals matched the PS1 initial eye.
+  The two walking replays released into the shared chase camera.
+  After the boss, the infirmary and lobby arrivals used MAP1_S06.
+- Both normal-school courtyard arrivals now use the original MAP1_S00
+  rail and shared chase road. In two USA 1.1 replays, the rail target
+  matched over 147 updates. The rail eye stayed within 6 Q12 units.
+  Across 116 chase updates the largest eye error was 16 Q12 units.
+  The previous discrepancy came from VBlank samples taken while the
+  camera was updating. In melonDS DSi mode, the south and north
+  doors entered and released their rails while Harry walked or ran.
+  A round trip crossed all four door directions with both Grey
+  Children active in the courtyard.
+- The normal-school North Hall now uses the original MAP1_S00 entry
+  rail and chase road. In the USA 1.1 replay, the rail target matched
+  over 70 updates. The eye stayed within 4 Q12 units on the rail and
+  68 over 80 chase updates. In melonDS DSi mode, the first eye matched
+  the PS1 at (546816, -8003, 767590). Walking partway into the hall
+  and turning released the rail. The return door reloaded both
+  courtyard actors.
+- Grey Child swipes and leg grabs now use a shared four-step sweep.
+  The knife aims from the animated hand and the swipe starts at the
+  authored stride-dependent key. Across six USA 1.1 courtyard
+  replays, the host matched 23 attack samples, including 10 swipe and
+  three grab contacts. The maximum blade aim error was two Q12 angle
+  units. In melonDS DSi mode, a grab landed on key 472.21 and a swipe
+  from a two-key offset dealt damage before Harry escaped. The
+  unarmed round trip and the Split Head wheel obstruction passed.
+  The later wall-height migration applies to this courtyard.
+- The Grey Children now use 107 original collision keys from MAP1_S00.
+  The host matched ten fields across 1,866 complete USA 1.1 snapshots,
+  including 26 blends. Ten captures interrupted an update, as checked
+  against the adjacent snapshots. In melonDS DSi mode, walking used
+  the separate body and projectile radii. Grabbing kept the body
+  cylinder active and disabled the projectile cylinder until release.
+  In a seeded fight on the courtyard floor, four handgun hits defeated
+  the remaining actor and the notebook kept its spawn cleared across
+  a cold boot. An unarmed run through the courtyard and back retained
+  full health and reloaded the collision data on return. The Split Head
+  wheel blocked the opening shotgun shot.
+  Manifest version 7 adds the collision keys to the 88-asset package.
+  The original courtyard lighting remains pending.
+- Grey Child alert, swipe, pain and grab voices use the original
+  MAP1_S00 bank. The four ARM7 samples played at 4,231, 9,378, 11,230
+  and 9,518 Hz in melonDS DSi mode, matching the USA 1.1 SPU pitches.
+  The shared mixer applies the original distance falloff and converts
+  stereo balance to DSi pan. Native room exit released the bank and
+  its channels, and re-entry reloaded it. Manifest version 6 packages
+  88 local assets. Regenerate the package for this build.
+- The normal courtyard uses the MAP1_S00 Grey Child spawns and the
+  original actor and Harry reaction animations. melonDS 1.1 DSi
+  replays checked Easy, Normal, Hard and a cleared spawn against USA
+  1.1, then exercised a leg grab and escape. A seeded handgun fight
+  cleared the surviving slot. The infirmary overwrite and cold
+  reload kept both slots clear when returning to the courtyard.
+  A separate unarmed replay crossed to the north hall with 73 HP and
+  returned. A fatal grab reached game over and reloaded the infirmary
+  notebook. The Split Head wheel still blocked the opening shotgun
+  shot. Across the two-enemy runs, geometry peaked at 1,314
+  polygons and 4,921 vertices.
+- Notebook version 5 stores the PS1's 45 per-overlay enemy masks.
+  The host fixture checked all 524 partial-write lengths, checksum
+  recovery and obsolete-version rejection. In melonDS 1.1 DSi mode,
+  the production ROM loaded a seeded infirmary notebook, overwrote
+  it and cold-loaded the new copy through virtual DLDI. Health,
+  difficulty, equipment, magazines, school event flags and the
+  seeded clears in two different maps survived. Earlier development
+  notebooks are obsolete. Enemy defeat logic and physical console
+  SD verification are pending.
+- Split Head uses the shared actor mesh and animation loader. In
+  melonDS 1.1 DSi mode the room inspector loaded the boss, released
+  the model when leaving and loaded it again on return. The inspector's
+  static BSS fell by 425,264 bytes. The arena now owns the boss PCM and
+  model allocations. Peak arena memory and frame times remain unmeasured
+  for this change.
+- A USA 1.1 courtyard replay recorded two Grey Children using MAP1_S00
+  slots 2 and 3, their patrol and pursuit states, and their leg grab
+  and swipe attacks. The host decoded and skinned all 507 original
+  keyframes with the shared loader. The encounter is still pending
+  in the DSi port.
+- The handgun and shotgun use a shared firearm controller and preserve
+  their own magazines. Shotgun timing, ammo, effects and poses matched
+  the previous controller over 51,200 host ticks. The handgun replay
+  measured a 32-VBlank held-fire cadence in USA 1.1. In melonDS 1.1
+  DSi mode, touch switched weapons and reloaded the shotgun. The
+  handgun topped up on aim, fired through its reserve, and entered the
+  empty-click loop. Split Head lost 92 health units from one body hit
+  in a separately seeded replay. The café acquisition remains ahead
+  of the playable route.
+- An earlier production ROM replay loaded 9 handgun rounds,
+  loaded the three spare rounds and fired once. A notebook overwrite
+  and cold restart in melonDS DSi mode restored 11 rounds and the
+  equipped handgun, along with the unchanged shotgun inventory.
+  The rebuilt manifest version 4 contains 87 assets.
+- Touch Use activated the Chemical, Picture Card and Rubber Ball
+  puzzles from seeded poses in melonDS 1.1 DSi mode. The three
+  items remained in inventory. The USA 1.1 rooftop replay confirmed
+  that plugging the drain sets the used-ball flag and leaves
+  one Rubber Ball in inventory.
+- Shotgun hit geometry, aim, pellet spread and damage run through
+  the shared combat evaluator. The previous evaluator and the shared
+  version agreed on damage and RNG state across 10,000 host cases.
+  In melonDS 1.1 DSi mode, the wheel blocked the first shot and body
+  hits registered. The first fight replay ended in Harry's death after
+  a vulnerable hit. A separate replay seeded Split Head at 4,751 HP
+  and verified the open-jaw hit and collapse.
+- The arena search uses Split Head's distance and original character
+  height anchor. The target matched all 56 active search samples in
+  USA 1.1. In melonDS 1.1 DSi mode, the search eased to the enemy-aware
+  view and returned to the arena view on release. The arena's normal
+  camera and introduction still use their existing poses.
+- The Equipment Room's west aisle uses the original fixed angles,
+  height interpolation and road switch boundaries. Both USA 1.1
+  crossings matched the selector. Across 226 updates the largest
+  target error was 14 Q12 units and the largest eye error was 50.
+  In melonDS 1.1 DSi mode, walking both ways from a seeded aisle pose
+  reached the corresponding road. Turning and holding search kept
+  each road's authored framing. Equipment Room arrival uses the
+  original chase bounds and pullback. The initial eye matched the PS1
+  and the next 87 updates stayed within 26 Q12 units. The native room
+  picker exercised the normal destination spawn, walking away from the
+  entrance and returning through the door to Upper North Hall.
+- The music-room doorway uses the original fixed-angle road and
+  shares the chase evaluator with Upper North Hall. Two USA 1.1
+  arrivals supplied 183 camera updates. The largest per-axis eye
+  error was 51 Q12 units and the fixed watch vector matched. The
+  production ROM made the round trip through the corridor in melonDS
+  1.1 DSi mode and eased into the chase view after reentry.
+- All three arrivals into Upper North Hall use the original camera
+  rail. In 175 USA 1.1 updates the target matched, and the eye stayed
+  within 6 Q12 units. The chase handoff retained the rail eye, velocity
+  and look angles. The range and turn exits passed in melonDS 1.1 DSi
+  mode.
+- The door between Upper North Hall and East Corridor also uses the
+  original rail on the reverse trip. Across 58 rail updates and 32
+  chase updates in USA 1.1, the largest eye error was 6 Q12 units.
+  A melonDS 1.1 DSi replay used the door in both directions and
+  walked off the rail into East Corridor chase.
+- The converter extracts 247 original transitions between the eight
+  route overlays. Their source and destination points select the rail
+  flag at the hall doors. The current 86-asset package passed the host
+  and boot manifest fixtures. In melonDS 1.1 DSi mode, all three hall
+  arrivals activated the rail and the return into Equipment Room ran
+  its regular chase road.
+- The music room, Chemistry Lab and Upper North Hall now follow PS1
+  look-angle acceleration and framing. Given the original eye and
+  watch targets, the port matched yaw and stayed within one Q12 angle
+  unit in pitch across 120 updates, including a held search and release.
+  In the production ROM on melonDS 1.1 DSi mode, the music-room search
+  eased from yaw 650 to 873 and returned to 650 without moving Harry.
+  The two lab switches also passed with the new framing.
+- Upper North Hall uses the original chase bounds and character
+  exclusion radius. In 350 USA 1.1 camera updates, the largest per-axis
+  target error was 48 Q12 units and the largest eye error was 22 Q12
+  units. An instrumented melonDS 1.1 DSi run exercised the East
+  Corridor handoff, walking, backtracking and turning in place. The
+  evaluator took 36.88 μs on average and 72.57 μs at peak across 135
+  updates in the emulator.
+- PCM playback uses per-playback handles and tracks the owning sample
+  buffers. Buffer release waits for the ARM7 stop commands. The host
+  fixture checks channel reuse and stereo stops. In melonDS 1.1 DSi
+  mode, the phone and Dahlia scenes skipped back into play, and the
+  shotgun stall finished and released its samples.
+- The piano loader uses the current converter format and validates the
+  full tone table at startup. In melonDS 1.1 DSi mode the current package
+  opened the music room. A legacy piano header stopped at the invalid
+  game-data screen.
+- The Chemistry Lab camera uses the original road data and warp flags.
+  Two USA 1.1 replays matched road selection and horizontal eye
+  coordinates across 864 samples. The maximum vertical eye error was
+  2 Q12 units. The largest watch error was 167 Q12 units during movement
+  and 47 Q12 units with Harry's position unchanged. Both switches ran
+  in melonDS 1.1 DSi mode with gameplay input from seeded poses.
+- Active field scenes share update and drawing dispatch, flashlight
+  locks and room-return effects. In melonDS 1.1 DSi mode, movement
+  stayed locked during the arena introduction and Start skipped it.
+  Start also returned from the church-bell map with Balkan Church marked.
+  Dahlia's dialogue finished and returned to the altar.
+- Harry and Split Head share the fixed-point pose evaluator. The host
+  fixture covers skeletal transforms and weapon layering. Split Head
+  and Dahlia share mesh submission. The room inspector loaded both in
+  melonDS 1.1 DSi mode, displayed Dahlia's dialogue and returned to play.
+- Holding L uses the original look-ahead distances for the current
+  camera road. The music-room USA 1.1 trace held the expected watch
+  target across 90 VBlanks. In melonDS DSi mode, pressing and releasing
+  L changed the view and restored the original framing. Enemy-aware
+  look targets and search-angle smoothing remain open.
+
+- The sector index allocates space from each map's file and prefetches
+  adjoining sectors along Harry's movement. The Old Town conversion
+  reproduced the previous 21-sector file byte for byte. A 30-sector
+  host fixture passed, and melonDS DSi mode streamed from sector 17 to
+  18 on Bloch Street and back. The Gordon alley warp loaded sector 5.
+
+- X opens the original school or Old Town paper map on the top screen.
+  In melonDS DSi mode, the music-room marker appeared on 2F, L opened 1F,
+  and the page scrolled. Closing restored the room and Harry's pose.
+  This first viewer shows Harry's position. Puzzle and door annotations
+  still use the specific scenes that already draw them.
+
+- The room renderer and actor loaders share texture-bank and palette
+  boundaries. Split Head, the locker scene, Dahlia and the church altar
+  use the same bounded texture upload. In the melonDS DSi room
+  inspector, Split Head loaded and Dahlia displayed dialogue, then
+  returned control with the altar items visible.
+
+- Asset conversion writes a versioned manifest for all 84 local data
+  files. `make sdcard` verifies their full checksums. In melonDS DSi
+  mode, the same package opened the music room through virtual console
+  SD and DLDI. Removing `eastdoor.dat` stopped boot on both drives and
+  identified the missing file. Boot checks the size and prefix of each
+  file to keep SD reads small.
+
+- The original sidestep and quick-turn clips now run through the shared
+  player collision path. In melonDS DSi mode, both sidesteps reached the
+  USA 1.1 speed of 1.25 m/s. In the music-room fixture, the left sidestep
+  finished within 8 Q12 units of the PS1 position and the right sidestep
+  met the piano obstacle in both builds. The quick turn reversed Harry's
+  heading from 1024 to 3072 and finished within 1 Q12 unit of the PS1
+  position. L with Left or Right sidesteps. L with Down quick-turns.
+
+- Holding B with Up runs using the original Harry animation. In the music
+  room, melonDS DSi mode reached the same 3.5 m/s speed as USA 1.1.
+  Walking reached 1.4 m/s and releasing both controls let Harry stop.
+  Room descriptors now provide the overlay and asset path for 56
+  locations. Running uses the original overlay's 3.5, 4 or 5 m/s speed
+  zones. The host fixture tested the inclusive bounds, including
+  overlapping Old Town zones. The remaining lower-body transitions
+  still need to be ported.
+
+- Extracted the USA 1.1 camera roads for the school's six overlays, Old
+  Town and Balkan Church into a local 13,192-byte file. Across five PS1
+  replays the shared selector matched 7,353 VBlank samples and all 12
+  road switches. The music room's stationary road matched the eye
+  position exactly, and the largest watch-coordinate difference was
+  47 Q12 units (0.012 m). In melonDS DSi mode the build rendered that
+  road through a turn and a walk. The two chase roads now use the
+  original acceleration and damping rules. In the USA 1.1 trace,
+  89 individual eye updates agreed within 2 Q12 units per axis.
+  In melonDS DSi mode the eye moved between both roads and back.
+  The broader camera modes and door handoffs still need migration.
+
+- In melonDS 1.1 DSi mode using virtual DLDI, touch opened the inventory and
+  examined a Health Drink. It healed Harry from 41 to 81 HP and used one
+  drink. A First Aid Kit capped health at 100 HP and an Ampoule set the
+  recovery timer. Touch unequipped the shotgun, loaded four shells and
+  equipped it again. The infirmary notebook restored the result on a cold
+  load. The host fixture recovered the preceding save at all 344 partial
+  write lengths of the current schema.
+- Touch Use and the existing Select shortcut call the same world item
+  handlers. The USA 1.1 replays retained the Chemical after opening the
+  hand, the Gold Medallion after placement and the Picture Card after
+  unlocking reception. The Library Reserve, classroom and K. Gordon
+  door events consume their keys as in the original map code. The
+  existing route still needs a continuous touch-inventory replay.
+
+- The versioned game-state save replaces the SHCD format. It stores health,
+  equipment, difficulty, inventory and an event bitmap using original IDs for
+  the Picture Card door, west-hall latch and phone call. The notebook labels
+  older development saves and can reuse their slots.
+- The host fixture recovered the previous A/B copy across all 340 partial
+  write lengths and rejected a corrupted checksum. In melonDS 1.1 DSi mode
+  over virtual DLDI, accepting the infirmary Health Drink added it to the
+  inventory. A separate save loaded with 41 HP, two first-aid kits, and the
+  three school events. Readying the shotgun transferred four of five spare
+  shells to the magazine. The new amounts survived an overwrite and cold
+  reload. Virtual console SD loaded the preceding schema during bring-up.
+  Its overwrite did not produce a replacement copy in that replay.
+- Map messages now average the original glyph coverage when scaling to
+  256 pixels. The hand inspection in melonDS preserved the small strokes in
+  “old man's hand” with the original font and spacing.
+- Re-extracted wall decorations with more clearance in both courtyards,
+  the music room and its corridor, the south and north halls, the
+  infirmary, the tower passage and the Otherworld lobby and east hall.
+  The music corridor loaded and rendered through a door entry and turn
+  in melonDS. The full decoration sweep still needs a hardware retest.
+- Door and stair arrivals now share destination-local camera setup and
+  keep Harry in frame while the watch target responds to input. In
+  melonDS 1.1 DSi mode, stationary turns changed the view in the school
+  lobby, 2F north hall, equipment room, infirmary and Otherworld east
+  landing. The 2F east stair arrival also framed Harry. The basement
+  alcove used the floor camera on the same side of the ramp as the PS1.
+- In both 2F east and north hall door directions, the USA 1.1 PS1 game
+  left Harry at the arrival position until input. His head was visible
+  at rest and turning changed the view. The port uses extra clearance
+  for its near plane. The music corridor uses the sampled settle road.
+  Both versions followed from behind on the tested southbound walk in
+  the Otherworld 1F east hall.
+- Restored authored wall and fence edges in the normal school. Nine
+  collision probes passed in melonDS 1.1 DSi mode across the 2F east
+  hall, 1F east landing, basement stairs, south hall and courtyard.
+- The Rubber Ball uses a close inspection projection. In melonDS 1.1 DSi
+  mode it stayed in front of the storage room desk at two rotations.
+- The school uses the original jammed-door facing triggers, message and
+  handle sound from the USA 1.1 disc. A melonDS 1.1 DSi run over virtual
+  console SD opened and dismissed the notice twice at the 1F east
+  landing. The door stayed closed.
+- A melonDS 1.1 DSi replay walked from Balkan Church along Bloch Street
+  and up the Orridge stairs over virtual console SD. It streamed four
+  sector changes and entered the room at the PS1 position and heading.
+  The stair supports retain source collision heights so Harry can walk
+  above them. The outdoor span blocked movement when raised and admitted
+  it after lowering.
+- The production ROM tested the keyhole, Drawbridge Key, switch decline
+  and retry, and the 4.19-second span movement over virtual DLDI.
+  A focused pad test wrote and cold-loaded an SHCD checkpoint with the
+  bridge lowered. The port uses the stair-side control room.
+- Packing cutouts into unused texture rectangles kept the street within
+  208 KiB of scenery VRAM per sector. A host comparison checked 92,853
+  face rectangles across Old Town, the church and the control room for
+  unchanged texel colors and UV coverage.
+- The Dahlia scene uses the original CHRC camera and actor transforms,
+  character meshes and motion, and all 20 XA voice cues. The DS streams
+  the dialogue a cue at a time. Motion is interpolated between native
+  keyframes on the DSi and cue times follow the USA 1.1 trace.
+- In melonDS 1.1 DSi mode over virtual console SD, the dialogue reached
+  all 20 cues and returned control at the PS1 pose. A virtual DLDI run
+  loaded an SHCB church save, skipped the dialogue, walked to the altar,
+  declined the Flauros, then collected it and the Drawbridge Key. An
+  SHCC save restored both items and skipped repeat dialogue on cold boot.
+- A melonDS 1.1 DSi replay walked from Gordon's east door to Balkan Church
+  over virtual console SD, streaming eight sector changes. Both church
+  door arrivals matched the PS1 trace. The movie presented all 208 frames
+  in 13.87 seconds with zero drops and played once across two entries.
+  The replay walked the aisle and opened the save pad. The production ROM
+  wrote and cold-loaded an SHCB church checkpoint over virtual DLDI.
+  A host test verified compatibility with older SHCA saves.
+- The church uses the original geometry, collision data and camera
+  roads. Its fog is lighter than the PS1 reference. The two-chunk
+  street sectors can clip scenery outside the connected route.
+- A melonDS 1.1 DSi replay over virtual DLDI checked the alley gate’s
+  collision, the keyless lock, the key notice, both directions through
+  all three doors, and the post-key school message. The six arrival poses
+  matched the PS1 trace. The gate uses the original MAP200 VAB effects.
+  A save at Gordon’s red pad cold-loaded the house, pose and unlocked state.
+  The console-SD replay verified the same route and loaded that checkpoint.
+- The new SHCA checkpoint version preserves SHC9 reads. A host test
+  verified round-trip state, pose bounds and the key prerequisite.
+  melonDS 1.1 stalled at `fclose` on virtual console SD. A standalone
+  BlocksDS DSi program reproduced it with a 40-byte file. The emulator's
+  single-sector write fix merged after the 1.1 release.
+  [melonDS SD/MMC fix](https://github.com/melonDS-emu/melonDS/pull/2438)
+- The house uses the original model stream, save pad and fog tint.
+  Town music layers and house supply pickups are pending.
+- A melonDS 1.1 DSi replay over virtual console SD walked from the west
+  school door to the Gordon alley gate through five sector switches. The
+  final build also verified all five switches and a reverse switch with
+  seeded approach poses. A sector prefetches up to 8 KiB per update and
+  submits commands packed by the asset converter. Activation took
+  15.75–28.18 ms in melonDS.
+- The wider streets and both fixed alley gate views use the original
+  camera roads. The route uses original collision planes and models.
+  Snowfall, outdoor enemy encounters and sectors beyond the route remain
+  pending.
+- In melonDS 1.1 DSi mode over virtual console SD, a focused replay went
+  through the west door, crossed the ramp and chunk seam, then returned
+  to the original west lobby pose. A separate replay opened the east
+  latch and returned through it with the west latch still closed. The
+  measured approach floor rose from
+  −8000 to −5536 Q12 in the PS1 coordinate system, matching the reference
+  samples. The sector uses the original geometry, textures and collision
+  surfaces with a quarter-metre
+  floor lookup and a DSi fog ramp. Snow and the neighboring chunks are
+  pending. Peak recorded usage was 830 polygons and 3,173 vertices.
+- The original post-boss exit returns control outdoors immediately. The
+  cafe departure scene in an earlier seeded replay came from an unset
+  opening-story flag.
+- A focused melonDS 1.1 DSi replay over virtual console SD walked from the
+  restored stair landing, unlatched the south hall and lobby, read the
+  directory, and unlatched both front exits. The original arrival poses
+  in the south hall and lobby matched the PS1 trace. Walking into the
+  closed front doors stopped at Z = 16.741 m. The return through the
+  lobby entrance kept the flags, and the bell loop played throughout.
+- The PS1 replay confirmed the four separate latches and the directory
+  event. SHC9 round-tripped the latches and address clue and read SHC8
+  with those flags clear. The upper lobby windows currently show a black
+  backdrop where the PS1 shows exterior fog.
+- A focused melonDS 1.1 DSi replay climbed from the basement over virtual
+  console SD and checked both subtitle pages, the map pan, the church
+  circle fade, and return to control. The same bell channel played
+  through the stair transition and the map. Start completed the event
+  during either the hall dialogue or map. Loading a marked SHC8 save
+  did not replay the scene on ascent. A host check round-tripped the
+  marker and read SHC7 with the marker absent.
+- The PS1 replay measured 999 VBlanks from event start to control
+  return. The port follows that timing with original map art and a
+  hardware-scrolled bitmap. It uses a DSi fog ramp, a fixed stereo pan
+  for the entrance shot, and whole subtitle pages. The map spans the
+  native viewport with continuous tile edges.
+- A focused melonDS 1.1 DSi replay over virtual console SD walked from
+  the wake pose to the key, declined, accepted on retry and returned
+  from the basement stairs with the key held. A cold load from a
+  checkpoint with the key kept the prop hidden. The boiler loop played
+  during dialogue and quietened at the stair entry.
+- In the original PS1 replay, the first pickup attempt declined the key
+  and returned control after 265 VBlanks. Accepting it on the second
+  attempt returned control after 255 VBlanks and added item 71. The port
+  uses the original floor and inspection models, map text, and kneel and
+  rise clips. Its chase camera uses a different angle at the pickup.
+- PCM correlation against the PS1 capture identified the restored boiler
+  loop as the church bell from MAP106 VAB. Stairway volume follows Harry's
+  elevation, then the same loop carries into first-floor gameplay.
+- A host checkpoint check round-tripped the key in SHC7, rejected a key
+  flag without the boss clear flag, and read SHC6 with the key absent.
+- A focused melonDS 1.1 DSi replay over virtual console SD beat the
+  seeded Split Head fight and skipped the movie into MAP1_S06. It checked
+  both camera poses, the flashlight reveal, all five subtitle lines and
+  both stereo XA cues. Harry stayed in place during dialogue and could
+  walk afterward. Start during voiced dialogue stopped both voice
+  channels and restored control. The scene lasted about 25 seconds in
+  the emulator, following the PS1 replay's 1,485-VBlank duration. It uses
+  the port's flashlight shading and shows each subtitle at once. The
+  flashlight glow sprite is still pending.
+- A focused melonDS 1.1 DSi run over virtual console SD fired the final
+  shotgun shot from a seeded fight, held Harry in place through the
+  victory fade and played all 248 frames of the original Alessa movie in
+  16.547 seconds with zero dropped frames and both stereo channels active.
+  The movie uses 256 × 166 video centred on the top LCD. The port uses a
+  linear arena light fade.
+- A host checkpoint check read the previous SHC5 format and round-tripped
+  the boss clear flag and ammo through SHC6.
+- A focused melonDS 1.1 DSi run over virtual console SD verified lunge
+  damage and stagger, the fatal jaw closure, the game-over and tip screens
+  and reloading an infirmary checkpoint. It used the original reaction
+  frames and bite sounds from the verified USA 1.1 dump. The PS1 replay
+  entered the instant-death animation at the jaw closure. The DSi uses
+  the same bone landmarks and active keyframes with simplified contact
+  resolution. The game-over flow resumes through the port's notebook
+  loader and cycles through the original tips.
+- A focused melonDS 1.1 DSi replay over virtual console SD checked that a
+  shot blocked by the wheel spent a shell without damaging Split Head.
+  Body hits triggered the roar. Two timed shots into the open jaws killed
+  the boss and played its collapse. Both meshes and all animation and
+  effects for these states come from the verified USA 1.1 dump.
+- The normal-difficulty PS1 reference measured body hits of 538–627 and
+  an open-jaw hit of 19,008 at the side of the arena. The DSi replay
+  measured body hits of 599–610 and jaw hits of 19,040 and 19,360 before
+  clamping to remaining health. The port approximates Harry's aim and
+  muzzle position and uses a wheel tangent for boss navigation.
+- A focused melonDS 1.1 DSi replay over virtual console SD seeded the
+  open boiler gate, walked onto the lift and played the full fire
+  introduction. The arena arrival matched the PS1 pose. Controls stayed
+  locked during the introduction and returned afterward. Contact with
+  the central wheel was within 0.02 m of the PS1 replay.
+- The descent uses Harry's original animation and the arena uses SU00FF
+  geometry, rotating props and the original fire texture. The two events
+  follow the sampled 288- and 841-VBlank durations. The DSi uses a reduced
+  particle count, alpha blending, simplified point lighting and an eased
+  camera handoff. The room loader adds its usual one-second load window.
+- The production ROM booted in melonDS 1.1 DSi mode over virtual console
+  SD. A focused replay fired six shots, reloaded from reserve, lowered the
+  gun and checked dry fire. The original model, grip and upper-body animation
+  use locally converted assets. Audio correlation against the PS1 replay
+  identified all three samples. Original shot and reload timings guide the
+  60 Hz simulation. R readies the one available weapon until inventory is
+  ported. Enemy hit detection, auto-aim and muzzle flash remain pending.
+- A matched men's restroom replay held the trigger through six shots and a
+  partial reload. The PS1 follow-up shots were 34 VBlanks apart. Emulated
+  DSi frame submission averaged 33.430 ms over the first 120 intervals.
+- Host tests read checkpoint versions SHC1 through SHC4, round-tripped
+  ammo in SHC5 and rejected impossible counts. Cold loads in melonDS
+  restored the original six rounds from a prior-build save and preserved a
+  partially spent magazine from SHC5.
+- In melonDS 1.1 DSi mode over virtual console SD, Harry took the ampoule
+  and both boxes of shells. A separate replay checked the men's restroom
+  door in both directions, the closed stall collision, the open stall
+  crossing, and the shotgun reach, pickup and rise. Re-entry preserved the
+  open stall and collected shotgun. Both hall door arrival poses matched the
+  PS1 replay. A host checkpoint test preserved all four pickup flags and
+  rejected a shotgun saved with the stall closed.
+- The PS1 restroom scene reached its final hinge angle of −112.5° after
+  523 NTSC VBlanks. The DSi event uses that duration and the original hinge
+  rates. The hallway and stall cameras use sampled roads and a simplified
+  pan. The shotgun pickup uses MAP1_S02 animation frames 903–929.
+- The storage and boiler door arrivals use MAP1_S02 positions and sampled
+  PS1 camera poses. The valve replay measured 243–246 VBlanks for left
+  turns and 267 for the right turn. The DSi port uses a fixed three-VBlank
+  motion update and cuts to the sampled valve view. In melonDS 1.1 DSi
+  mode over virtual console SD, Harry entered the storage and boiler rooms,
+  stopped at the closed gate, matched both PS1 leaf angles after each of
+  three valve turns, and walked through the open gate. A host checkpoint
+  test round-tripped the open-gate flag.
+- The downstairs east stair enclosure and basement approach use MAP1_S02
+  door positions and the authored SU01FF stair and floor planes. A focused
+  melonDS 1.1 DSi run over virtual console SD matched the PS1 basement
+  arrival and return poses and floor heights. The basement wall stop
+  differed by one Q12 unit along the direction of travel. The enclosure
+  stayed locked from the hall until opened from inside the landing. The
+  replay crossed both ways afterward. A host test round-tripped the latch flag.
+- In melonDS 1.1 DSi mode over virtual console SD, a focused replay checked
+  the classroom locked without the key, then used seeded courtyard-key
+  progress and walked through the two rooms. The classroom latch reopened
+  from either side. The north and south hall latches opened from inside
+  the east hall. Tested arrival poses matched the PS1 replays. Peak geometry was
+  444 polygons and 1,634 vertices with zero overflow. A host test
+  round-tripped the door flags and rejected a classroom unlock without
+  the key pickup.
+- The Library Reserve and library use the original MAP1_S03 rooms,
+  camera roads, door coordinates and key message. A focused melonDS 1.1
+  DSi replay over virtual console SD checked the locked door, key pickup
+  and use, and all three arrivals through to the east hall. The library
+  table stopped Harry within 2 mm of the PS1 replay. Peak geometry was
+  685 polygons and 2,612 vertices with zero overflow on that route.
+  The host checkpoint test round-tripped the unlocked-door flag.
+- The cat-locker inspection uses MAP1_S03 player clips 55 and 56, the
+  original locker geometry, original VAB sounds, and the LOCKER1 close-up.
+  A focused melonDS 1.1 DSi replay over virtual console SD reached the
+  locker, opened it, dismissed the close-up and reinspected it. The
+  first scene reached its close-up transition at VBlank 577, matching
+  the PS1 replay. The early rattles and fades are approximated.
+  A targeted replay verified that the lighting mask is rebuilt after
+  the close-up and both six-pixel borders return to black.
+- The checkpoint test read versions 2 and 3, round-tripped the locker
+  state in version 4 and rejected an unknown locker flag.
+- The Otherworld west classrooms, north and south halls and locker room
+  use the original MAP1_S03 geometry, textures and door points. The
+  locker room includes the original closed locker leaves. In melonDS
+  1.1 DSi mode, the west stair route reached the locker room through
+  both classrooms with the original door arrivals. Both locker collision
+  stops matched the PS1 stopping depth within one centimetre. The PS1
+  replay confirmed that the restroom-side barrier stays closed.
+- The original PS1 locker replay measured 731 VBlanks for inspection,
+  360 for the body scene and 208 for key pickup with the recorded
+  inputs. It verified Library Reserve Key item 69 in inventory. The port
+  uses the original camera, door motion, body model and animation. Its
+  body scene runs for 360 simulation ticks. Actor lighting and the drop
+  sequence still need a direct visual comparison with the PS1 release.
+- A focused melonDS 1.1 DSi replay loaded the locker room from virtual
+  console SD with the cat locker already open. Walking triggered the
+  fall and returned control. Declining left the key available and
+  accepting recorded it. A host checkpoint test round-tripped both
+  states and rejected flags with missing prerequisites.
+- BlocksDS built the TWL ROM with 70 local runtime files. The storage and
+  men's restroom streams load their prop models and inspection art from
+  the verified USA 1.1 dump. The stall sound uses the original XA track.
+- The Otherworld east staircase crossed both ways in melonDS 1.1 in DSi
+  mode from the inspector's stair-side landing. Both transition poses
+  matched the original PS1 replay. The upstairs broken floor, locker
+  bank and west wall stopped Harry within 0.01 m of the PS1 samples.
+  The first-floor stair-side door still needs its original latch logic.
+- The courtyard now has the original key model, pickup prompt and kneel
+  and rise animations from MAP1_S02 event 20. The prop and gutter flow
+  appear after the rooftop valve releases the key. Declining returns the
+  prop to the gutter. Taking it removes the prop and records the key.
+- A focused melonDS 1.1 DSi run over DLDI checked the locked-out pickup
+  before the flush, both replies afterward and the cold-load state. A
+  second attempt after acceptance left the key hidden. The diagnostic
+  scene reached 379 polygons and 1,289 vertices with zero overflow.
+- The virtual console SD replay used the room inspector for travel and
+  regular controls for the ball pickup, drains and valve. After resuming
+  at the courtyard rail, Harry walked to the gutter, declined the key,
+  then took it. The uninstrumented production ROM booted a legacy
+  infirmary save over virtual SD with the lower LCD black.
+- The PS1 replay accepted and declined item 70 from the original
+  courtyard trigger. The port uses its original water texture through
+  DSi alpha blending. Camera and lighting still differ at the gutter.
+
+## Build and media
+
+- BlocksDS 1.24.0 and Wonderful GCC 16.2.0 build a TWL-only ROM (unit
+  code 3) with native 256 × 192 top-screen output. The touch inventory
+  uses the lower screen during free play.
+- BlocksDS embeds the supplied memory card icon in the launcher banner.
+- The converter verifies the USA 1.1 CUE track before extraction.
+  The MODE2/2352 BIN is 616,494,480 bytes with SHA-1
+  `34278d31d9b9b12b3b5db5e45bcbe548991ecbc7`.
+- The BlocksDS filesystem sample and port booted in melonDS 1.1 DSi mode
+  with the owner's BIOS, firmware and NAND. The emulator reported 16 MB
+  RAM. Virtual console SD and DLDI have both loaded gameplay and the
+  room inspector. Console SD and DSpico/Pico-Launcher still need physical
+  validation. The 1,480-byte DSpico driver fits the 16 KiB patch area.
+  [DSpico driver source](https://github.com/LNH-team/dspico-dldi/tree/8ba45f65690bc40d9279e663e1d89ca806451cc1)
+
+## Frame pacing
+
+PS1 figures are measured buffer changes in Beetle PSX at 59.94 Hz.
+Native figures are instrumented scene or display-loop intervals in
+melonDS DSi mode. Native simulation uses 16.683 ms steps. Hardware
+frame times and I/O timings remain pending.
+Beetle PSX reported that the local firmware used for the latest camera
+traces differs from its expected SCPH-5501 checksum.
+
+| Scene | PS1 mean interval | DSi emulator mean interval |
+| --- | ---: | ---: |
+| Piano keyboard | 16.68 ms | 16.715 ms |
+| Silver medallion prompt | 33.37 ms | 33.374 ms |
+| Upstairs north hall | 34.22 ms | 33.374 ms |
+| Normal-school courtyard with Grey Children | 55.06 ms (150 buffer changes) | 33.31 ms (149 submissions, maximum 33.59 ms on the unarmed run) |
+| Roof walking | 35.748 ms | 33.368 ms |
+| Valve water, unplugged | 33.47 ms | 33.34 ms |
+| Valve water, plugged | 50.05 ms | 33.36 ms |
+| Classroom key prompt and pickup | 50.05 ms during the prompt (110 intervals) | 33.43 ms over the pickup scene (180 intervals) |
+| Otherworld upstairs east stair hall | 33.37 ms (86 intervals) | 33.33 ms (180 intervals, 15.22–33.49 ms) |
+| Otherworld upstairs north hall | 33.37 ms (198 intervals) | 33.33 ms (180 intervals, 15.22–33.44 ms) |
+| Otherworld library arrival | 46.40 ms (32 buffer changes) | 32.59 ms (20 submissions, 16.71–33.44 ms) |
+| Otherworld east classroom arrival | 33.37 ms (44 buffer changes) | 33.42 ms (14 submissions, 16.72–49.97 ms) |
+| Otherworld basement stair arrival | 36.79 ms (39 buffer changes) | 33.43 ms (24 submissions, 33.43–33.45 ms) |
+| Otherworld boiler arrival | 39.07 ms (38 buffer changes) | 33.42 ms (17 submissions, 16.72–49.97 ms) |
+| Otherworld men's restroom, aim and held fire | 33.367 ms (120 buffer changes) | 33.430 ms (120 submissions, 33.247–33.611 ms) |
+| Split Head arena, control return and wheel approach | 34.896 ms (120 buffer changes) | 33.291 ms (120 submissions, 16.726–33.438 ms) |
+| Split Head arena with active boss | 43.655 ms (120 buffer changes, 33.367–66.733 ms) | 33.279 ms (120 submissions, 16.596–33.581 ms) |
+| Split Head arena with shotgun drawn | 45.740 ms (120 buffer changes, 16.683–66.733 ms) | 33.430 ms (120 submissions, 33.275–33.586 ms) |
+| Post-boss boiler dialogue | 43.586 ms (511 intervals, 33.367–50.050 ms) | 33.414 ms (first 120 submissions, 31.502–33.434 ms) |
+| Church-bell scene, stair landing | 33.367 ms (first 88 intervals) | 33.429 ms (first 88 submissions, 33.323–33.436 ms) |
+| Restored school lobby | 44.489 ms (60 buffer changes, 33.367–50.050 ms) | 33.426 ms (60 submissions, 16.723–49.890 ms) |
+| Midwich school grounds, arrival and ramp | 38.650 ms (120 buffer changes, 33.367–50.050 ms) | 33.291 ms (120 submissions, 16.704–33.908 ms) |
+| Gordon yard | 33.367 ms (95 buffer changes) | 33.377 ms (90 submissions over virtual console SD) |
+| Balkan Church after the entrance scene | 36.965 ms (102 intervals, 33.367–50.050 ms) | 33.239 ms (90 submissions over virtual console SD) |
+| Dahlia dialogue opening | 50.050 ms (120 intervals) | 16.711 ms (120 submissions, 16.011–17.504 ms over virtual console SD) |
+| Orridge Bridge control-room prompt | 73.578 ms (39 intervals, 66.733–83.417 ms) | 16.715 ms (120 submissions, 16.681–16.723 ms over virtual console SD) |
+
+The earlier measurements include camera, collision, poster, alpha and
+lighting comparisons, with reproduction notes in the diagnostics worktree.
+[Measurement history through the valve](https://github.com/Sanrax/sh1dsi/blob/f5c04815ab68bafa6b084b63f9bffa5f456035d7/docs/PORT_STATUS.md)
+
+## Remaining work
+
+The production build completed a fresh Music Room to infirmary replay in
+melonDS 1.1 DSi mode over virtual DLDI and official nightly `068ef39`
+over virtual console SD. The replay solved the piano, declined and then
+collected one silver medallion, checked the original door and stair
+arrival poses, and saved through the notebook menu. A new emulator
+process loaded the saved pose, latch, inventory and health on each
+storage path. The console SD run then climbed the east stairs, collected
+the Chemical in the Equipment Room, used it through the touch inventory
+and took the gold medallion. It finished with both medallions and the
+Chemical, as in USA 1.1. The runner is on `diagnostics/dsi`.
+An extended replay collected a Health Drink and First Aid Kit, cold
+loaded a second infirmary slot, and carried both through the chemistry
+puzzle. A run from that notebook placed both medallions in the
+courtyard with the Grey Children active and reached the basement
+at full health. A separate run resumed that emulator state, started
+the boiler, crossed the courtyard again and used the tower ladders
+to enter the Otherworld. It kept all five items and both medallion
+flags. The boiler and basement arrivals matched the USA 1.1 replay.
+
+The roof drains, roof valve and Otherworld boiler valves use seven
+facing points extracted from the USA 1.1 map event tables. In melonDS
+DSi mode, both key-drain approaches worked, touch Use plugged the
+second drain from either side, the valve flushed the key, and both
+boiler controls opened the correct menu. The valve sign can be read
+again before finding the key and after flushing it, as in USA 1.1.
+The normal boiler switch, inside tower-door notice and Otherworld
+lobby fan now use the same dispatcher. In melonDS DSi mode the boiler
+started only with the Moon placed, reported its running state, and
+stayed inactive in the restored room. Both notices were tested.
+Manifest version 12 changes the interaction table and keeps the 88
+other assets byte-for-byte identical.
+
+The full game is incomplete. The port starts at the school and still needs the
+opening, linked campaign progression, enemies and hit detection, remaining cutscenes
+and audio, and the remaining save points. School lighting and collision
+have targeted PS1 comparisons. Remaining hardware reports include the
+2F east stair corner, the Otherworld landing fence, courtyard seam
+specks and slight foot clipping at the tower. These still need focused
+reproduction. Hardware pacing has yet to be measured.
+
+Campaign expansion is on hold at Orridge Bridge while the engine work is in
+progress. Shared inventory tracks quantities separately from whether a world
+pickup has been collected.
+
+1. Link the school and tower replays, then continue through the
+   Otherworld, Split Head, church and bridge.
+2. Route more facing and item triggers from the original map event tables
+   through the shared event dispatcher.
+3. Verify mixed encounters and measure streaming and notebook writes on
+   physical DSi hardware.
+
+Based on the original GPL-3.0 decompilation, Copyright (C) 2026
+shdecompilations. [Pinned upstream source](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce)
+
+---
+
+# Silent Hill DSi — Engine improvement plan
+
+**Goal:** Establish a maintainable, PS1-faithful native engine before extending the campaign beyond Orridge Bridge. Prioritize reusable core gameplay mechanics, inventory and item management, and the original camera system.
+
+**Review baseline:** [master (88d9667)](https://github.com/Sanrax/sh1dsi/commit/88d96679a24b434a5e6175a807640f301f68a4a0), [diagnostics/dsi (b9c1e3a)](https://github.com/Sanrax/sh1dsi/commit/b9c1e3a6ce9dbdbe384b41c71bb0e5457b9321c8). Use the [pinned PS1 decompilation](https://github.com/shdecompilations/silent-hill-decomp/tree/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce) and USA 1.1 reference execution for gameplay behavior.
+
+**Development save policy:** Save formats may change freely until the full port is complete. Discard obsolete development saves and regenerate diagnostic fixtures as needed. Prioritize a clean, maintainable current schema.
+
+## 1. Regression baseline and persistent game state — P0
+
+**Files:** `checkpoint.c/.h`, `main.c`, `diagnostics/checkpoint.c`
+
+- Fix the existing host checkpoint test. It fails at line 79 because flag 512 is now valid (`SunPlaced`). Update the fixture for the new schema and test partial writes through its full record length.
+- Replace the nearly exhausted SHCD bit packing with an explicitly versioned save schema modeled on upstream `s_Savegame`. Use original event and item identifiers where practical.
+- Centralize persistent state for story flags, inventory, health, equipped weapon, ammunition, difficulty, location, puzzle progression and relevant enemy state.
+- Remove obsolete save parsers and migration code. Retain A/B generation and checksum recovery for the current format, and reject obsolete saves cleanly.
+- Persist the Picture Card door, west-hall latch and completed phone event. Currently these reset on load. Health also resets to full.
+
+**Done when:** Current-format saves load correctly; save/reload preserves gameplay state; interrupted writes retain a valid previous save.
+
+**Verified:** The notebook captures health, equipment,
+ammunition, item quantities, ampoule recovery, the Picture Card door, the west-hall latch and
+the completed phone call. Version 5 stores separate handgun and shotgun magazines and 45
+enemy alive masks indexed by the original overlay and spawn slot. A fresh game initializes
+all spawn bits as alive, as in USA 1.1. Earlier development saves are reported as obsolete.
+The host fixture checks all 524 partial-write lengths and checksum recovery. In melonDS 1.1
+DSi mode, the production ROM loaded a seeded infirmary notebook, overwrote it through virtual
+DLDI and cold-loaded the result. It restored every mask, difficulty, health, both magazines,
+equipped weapon and school event flags. A seeded courtyard fight wrote a
+newly defeated enemy's bit through the infirmary notebook. A cold reload
+and courtyard re-entry kept that spawn empty. The continuous infirmary
+replay also saved and cold-loaded over virtual console SD in a melonDS
+nightly build with the upstream single-sector write fix. Physical SD
+writes and the rest of the progression replay remain open.
+
+## 2. Core inventory, item management and controls — P0
+
+**Files:** `pickup.c`, `inspection.c`, `firearm.c`, `player.c`, `main.c`
+
+- Implement an inventory modeled on original items, quantities, acquisition, use, examination, equipping and combination where supported by the PS1 game.
+- Implement a simple, touch-enabled inventory on the bottom screen with item selection, use, examination, equipping and quantity display. Keep gameplay rendering on the top screen and preserve original item behavior.
+- Separate the touch UI from inventory, player status and map data so the interface can be replaced independently. Defer the polished Silent Hill-themed graphical inventory, status and map screens until the port is further developed.
+- Implement health and medical item consumption, weapon selection, ammunition and reloading. Separate acquired items from door and event flags.
+- Route existing pickups, key-item puzzles and weapon interactions through common inventory APIs. Preserve original item consumption/retention rules and prompt behavior.
+- Implement run, sidestep, quick-turn, map access and camera/search controls using original movement and animation logic. Establish a consistent DSi button mapping based on available buttons and PS1 behavior.
+
+**Done when:** Existing school puzzles can be completed using the touch inventory, healing and equipment work, and the complete existing route remains playable.
+
+**Implemented:** The bottom screen opens a basic inventory in free play. Items show quantities
+and can be examined. Medicine and shotgun equip/reload actions were exercised in melonDS DSi
+mode. The touch Use action dispatches by item ID and the existing facing triggers. The original
+key consumption rules come from the map event code. The pinned USA 1.1 inventory commands
+cover context-specific Use and Reload. Running uses the original keyframes
+and matches the measured music-room top speed. The overlay data supplies
+the authored speed zones. Sidestep and quick turn use the original clips and
+had matching speed or closely matching positions in the music-room fixture.
+The native paper map uses the original art with floor selection, panning
+and Harry's location. Holding L uses the original camera lookup and
+look-ahead distances, including the live Split Head distance and height
+anchor. In seeded melonDS DSi scenes, touch Use dissolved the hand with
+the Chemical, opened the west hall with the Picture Card, and plugged
+the roof drain with the Rubber Ball. All three items remained in
+inventory, including the ball as confirmed by the USA 1.1 replay.
+The continuous replay now starts at the piano, saves and cold-loads
+at the infirmary, then returns upstairs for the Chemical. It uses the
+Chemical through the bottom-screen inventory and collects the gold
+medallion. Both medallions and the Chemical remain in inventory, in
+agreement with USA 1.1. The run also acquired a Health Drink and a
+First Aid Kit, saved them in a second notebook slot, and kept both
+through a cold load and the chemistry puzzle. A replay from that
+stocked notebook continued through the Chemistry Lab to the courtyard,
+placed both medallions with the Grey Children active, and reached the
+basement stairs at full health with all five items. A separate run resumed
+that emulator state, started the boiler, returned through the courtyard
+and crossed the tower passage into the Otherworld. The continuous replay
+still needs to link these segments and cover the rest of the route.
+
+## 3. Original camera system — P0
+
+**Files:** `player.c`, `tools/room.py`, `diagnostics/ps1_reference.c`
+
+- Extract original `VC_ROAD_DATA` definitions from map overlays and port the upstream camera road evaluator (`vcWork` and related logic) into a dedicated camera module.
+- Implement original road selection, priority, switching boundaries, watch targets, exclusion areas, interpolation and character framing.
+- Integrate doors, stairs, scripted scenes and free movement through the same camera interface.
+- Replace sampled `doorViews[]`, room-specific chase roads and ad hoc corrections incrementally after verifying equivalent behavior.
+- Keep DSi projection, near-plane and aspect adjustments centralized. Preserve genuine authored scripted camera poses.
+
+**Done when:** Existing rooms and new rooms can use extracted camera data with minimal custom code. Compare camera and watch coordinates, switching boundaries, stationary turning, arrival framing and smoothing against PS1 traces in both traversal directions.
+
+**Verified:** The converter extracts all eight overlays used by the route.
+The shared road selector matched 7,353 sampled USA 1.1 VBlanks and 12
+switches across five replays. For the music room's stationary road, the
+eye position matched in 1,020 samples and the largest watch-coordinate
+difference was 47 Q12 units (0.012 m). The same road ran in melonDS DSi
+mode through stationary turning, walking and a switch to the adjacent
+road. The two music-room roads use the original eye acceleration and
+damping rules, with 89 PS1 updates agreeing within 2 Q12 units per
+axis. Native traversal exercised smoothing in both directions. Chemistry
+Lab uses the same evaluator with the original warp flags. Two PS1
+replays matched the selected road and horizontal eye position across
+864 samples. The maximum vertical error was 2 Q12 units. Both switches
+also ran in melonDS DSi mode. Upper North Hall now uses the general
+chase bounds, exclusion radius and eye interpolation. Across 350 PS1
+camera updates, the maximum eye error was 22 Q12 units (0.0054 m).
+The doorway handoff, walking, backtracking and stationary turning ran
+in melonDS DSi mode. The three migrated rooms also use the original
+look-angle acceleration, braking and character framing. Across 120
+PS1 updates driven by the recorded eye and watch targets, yaw matched
+and pitch differed by at most one Q12 angle unit. The enemy-aware search
+target matched 56 PS1 samples with Split Head active. The search and
+return to the arena view ran in melonDS DSi mode. The Equipment
+Room's fixed-angle roads now use their original bounds, pitch, yaw
+and height curves. In 226 camera updates across two USA 1.1 replays,
+the road switch matched in both directions and the maximum eye error
+was 50 Q12 units (0.012 m). The fixed watch vector matched in settled
+snapshots. Walking through the overlap both ways, turning in place
+and pressing search ran in melonDS DSi mode from a seeded aisle pose.
+The Equipment Room arrival now uses the same evaluator. The first
+eye position matched USA 1.1 and the maximum eye error over the next
+87 updates was 26 Q12 units (0.0063 m). The destination spawn, walking
+and the return door to Upper North Hall ran in melonDS DSi mode.
+The music-room doorway also uses the fixed-angle evaluator. The fixed
+watch vector matched USA 1.1, and the eye stayed within 51 Q12 units
+(0.012 m) across 183 updates in two arrival replays. The production ROM
+left through the corridor and returned in melonDS DSi mode, then eased
+from the fixed doorway view into the chase view as Harry walked in.
+The three arrivals in Upper North Hall use the original rail position,
+distance and turn limits, and watch blend. Across 175 USA 1.1 rail
+updates the target matched and the eye stayed within 6 Q12 units.
+The hall chase retained the rail's motion on release. Two handoffs
+and 595 chase updates stayed within 69 Q12 units. In melonDS DSi mode
+the East Corridor and Chemistry Lab rails released as Harry walked
+clear, and the Equipment Room rail released when he turned after
+walking partway in.
+The East Corridor return uses the same rail in the reverse direction.
+The USA 1.1 target matched across 58 rail updates. The eye stayed
+within 5 Q12 units on the rail and 6 over 32 chase updates. The two-way
+door replay in melonDS DSi mode exercised both rails and the walk
+back into the East Corridor chase road.
+The normal-school North Hall now uses the MAP1_S00 rail and
+chase road. In the USA 1.1 North Hall replay, the target matched
+in 70 rail updates and the eye stayed within 4 Q12 units. The
+largest eye error after release was 68 Q12 units over 80 updates.
+In melonDS DSi mode, the first eye position matched USA 1.1 exactly.
+Walking in, turning to release the rail and returning to the
+courtyard all ran through the normal room transitions.
+Both normal-school courtyard entrances now use the same rail and
+the original MAP1_S00 chase road. Over 147 USA 1.1 rail updates
+the target matched and the eye stayed within 6 Q12 units. Across
+116 chase updates, including the south-side turn, the eye stayed
+within 16 Q12 units after the trace excluded incomplete VBlank
+samples. Both rails released into chase in melonDS DSi mode and all
+four door directions ran with the original courtyard encounter active.
+South Hall uses the same rail and chase evaluator. The PS1 targets
+matched over 277 rail updates, and the eye stayed within 7 Q12 units
+on the rail and 46 across 125 chase updates. The three normal-school
+arrivals matched their original eye positions in melonDS DSi mode.
+The infirmary and lobby arrivals in a post-boss replay selected
+the restored MAP1_S06 road. The shared rail now blends the animated
+head pose at close range and applies the original aim speed and roll.
+Across 634 blended USA 1.1 updates, the largest watch-target error
+was 279 Q12 units (0.068 m), down from 931 near the infirmary door.
+Pitch and yaw stayed within 3 Q12 angle units and roll within 2.
+The close turn at the infirmary door used the animation and tracked
+roll in melonDS DSi mode while the rail remained active.
+
+Otherworld North Hall and the lobby use the MAP1_S02 rails and
+chase roads. Room descriptors opt into the shared chase evaluator.
+The storage-room descriptor now identifies MAP1_S02, which lets
+its return door select the authored North Hall rail. Six USA 1.1
+replays covered all five hall arrivals and the lobby arrival.
+Rail targets matched across 666 updates. The maximum eye error
+was 6 Q12 units on the rails and 69 across 255 chase updates.
+In melonDS DSi mode, all five hall arrivals and the lobby arrival
+matched the starting PS1 eye positions. The hall and lobby rails
+released into chase and all five doors also worked in reverse.
+
+The Otherworld courtyard uses the same road after the intro and on
+return from North Hall. Both flashlight states matched the PS1 rail
+target across 147 updates. The largest eye error was 3 Q12 units on the
+rail and 7 across 20 chase updates. Skipping the intro matched the
+initial PS1 eye and stayed within 2 Q12 units across 48 updates. The
+full intro now advances the authored camera targets and carries eye
+velocity and look state into the chase road. With USA 1.1 update
+intervals, the host replay ended the scripted pan within 1 Q12 eye
+unit. Across 131 chase updates, it started within 2 units and peaked
+at 140 units (0.034 m). In melonDS 1.1 DSi mode, the live camera
+handed off within 12 Q12 eye units. The full intro and the skip both
+returned to road 54 and accepted walking input.
+
+The Otherworld side hall and storage room use the original doorway
+initialization without a rail. The shared loader now distinguishes
+authored arrivals that start directly on a road from transitions
+without a matching record. For the three arrivals in USA 1.1, the
+initial eye positions differed by at most 3 Q12 units. The maximum
+eye error across 521 subsequent camera updates was 53 Q12 units
+(0.013 m). In melonDS DSi mode, all three arrivals had the expected
+road and spawn. Walking and returning through each door passed.
+
+The Otherworld ground-floor east and west halls now use the shared
+camera. The two teachers' rooms use their original ground-floor
+overlay, so their return doors resolve the west-hall rails. The
+12 USA 1.1 rail arrivals matched the target across 1,069 updates.
+The largest eye error was 5 Q12 units on the rails and 21 across
+1,256 chase updates, including the east-hall barrier approach.
+The direct return through the east stair door stayed within 17 Q12
+units over 100 updates. The west stair return used the shared
+arrival evaluator with a PS1 eye error of 19 Q12 units over 46
+updates when replayed at the reference frame intervals.
+Seeded melonDS DSi runs checked all 14 hall arrivals. The 12 rail
+eyes matched USA 1.1, and the east door's direct arrival was within
+2 Q12 units. The first west-stair eye differed by 126 Q12 units
+(0.031 m) with the DSi's fixed initial step. The east side-hall rail
+released into chase, and the side door, enclosure door and west
+stair all passed in the reverse direction.
+
+The enclosed east stair landing uses the MAP1_S02 chase road.
+The same arrival path handles the enclosure door and both stair
+returns. Across 216 USA 1.1 updates after the two stair arrivals,
+the starting eye matched and the maximum eye error was 37 Q12 units
+at the reference frame intervals. In melonDS DSi mode, the enclosure
+door and both stair routes passed in both directions. Initial eye
+errors were 1 Q12 unit at the door, 126 after descending from upstairs
+and 106 after climbing from the basement. In a matched 30-interval
+walk, mean rendering intervals before and after migration were
+33.475 ms and 33.483 ms in melonDS DSi mode.
+
+All four upstairs Otherworld halls use the MAP1_S03 camera data.
+In 20 USA 1.1 doorway replays, the road selector matched the
+initial road and the rail targets matched across 2,016 updates.
+The largest eye error was 7 Q12 units on the rails and 17 across
+1,061 chase updates. The three stair arrivals matched the starting
+eye at the reference frame intervals. The maximum eye error across
+252 subsequent updates was 27 Q12 units.
+In seeded melonDS DSi runs all 20 doorway eyes matched USA 1.1.
+The library return rail released into chase and the reverse
+door worked. All three stair routes worked in both directions.
+The largest initial stair eye difference was 127 Q12 units (0.031 m)
+at the roof return with the DSi's fixed initial step.
+At the two broken-floor barriers, Harry stopped within 25 Q12 units
+of the PS1 positions and the settled camera eyes stayed within 40.
+
+The six Otherworld classrooms, Library Reserve and Library use the
+shared chase evaluator. The 21 USA 1.1 doorway replays selected the
+same initial road with a maximum eye difference of 9 Q12 units.
+Across 2,984 camera updates, the maximum eye difference was 44 Q12
+units. The watch comparison stayed within 54 Q12 units using the
+recorded PS1 eye positions. Starting just before the Library Reserve
+road change, the selector matched and the eye stayed within 7 Q12
+units across 85 updates. In melonDS DSi mode all 21 arrivals selected
+the original road and the initial eye stayed within 9 Q12 units.
+The Library Reserve road change also ran in melonDS. A linked replay
+walked from the upstairs north hall through both libraries to the
+upstairs east hall and entered its rail.
+
+The Otherworld south hall, reception and teachers' rooms use the
+MAP1_S02 camera. The eight direct arrivals matched their original
+roads with a maximum initial eye error of 3 Q12 units. Across 1,416
+complete chase updates the eye stayed within 70 Q12 units (0.017 m), and the
+watch target stayed within 59 Q12 units using the PS1 eye positions.
+The east entrance to the south hall matched the rail target across
+92 updates. Its eye stayed within 4 Q12 units on the rail and 6
+after release. In melonDS DSi mode the nine arrivals stayed within
+3 Q12 units. The south-hall rail released into chase and its east
+door worked in both directions.
+
+The phone and Picture Card insertion now resume the shared road
+using the scene eye and the last automatic heading. The card scene
+also eases out the original cutscene border's framing offset.
+Across the USA 1.1 phone completion, phone skip and card insertion
+traces, the first eye stayed within 15 Q12 units. It stayed within
+15 Q12 units over the next 167 complete updates. Seeded melonDS DSi replays
+completed and skipped the phone call, matched the original initial
+eye within 15 Q12 units and walked under the shared camera. The touch
+inventory opened the card door, retained the card and crossed onto
+the west-hall rail.
+
+The roof and roof stairs use the shared MAP1_S03 camera. Across
+1,220 complete USA 1.1 chase updates in the long round trip, the
+road selector matched both sets of switches and the maximum eye
+error was 40 Q12 units. The watch target stayed within 61 Q12
+units using the PS1 eye. The two valve replays use the shared
+return from the authored view. The first eye error was 2 Q12 units
+and the eye stayed within 16 over 92 updates with and without the
+ball in the drain. The seeded melonDS DSi round trip crossed the
+stair and roof door both ways and switched between roof roads 60
+and 61. The initial eye stayed within 128 Q12 units (0.031 m) at
+the DSi's fixed first camera interval. Both valve outcomes ran
+in melonDS DSi mode, with an initial eye error of 3 Q12 units
+and normal walking after the scene. A matched walk in the teachers'
+room averaged 33.430 ms per render submission before and after the
+ground-floor migration in melonDS DSi mode.
+
+The Otherworld basement stair and storage room now use MAP1_S02.
+The straight storage entrance and descent from the east landing
+matched the first USA 1.1 eye and stayed within 30 Q12 units
+over 237 updates. The storage and boiler doors into the stair
+enclosure matched the rail targets across 193 updates. The largest
+eye difference was 6 Q12 units on the rails and 10 after release.
+In seeded melonDS DSi replays the three doorway eyes matched
+exactly. Both rails released into chase, the storage door worked
+in both directions, and the stair round trip completed. The
+fixed initial DSi camera step put the descent eye within 128 Q12
+units (0.031 m) of the recorded first eye.
+
+The Otherworld boiler room uses MAP1_S02 roads 67 to 69. The gate
+interaction moves the shared eye toward the authored position at
+the original 20 Hz scene cadence. The road continues to supply
+the aim, and the camera retains its motion when the menu closes.
+Across 559 USA 1.1 updates, including 302 manual eye updates,
+two returns to the road and four switches, the eye stayed within
+16 Q12 units (0.004 m). The first eye and the fixed watch offsets
+matched. In melonDS DSi mode the first eye matched on entry, the
+camera eased out of both interactions, and the open gate could
+be crossed both ways before returning to the basement rail.
+
+Both women's restrooms use fixed-angle roads 39 and 40 from their
+own MAP1_S02 and MAP1_S03 overlays. The USA 1.1 aisle replays
+matched both road switches in each overlay, with matching eye and
+watch offsets. In melonDS DSi mode the four linked crossings from
+the west halls worked in sequence. Both fixed road eyes matched
+while walking around each partition, and the camera selected the
+original rails on return to both halls.
+
+The men's restroom uses MAP1_S02 chase road 35 and fixed-angle
+road 36 inside the stall. The USA 1.1 entry eye matched and
+stayed within 7 Q12 units over 61 chase updates. The stall scene
+hands its eye and the letterbox framing offset back to the road.
+The PS1 return and both subsequent road switches stayed within
+6 Q12 eye units across 95 updates. In melonDS DSi mode the entry
+eye was within 2 Q12 units, and the first eye after the scene
+matched. The replay took the shotgun with six loaded shells and
+carried it back through the west-hall rail.
+
+The locker room uses MAP1_S03 roads 52 and 53. The shared camera
+also handles the authored aisle shots, including the moving targets
+and the warp back to the automatic road. Across 1,082 USA 1.1
+updates in the unopened, post-inspection and post-body replays,
+the largest eye difference was 5 Q12 units. The target and manual
+watch coordinates matched, and aim stayed within 13 Q12 angle
+units. In seeded melonDS DSi runs, the entry eye matched and
+walking crossed both sides of the unopened aisle, both roads and
+the return rail. Completing and skipping the inspection both
+restored the waiting shot and then the moving camera after the
+body scene. The full replay collected the Library Reserve Key
+and returned to the upper south hall. A seeded locker walk in
+melonDS DSi mode averaged 33.408 ms before the migration and
+33.429 ms after it over 30 render intervals per build. The
+ranges were 33.245–33.504 ms and 33.289–33.508 ms.
+
+The normal-school East Corridor uses MAP1_S01 road 16 on both
+doorways and the ground-floor stair arrival. The School Corridor
+rail replay covered 101 rail updates and 257 chase updates from
+USA 1.1, with maximum eye differences of 5 and 48 Q12 units.
+The stair warp matched the original eye in the host comparison,
+and the 60-update replay stayed within 14 Q12 eye units.
+In melonDS 1.1 DSi mode the School Corridor doorway eye matched
+and released into chase. The climbing eye was within 92 Q12
+units, and both return crossings worked.
+
+The infirmary uses the three point-constrained roads from
+MAP1_S00 and MAP1_S06. Eight USA 1.1 walks crossed the entrance,
+desk and cabinet boundaries in both directions. Across 363
+updates the eye stayed within 15 Q12 units and the watch target
+within 62. In the production ROM in melonDS 1.1 DSi mode, loading
+the notebook restored the desk camera, walking reached the cabinet
+and entrance roads, and the South Hall round trip matched the
+original arrival eye in both overlays.
+
+The ground-floor landing uses road 8 before and after the boss.
+Both USA 1.1 door rails from the South Hall stayed within 5 Q12
+eye units over 202 updates. The stair warps matched in the host
+comparison. The maximum eye difference over the two stair walks
+was 81 Q12 units across 250 updates. The church bell scene keeps
+its authored shot and warps back to the shared road after a full
+viewing or skip. Across 260 reference updates after those two
+returns, the largest eye difference was 24 Q12 units. In melonDS
+1.1 DSi mode the South Hall doorway eye matched USA 1.1 and the
+rail released into chase before the return crossing. The two stair
+eyes stayed within 126 Q12 units, and both bell returns stayed
+within 23 Q12 units and restored movement.
+
+The normal-school basement stair uses road 60 in MAP1_S00 and
+MAP1_S06. The boiler doorway rail matched the USA 1.1 eye within
+5 Q12 units over 204 updates and stayed within 3 across 108
+chase updates. Four ramp walks stayed within 82 Q12 eye units
+over 752 updates. In melonDS 1.1 DSi mode, both flights between
+the basement and ground floor used the authored camera, with
+initial eye differences of at most 127 Q12 units. Both boiler
+doorway eyes matched, and both rails released into chase before
+the return door. All stair exits now use the shared arrival
+routine with their original arrival poses.
+
+The normal-school boiler room uses MAP1_S00 and MAP1_S06 roads 61
+and 62. From the basement door, 306 USA 1.1 updates stayed
+within 31 Q12 eye units. The post-boss scene keeps its final eye
+and aim as the camera moves back to road 62. The full and skipped
+USA 1.1 returns stayed within 38 Q12 eye units over 261 updates,
+and their initial eye differed by one Q12 unit in the host
+comparison. In melonDS 1.1 DSi mode, both scene paths produced
+the same first gameplay eye and restored movement. Both boiler
+doorways stayed within 33 Q12 units of the original first eye.
+The normal boiler switch set its power flag, and both return
+doors used the basement rail.
+
+The normal upstairs School Corridor uses MAP1_S01 road 18.
+The two USA 1.1 replays from the Music Room stayed within
+43 Q12 eye units over 593 updates. The stationary turn stayed
+within 79 Q12 eye units over 69 updates. Returning from East
+Corridor used the original rail. Over 89 rail updates and 48
+chase updates, the largest eye differences were 4 and 6 Q12
+units. In melonDS 1.1 DSi mode, the first eyes differed by at
+most 2 Q12 units. Both round trips and the rail release used
+the original doorway triggers.
+
+The restored lobby uses roads 12 and 13 from MAP1_S06. The
+street entrances matched the USA 1.1 eyes across 108 updates.
+The South Hall arrival stayed within 20 Q12 eye units over
+81 updates. Two walks across the road boundary stayed within
+23 Q12 eye units over 199 updates. In melonDS 1.1 DSi mode,
+both street entrance eyes matched and the South Hall eye was
+within 20 Q12 units. The hall walk switched to road 12 and
+back to 13 on return. All three round trips used their
+original door triggers, and the sampled door view table is gone.
+
+Both clock towers use the MAP1_S00 fixed roads. The shared
+projection keeps the roll stable for near-vertical views.
+The eye and watch coordinates matched 1,906 USA 1.1 samples
+in the main tower and 413 in the far tower. Rendered pitch
+and yaw stayed within two Q12 angle units. In melonDS 1.1 DSi
+mode, the courtyard entrance and both ladder ascents matched
+the original eyes, and both hatches reached their passage
+landings.
+
+The passage uses MAP1_S00 roads 50 and 51, with the original
+ladder shots retained. Both USA 1.1 handoffs from the ladders
+matched in the host comparison, and 474 following updates
+stayed within 17 Q12 eye units. In a linked melonDS 1.1 DSi
+replay, the full main-tower descent matched the first eye.
+The far-tower ascent selected road 53, and skipping the far
+descent reached road 51 within 7 Q12 eye units. Walking in
+both directions switched the roads and kept control.
+
+The Split Head fight uses MAP1_S05 road 70. Finishing the
+fire introduction continues from the last scripted eye.
+Skipping it warps to the original chase eye. In melonDS 1.1
+DSi mode, the first eye matched on completion and differed
+by 6 Q12 units on skip. Both handoffs ease the projection
+from 376 to 224. The host comparison stayed within 19 Q12
+eye units over 279 USA 1.1 updates. Search targets after
+turning matched all 69 comparable USA 1.1 samples.
+In a seeded melonDS fight, a final shotgun hit triggered
+the victory fade, Alessa movie and boiler-room wake-up.
+Movement resumed on road 62.
+
+Gordon's house uses the MAP2_S00 camera roads. The yard
+entrance starts on road 89 and the east entrance starts on
+fixed road 85. Four USA 1.1 comparisons covered arrivals,
+walking and road changes across the seam. Across 320
+updates the largest eye difference was 10 Q12 units.
+In melonDS 1.1 DSi mode, both entrance eyes matched and
+Harry crossed the hall and used both doors in both directions.
+
+The Old Town streets and Gordon yard use MAP2_S00 camera
+roads. The wide-road chase uses the original distance bands,
+and flagged roads limit the height of the watch target using
+the viewport angle. Both school exits start on road 36,
+the alley gate uses fixed road 21, and the yard switches
+between roads 91 and 92. Both school exit eyes matched USA 1.1,
+and the largest difference over 332 following updates was
+44 Q12 units. Both yard entrance eyes matched across 136
+walk and turn samples. In melonDS 1.1 DSi mode, both
+school doors worked for the trip out and back. The yard
+switched roads during a walk through both doors and back.
+Bloch Street kept the camera active across sectors 17 and 18
+in both directions. The selector found a road at all 39,854
+sampled floor positions across the 21 outdoor sectors.
+
+The stair-side Orridge Bridge control room uses MAP2_S00
+roads 95 and 94. The USA 1.1 doorway eye matched and the
+maximum eye difference over 120 updates was 25 Q12 units
+while walking to the panel and back. In melonDS 1.1 DSi
+mode, the panel used the fixed road while Harry powered
+and lowered the drawbridge. Harry walked back to the
+door and returned to Bloch Street with the span down.
+
+Balkan Church uses MAP2_S01 roads 9, 8 and 7 for the
+entrance, aisle and altar approach. Finishing or skipping
+Dahlia's dialogue warps from the last CHRC camera to the
+same first gameplay eye. The host comparison matched that
+eye in both USA 1.1 traces and stayed within 42 Q12 units
+across 237 following updates. The original altar close-up
+activates and releases during simulation. The return eye
+matched USA 1.1, with a maximum difference of 12 Q12 units
+over the next 34 updates.
+Both dialogue paths matched the original handoff in
+melonDS 1.1 DSi mode. The authored altar shot stayed in
+place through both pickups. A focused replay of the
+authored exit matched the first eye on Bloch Street
+road 6 and continued north.
+
+The Music Room, Chemistry Lab and Equipment Room now use the common
+road evaluator from the first frame. The Music Room's New Game shot
+starts on road 37. Both lab roads and the two equipment aisle roads
+switched in both directions in melonDS 1.1 DSi mode. The three rooms'
+entrances and exits ran through their regular doorway triggers. The
+largest entrance-eye difference was 2 Q12 units. Across the focused
+USA 1.1 comparisons, the largest eye differences were 5 Q12 units
+over 44 lab updates and 8 Q12 units over 224 equipment aisle updates.
+The lab's authored statue shot returns through the shared scene
+handoff. Finishing and skipping the pour both restored the original
+road 20 eye, with pitch and yaw within 2 Q12 angle units in melonDS.
+
+The old doorway and chase camera paths are removed. The shared
+evaluator activated a road for all 238 audited arrivals, including
+112 rail starts. The two unmatched pre-boss school exits were
+omitted from the comparison because gameplay blocks them. MAP1_S06
+point 5 now uses the original broken-door trigger in restored South
+Hall. The normal-school courtyard still connects both ways before
+Split Head. melonDS 1.1 DSi replays verified the pre-boss round trip
+and the restored-South-Hall notice. The East Corridor stairs, three
+Midwich room entrances and exits, and the skipped statue handoff
+also passed after the camera cleanup.
+
+## 4. Map, event and asset architecture — P1
+
+**Files:** `main.c`, `room.c/.h`, `collision.c`, `tools/prepare_assets.py`, `tools/room.py`, `Makefile`
+
+The converter stores the destination point's heading and
+placement rule alongside the camera rail flag for 247
+transitions. The room loader distinguishes interaction edges
+from arrival points, including both school street entrances.
+A 240-case ARM9 audit in melonDS DSi mode matched the existing
+door spawn coordinates and headings before and after the boss.
+Six combinations kept their fallback because the current door
+and overlay data supplied no matching transition. The current package
+uses manifest version 12. Regenerate the local assets with
+`tools/prepare_assets.py` when updating an older package.
+
+- Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
+- Extract original door/trigger metadata where possible. Replace growing room-specific conditional chains with map data and reusable behavior.
+- Move event orchestration out of the main loop into a shared lifecycle for start, update, draw, completion and cancellation, including control locks and resource ownership.
+- Consolidate generated asset schemas and use a shared versioned manifest for conversion, packaging and runtime loading. Detect stale or partially converted installations at boot.
+
+The converter now reads the original map-point and area-event tables
+for the eight route overlays. It emits 247 directed transitions between
+those overlays, including 99 with the original camera-rail flag. The
+hall's migrated arrivals and the East Corridor return use the source and
+destination map points to resolve that flag. The regenerated package passed the native hall
+arrival replay and the boot manifest checks. Room links and most other
+event conditions still use the existing runtime tables.
+
+The transition file now also carries the original `SFX_PAIRS`
+index. All 247 records retained their coordinates, heading and
+rail flags. Ordinary doors use the extracted pair, including
+cases where similar doors in different overlays have different
+sounds. In melonDS 1.1 DSi mode, input-driven transitions chose
+all nine converted pairs at the expected opening and closing
+points. The stair traversal stayed silent. After Split Head, the South
+Hall approach to the courtyard uses the USA 1.1 broken-door event.
+
+Directed door records now carry lock flags, the side that can
+unlatch, and keys accepted at the threshold. Room descriptors
+gate the lobby and school grounds until Split Head. The existing
+notices and save flags still drive the door flow, including the
+two independent school exits and the school's closure after
+Gordon's door is opened. In melonDS 1.1 DSi mode, the original
+and restored stair latches, Otherworld west and east latches,
+library, both school exits and Gordon key path completed. Using
+the classroom key on the touch screen consumed one key, opened
+the classroom door and allowed passage. The tested locked-side
+approaches left their flags and rooms intact.
+
+Room descriptors also select local resources and entry scenes.
+The same church and drawbridge loaders serve door arrivals and
+notebook starts. Cross-room scene rules identify the far-tower
+entry to the Otherworld and the restored basement stair arrival
+that starts the church bell. In melonDS 1.1 DSi mode, normal
+transitions loaded and unloaded the phone, returned control after
+the Otherworld and Split Head intros, and marked the church after
+the bell. First entry to the church played the movie and started
+Dahlia's dialogue. The church and bridge loaded correctly from
+both a seeded notebook state and their regular doorways.
+
+- Remove obsolete generated-asset readers once regeneration and compatibility are verified.
+
+The room loader now accepts the formats emitted by the current
+converter. A fresh USA 1.1 conversion produced the same manifest
+for all 88 assets. The audit included the shared restroom and east
+hall assets, the restored boiler variant, and both sector payload
+formats. In melonDS 1.1 DSi mode, 57 room loads passed, including
+all 25 sector payloads. New Game, the lab round trip and skipping
+the statue pour also ran with the regenerated package.
+
+**Done when:** Adding a typical room or event primarily involves map data and its own implementation, with minimal edits to shared runtime files.
+
+**Implemented:** Room descriptors own asset names and PS1 overlay IDs.
+The same descriptors select the restored school overlay and the restored
+boiler-room asset after Split Head. The converter, packager and runtime
+use a shared versioned asset manifest. The packager verifies checksums
+and boot checks file sizes and headers. A shared event dispatcher
+handles active scene updates, overlays, control locks and completion
+effects. The arena introduction, church-bell map and Dahlia dialogue
+were exercised in melonDS DSi mode. The piano loader accepts the
+current converter format and rejects its legacy headers.
+
+The field dispatcher releases scene resources before Game Over opens
+the notebook loader. Cancellation clears control locks, closes audio
+streams and restores temporary video state without invoking a scene's
+normal completion logic. In melonDS 1.1 DSi mode, forced interruptions
+stopped the phone voices, restored Bank D after the church map, and
+stopped both bridge motor channels. Harry stayed in place during each
+interruption. The bridge kept its powered flag and the incomplete
+lowering did not set the lowered flag. All three returned to the Music
+Room on restart. A fatal courtyard attack took the same Game Over path
+and loaded the version 5 infirmary notebook with its saved health. The
+notebook file remained byte-for-byte intact.
+
+The field dispatcher also prepares room-event resources, starts scenes
+after Harry reaches the authored arrival pose, and owns the church
+scene flags through the shared save capture and restore. The same room
+presentation path serves notebook starts and door arrivals. Most
+player-triggered interactions still call their event modules directly.
+The roof drains, roof valve and both Otherworld boiler valves now start
+through the field event dispatcher. The converter extracts their seven
+facing edges and verifies the matching button and item events in the
+original map tables. The existing puzzle flags still govern availability.
+In melonDS DSi mode, both sides of the key drain opened the inspection,
+both sides of the second drain accepted the Rubber Ball through the
+touch inventory, and the valve flushed the key. Both boiler controls
+opened the menu for the corresponding valve. Facing away and attempting
+to plug an occupied drain left the events and flags intact.
+The full version 11 conversion reproduced all 88 existing assets byte
+for byte and added `interactions.dat`.
+USA 1.1 reopens the valve sign before the key is found and after it is
+flushed. Both DSi cases now return to the sign and keep the stored
+puzzle flags intact. The native tests read it twice in each state.
+The normal boiler switch, inside tower-door notice and Otherworld
+lobby fan also use extracted facing points. USA 1.1 powered the
+boiler with the Moon in place and returned upstairs. The DSi tests
+covered the unpowered response, successful startup, running notice
+and inactive restored boiler. The tower and fan notices opened and
+dismissed. Facing away left all three events inactive. The version
+12 conversion kept the 88 other assets byte-for-byte identical.
+The DSi arrival replays verified that the church film flag was set before
+Dahlia began and that the dialogue flag was set when control returned.
+A separate run placed Harry at the church notebook after that scene,
+saved through the normal menu, and cold-loaded the version 5 record
+from virtual DLDI. Both flags and the notebook pose were restored.
+
+## 5. Shared actor, enemy and combat systems — P1
+
+**Files:** `player.c`, `split_head.c`, `firearm.c`, `dahlia.c`
+
+- Reuse skeletal hierarchy, animation and mesh submission code across Harry, enemies and NPCs where their formats permit.
+- Implement shared actor and enemy lifecycle, movement, damage, targeting, attack windows, hit detection, reactions and weapon handling based on upstream game logic.
+- Route Split Head and shotgun behavior through these systems while retaining the boss-specific state machine.
+- Add missing effects and representative existing-area enemy encounters to validate the shared systems.
+
+**Done when:** Multiple weapons and enemy types can use common mechanics, and existing Split Head behavior remains consistent with the measured PS1 reference.
+
+**Implemented:** Harry and Split Head use the same fixed-point skeletal
+interpolation and hierarchy. Split Head and Dahlia share mesh submission.
+Harry retains packed DMA submission. The host pose fixture covers parent
+transforms and weapon layering. The Split Head and Dahlia scenes ran in
+melonDS DSi mode. Split Head uses the shared firearm evaluator for aim,
+pellet spread, hit tests and damage. Harry and Split Head share the
+health update. The boss still supplies its animated hit cylinder and
+attack phases. The shared evaluator matched the previous damage and
+RNG sequence across 10,000 host cases. Separate melonDS DSi replays
+exercised wheel obstruction, body damage, open-jaw damage and collapse.
+The handgun and shotgun now share equipment, magazine, reload, animation,
+sound and shot dispatch code. The handgun uses the original model, clips
+and sounds. In a seeded USA 1.1 replay it topped up to 15 rounds on aim,
+fired at 32-VBlank intervals during sustained fire and reloaded the last
+five reserve rounds. The host replay reproduced the 20 shots and empty
+clicks. The first shot and reload completed one VBlank earlier. Shotgun
+behavior matched the previous controller across 51,200 compared ticks.
+The touch equip, switch and reload controls, handgun firing and a Split
+Head body hit passed in seeded melonDS DSi replays. Handgun acquisition
+belongs to the original café event.
+
+Split Head uses a shared mesh and animation loader. The loader supports
+the original per-rig translation scale. The host decoded and skinned all
+507 Grey Child keyframes from USA 1.1 and rejected malformed assets
+while preserving the active model. Original MAP1_S00 slots 2 and 3 now
+spawn Grey Children in the normal courtyard. They use the shared actor
+and firearm paths with the original walk, swipe, grab and damage clips.
+USA 1.1 and melonDS DSi replays agreed on the active slots for Normal,
+Easy, Hard and a cleared spawn. The Hard actors had 600 HP. The native
+replays exercised pursuit, grab damage and escape, handgun hits, and
+defeat across a notebook restart. An unarmed replay ran through the
+courtyard to the north hall and back. Grey Child wall and body contact
+use the offset outer cylinder from the original collision keys. Gunfire
+uses the smaller inner cylinder and its authored height. Both shapes
+blend with the active pose. The host matched ten collision fields in
+1,866 USA 1.1 samples using the recorded animation time and rotation.
+Ten captures taken during a shape update were checked against the
+adjacent samples. In melonDS DSi mode, walking used the original
+radii and the leg hold disabled projectile hits until release. Four
+handgun hits in a seeded courtyard fight defeated the remaining actor
+and the notebook preserved its spawn bit through a cold boot. The
+unarmed run and return door passed with collision key unloading and
+reloading. The Split Head wheel still blocked the opening shotgun
+shot. The swipe and leg grab use the original reach, hit windows
+and four-step melee sweep. The swipe aims from the knife bone and
+opens its damage window relative to the stride-dependent start key.
+The host matched contact flags in 23 USA 1.1 samples from six
+courtyard replays. The blade aim stayed within two Q12 angle units.
+In melonDS DSi mode, the grab landed, a swipe with a two-key offset
+damaged Harry, and he escaped. Manifest version 10 adds both IPD
+endpoint heights to each of the courtyard's 119 wall edges. The
+movement solver uses the actor's body height, and sight, melee and
+firearm queries compare the ray height at the wall crossing. The
+rest of the courtyard payload matched the previous conversion.
+Frame-by-frame enemy movement and reaction comparisons remain open.
+The four original Grey Child voice cues
+use the MAP1_S00 bank. The scheduler uses the original delays
+and priorities, and the shared mixer uses the camera and player distances
+for attenuation. melonDS DSi channel captures matched all four playback
+rates derived from the USA 1.1 SPU pitch. Stereo uses DSi pan quantization
+and the port's current camera.
+
+The shared encounter loader now owns spawn slots, difficulty
+eligibility, activation distance and persistent defeat flags.
+Grey Child animation, AI, collision poses and audio live in
+`enemy_stalker.c`. Focused melonDS 1.1 DSi runs checked Normal,
+Easy, Hard and a previously defeated slot. The normal run went
+through grab damage and escape. Four handgun hits cleared the
+other authored slot, and neither slot respawned after the South
+Hall round trip. The USA 1.1 host comparisons matched 1,866
+collision samples and 23 attack samples.
+
+The encounter layer now selects the nearest eligible target for a
+shot and the nearest living enemy for camera focus. Species provide
+their own hit shapes, look points and damage reactions. The courtyard
+replay still took four handgun hits to defeat the remaining Grey
+Child. It also confirmed grab damage, escape and defeat persistence
+after the South Hall round trip.
+
+A room can declare up to three species assets for a combined six
+actors. The encounter layer runs actors in original map-spawn order,
+shares one grab owner, and clears successfully loaded species if a
+later file fails validation. The existing courtyard asset and save
+schema still apply. A melonDS 1.1 DSi fixture rendered Grey Children
+with two synthetic species and hit the nearest probe with one shot.
+
+## 6. Resource management and world streaming — P1
+
+**Files:** `room.c`, `tools/old_town.py`, rendering and audio modules
+
+- Centralize VRAM/palette region definitions and validate upload bounds. Existing offsets are scattered across feature modules.
+- Introduce audio channel ownership and ensure playback is stopped before backing buffers are released. Load area-specific banks and transient actor/item data according to lifetime.
+- Measure peak RAM and frame costs before replacing permanent buffers or floating-point routines. Prefer fixed-point math where profiling demonstrates a benefit and trace tests preserve behavior.
+- Generalize the hardcoded 21-sector Old Town route and 24-sector index limit. Use map-specific indexes, sector adjacency, directional prefetch and consistent boundary collision/visibility.
+- Restore original atmospheric systems, including fog, ambient/BGM layers, snowfall and flashlight effects, as the shared infrastructure permits.
+
+**Done when:** The engine can support larger maps and multiple actors without route-specific streaming hacks, resource overlaps or unacceptable stalls.
+
+**Implemented:** VRAM bank sizes, palette regions and the church texture
+allocations are shared by the room renderer and bounded actor uploads.
+Split Head and Dahlia were exercised in melonDS DSi mode. The streaming
+index uses per-map capacity, computes adjoining sectors and prefetches
+along movement. A 30-sector host fixture and a two-way Bloch Street
+replay passed. The current Old Town coverage follows the same route.
+The converter clips collision edges along a shared chunk boundary
+where both floors continue at walkable height. This reopens the hall
+in Gordon's house where the previous converter blocked the original
+crossing. A comparison of the local assets found no collision changes
+in the 21 outdoor Old Town sectors.
+
+Enemy uploads use three independent 32 KiB slots in Bank B, each
+with 16 palette rows above the church items in Bank E. The piano
+cursor uses Bank F. In melonDS 1.1 DSi mode, three synthetic species
+drew over an Old Town sector that filled all 128 KiB of Bank D.
+Their textures stayed intact through a forward and reverse sector
+swap. The piano cursor matched the previous layout pixel for pixel
+before and after it moved. Earlier courtyard timing on Bank D
+averaged 33.423 ms over 120 submissions, with a maximum of 33.565 ms.
+The DSi uses the shared fixed-point angle conversion for combat, the
+locker body turn, the roof valve and Split Head's wheel detour. In a
+melonDS DSi microbenchmark the conversion ran about three times as
+fast as `atan2f` on 16,384 calls. The largest difference across the
+sampled directions was one Q12 angle unit. Native replays exercised
+the locker, the roof valve, wheel obstruction and courtyard gunfire.
+The roof valve mesh now uses its baked world pivot and the room origin
+for its rotation. In melonDS DSi mode it stayed in view throughout the
+sampled opening shot and the plugged-drain sequence flushed the key.
+Audio handles protect reused channels. Scene-owned buffers wait for
+ARM7 to stop playback before release or reuse. The release paths ran
+in melonDS DSi mode for the phone, shotgun stall and Dahlia dialogue.
+Split Head's animation, mesh and PCM now allocate on arena entry and
+release on exit. The room inspector's static BSS fell by 425,264 bytes.
+A melonDS DSi replay loaded the boss, left the arena, confirmed model
+release and loaded it on return. The courtyard shares its Grey Child
+model and 58,128-byte sound bank across both enemies. The bank uses the
+same bounded PCM reader as Split Head. A melonDS DSi replay confirmed
+the courtyard allocation and its owned channels were released on exit,
+then loaded the bank again on return. Peak arena RAM, physical DSi
+verification, larger maps and atmosphere work remain open.
+
+## 7. Verification throughout implementation
+
+- Keep `master` playable and synchronized with `diagnostics/dsi`. Isolate diagnostic hooks and save naming from production logic.
+- Reuse the existing PS1 reference frontend. Add reproducible native regression runs covering continuous school progression, Split Head, post-boss travel, church and bridge, including reverse transitions and cold loads.
+- Compare original state, inventory, health, positions, animations, collision, camera, event timings and combat. Record any intentional hardware-specific deviations.
+- Measure frame pacing, missed VBlanks, peak RAM, VRAM/geometry usage, SD reads and audio on melonDS and physical DSi/DSpico when available. Investigate the documented console-SD save stall.
+- Keep native 256×192 output and original gameplay timing independent of rendering cadence. Preserve working original asset extraction and hardware rendering optimizations.
+
+The production ROM now completes a continuous replay from a fresh Music
+Room start to a new infirmary notebook. It solves the piano, declines and
+then accepts the silver medallion, backtracks through the Music Room and
+infirmary doors, descends the east stairs and opens the landing latch.
+The tested door and stair arrival poses match the USA 1.1 reference.
+A fresh melonDS process restores the saved pose, full health, latch and
+one silver medallion from the generated version 5 notebook. The replay
+runner lives on `diagnostics/dsi`.
+
+The released melonDS 1.1 can stall when its DSi SD controller receives
+a single-sector write before data reaches the FIFO. A 40-byte BlocksDS
+probe reproduced the failure on FAT16 and FAT32 virtual cards. The same
+probe wrote its full payload when a diagnostic ARM7 build sent the
+one-sector requests through the multi-block command. The upstream
+controller fix is included in builds descended from `d7a3c91`. The
+official nightly at `068ef39` ran the complete infirmary replay,
+including save and cold load through `sd:/sh1dsi`, with the production
+ROM and its standard BlocksDS ARM7 core.
+[melonDS SD/MMC fix](https://github.com/melonDS-emu/melonDS/pull/2438)
+
+The same nightly continued from the cold load through the east stair
+ascent, Equipment Room and Chemistry Lab. The tested arrivals matched
+USA 1.1. Using the Chemical by touch opened the hand and the pickup
+awarded one gold medallion.
+
+## Execution order
+
+1. Repair regression fixtures and establish the new game-state/save schema.
+2. Implement inventory, item management, basic bottom-screen touch UI and core controls alongside the camera module.
+3. Migrate existing rooms and events incrementally to the new camera and map/event architecture.
+4. Establish shared actor/combat and resource/streaming systems.
+5. Resume campaign expansion into Central Silent Hill and Alchemilla Hospital after existing progression passes the regression suite.
+
+Make focused, incremental commits. Avoid duplicating upstream gameplay algorithms with per-room approximations. Use the original implementation wherever practical, adapt hardware-facing code to DSi constraints, and verify behavioral equivalence before deleting working paths.
+
+### Current priorities
+
+1. Link the school and tower replays, then extend the continuous run through the Otherworld, Split Head, church and bridge before campaign expansion.
+2. Extend the extracted interaction table and shared dispatch to more player-triggered events.
+3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
+
+**Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
