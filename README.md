@@ -18,10 +18,9 @@ make -j4 sdcard
 ```
 
 Copy `dist/sh1dsi.nds` and the `dist/sh1dsi/` folder to the root of your SD card.
-Launch the ROM in **DSi (TWL) mode**. The 2.0.2 build was smoke-tested in melonDS DSi mode over virtual console SD. Physical DSi testing remains pending.
+The game currently supports only TWL (DSi) mode. NDS mode is currently not supported.
 
-Game data is generated locally from your disc. Keep it on your own devices.
-When the asset manifest changes, rerun the converter and replace the SD card's game data, keeping any notebook saves.
+Game data is generated locally from your disc dump. Do not share precompiled builds of the port.
 
 ## Controls
 
