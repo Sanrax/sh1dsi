@@ -1058,6 +1058,16 @@ static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz)
     return abs(along) <= halfWidth * reach;
 }
 
+bool playerFacingMapEdge(int edgeX, int edgeZ, unsigned axis, unsigned width)
+{
+    // The cardinal map-point heading faces into the room.
+    static const int8_t nx[] = {0, -1, 0, 1}, nz[] = {-1, 0, 1, 0};
+    int halfWidth = 256*width;
+    if (abs(edgeX-x) > halfWidth+2048 || abs(edgeZ-z) > halfWidth+2048)
+        return false;
+    return facingEdge(edgeX, edgeZ, halfWidth, nx[axis], nz[axis]);
+}
+
 static struct {
     unsigned count;
     struct { int x, z; uint8_t axis, width; } points[24];
@@ -1108,12 +1118,10 @@ bool playerFacingJammedDoor(void)
     default:
         return false;
     }
-    // The point heading faces inward. Test the ray from the room toward the door.
-    static const int8_t nx[] = {0, -1, 0, 1}, nz[] = {-1, 0, 1, 0};
     for (unsigned i = 0; i < jammedDoors[scene].count; i++) {
-        unsigned axis = jammedDoors[scene].points[i].axis;
-        if (facingEdge(jammedDoors[scene].points[i].x, jammedDoors[scene].points[i].z,
-                       256*jammedDoors[scene].points[i].width, nx[axis], nz[axis])) return true;
+        if (playerFacingMapEdge(jammedDoors[scene].points[i].x, jammedDoors[scene].points[i].z,
+                                jammedDoors[scene].points[i].axis, jammedDoors[scene].points[i].width))
+            return true;
     }
     return false;
 }
@@ -1165,14 +1173,6 @@ bool playerFacingBoiler(void)
 {
     // MAP1_S00 point 30 faces west across a six-sixteenths-of-a-metre edge.
     return roomCurrent() == BoilerRoom && !arenaCleared() && facingEdge(84377, -71680, 1536, -1, 0);
-}
-
-unsigned playerFacingBoilerValve(void)
-{
-    if (roomCurrent() != OtherworldBoilerRoom) return 0;
-    // MAP1_S02 points 39 and 40 face west toward the control rings.
-    if (facingEdge(247808, -241254, 1024, -1, 0)) return 1;
-    return facingEdge(247808, -250265, 1024, -1, 0) ? 2 : 0;
 }
 
 bool playerFacingShotgunStall(void)
@@ -1269,26 +1269,6 @@ bool playerFacingScatteredCards(void)
 {
     return facingEdge(569344, 407961, 2304, 1, 0) ||
            facingEdge(571801, 405504, 2304, 0, 1);
-}
-
-DrainPoint playerFacingRoofDrain(void)
-{
-    if (roomCurrent() != SchoolRooftop) return NoDrainPoint;
-    // MAP1_S03 points 17/18 face the key. Points 19/20 face the plug hole.
-    if (!(roofDrainFlags() & ClassroomKeyTaken) &&
-        (facingEdge(-68812, -72089, 1280, 0, -1) ||
-         facingEdge(-69632, -71680, 768, -1, 0)))
-        return HangingKeyDrain;
-    if (facingEdge(-42598, -72089, 2048, 0, -1) ||
-        facingEdge(-42598, -72089, 2048, 1, 0))
-        return RubberBallDrain;
-    return NoDrainPoint;
-}
-
-bool playerFacingRoofValve(void)
-{
-    // MAP1_S03 point 21 faces the valve on the railing.
-    return roomCurrent() == SchoolRooftop && facingEdge(-43008, -52838, 1536, 1, 0);
 }
 
 TowerPoint playerFacingTower(void)

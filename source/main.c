@@ -12,7 +12,6 @@
 #include "statue.h"
 #include "phone.h"
 #include "locker_body.h"
-#include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "firearm.h"
 #include "arena.h"
@@ -315,11 +314,9 @@ static bool useRoomItem(ItemId item, unsigned *fade)
         if (!slotStart(assetDir)) stop("Missing or invalid cardslot.dat.");
         return true;
     case ItemRubberBall: {
-        DrainPoint drain = playerFacingRoofDrain();
-        if (!roofDrainCanPlug(drain)) return false;
-        if (!roofDrainStart(assetDir, drain, true)) stop("Missing or invalid roofdrain.dat.");
-        setBrightness(1, 0);
-        return true;
+        FieldInteraction interaction = fieldEventInteract(assetDir, item);
+        if (interaction.error) stop(interaction.error);
+        return interaction.handled;
     }
     case ItemSilverMedallion:
     case ItemGoldMedallion: {
@@ -494,6 +491,11 @@ int main(void)
     bool validTransitions = roomLoadTransitions(transitions);
     fclose(transitions);
     if (!validTransitions) stop("Invalid transition data.\nRun the asset converter.");
+    FILE *interactions = openAsset("interactions");
+    if (!interactions) stop("Missing interaction data.\nRun the asset converter.");
+    bool validInteractions = fieldEventLoadInteractions(interactions);
+    fclose(interactions);
+    if (!validInteractions) stop("Invalid interaction data.\nRun the asset converter.");
     FILE *movement = openAsset("movement");
     if (movement) {
         bool valid = playerLoadMovement(movement);
@@ -698,8 +700,7 @@ int main(void)
                 } else if (canInteract) {
                     RoomExit exit = playerDestination(pressed & KEY_A);
                     TowerPoint tower = pressed & KEY_A ? playerFacingTower() : NoTowerPoint;
-                    DrainPoint drain = pressed & KEY_A ? playerFacingRoofDrain() : NoDrainPoint;
-                    unsigned boilerValve = pressed & KEY_A ? playerFacingBoilerValve() : 0;
+                    FieldInteraction interaction;
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower, .soundPair = RoomSoundTower};
                     if (doorBlocksExit(exit.source, &sound)) {
@@ -714,22 +715,14 @@ int main(void)
                     } else if ((pressed & KEY_A) && playerStartAscent()) {
                         inspectionFade = 0;
                         roomChanged = true;
-                    } else if (drain != NoDrainPoint) {
-                        if (!roofDrainStart(assetDir, drain, false)) stop("Missing or invalid roofdrain.dat.");
-                        inspectionFade = 0;
-                        setBrightness(1, 0);
-                        roomChanged = true;
-                        previousTime = systemCounterGetTicks();
-                        debt = step;
-                    } else if ((pressed & KEY_A) && playerFacingRoofValve() && roofValveAvailable()) {
-                        if (!roofValveStart(assetDir)) stop("Missing or invalid roofvalve.dat.\nRun the asset converter.");
-                        inspectionFade = 0;
-                        setBrightness(1, 0);
-                        roomChanged = true;
-                        previousTime = systemCounterGetTicks();
-                        debt = step;
-                    } else if (boilerValve) {
-                        roomChanged |= boilerGateStart(boilerValve);
+                    } else if ((pressed & KEY_A) && (interaction = fieldEventInteract(assetDir, ItemNone)).handled) {
+                        if (interaction.error) stop(interaction.error);
+                        roomChanged |= interaction.changed;
+                        if (interaction.resetClock) {
+                            inspectionFade = 0;
+                            previousTime = systemCounterGetTicks();
+                            debt = step;
+                        }
                     } else if ((pressed & KEY_A) && !shotgunStallOpened() && playerFacingShotgunStall()) {
                         if (!shotgunStallStart(assetDir)) stop("Missing or invalid shotgunstall.dat.\nRun the asset converter.");
                         roomChanged = true;

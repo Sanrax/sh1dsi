@@ -527,7 +527,7 @@ A 240-case ARM9 audit in melonDS DSi mode matched the existing
 door spawn coordinates and headings before and after the boss.
 Six combinations kept their fallback because the current door
 and overlay data supplied no matching transition. The current package
-uses manifest version 10. Regenerate the local assets with
+uses manifest version 11. Regenerate the local assets with
 `tools/prepare_assets.py` when updating an older package.
 
 - Introduce map-aware location IDs and room descriptors for asset paths, doors, latches, camera roads, events, audio, lighting, dynamic collision and visibility conditions.
@@ -614,6 +614,17 @@ after Harry reaches the authored arrival pose, and owns the church
 scene flags through the shared save capture and restore. The same room
 presentation path serves notebook starts and door arrivals. Most
 player-triggered interactions still call their event modules directly.
+The roof drains, roof valve and both Otherworld boiler valves now start
+through the field event dispatcher. The converter extracts their seven
+facing edges and verifies the matching button and item events in the
+original map tables. The existing puzzle flags still govern availability.
+In melonDS DSi mode, both sides of the key drain opened the inspection,
+both sides of the second drain accepted the Rubber Ball through the
+touch inventory, and the valve flushed the key. Both boiler controls
+opened the menu for the corresponding valve. Facing away and attempting
+to plug an occupied drain left the events and flags intact.
+The full version 11 conversion reproduced all 88 existing assets byte
+for byte and added `interactions.dat`.
 The DSi arrival replays verified that the church film flag was set before
 Dahlia began and that the dialogue flag was set when control returned.
 A separate run placed Harry at the church notebook after that scene,
@@ -817,7 +828,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 ### Current priorities
 
 1. Extend the continuous replay from the Chemistry Lab through the tower, Otherworld, Split Head, church and bridge before campaign expansion.
-2. Move more player-triggered interactions into shared event dispatch where the original map triggers supply the conditions.
+2. Extend the extracted interaction table and shared dispatch to more player-triggered events.
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
