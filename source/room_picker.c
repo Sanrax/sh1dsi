@@ -69,7 +69,7 @@ static const RoomChoice rooms[] = {
 
 enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };
 
-bool roomPicker(SchoolRoom current, RoomSelection *selected)
+bool roomPicker(RoomId current, RoomSelection *selected)
 {
     static PrintConsole screen;
     static bool initialized;

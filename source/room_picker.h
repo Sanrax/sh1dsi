@@ -3,9 +3,9 @@
 
 #include "room.h"
 
-typedef struct { SchoolRoom room, from; } RoomSelection;
+typedef struct { RoomId room, from; } RoomSelection;
 
-bool roomPicker(SchoolRoom current, RoomSelection *selected);
-bool playerSelectRoom(SchoolRoom from);
+bool roomPicker(RoomId current, RoomSelection *selected);
+bool playerSelectRoom(RoomId from);
 
 #endif

@@ -24,4 +24,20 @@ unsigned sectorIndexFind(const SectorIndex *index, int x, int z);
 unsigned sectorIndexNeighbor(const SectorIndex *index, int x, int z, int *margin);
 int sectorMargin(const WorldSector *sector, int x, int z);
 
+typedef struct {
+    SectorIndex index;
+    FILE *file;
+    uint8_t *buffer;
+    unsigned pending, read, idle;
+    int previousX, previousZ, directionX, directionZ;
+    bool havePosition;
+} SectorStream;
+
+// Open takes ownership even on failure. Close before opening another stream.
+// Returns the first sector's file end, or -1 on failure.
+long sectorStreamOpen(SectorStream *stream, FILE *file, long bytes, int x, int z, bool multiple);
+void sectorStreamClose(SectorStream *stream);
+// -1 on error, 0 while pending, 1 when the caller can decode and activate.
+int sectorStreamRead(SectorStream *stream, int x, int z);
+
 #endif

@@ -69,7 +69,7 @@ bool churchBellLoadAudio(FILE *file)
 void churchBellUpdateAudio(void)
 {
     if (!bellSamples) return;
-    SchoolRoom room = roomCurrent();
+    RoomId room = roomCurrent();
     bool onFirstFloor = room == FirstFloor || room == SouthHall || room == SchoolLobby;
     int attenuation = onFirstFloor ? 1843 : boilerReturnBellAttenuation();
     if (room == BasementStair) {

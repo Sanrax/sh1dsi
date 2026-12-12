@@ -5,7 +5,8 @@
 
 const unsigned roomDoorCount = 0;
 const Door *roomDoor(unsigned index) { (void)index; return NULL; }
-SchoolRoom roomCurrent(void) { return SchoolCorridor; }
+RoomStorage roomStorage(RoomId id) { (void)id; return RoomFlat; }
+RoomId roomCurrent(void) { return SchoolCorridor; }
 RoomOrigin roomOrigin(void) { return (RoomOrigin){0}; }
 unsigned lockerFlags(void) { return 0; }
 bool boilerGateOpened(void) { return false; }
