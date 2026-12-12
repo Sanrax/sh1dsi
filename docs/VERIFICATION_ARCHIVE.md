@@ -1875,3 +1875,14 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - In the melonDS DSi room inspector, start at the west school exit, run east to x = −260 m, then turn south. Active sector changed from 0 to 1 at an observed Q12 pose of (−1063618, −764437). Straight east alone stayed in sector 0. No data past Orridge Bridge was used.
 - The same inspector entered courtyard room 23 with two enemy slots. Movement changed z from −280576 to −277668 at full health. The native build verified 89 assets. No timing or species parity claim follows from this check.
 - The host encounter fixture passed ASan and UBSan with three synthetic species, missing grab handlers, failed loads, duplicate slot checks, cylinder overlap and vertical clearance, 40 m unloading, persistent defeat masks and radio filtering. The query follows [USA 1.1 NPC processing](https://github.com/shdecompilations/silent-hill-decomp/blob/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce/src/bodyprog/events/npc_main.c) for per-axis Q6 truncation, strict 32 m cutoff, authored ties and interior chunk filtering. The port uses a bounded cylinder pass. Full PS1 contact parity remains open. Negative-health exterior corpse cleanup at 24 m remains untested because the current actor clamps health to zero.
+
+## Earlier route checks before the engine checklist
+
+- The linked production run reached the Otherworld from a fresh piano start after two cold loads, preserving both medallions, the Chemical and two medical supplies.
+- A focused run matched the original Otherworld intro's settled player pose and collected the Rubber Ball. Another retained the Picture Card after touch use opened West Hall.
+- Manifest version 12 covers ten extracted facing points. The latest regeneration reproduced the other 88 assets byte for byte.
+
+## Manifest 13 and field interactions
+
+- USA 1.1 regeneration matched 88 unchanged assets. Only the interaction table and its manifest entry and version changed. The transition fixture verified all 247 transitions and 22 facing points, including both approaches to the Gordon notebook. Host and native manifest checks passed malformed and truncated package cases.
+- The melonDS DSi inspector started room 57 with key 72. Select at the entrance left the panel idle. After walking around the obstruction via z = 1421170, Select at (−172534, 1416665), yaw 1073, started the motor. The prompt completed with flags 0x0c000000 and panel phase zero. No campaign progression was run.

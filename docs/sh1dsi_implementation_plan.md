@@ -14,16 +14,4 @@ Establish a maintainable PS1-faithful engine before extending the campaign beyon
 
 ## Current priorities
 
-1. Extend the linked replay through the Otherworld puzzles, Split Head, restored school, church and bridge.
-2. Bring more authored facing and item triggers into the shared dispatcher.
-3. Verify mixed encounters and resource peaks and measure streaming and notebook writes on physical DSi.
-
-Use saved replay milestones for routine development and run the whole route before merging a completed route milestone. Keep successful output compact. Preserve the existing playable path while extending verification.
-
-## Recent verification
-
-- The linked production run reached the Otherworld from a fresh piano start after two cold loads, preserving both medallions, the Chemical and two medical supplies.
-- A focused run matched the original Otherworld intro's settled player pose and collected the Rubber Ball. Another retained the Picture Card after touch use opened West Hall.
-- Manifest version 12 covers ten extracted facing points. The latest regeneration reproduced the other 88 assets byte for byte.
-
-See [port status](PORT_STATUS.md) for current scope and the [verification archive](VERIFICATION_ARCHIVE.md) for detailed historical evidence. Keep the archive out of routine session reads.
+Follow the [engine completion checklist](sh1dsi_engine_completion_plan.md) and [port status](PORT_STATUS.md). Use focused subsystem checks until the segmented acceptance run. The [verification archive](VERIFICATION_ARCHIVE.md) holds earlier route measurements.

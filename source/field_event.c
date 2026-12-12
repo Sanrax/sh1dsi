@@ -44,7 +44,8 @@ static unsigned churchFlags;
 typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
     PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
-    InteractionCount
+    InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
+    InspectNotebook, AnswerPhone, InteractionCount
 } Interaction;
 
 typedef struct {
@@ -83,50 +84,148 @@ bool fieldEventLoadInteractions(FILE *file)
     return true;
 }
 
-FieldInteraction fieldEventInteract(const char *directory, ItemId item)
+static bool facingPoint(const InteractionPoint *point)
 {
-    RoomId room = roomCurrent();
+    return point->room == roomCurrent() &&
+           playerFacingMapEdge(point->x, point->z, point->axis, point->width);
+}
+
+static bool facingAction(Interaction action)
+{
+    for (unsigned i = 0; i < interactionCount; i++)
+        if (interactionPoints[i].action == action && facingPoint(&interactionPoints[i])) return true;
+    return false;
+}
+
+bool fieldEventFacingHand(void) { return facingAction(InspectHand); }
+
+static FieldInteraction started(bool ok, const char *error)
+{
+    return (FieldInteraction){.handled = true, .changed = ok, .resetClock = true,
+                              .error = ok ? NULL : error};
+}
+
+static FieldInteraction inspected(unsigned fade, const char *error)
+{
+    FieldInteraction result = started(fade != 0, error);
+    result.fade = fade;
+    return result;
+}
+
+FieldInteraction fieldEventTrigger(void)
+{
+    unsigned features = roomFeatures(roomCurrent());
+    if ((features & RoomFeatureBoilerLift) && playerOnBoilerLift())
+        return (FieldInteraction){.handled = true, .changed = true,
+            .error = arenaStartLift() ? NULL : "Update the boiler room with the asset converter."};
+    bool active = ((features & RoomFeaturePhone) && facingAction(AnswerPhone) && phoneStart()) ||
+                  ((features & RoomFeatureLocker) && lockerBodyStart());
+    return (FieldInteraction){.handled = active, .changed = active};
+}
+
+static FieldInteraction drain(const char *directory, DrainPoint point, bool plug)
+{
+    if ((point == HangingKeyDrain && (roofDrainFlags() & ClassroomKeyTaken)) ||
+        (plug && !roofDrainCanPlug(point))) return (FieldInteraction){0};
+    bool ok = roofDrainStart(directory, point, plug);
+    if (ok) setBrightness(1, 0);
+    return started(ok, "Missing or invalid roofdrain.dat.");
+}
+
+FieldInteraction fieldEventInspect(const char *directory, TowerPoint tower)
+{
+    FieldInteraction result = {.handled = true, .changed = true};
     for (unsigned i = 0; i < interactionCount; i++) {
         const InteractionPoint *point = &interactionPoints[i];
-        if (point->room != room ||
-            (item != ItemNone && (item != ItemRubberBall || point->action != InspectBallDrain)) ||
-            !playerFacingMapEdge(point->x, point->z, point->axis, point->width))
-            continue;
-
+        if (!facingPoint(point)) continue;
         switch (point->action) {
         case PressBoilerSwitch:
             if (arenaCleared()) continue;
             boilerStart();
-            return (FieldInteraction){.handled = true, .changed = true};
+            return result;
         case InspectTowerInside:
             towerDoorStart();
-            return (FieldInteraction){.handled = true, .changed = true};
+            return result;
         case InspectLobbyFan:
             lobbyFanStart();
-            return (FieldInteraction){.handled = true, .changed = true};
+            return result;
         case TurnNorthValve:
-        case TurnSouthValve: {
-            unsigned valve = point->action == TurnNorthValve ? 1 : 2;
-            return (FieldInteraction){.handled = true, .changed = boilerGateStart(valve)};
+        case TurnSouthValve:
+            result.changed = boilerGateStart(point->action == TurnNorthValve ? 1 : 2);
+            return result;
+        case TurnRoofValve:
+            if (!roofValveStart(directory)) return started(false, "Missing or invalid roofvalve.dat.");
+            setBrightness(1, 0);
+            return started(true, NULL);
+        case InspectKeyDrain: return drain(directory, HangingKeyDrain, false);
+        case InspectBallDrain: return drain(directory, RubberBallDrain, false);
+        case InspectHand:
+            if (statueOpened()) continue;
+            return inspected(handInspect(directory), "Missing or invalid hand.dat.");
+        case InspectSlot:
+            if (slotUnlocked()) continue;
+            lightingScreen(false, 0);
+            return inspected(slotInspect(directory), "Missing or invalid cardslot.dat.");
+        case InspectStall:
+            if (shotgunStallOpened()) continue;
+            return started(shotgunStallStart(directory), "Missing or invalid shotgunstall.dat.");
+        case InspectLocker:
+            if (!lockerStart(directory)) return started(false, "Missing or invalid locker.dat.");
+            setBrightness(1, 0);
+            return started(true, NULL);
+        case InspectDirectory: {
+            bool mark = pickupGordonKeyTaken();
+            result = inspected(teacherDirectoryInspect(directory, mark), "Missing or invalid teacherdirectory.dat.");
+            if (mark) result.townFlags = GordonAddressMarked;
+            return result;
         }
-        default:
-            break;
+        case InspectBridge:
+            drawbridgeStart(false);
+            return result;
+        case InspectNotebook:
+            result.notebook = result.resetClock = true;
+            return result;
         }
-        const char *error;
-        if (point->action == TurnRoofValve) {
-            error = roofValveStart(directory) ? NULL : "Missing or invalid roofvalve.dat.";
-        } else {
-            bool plug = item == ItemRubberBall;
-            DrainPoint drain = point->action == InspectKeyDrain ? HangingKeyDrain : RubberBallDrain;
-            if ((drain == HangingKeyDrain && (roofDrainFlags() & ClassroomKeyTaken)) ||
-                (plug && !roofDrainCanPlug(drain))) continue;
-            error = roofDrainStart(directory, drain, plug) ? NULL : "Missing or invalid roofdrain.dat.";
-        }
-        if (error) return (FieldInteraction){.error = error, .handled = true};
-        setBrightness(1, 0);
-        return (FieldInteraction){.handled = true, .changed = true, .resetClock = true};
     }
+    if (tower != NoTowerPoint) return inspected(towerInspect(directory, tower), "Missing or invalid tower.dat.");
     return (FieldInteraction){0};
+}
+
+FieldInteraction fieldEventUse(const char *directory, ItemId item, void (*towerSound)(bool),
+                               bool (*doorKey)(ItemId))
+{
+    static const ItemId required[InteractionCount] = {
+        [InspectHand] = ItemChemical, [InspectSlot] = ItemPictureCard,
+        [InspectBallDrain] = ItemRubberBall, [InspectBridge] = ItemDrawbridgeKey
+    };
+    FieldInteraction none = {0};
+    if (item && !inventoryAmount(item)) return none;
+    // The shortcut historically includes the Gordon key. Other keyed doors
+    // accept the explicit inventory choice or the regular door action.
+    ItemId key = item ? item : ItemGordonKey;
+    if (inventoryAmount(key) && doorKey(key)) return started(true, NULL);
+    for (unsigned i = 0; i < interactionCount; i++) {
+        const InteractionPoint *point = &interactionPoints[i];
+        ItemId need = required[point->action];
+        if (!need || (item && item != need) || !facingPoint(point) || !inventoryAmount(need)) continue;
+        switch (point->action) {
+        case InspectHand:
+            if (!statueStart()) return none;
+            setBrightness(1, 0);
+            return started(true, NULL);
+        case InspectSlot:
+            if (slotUnlocked()) return none;
+            return started(slotStart(directory), "Missing or invalid cardslot.dat.");
+        case InspectBallDrain:
+            return drain(directory, RubberBallDrain, true);
+        case InspectBridge:
+            return drawbridgeStart(true) ? started(true, NULL) : none;
+        }
+    }
+    TowerPoint tower = playerFacingTower();
+    if (towerCanPlace(tower) && (!item || item == (tower == GoldenSun ? ItemGoldMedallion : ItemSilverMedallion)))
+        return inspected(towerPlace(directory, tower, towerSound), "Missing or invalid tower.dat.");
+    return none;
 }
 
 unsigned fieldEventChurchFlags(void) { return churchFlags; }
@@ -155,8 +254,23 @@ static bool startDahlia(FieldEventAsset open)
     return valid;
 }
 
-const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory)
+void fieldEventLeaveRoom(RoomId from)
 {
+    if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
+}
+
+const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open)
+{
+    static bool latchLoaded;
+    unsigned entering = roomFeatures(next);
+    if ((entering & RoomFeatureWestLatch) && !latchLoaded) {
+        FILE *file = open("westlatch");
+        if (!file) return "Missing westlatch.dat.";
+        latchLoaded = westLatchLoad(file) && fgetc(file) == EOF && !ferror(file);
+        fclose(file);
+        if (!latchLoaded) return "Invalid westlatch.dat.";
+    }
+    if ((entering & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
     unsigned features = roomFeatures(from);
     if (features & RoomFeaturePhone) phoneUnload();
     if (next != from) {
@@ -167,7 +281,7 @@ const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *direc
         }
         if (features & RoomFeatureArena) arenaUnload();
     }
-    if ((roomFeatures(next) & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(directory))
+    if ((entering & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(directory))
         return "Missing or invalid phone.dat.\nRun the asset converter.";
     return NULL;
 }

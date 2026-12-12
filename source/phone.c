@@ -128,7 +128,7 @@ static void playEffect(unsigned id)
 
 bool phoneStart(void)
 {
-    if (!phoneSamples || phoneCompleted || !playerFacingPhone()) return false;
+    if (!phoneSamples || phoneCompleted) return false;
     playerSavePose(&launch);
     phoneAge = skipAge = 0;
     shown = 0;

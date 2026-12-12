@@ -5,7 +5,7 @@
 #include <sys/stat.h>
 
 typedef struct { char magic[4]; uint16_t version, count; } ManifestHeader;
-enum { ManifestVersion = 12 };
+enum { ManifestVersion = 13 };
 typedef struct {
     char name[AssetNameBytes];
     uint32_t bytes;

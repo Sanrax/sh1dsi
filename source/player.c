@@ -1129,17 +1129,6 @@ bool playerFacingJammedDoor(void)
     return false;
 }
 
-bool playerFacingLocker(void)
-{
-    return roomCurrent() == OtherworldLockerRoom && facingEdge(-240844, 74956, 1536, 1, 0);
-}
-
-bool playerFacingPhone(void)
-{
-    // MAP1_S02 point 91 has an exclusive facing trigger before the door.
-    return roomCurrent() == TeachersNorth && facingEdge(95027, 595558, 2304, 1, 0);
-}
-
 bool playerStartAscent(void)
 {
     if (roomCurrent() != TowerPassage || !ladderAscentReady) return false;
@@ -1160,38 +1149,11 @@ bool playerFacingPiano(void)
     return facingEdge(-408371, 81510, 3072, 1, 0);
 }
 
-bool playerFacingShotgunStall(void)
-{
-    // MAP1_S02 point 37.
-    return roomCurrent() == OtherworldMensRestroom && facingEdge(75489, 245760, 2048, -1, 0);
-}
-
 bool playerOnBoilerLift(void)
 {
     // MAP1_S02 point 41 spans six quarter-metres on each side.
     return roomCurrent() == OtherworldBoilerRoom && boilerGateOpened() &&
            abs(x-222003) <= 6144 && abs(z+245760) <= 6144;
-}
-
-bool playerFacingNotebook(void)
-{
-    if (roomCurrent() == BridgeControl)
-        return facingEdge(-180838, 1414758, 1024, 0, -1);
-    // MAP2_S01 point 10 approaches the pad from the foyer.
-    if (roomCurrent() == BalkanChurch)
-        return facingEdge(75120, 57180, 1024, 0, 1);
-    if (roomCurrent() == GordonHouse) {
-        // MAP2_S00 points 109/110 approach the same save pad from two sides.
-        return facingEdge(475136, 1225113, 1280, 1, 0) ||
-               facingEdge(476364, 1223680, 1024, 0, 1);
-    }
-    // MAP1_S00 point 89 faces east.
-    return roomCurrent() == Infirmary && facingEdge(252723, 575897, 1024, 1, 0);
-}
-
-bool playerFacingTeacherDirectory(void)
-{
-    return roomCurrent() == SouthHall && facingEdge(548454, 75776, 1024, 0, -1);
 }
 
 bool playerFacingChurchItems(void)
@@ -1200,21 +1162,10 @@ bool playerFacingChurchItems(void)
     return roomCurrent() == BalkanChurch && facingEdge(81305, 97894, 1024, 0, 1);
 }
 
-bool playerFacingDrawbridge(void)
-{
-    return roomCurrent() == BridgeControl && facingEdge(-171212, 1417216, 2048, 1, 0);
-}
-
 bool playerFacingChemical(void)
 {
     // MAP1_S01 point 13 faces west across a 0.75-metre shelf segment.
     return facingEdge(-413696, 411238, 1536, -1, 0);
-}
-
-bool playerFacingHand(void)
-{
-    // MAP1_S01 point 12 faces north across the lab bench.
-    return roomHasHand() && facingEdge(-242483, 406323, 1536, 0, 1);
 }
 
 bool playerFacingCard(void)
@@ -1242,12 +1193,6 @@ bool playerFacingRubberBall(void)
             return true;
     }
     return false;
-}
-
-bool playerFacingSlot(void)
-{
-    // MAP1_S02 point 26 is the west wall of reception.
-    return roomCurrent() == OtherworldReception && facingEdge(229376, 79052, 2304, -1, 0);
 }
 
 bool playerFacingScatteredCards(void)
