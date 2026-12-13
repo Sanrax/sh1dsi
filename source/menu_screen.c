@@ -78,12 +78,20 @@ void menuCyan(MenuScreen *screen)
     for (int i = 0; i < 16; i++) screen->palette[MenuGradient+i] = RGB15(0, 16*i/15, 24*i/15);
 }
 
+void menuColorBand(MenuScreen *screen, int x, int y, int w, int h, uint8_t base)
+{
+    // USA 1.1 Gfx_Inventory_2dBackgroundDraw joins two cyan ramps at
+    // their brightest horizontal edge. Sample at the center of each row.
+    for (int row = 0; row < h; row++) {
+        int depth = row < h/2 ? row : h-1-row;
+        int brightness = (2*depth+1)*15/((h-1)|1);
+        menuBar(screen, x, y+row, w, 1, base+brightness);
+    }
+}
+
 void menuGradientBar(MenuScreen *screen, int x, int y, int w, int h)
 {
-    for (int i = 0; i < 16; i++) {
-        int start = w*i/16, end = w*(i+1)/16;
-        menuBar(screen, x+start, y, end-start, h, MenuGradient+15-i);
-    }
+    menuColorBand(screen, x, y, w, h, MenuGradient);
 }
 
 static unsigned advance(const MenuScreen *screen, unsigned c)
@@ -91,11 +99,16 @@ static unsigned advance(const MenuScreen *screen, unsigned c)
     return (c >= 39 && c <= 122) ? screen->font.widths[c-39] : 6;
 }
 
-int menuWidth(const MenuScreen *screen, const char *s)
+static int textWidth(const MenuScreen *screen, const char *s, int cell)
 {
     int width = 0;
     while (*s && *s != '\n') width += advance(screen, (unsigned char)*s++);
-    return (width*2+1)/3;
+    return (width*cell+6)/12;
+}
+
+int menuWidth(const MenuScreen *screen, const char *s)
+{
+    return textWidth(screen, s, 8);
 }
 
 static int ink(const uint8_t *row, int column)
@@ -103,35 +116,57 @@ static int ink(const uint8_t *row, int column)
     return (row[column/2] >> (4*(column&1))) & 15;
 }
 
-// Fit the original 12x16 glyphs into an 8x12 cell. Preserve fractional
-// bearings across each line and clip long names before indexing the bitmap.
-void menuText(MenuScreen *screen, int x, int y, unsigned color, const char *s)
+// Area sample the 12x16 originals. Inventory headings have the wider
+// proportions of the interlaced menu, while long descriptions stay compact.
+static void drawText(MenuScreen *screen, int x, int y, unsigned color, const char *s, int w, int h)
 {
     int pos = 0;
     for (; *s; s++) {
         unsigned c = (unsigned char)*s;
-        if (c == '\n') { y += 12; pos = 0; continue; }
-        int left = x+(pos*2+1)/3;
+        if (c == '\n') { y += h; pos = 0; continue; }
+        int left = x+(pos*w+6)/12;
         pos += advance(screen, c);
-        if (c < 39 || c > 122 || left < 0 || left+8 > 256 || y < 0 || y+12 > 192) continue;
-        for (int v = 0; v < 12; v++) {
-            // Area sample a 3/2 by 4/3 footprint to keep thin stems visible.
-            const uint8_t *row = screen->font.glyphs[c-39][4*v/3];
-            const uint8_t *next = screen->font.glyphs[c-39][4*v/3+1];
+        if (c < 39 || c > 122 || left < 0 || left+w > 256 || y < 0 || y+h > 192) continue;
+        // Carry the source position across samples to avoid ARM9 divides.
+        int row = 0, bottom = h;
+        for (int v = 0; v < h; v++) {
+            int column[12] = {0};
+            for (int top = v*16; top < (v+1)*16;) {
+                int end = bottom < (v+1)*16 ? bottom : (v+1)*16;
+                const uint8_t *src = screen->font.glyphs[c-39][row];
+                for (int i = 0; i < 12; i++) column[i] += ink(src, i)*(end-top);
+                if (end == bottom) { row++; bottom += h; }
+                top = end;
+            }
             uint8_t *dest = screen->pixels+(y+v)*256+left;
-            int wy = 1+v%3;
-            for (int u = 0; u < 8; u++) {
-                int col = 3*u/2, wx = 1+u%2;
-                int a = ink(row, col)*(3-wx) + ink(row, col+1)*wx;
-                int b = ink(next, col)*(3-wx) + ink(next, col+1)*wx;
-                int intensity = (a*(4-wy)+b*wy+6)/12;
+            int col = 0, weight = w;
+            for (int u = 0; u < w; u++) {
+                int value = column[col]*weight+column[col+1]*(12-weight);
+                int intensity = (value+96)/192;
                 if (intensity) dest[u] = color+intensity;
+                weight -= 12;
+                while (weight <= 0) { col++; weight += w; }
             }
         }
     }
 }
 
+void menuText(MenuScreen *screen, int x, int y, unsigned color, const char *s)
+{
+    drawText(screen, x, y, color, s, 8, 12);
+}
+
 void menuCenter(MenuScreen *screen, int x, int y, unsigned color, const char *s)
 {
     menuText(screen, x-menuWidth(screen, s)/2, y, color, s);
+}
+
+void menuCaption(MenuScreen *screen, int center, int y, const char *s)
+{
+    drawText(screen, center-textWidth(screen, s, 10)/2, y, MenuWhite, s, 10, 10);
+}
+
+void menuCompact(MenuScreen *screen, int x, int y, const char *s)
+{
+    drawText(screen, x, y, MenuWhite, s, 8, 10);
 }

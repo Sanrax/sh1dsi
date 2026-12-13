@@ -6,10 +6,12 @@ import sys
 directory = Path(sys.argv[1])
 font = (directory / 'notebook.dat').read_bytes()[132:216]
 data = (directory / 'inventory.dat').read_bytes()
-tile = struct.Struct('<B3x32s96s1200s')
+tile = struct.Struct('<B3x32s96s2080s')
 magic, count = struct.unpack_from('<4sI', data)
-assert magic == b'SHUI' and 0 < count <= 128 and len(data) == 2504+count*tile.size
-assert 0 < max(data[392:2504]) <= 48
+assert magic == b'SHI2' and 0 < count <= 128 and len(data) == 5556+count*tile.size
+assert 0 < max(data[392:4712]) <= 48
+assert max(data[4712:5300]) <= 48
+assert not data[5300] and all(49 <= c < 192 for c in data[5349:5492])
 
 
 def width(text):
@@ -17,7 +19,7 @@ def width(text):
 
 
 previous = 0
-for item, name, text, icon in tile.iter_unpack(data[2504:]):
+for item, name, text, icon in tile.iter_unpack(data[5556:]):
     assert item > previous and name[-1] == text[-1] == 0
     previous = item
     lines = text.rstrip(b'\0').splitlines()
