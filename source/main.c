@@ -504,6 +504,7 @@ int main(void)
     bool enteringRoom = false;
     bool showPicker = hasRoom;
     bool followMap = false;
+    bool returnToTitle = false;
     unsigned inspectionFade = 0, inspectionFadeLength = 0;
     systemCounterSetup();
     uint32_t previousTime = systemCounterGetTicks(), debt = 0, pressed = 0;
@@ -515,7 +516,7 @@ int main(void)
         swiWaitForVBlank();
         const unsigned abandon = KEY_L | KEY_R | KEY_X;
         bool testAbandon = (keysHeld() & abandon) == abandon && fieldEventActive();
-        if (playerGameOverReady() || testAbandon) {
+        if (returnToTitle || playerGameOverReady() || testAbandon) {
             GameState before = {0}, after = {0};
             if (testAbandon) gameStateCapture(&before, piano.solved, 0);
             followMap = false;
@@ -533,7 +534,8 @@ int main(void)
             churchBellUnloadAudio();
             roomStreamRelease();
             waterChannel = boilerChannel = -1;
-            if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
+            if (!returnToTitle && !gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
+            returnToTitle = false;
             inspectorAmmo = false;
             LaunchAction launch = titleMenu(assetDir, bg, false, &point);
             inRoom = hasRoom = startSchool(&piano, &medal, &point, launch);
@@ -558,9 +560,10 @@ int main(void)
         suppress &= keysHeld();
         unsigned held = fieldKeys(keysHeld() & ~suppress, controls);
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
-                                  !fieldEventActive() && !playerCombatLocked() && !firearmActive() &&
+                                  !fieldEventActive() && playerHealth() > 0 &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
-        if (showPicker || ((pressed & KEY_START) && inventoryAvailable && !inventoryUiActive())) {
+        bool pickerShortcut = (keysHeld() & (KEY_L|KEY_R)) == (KEY_L|KEY_R) && (down & KEY_START);
+        if (showPicker || (pickerShortcut && inventoryAvailable && !inventoryUiActive())) {
             followMap = false;
             paperMapClose();
             inventoryUiHide();
@@ -625,6 +628,12 @@ int main(void)
             continue;
         }
         bool inventoryWasOpen = inventoryUiActive();
+        if (inventoryAvailable && !inventoryWasOpen && (down & KEY_START)) {
+            followMap = false;
+            paperMapClose();
+            inventoryUiResult(NULL, true);
+            down = pressed = 0;
+        }
         if (paperMapActive()) {
             if (!inRoom || fieldEventActive() || statueActive() || pickupActive()) {
                 // Suspend for modal field events. Reopen on the current floor.
@@ -669,7 +678,9 @@ int main(void)
         if (inventoryWasOpen || inventoryUiActive()) {
             radioSilence();
             if (intent.action == InventoryOptions) {
-                if (!optionsMenu(assetDir)) stop("Invalid options menu data.");
+                OptionsResult result = optionsMenu(assetDir, true);
+                if (result == OptionsFailed) stop("Invalid options menu data.");
+                returnToTitle = result == OptionsTitle;
             } else if (intent.action == InventoryTurnOn || intent.action == InventoryTurnOff) {
                 bool on = intent.action == InventoryTurnOn;
                 if (intent.item == ItemFlashlight) {
@@ -682,7 +693,7 @@ int main(void)
             } else if (intent.action == InventoryUse && inventoryItemKind(intent.item) == ItemKey) {
                 unsigned fade;
                 inventoryUiHide();
-                if (useFieldItem(intent.item, &fade)) {
+                if (!playerCombatLocked() && !firearmActive() && useFieldItem(intent.item, &fade)) {
                     inspectionFadeLength = inspectionFade = fade;
                     previousImage = -1;
                 } else inventoryUiResult("Can't use it here.", true);

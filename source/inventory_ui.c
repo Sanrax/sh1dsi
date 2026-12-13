@@ -350,17 +350,17 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
     if (pressed & KEY_X) return (InventoryIntent){InventoryMap, ItemNone};
     if (!active && y >= Bottom && x < 96) inventoryUiResult(NULL, true);
     else if (active) {
-        if (y >= Bottom) pressed |= x < 86 ? KEY_START : KEY_B;
-        if (pressed & KEY_START) {
+        if (y >= Bottom) pressed |= x < 86 ? KEY_SELECT : KEY_B;
+        if (pressed & KEY_SELECT) {
             inventoryUiHide();
             inventoryUiResult(NULL, true);
             return (InventoryIntent){InventoryOptions, ItemNone};
         }
-        if (examining && (pressed & (KEY_A|KEY_B|KEY_Y|KEY_TOUCH))) {
+        if (examining && !(pressed & KEY_START) && (pressed & (KEY_A|KEY_B|KEY_Y|KEY_TOUCH))) {
             inventoryUiResult(NULL, false);
             pressed = 0;
             x = y = -1;
-        } else if (pressed & KEY_B) {
+        } else if (pressed & (KEY_START|KEY_B)) {
             active = false;
             inventoryUiResult(NULL, false);
             fieldAudioPlay(PromptCancel);

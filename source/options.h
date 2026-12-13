@@ -4,7 +4,8 @@
 #include "settings.h"
 
 void optionsLoad(const char *dir);
-bool optionsMenu(const char *dir);
+typedef enum { OptionsFailed, OptionsDone, OptionsTitle } OptionsResult;
+OptionsResult optionsMenu(const char *dir, bool inGame);
 const Settings *optionsCurrent(void);
 
 #endif
