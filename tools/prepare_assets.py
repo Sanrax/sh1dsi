@@ -73,6 +73,23 @@ def background(data, uv_height=240):
     return palette + image
 
 
+def menu_background(image):
+    # Retain the most used colors. Reserve index zero for the backdrop and
+    # 192..255 for two font ramps, the menu gradient and screen-specific ink.
+    from collections import Counter
+    colors = struct.unpack_from("<256H", image)
+    pixels = image[512:]
+    if len(pixels) != 256*192:
+        raise ValueError("unexpected menu dimensions")
+    frequent = Counter(pixels).most_common(191)
+    palette = [0] + [colors[i] for i, _ in frequent]
+    translation = bytes(min(range(len(palette)), key=lambda i: sum(
+        ((color >> bit & 31)-(palette[i] >> bit & 31))**2 for bit in (0, 5, 10)))
+        for color in colors)
+    palette.extend([0]*(192-len(palette)))
+    return b"SHUI" + struct.pack("<192H", *palette) + pixels.translate(translation)
+
+
 def paper_map_data(disc):
     # The original renderer scrolls a 320x240 view over each 320x480 sheet.
     pages = bytearray(b"SHPM")
@@ -233,6 +250,7 @@ def prepare(cue):
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
         jammed = jammed_doors(disc)
         notebook = notebook_data(disc, background)
+        options = menu_background(background(disc.read("TIM/OPTION.TIM")))
         game_over = game_over_data(disc)
         tower = tower_data(disc)
         hand = (b"SHV1" + background(disc.read("TIM/HAND.TIM"), uv_height=239)
@@ -330,6 +348,7 @@ def prepare(cue):
         "movement.dat": movement,
         "papermap.dat": maps,
         "notebook.dat": notebook,
+        "options.dat": options,
         "gameover.dat": game_over,
         "tower.dat": tower,
         "hand.dat": hand,

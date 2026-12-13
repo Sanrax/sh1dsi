@@ -5,21 +5,40 @@
 #include <stdlib.h>
 #include <string.h>
 #include "notebook.h"
+#include "menu_screen.h"
+#include <stddef.h>
 #include "room.h"
 
 typedef struct {
     char magic[4], intro[128];
-    uint8_t widths[84], font[84][16][6];
-    uint16_t ink[16], colors[256];
+    MenuFont type;
+    uint16_t colors[256];
     uint8_t image[256*192];
 } Art;
 _Static_assert(sizeof(Art) == 57976, "notebook file layout");
 
-static Art *readArt(const char *dir)
+static FILE *openNotebook(const char *dir)
 {
     char path[64];
     snprintf(path, sizeof path, "%s/notebook.dat", dir);
-    FILE *f = fopen(path, "rb");
+    return fopen(path, "rb");
+}
+
+// Reuse the notebook's USA 1.1 font without loading the entire save screen.
+bool menuFontRead(const char *dir, MenuFont *font)
+{
+    FILE *f = openNotebook(dir);
+    if (!f) return false;
+    char magic[4];
+    bool ok = fread(magic, sizeof magic, 1, f) == 1 && !memcmp(magic, "SHN1", 4) &&
+              !fseek(f, offsetof(Art, type), SEEK_SET) && fread(font, sizeof *font, 1, f) == 1;
+    fclose(f);
+    return ok;
+}
+
+static Art *readArt(const char *dir)
+{
+    FILE *f = openNotebook(dir);
     if (!f) return NULL;
     Art *a = malloc(sizeof *a);
     bool ok = a && fread(a, sizeof *a, 1, f) == 1 && !memcmp(a->magic, "SHN1", 4) &&
@@ -32,7 +51,7 @@ static Art *readArt(const char *dir)
 
 static unsigned advance(const Art *a, unsigned c)
 {
-    return (c >= 39 && c <= 122) ? a->widths[c-39] : 6;
+    return (c >= 39 && c <= 122) ? a->type.widths[c-39] : 6;
 }
 
 // Coordinates are in the original 320x240 image. Sample each LCD pixel's
@@ -46,8 +65,8 @@ static void glyph(const Art *a, uint16_t *screen, unsigned c, int x, int y, bool
         for (int u = 4*x/5; u < (4*(x+12)+4)/5; u++) {
             int sx = (2*u+1)*5/8-x;
             if ((unsigned)sx >= 12) continue;
-            unsigned ink = (a->font[c-39][sy][sx/2] >> (4*(sx&1))) & 15;
-            if (ink) screen[v*256+u] = BIT(15) | (selected ? a->ink[ink] & 31 : a->ink[ink]);
+            unsigned ink = (a->type.glyphs[c-39][sy][sx/2] >> (4*(sx&1))) & 15;
+            if (ink) screen[v*256+u] = BIT(15) | (selected ? a->type.ink[ink] & 31 : a->type.ink[ink]);
         }
     }
 }

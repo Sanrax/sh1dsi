@@ -1935,3 +1935,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - SHOP v1 and SHGS v6 share two alternating checksummed files per record. Host checks covered every truncated length, byte corruption, invalid fields, all five ending bits in 32 combinations, and all 524 interrupted notebook writes. Audio tests checked mute, independent gain changes, mono and stereo pan restoration on active voices.
 - In melonDS DSi mode a cold start recovered the older settings after a 31-byte write. ARM9 reported brightness 6, mono, BGM 13, SE 5 and Violet. A separate version 6 Infirmary load recovered both disabled switches and respected the flashlight button. Actual streamed BGM remains open.
+
+### Options menu
+
+- Manifest 19 adds only the 49,540-byte options portrait. The menu uses H and I for 48 KiB of 8-bit sub-screen pixels and about 105 KiB of transient heap including the portrait and notebook font. The LCD position is fixed and vibration is omitted.
+- melonDS DSi mode verified touch and key changes, brightness 4, both volume levels 15, Black blood, locked extras on a new profile and Self View plus ×6 on a five-ending fixture. A second boot read back the exact 32-byte record. Restore Defaults preserved the ending mask and the player stayed at the piano. Gameplay effects of the control and unlock settings still need separate checks.

@@ -447,6 +447,7 @@ int main(void)
     unsigned inspectionFade = 0, inspectionFadeLength = 0;
     systemCounterSetup();
     uint32_t previousTime = systemCounterGetTicks(), debt = 0, pressed = 0;
+    unsigned suppress = 0;
     // MAP1_S01 keyboard updates once per NTSC-U VBlank in the PS1 reference.
     const unsigned stepUs = 16683;
     const uint32_t step = systemCounterUsecsToTicks(stepUs);
@@ -477,7 +478,8 @@ int main(void)
         scanKeys();
         unsigned down = keysDown();
         pressed |= down;
-        unsigned held = keysHeld();
+        suppress &= keysHeld();
+        unsigned held = keysHeld() & ~suppress;
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
                                   !fieldEventActive() && !playerCombatLocked() && !firearmActive() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
@@ -505,7 +507,9 @@ int main(void)
         if (inventoryWasOpen || inventoryUiActive()) {
             radioSilence();
             const ItemInfo *info = inventoryItemInfo(intent.item);
-            if (intent.action == InventoryTurnOn || intent.action == InventoryTurnOff) {
+            if (intent.action == InventoryOptions) {
+                if (!optionsMenu(assetDir)) stop("Invalid options menu data.");
+            } else if (intent.action == InventoryTurnOn || intent.action == InventoryTurnOff) {
                 radioSetEnabled(intent.action == InventoryTurnOn);
                 inventoryUiResult(radioEnabled() ? "Radio on." : "Radio off.", false);
             } else if (intent.action == InventoryUse && info->kind == ItemKey) {
@@ -525,6 +529,7 @@ int main(void)
                 inventoryUiResult("Reloaded.", false);
             }
             previousTime = systemCounterGetTicks();
+            suppress = keysHeld();
             pressed = debt = 0;
             continue;
         }

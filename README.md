@@ -31,7 +31,8 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | A / B | Interact or confirm / cancel |
 | Hold R + press A | Ready and fire the equipped weapon |
 | X / Y | Open the map / toggle the flashlight |
-| Touch **Inventory** | Examine, use or equip an item. Face the target before using a puzzle item. |
+| START or touch **Inventory** | Examine, use or equip an item. Face the target before using a puzzle item. |
+| START in inventory | Open Options. L or R switches to Extra Options. |
 
 Use notebooks to save. On startup, A loads the highlighted save and B starts a new game.
 
