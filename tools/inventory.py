@@ -8,7 +8,7 @@ from pickup import key_item_tile, model_corners, tim00_tile
 # The packaged route, plus the existing handgun and its supplies.
 ITEMS = (32, 33, 34, 69, 70, 71, 72, 85, 96, 97, 98, 99, 100, 160, 162, 192, 194, 224, 225)
 BASE = 0x80024B60
-WIDTH, HEIGHT = 40, 30
+WIDTH, HEIGHT = 52, 40
 
 
 def item_text(body, table, index, size):
@@ -145,12 +145,32 @@ def inventory_data(disc, body, indexed_tim):
     if (stride, height) != (104, 152):
         raise ValueError("unexpected status portrait")
     colors = list(map(rgb, struct.unpack("<256H", palette)))
-    face = [colors[pixels[((2*y+1)*152//96)*104+(2*x+1)*104//88]]
-            for y in range(48) for x in range(44)]
+    # HealthStatusDraw uses UV (40,103)..(124,237). HEROPIC2 begins at
+    # word 12 (pixel 24), row 103. Sample the original 84x134 window.
+    face = []
+    for y in range(60):
+        for x in range(72):
+            samples = [colors[pixels[(4*y+v)*134//240*stride + 16+(4*x+u)*84//288]]
+                       for u in (1, 3) for v in (1, 3)]
+            face.append(tuple((sum(channel)+2)//4 for channel in zip(*samples)))
     skin, portrait = quantize(face, 48, 1)
+    # Index the subtractive scanline into the portrait palette on the host.
+    tones = [(0, 0, 0)] + list(map(rgb, struct.unpack("<48H", skin)))
+    shades = bytearray()
+    for step in range(12):
+        for color in tones:
+            target = tuple(max(0, c - (12-step)*31//12) for c in color)
+            shades.append(min(range(49), key=lambda i: sum((a-b)**2 for a,b in zip(tones[i], target))))
     icons = [c for item in ITEMS for c in item_icon(disc, body, item)]
     ink, tiles = quantize(icons, 143, 49)
-    data = bytearray(struct.pack("<4sI2x", b"SHUI", len(ITEMS))+skin+ink+portrait)
+    # Let the two outer slots recede into black using the same item palette.
+    tones = list(map(rgb, struct.unpack("<143H", ink)))
+    dim = bytearray(256)
+    for i, color in enumerate(tones, 49):
+        target = tuple(c//2 for c in color)
+        dim[i] = 49 + min(range(len(tones)), key=lambda j: sum(
+            (a-b)**2 for a, b in zip(tones[j], target)))
+    data = bytearray(struct.pack("<4sI2x", b"SHI2", len(ITEMS))+skin+ink+portrait+shades+dim)
     for i, item in enumerate(ITEMS):
         data.extend(struct.pack("<B3x", item))
         data.extend(item_text(body, 0x800ADB60, item-32, 32))

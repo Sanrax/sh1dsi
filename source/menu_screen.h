@@ -29,8 +29,11 @@ MenuArt *menuArtRead(const char *dir, const char *name);
 void menuPresent(const MenuScreen *screen);
 void menuBar(MenuScreen *screen, int x, int y, int w, int h, uint8_t index);
 void menuCyan(MenuScreen *screen);
+void menuColorBand(MenuScreen *screen, int x, int y, int w, int h, uint8_t base);
 void menuGradientBar(MenuScreen *screen, int x, int y, int w, int h);
 int menuWidth(const MenuScreen *screen, const char *s);
 void menuText(MenuScreen *screen, int x, int y, unsigned color, const char *s);
 void menuCenter(MenuScreen *screen, int x, int y, unsigned color, const char *s);
+void menuCaption(MenuScreen *screen, int center, int y, const char *s);
+void menuCompact(MenuScreen *screen, int x, int y, const char *s);
 #endif

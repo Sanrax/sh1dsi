@@ -10,26 +10,30 @@
 #include "inventory_ui.h"
 #include "menu_screen.h"
 
-enum { Tiles = 5, TileWidth = 48, Strip = 69, Bottom = 175, Condition = MenuCustom, Frame = MenuCustom+1 };
+enum { Strip = 70, Bottom = 175, IconWidth = 52, IconHeight = 40,
+       FaceTop = 12, FaceWidth = 72, FaceHeight = 60, Condition = MenuCustom,
+       Frame = MenuCustom+12, Corner = MenuCustom+13 };
 typedef struct {
     uint8_t id, pad[3];
     char name[32], description[96];
-    uint8_t icon[30][40];
+    uint8_t icon[IconHeight][IconWidth];
 } Tile;
 
 typedef struct {
     char magic[4];
     uint32_t count;
     uint16_t palette[MenuWhite];
-    uint8_t portrait[48][44];
+    uint8_t portrait[FaceHeight][FaceWidth];
+    uint8_t shades[12][49];
+    uint8_t dim[256];
     Tile tiles[];
 } Art;
-_Static_assert(sizeof(Art) == 2504 && sizeof(Tile) == 1332, "inventory package layout");
+_Static_assert(sizeof(Art) == 5556 && sizeof(Tile) == 2212, "inventory package layout");
 
 static MenuScreen *screen;
 static Art *art;
-static bool active, visible, dirty, examining;
-static unsigned selection, command;
+static bool active, visible, dirty, examining, commandFocus;
+static unsigned selection, command, scan, divider;
 static const char *feedback;
 
 static const Tile *tile(ItemId id)
@@ -45,15 +49,19 @@ static bool loadArt(const char *dir)
     snprintf(path, sizeof path, "%s/inventory.dat", dir);
     FILE *file = fopen(path, "rb");
     if (!file) return false;
-    Art header;
-    bool ok = fread(&header, sizeof header, 1, file) == 1 && !memcmp(header.magic, "SHUI", 4) &&
+    struct { char magic[4]; uint32_t count; } header;
+    bool ok = fread(&header, sizeof header, 1, file) == 1 && !memcmp(header.magic, "SHI2", 4) &&
               header.count && header.count <= 128;
-    size_t bytes = ok ? header.count*sizeof(Tile) : 0;
-    art = ok ? malloc(sizeof header+bytes) : NULL;
-    ok = art && fread(art->tiles, bytes, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
+    size_t bytes = ok ? sizeof(Art)+header.count*sizeof(Tile) : 0;
+    art = ok ? malloc(bytes) : NULL;
+    ok = art && fread((uint8_t *)art+sizeof header, bytes-sizeof header, 1, file) == 1 &&
+         fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!ok) return false;
-    *art = header;
+    memcpy(art, &header, sizeof header);
+    for (int y = 0; y < FaceHeight; y++)
+        for (int x = 0; x < FaceWidth; x++)
+            if (art->portrait[y][x] >= 49) return false;
     for (unsigned i = 0; i < art->count; i++) {
         const Tile *t = &art->tiles[i];
         if (!inventoryItemKind(t->id) || (i && t->id <= art->tiles[i-1].id) ||
@@ -79,10 +87,11 @@ void inventoryUiHide(void)
 
 void inventoryUiResult(const char *message, bool reopen)
 {
+    if (reopen && !active) scan = 64;
     active |= reopen;
     feedback = message;
     command = 0;
-    examining = false;
+    examining = commandFocus = false;
     dirty = true;
 }
 
@@ -104,71 +113,144 @@ static unsigned commands(const InventoryView *view, ItemId item, InventoryAction
     return n;
 }
 
-static void frame(int x, int y, int w, int h, unsigned color)
+static void selectionFrame(int x, int y, int w, int h)
 {
-    menuBar(screen, x, y, w, 1, color);
-    menuBar(screen, x, y+h-1, w, 1, color);
-    menuBar(screen, x, y, 1, h, color);
-    menuBar(screen, x+w-1, y, 1, h, color);
+    menuBar(screen, x, y, w, 1, Frame);
+    menuBar(screen, x, y+h-1, w, 1, Frame);
+    menuBar(screen, x, y, 1, h, Frame);
+    menuBar(screen, x+w-1, y, 1, h, Frame);
+    menuBar(screen, x-2, y-2, w/2, 1, Corner);
+    menuBar(screen, x-2, y-2, 1, h/2, Corner);
+    menuBar(screen, x+w+2-w/2, y+h+1, w/2, 1, Corner);
+    menuBar(screen, x+w+1, y+h+2-h/2, 1, h/2, Corner);
 }
 
-static void icon(const Tile *entry, int x, int y)
+static void icon(const Tile *entry, int cx, int cy, int w, int h, bool dim)
 {
-    for (int row = 0; row < 30; row++)
-        memcpy(screen->pixels+(row+y)*256+x, entry->icon[row], 40);
+    // Nearest sample at pixel centers, including the enlarged Look view.
+    int sy = 0, v = IconHeight;
+    for (int y = 0; y < h; y++) {
+        while (v >= 2*h) { sy++; v -= 2*h; }
+        v += 2*IconHeight;
+        uint8_t *out = screen->pixels+(cy-h/2+y)*256+cx-w/2;
+        const uint8_t *src = entry->icon[sy];
+        if (w == IconWidth && !dim) { memcpy(out, src, IconWidth); continue; }
+        int sx = 0, u = IconWidth;
+        for (int x = 0; x < w; x++) {
+            while (u >= 2*w) { sx++; u -= 2*w; }
+            u += 2*IconWidth;
+            out[x] = dim ? art->dim[src[sx]] : src[sx];
+        }
+    }
+}
+
+static void button(int center, int y, const char *label)
+{
+    menuGradientBar(screen, center-39, y-3, 78, 7);
+    menuCaption(screen, center, y-5, label);
+}
+
+static void portrait(void)
+{
+    int line = ((int)scan-30)*FaceHeight/134;
+    for (int row = 0; row < FaceHeight; row++) {
+        int distance = row-line;
+        uint8_t *out = screen->pixels+(row+FaceTop)*256+8;
+        const uint8_t *src = art->portrait[row];
+        for (int col = 0; col < FaceWidth; col++) {
+            uint8_t index = src[col];
+            if (!index && distance >= -12 && distance < 0)
+                index = Condition+12+distance;
+            else if ((unsigned)distance < 12)
+                index = art->shades[distance][index];
+            out[col] = index;
+        }
+    }
+}
+
+static void animateStatus(unsigned hp)
+{
+    // Inventory is paused. Advance the original 164-step sweep at half
+    // the display rate without feeding time back to the field simulation.
+    if (++divider & 1) return;
+    scan = (scan+(hp < 10 ? 3 : hp < 50 ? 2 : 1))%164;
+    portrait();
+    unsigned offset = FaceTop*256, bytes = FaceHeight*256;
+    DC_FlushRange(screen->pixels+offset, bytes);
+    dmaCopyWords(3, screen->pixels+offset, (uint8_t *)bgGetGfxPtr(screen->bg)+offset, bytes);
 }
 
 static void status(const InventoryView *view)
 {
-    menuGradientBar(screen, 0, 0, 73, 14);
-    menuGradientBar(screen, 75, 0, 101, 14);
-    menuGradientBar(screen, 178, 0, 78, 14);
-    menuCenter(screen, 36, 2, MenuWhite, "Status");
-    menuCenter(screen, 125, 2, MenuWhite, "Equipment");
-    menuCenter(screen, 217, 2, MenuWhite, "Command");
+    button(43, 8, "Status");
+    button(128, 8, "Equipment");
+    button(213, 8, "Command");
     unsigned hp = view->healthPercent;
-    uint16_t color = hp < 39 ? RGB15(31,0,0) : hp < 65 ? RGB15(31,20,0) :
-                     hp < 85 ? RGB15(20,31,0) : RGB15(0,31,0);
-    screen->palette[Condition] = color;
-    frame(12, 15, 48, 52, Condition);
-    for (int row = 0; row < 48; row++)
-        memcpy(screen->pixels+(row+17)*256+14, art->portrait[row], 44);
+    int red = hp < 65 ? 31 : hp < 85 ? 20 : 0;
+    int green = hp < 39 ? 0 : hp < 65 ? 20 : 31;
+    for (int i = 0; i < 12; i++)
+        screen->palette[Condition+i] = RGB15(red*(i+1)/12, green*(i+1)/12, 0);
+    portrait();
     ItemId weapon = view->equippedWeapon;
     if (weapon) {
         const Tile *entry = tile(weapon);
-        icon(entry, 105, 14);
-        menuCenter(screen, 125, 43, MenuWhite, entry->name);
+        icon(entry, 128, 29, 40, 30, false);
+        menuCenter(screen, 128, 43, MenuWhite, entry->name);
         char ammo[20];
         snprintf(ammo, sizeof ammo, "%u / %u", firearmLoaded(weapon),
                  inventoryStoredAmount(view->items, firearmAmmunition(weapon)));
-        menuCenter(screen, 125, 55, MenuWhite, ammo);
-    } else menuCenter(screen, 125, 34, MenuWhite, "Nothing");
+        menuCenter(screen, 128, 55, MenuWhite, ammo);
+    }
 }
 
-static unsigned firstTile(unsigned count)
+static void stripArrows(void)
 {
-    unsigned first = selection > Tiles/2 ? selection-Tiles/2 : 0;
-    if (first+Tiles <= count) return first;
-    return count > Tiles ? count-Tiles : 0;
+    for (int x = 0; x < 7; x++) {
+        int half = x/2;
+        for (int i = 0; i < 2; i++) {
+            int left = 74+x+7*i;
+            unsigned gray = MenuWhite+13-x;
+            menuBar(screen, left, Strip+29-half, 1, 2*half+1, gray);
+            menuBar(screen, 255-left, Strip+29-half, 1, 2*half+1, gray);
+        }
+    }
+}
+
+// Neighbours wrap with the same ordering as the D-pad. For small
+// inventories show each object only once, keeping the selection centered.
+static bool slotAt(int offset, unsigned count, unsigned *slot)
+{
+    int n = (int)count;
+    if (!n || offset < -(n-1)/2 || offset > n/2) return false;
+    *slot = ((int)selection+n+offset)%n;
+    return true;
 }
 
 static void itemStrip(const InventoryView *view, unsigned count)
 {
-    unsigned first = firstTile(count);
-    if (first) menuText(screen, 0, Strip+13, MenuWhite, "<");
-    if (first+Tiles < count) menuText(screen, 248, Strip+13, MenuWhite, ">");
-    for (unsigned i = first; i < count && i < first+Tiles; i++) {
-        const ItemStack *item = &view->items->slots[i];
-        int x = 8+(i-first)*TileWidth;
-        icon(tile(item->id), x+4, Strip+2);
+    static const int centers[] = {17, 53, 128, 203, 239};
+    if (commandFocus) selectionFrame(172, 2, 82, 65);
+    else {
+        selectionFrame(99, Strip, 58, 58);
+        stripArrows();
+    }
+    for (int i = 0; i < 5; i++) {
+        unsigned slot;
+        if (!slotAt(i-2, count, &slot)) continue;
+        const ItemStack *item = &view->items->slots[slot];
+        bool focus = slot == selection;
+        int cx = centers[i];
+        bool outer = i == 0 || i == 4;
+        icon(tile(item->id), cx, Strip+28, focus ? IconWidth : outer ? 28 : 40,
+             focus ? IconHeight : outer ? 22 : 30, outer);
         if (item->count > 1 || inventoryItemKind(item->id) == ItemAmmo) {
             char qty[4];
             snprintf(qty, sizeof qty, "%u", item->count);
-            int w = menuWidth(screen, qty);
-            menuBar(screen, x+42-w, Strip+26, w+3, 11, 0);
-            menuText(screen, x+43-w, Strip+26, MenuWhite, qty);
+            int x = cx+(focus ? 25 : 13)-menuWidth(screen, qty);
+            int y = Strip+(focus ? 45 : 40);
+            menuBar(screen, x-1, y, menuWidth(screen, qty)+2, 11, 0);
+            menuCompact(screen, x, y, qty);
         }
-        frame(x, Strip, 47, 40, selection == i ? Frame : MenuGradient+4);
     }
 }
 
@@ -180,35 +262,38 @@ static void draw(const InventoryView *view, unsigned count, ItemId item,
     status(view);
     for (unsigned i = 0; i < n; i++) {
         int y = 16+i*17;
-        if (command == i) menuGradientBar(screen, 178, y, 78, 16);
+        if (command == i) menuColorBand(screen, 178, y+4, 70, 7, MenuHighlight);
         const char *name = labels[list[i]];
         if (list[i] == InventoryEquip && view->equippedWeapon == item) name = "Unequip";
-        menuCenter(screen, 217, y+2, MenuWhite, name);
+        menuText(screen, 184, y+2, MenuWhite, name);
     }
-    if (item) {
-        const Tile *entry = tile(item);
-        if (examining) {
-            // Magnify just the selected model without touching the main 3D engine.
-            menuBar(screen, 0, 14, 256, 96, 0);
-            for (int y = 0; y < 90; y++)
-                for (int x = 0; x < 120; x++)
-                    screen->pixels[256*(17+y)+68+x] = entry->icon[y/3][x/3];
-        } else itemStrip(view, count);
-        char index[16];
-        snprintf(index, sizeof index, "No. %u", selection+1);
-        menuGradientBar(screen, 0, 111, 62, 14);
-        menuGradientBar(screen, 64, 111, 192, 14);
-        menuText(screen, 6, 113, MenuWhite, index);
-        menuText(screen, 68, 113, MenuWhite, "Name:");
-        menuText(screen, 112, 113, MenuWhite, entry->name);
-        menuText(screen, 8, 131, MenuWhite, feedback ? feedback : entry->description);
-    } else menuCenter(screen, 128, 104, MenuWhite, "No items");
-    menuGradientBar(screen, 0, Bottom, 84, 17);
-    menuGradientBar(screen, 86, Bottom, 84, 17);
-    menuGradientBar(screen, 172, Bottom, 84, 17);
-    menuCenter(screen, 42, Bottom+3, MenuWhite, "Option");
-    menuCenter(screen, 128, Bottom+3, MenuWhite, examining ? "Back" : "Exit");
-    menuCenter(screen, 214, Bottom+3, MenuWhite, "Map");
+    const Tile *entry = tile(item);
+    if (examining && entry) {
+        menuBar(screen, 0, FaceTop, 256, 110, 0);
+        icon(entry, 128, 67, 130, 100, false);
+    } else itemStrip(view, count);
+    char index[16];
+    snprintf(index, sizeof index, "No.   %u", selection+1);
+    menuCompact(screen, 3, 123, index);
+    menuCompact(screen, 3, 134, "Name:");
+    if (entry) {
+        menuCompact(screen, 45, 134, entry->name);
+        ItemKind kind = inventoryItemKind(item);
+        if (kind == ItemSwitch) {
+            bool on = item == ItemPocketRadio ? view->radioOn : view->flashlightOn;
+            menuCompact(screen, 202, 134, on ? "==On==" : "==Off==");
+        } else if (kind == ItemAmmo || kind == ItemMedicine || kind == ItemWeapon) {
+            unsigned amount = kind == ItemWeapon ? firearmLoaded(item) : view->items->slots[selection].count;
+            char stock[12];
+            snprintf(stock, sizeof stock, "%u", amount);
+            menuCompact(screen, 185, 134, "Stock:");
+            menuCompact(screen, 250-menuWidth(screen, stock), 134, stock);
+        }
+        menuCompact(screen, 6, 145, feedback ? feedback : entry->description);
+    }
+    button(43, 183, "Option");
+    button(128, 183, examining ? "Back" : "Exit");
+    button(213, 183, "Map");
 }
 
 static bool redraw(const InventoryView *view, unsigned count, ItemId item,
@@ -218,7 +303,10 @@ static bool redraw(const InventoryView *view, unsigned count, ItemId item,
         screen = menuOpen(view->dir, -1);
         if (!screen) return false;
         menuCyan(screen);
-        screen->palette[Frame] = RGB15(18,30,31);
+        for (int i = 0; i < 16; i++)
+            screen->palette[MenuHighlight+i] = RGB15(0, 20*i/15, 9*i/15);
+        screen->palette[Frame] = RGB15(12,12,31);
+        screen->palette[Corner] = RGB15(19,19,31);
     }
     if (active) {
         if (!art && !loadArt(view->dir)) return false;
@@ -226,10 +314,8 @@ static bool redraw(const InventoryView *view, unsigned count, ItemId item,
         draw(view, count, item, list, n);
     } else {
         memset(screen->pixels, 0, sizeof screen->pixels);
-        menuGradientBar(screen, 0, Bottom, 96, 17);
-        menuGradientBar(screen, 178, Bottom, 78, 17);
-        menuCenter(screen, 48, Bottom+3, MenuWhite, "Inventory");
-        menuCenter(screen, 217, Bottom+3, MenuWhite, "Map");
+        button(43, 183, "Inventory");
+        button(213, 183, "Map");
     }
     menuPresent(screen);
     if (!active) {
@@ -251,6 +337,7 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
         if (visible || active) inventoryUiHide();
         return intent;
     }
+    if (active && !examining && visible && !dirty) animateStatus(view->healthPercent);
     if (visible && !dirty && (!pressed || (!active && !(pressed & (KEY_TOUCH|KEY_X))))) return intent;
     int x = -1, y = -1;
     if (pressed & KEY_TOUCH) {
@@ -285,15 +372,15 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
     if (active && count && !examining) {
         unsigned previous = selection;
         int step = !!(pressed & KEY_RIGHT)-!!(pressed & KEY_LEFT);
-        if (y >= Strip && y < Strip+40) {
-            if (x < 8 || x >= 248) step = x < 8 ? -1 : 1;
-            else {
-                unsigned next = firstTile(count)+(x-8)/TileWidth;
-                if (next < count) selection = next;
-            }
+        if (y >= Strip && y < Strip+58) {
+            int offset = x < 36 ? -2 : x < 70 ? -1 : x >= 220 ? 2 : x >= 186 ? 1 : 0;
+            if (offset) {
+                unsigned next;
+                if (slotAt(offset, count, &next)) selection = next;
+            } else if (x < 97 || x >= 159) step = x < 97 ? -1 : 1;
         }
         if (step) selection = (selection+count+step)%count;
-        if (selection != previous) {
+        if (selection != previous || (commandFocus && (step || (y >= Strip && y < Strip+58)))) {
             inventoryUiResult(NULL, false);
             fieldAudioPlay(PromptMove);
         }
@@ -304,12 +391,13 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
     if (command >= n) command = 0;
     if (active && n && !examining) {
         int step = !!(pressed & KEY_DOWN)-!!(pressed & KEY_UP);
-        if (step) {
+        if (step || (x >= 172 && y >= 0 && y < 16)) {
             command = (command+n+step)%n;
+            commandFocus = true;
             fieldAudioPlay(PromptMove);
             dirty = true;
         }
-        if (x >= 178 && y >= 16 && y < 16+(int)n*17) {
+        if (x >= 172 && y >= 16 && y < 16+(int)n*17) {
             command = (y-16)/17;
             pressed |= KEY_A;
         }
