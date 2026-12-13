@@ -1,4 +1,4 @@
-// Local XZ collision on the school floors. Edges and tangent vectors
+// Local XZ collision. Edges and tangent vectors
 // come from the IPD splits used by the original character query.
 #include <limits.h>
 #include <nds.h>
@@ -16,6 +16,22 @@ typedef struct {
 } Edge;
 static Edge edges[272]; // Exterior boundaries and obstacles, plus door planes.
 static unsigned edgeCount, heightEdgeCount;
+// Controller IDs in tools/room.py. Controlled IPD splits precede the
+// static walls, so a state change needs no reload or per-wall dispatch.
+enum { StallDoor = 1, BoilerGate, RaisedSpan };
+static bool (*const passageOpen[])(void) = {
+    [StallDoor] = shotgunStallOpened,
+    [BoilerGate] = boilerGateOpened,
+    [RaisedSpan] = drawbridgeLowered,
+};
+typedef struct { uint8_t controller, count; } Passage;
+static Passage barrier;
+
+static unsigned firstEdge(void)
+{
+    return barrier.count && passageOpen[barrier.controller]() ? barrier.count : 0;
+}
+
 typedef struct { int x, z, radius, height; bool hasHeight; } ObstacleCylinder;
 static ObstacleCylinder cylinders[56];
 static unsigned cylinderCount;
@@ -103,9 +119,17 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
 {
     cylinderCount = 0;
     floorPlaneCount = 0;
+    Passage passage = {0};
     uint16_t count;
     if (edgeLayout >= CountedEdges) {
         if (roomRead(&count, sizeof count, 1, input) != 1) return false;
+        if (count & 0x8000) {
+            count &= 0x7fff;
+            if (edgeLayout < HeightEdges ||
+                roomRead(&passage, sizeof passage, 1, input) != 1 ||
+                !passage.controller || passage.controller >= sizeof passageOpen/sizeof passageOpen[0] ||
+                !passage.count || passage.count >= count) return false;
+        }
     } else {
         count = fixedEdgeCount(room);
     }
@@ -183,6 +207,7 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
     int floorZ = hallSeam ? 21*256 : 20*256;
     if (floorLayout != NoFloorData && !loadFloorPlanes(input, floorLayout, floorZ)) return false;
     floorPlaneRoom = room;
+    barrier = passage;
     // Actor collision stops at the closed leaves. The facing ray can still
     // cross the threshold, and a room transition spawns beyond the radius.
     for (unsigned i = 0; i < roomDoorCount; i++) {
@@ -341,30 +366,19 @@ void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeigh
 {
     int x = *worldX + dx, z = *worldZ + dz;
     int feet = floorHeight >> 4;
+    unsigned first = firstEdge();
     bool body = roomCurrent() == OtherworldLockerRoom && (lockerFlags() & LockerBodyFell);
-    bool gate = roomCurrent() == OtherworldBoilerRoom && !boilerGateOpened();
-    bool stall = roomCurrent() == OtherworldMensRestroom && !shotgunStallOpened();
-    bool raisedSpan = roomCurrent() == SchoolStreet && !drawbridgeLowered();
-    // SU01FE Block perimeter. The usable side faces the boiler controls.
-    static const Edge shutter = {239728, -247808, 239728, -243712, 0, -4096, -613, -613};
-    // The flagged SU0001 partition edge blocks entry until the stall opens.
-    static const Edge stallDoor = {75504, 243568, 75504, 247904, 0, -4096, -516, -516};
     // DEAD lies across part of the west aisle. Rotate its source offset 90 degrees.
     static const ObstacleCylinder lockerBody = {.x = -248299, .z = 84746, .radius = Radius+1351};
-    // THR05FD's western barrier is active while the span is raised.
-    static const Edge span = {826304, -378528, 826336, -327824, -3, -4096, -3226, -3226};
     // The largest walking step is under five centimetres. A second pass
     // resolves adjacent segments when sliding into a corner.
     for (unsigned pass = 0; pass < 2; pass++) {
         bool contact = false;
-        for (unsigned i = 0; i < edgeCount; i++)
+        for (unsigned i = first; i < edgeCount; i++)
             contact |= pushFromEdge(&edges[i], &x, &z, feet, i < heightEdgeCount, radius);
         for (unsigned i = 0; i < cylinderCount; i++)
             contact |= pushFromCylinder(&cylinders[i], &x, &z, floorHeight, radius);
         if (body) contact |= pushFromCylinder(&lockerBody, &x, &z, floorHeight, radius);
-        if (gate) contact |= pushFromEdge(&shutter, &x, &z, feet, true, radius);
-        if (stall) contact |= pushFromEdge(&stallDoor, &x, &z, feet, true, radius);
-        if (raisedSpan) contact |= pushFromEdge(&span, &x, &z, feet, true, radius);
         if (!contact) break;
     }
     *worldX = x;
@@ -392,7 +406,7 @@ bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit)
 {
     int nearest = 4097;
     int dx = to.x-from.x, dz = to.z-from.z;
-    for (unsigned i = 0; i < edgeCount; i++) {
+    for (unsigned i = firstEdge(); i < edgeCount; i++) {
         const Edge *e = &edges[i];
         if ((e->ax > from.x && e->ax > to.x && e->bx > from.x && e->bx > to.x) ||
             (e->ax < from.x && e->ax < to.x && e->bx < from.x && e->bx < to.x) ||

@@ -4,7 +4,7 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
-from room import ROOM_EDGE_HEIGHTS, model_directory
+from room import ROOM_EDGE_HEIGHTS, RAISED_SPAN, controlled_edges, edge_stream, model_directory
 
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
@@ -527,8 +527,12 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     result.extend(b"".join(struct.pack("<IHHI", *p) for p in pages))
     result.extend(texture)
     result.extend(palette)
-    result.extend(struct.pack("<H", len(edges)))
-    result.extend(b"".join(struct.pack("<8h", *edge) for edge in edges))
+    walls = b"".join(struct.pack("<8h", *edge) for edge in edges)
+    if (5, -3) in coordinates:
+        # MAP2_S00 enables group 3 until event 166 lowers the bridge.
+        result.extend(edge_stream(walls, 16, RAISED_SPAN, controlled_edges(bridge, origin, 3)))
+    else:
+        result.extend(edge_stream(walls, 16))
     result.extend(struct.pack("<H", len(cylinders)))
     result.extend(b"".join(struct.pack("<4h", *cyl) if height_cylinders else struct.pack("<3h", *cyl[:3])
                            for cyl in cylinders))

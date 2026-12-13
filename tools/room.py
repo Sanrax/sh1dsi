@@ -266,6 +266,40 @@ def convex_parts(edges):
     yield corners
 
 
+# MAP1_S02 and MAP2_S00 activate these IPD split groups while the
+# corresponding passage is closed. Controller IDs match collision.c.
+STALL_DOOR, BOILER_GATE, RAISED_SPAN = 1, 2, 3
+
+
+def controlled_edges(ipd, origin, trigger):
+    data = memoryview(ipd)[0x54:]
+    x, z, nv, ns, ne, _, vp, _, ep = struct.unpack_from("<ii4B3I", data)
+    result = bytearray()
+    for i in range(ne):
+        tx, tz, length, a, b, left, right = struct.unpack_from("<HHh4B", data, ep+10*i)
+        if (tx >> 14)*4+(tz >> 14) != trigger:
+            continue
+        if max(a, b) >= nv or left >= ns or right != 255 or length <= 0:
+            raise ValueError("invalid controlled collision split")
+        ax, ay, az = struct.unpack_from("<3h", data, vp+6*a)
+        bx, by, bz = struct.unpack_from("<3h", data, vp+6*b)
+        ox, oz = x-origin[0], z-origin[1]
+        result.extend(struct.pack("<8h", ax+ox, az+oz, bx+ox, bz+oz,
+                                  ((tx & 0x3fff)^8192)-8192, ((tz & 0x3fff)^8192)-8192, ay, by))
+    if len(result) != 4*16:
+        raise ValueError("unexpected passage perimeter")
+    return result
+
+
+def edge_stream(edges, stride, controller=0, perimeter=b""):
+    # Conditional edges form a prefix. An open passage skips the whole
+    # prefix without checking event bits inside the per-edge loop.
+    count = (len(perimeter)+len(edges))//stride
+    if not controller:
+        return struct.pack("<H", count) + edges
+    return struct.pack("<HBB", count | 0x8000, controller, len(perimeter)//stride) + perimeter + edges
+
+
 def collision_edges(ipd, room):
     layout = ROOM_LAYOUTS.get(room)
     edge_heights = layout is not None and layout & ROOM_EDGE_HEIGHTS
@@ -338,7 +372,7 @@ def collision_edges(ipd, room):
         # shutter crossing is controlled by the two valve positions.
         if room == 49 and (i < 4 or i >= 36 or other != 255):
             continue
-        # Load the walls of SU0001. The stall edge is controlled by event 15.
+        # SU0001's stall perimeter is removed by event flag 96.
         if room == 50 and not (4 <= i < 16 or 20 <= i < 24):
             continue
         # The arena's other outlines are below the walkable grate.
@@ -469,7 +503,12 @@ def collision_edges(ipd, room):
             output.extend(struct.pack("<3h", px-5120, pz-5120, radius))
     if layout is not None or room == 12:
         stride = 16 if edge_heights else 12
-        output = struct.pack("<H", len(output)//stride) + output
+        if room in (49, 50):
+            trigger = BOILER_GATE if room == 49 else STALL_DOOR
+            perimeter = controlled_edges(ipd, (x+5120, z+5120), trigger)
+            output = edge_stream(output, stride, trigger, perimeter)
+        else:
+            output = edge_stream(output, stride)
     if room == 51:
         cylinder_offset, = struct.unpack_from("<I", collision, 0x18)
         flags, px, py, pz, radius = struct.unpack_from("<H4h", collision, cylinder_offset)

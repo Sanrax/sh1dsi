@@ -32,7 +32,7 @@ for sector in range(sector_count):
     origin_x, origin_z = unpack_from("<ii", street, offset+20)
     offset += 28 + 12*pages + textures + palettes
     edges, = unpack_from("<H", street, offset)
-    offset += 2 + 16*edges
+    offset += (4 if edges & 0x8000 else 2) + 16*(edges & 0x7fff)
     cylinders, = unpack_from("<H", street, offset)
     offset += 2 + (8 if height_cylinders else 6)*cylinders
     floors, = unpack_from("<H", street, offset)
