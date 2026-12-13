@@ -72,12 +72,9 @@ enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };
 bool roomPicker(RoomId current, RoomSelection *selected)
 {
     static PrintConsole screen;
-    static bool initialized;
-    if (!initialized) {
-        vramSetBankH(VRAM_H_SUB_BG);
-        consoleInit(&screen, 0, BgType_Text4bpp, BgSize_T_256x256, 7, 0, false, true);
-        initialized = true;
-    }
+    videoSetModeSub(MODE_0_2D);
+    vramSetBankH(VRAM_H_SUB_BG);
+    consoleInit(&screen, 0, BgType_Text4bpp, BgSize_T_256x256, 7, 0, false, true);
     consoleSelect(&screen);
     setBrightness(2, 0);
     static unsigned lastEntry;

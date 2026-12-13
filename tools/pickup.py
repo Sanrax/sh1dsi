@@ -164,10 +164,11 @@ def model_corners(tmd, counts, material, first_row, row_offset, *, u_offset=0):
     return data
 
 
-def key_item_tile(disc, first_row, clut, *, column=0):
-    tim = disc.read("ITEM/TIM01.TIM")
+def key_item_tile(disc, first_row, clut, *, column=0, town=False):
+    # GameFs_MapItemsTextureLoad selects TIM02 for MAP1_S06 and MAP2_S01.
+    tim = disc.read("ITEM/TIM02.TIM" if town else "ITEM/TIM01.TIM")
     image = 8 + struct.unpack_from("<I", tim, 8)[0]
-    if struct.unpack_from("<I4H", tim, image) != (32780, 0, 0, 64, 256):
+    if struct.unpack_from("<I4H", tim, image) != (32780, 896 if town else 0, 0, 64, 256):
         raise ValueError("unexpected key item texture")
     pixels = b"".join(tim[image+12+y*128+column//2:image+44+y*128+column//2] for y in range(first_row, first_row+64))
     return pixels, tim[20+clut*32:20+(clut+1)*32]
@@ -230,7 +231,7 @@ def library_reserve_key(disc):
 def gordon_key(disc):
     model = model_corners(disc.read("ITEM/UNQ47.TMD"), (106, 145, 212), (394, 14), 128, 128, u_offset=64)
     model.extend(prompt_data(disc, 18, map_bearings=True, boiler_return=True))
-    return model, *key_item_tile(disc, 128, 6, column=64)
+    return model, *key_item_tile(disc, 128, 6, column=64, town=True)
 
 
 def church_pickups(disc):
@@ -239,7 +240,7 @@ def church_pickups(disc):
         ("UNQ64", (48, 48, 92), 970, 192, 192, 35),
         ("UNQ48", (60, 48, 120), 10, 0, 0, 36),
     ):
-        texture, palette = key_item_tile(disc, y, material >> 6, column=x)
+        texture, palette = key_item_tile(disc, y, material >> 6, column=x, town=True)
         tiles.extend(texture)
         palettes.extend(palette)
         items.extend(model_corners(disc.read(f"ITEM/{name}.TMD"), counts, (material, 14), y, y, u_offset=x))

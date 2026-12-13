@@ -89,6 +89,7 @@ static bool validGame(const GameState *p)
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&
            !(p->itemToggles & ~(RadioOn | FlashlightOff)) &&
+           inventoryStoredAmount(&p->inventory, ItemFlashlight) <= 1 &&
            inventoryStoredAmount(&p->inventory, ItemPocketRadio) <= 1 &&
            (!(p->itemToggles & RadioOn) || inventoryStoredAmount(&p->inventory, ItemPocketRadio)) &&
            (!gameEvent(p, PictureCardDoorOpened) || (p->flags & PictureCardHeld)) &&

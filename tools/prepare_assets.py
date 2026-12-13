@@ -12,6 +12,7 @@ from environment import room_environments
 from game_over import game_over_data
 from harry import card_slot_frames, movement_data
 from notebook import notebook_data
+from inventory import inventory_data
 from movie import movie_data
 from phone import phone_data
 from pickup import church_pickups, jammed_doors, prompt_data
@@ -242,7 +243,9 @@ def prepare(cue):
     with open_disc(cue) as disc:
         cameras = camera_roads(disc)
         particles = particle_atlas(disc)
-        environments = room_environments(disc, body_program(disc))
+        body = body_program(disc)
+        environments = room_environments(disc, body)
+        inventory = inventory_data(disc, body, indexed_tim)
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
         movement = movement_data(disc)
@@ -361,6 +364,7 @@ def prepare(cue):
         "notebook.dat": notebook,
         "options.dat": options,
         "title.dat": title,
+        "inventory.dat": inventory,
         "gameover.dat": game_over,
         "tower.dat": tower,
         "hand.dat": hand,

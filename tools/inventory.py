@@ -1,0 +1,159 @@
+"""Prepare native inventory tiles from USA 1.1 BODYPROG, TMD and TIM files."""
+from collections import Counter
+from math import cos, sin, tau
+import struct
+
+from pickup import key_item_tile, model_corners, tim00_tile
+
+# The packaged route, plus the existing handgun and its supplies.
+ITEMS = (32, 33, 34, 69, 70, 71, 72, 85, 96, 97, 98, 99, 100, 160, 162, 192, 194, 224, 225)
+BASE = 0x80024B60
+WIDTH, HEIGHT = 40, 30
+
+
+def item_text(body, table, index, size):
+    ptr, = struct.unpack_from("<I", body, table-BASE+4*index)
+    if not BASE <= ptr < BASE+len(body):
+        raise ValueError("invalid inventory text address")
+    text = body[ptr-BASE:body.index(0, ptr-BASE)].replace(b"\t", b"").replace(b"_", b" ")
+    if len(text) >= size or text.count(b"\n") > 2:
+        raise ValueError("unexpected inventory text length")
+    return text.ljust(size, b"\0")
+
+
+def rgb(color):
+    return tuple((color >> bit) & 31 for bit in (0, 5, 10))
+
+
+def project(corners, pitch, roll, heading):
+    # Sample one pose of the rotating inventory model with its original
+    # INV_ITEM_ROTATIONS tilt. model_corners returns the DSi camera basis.
+    def rotate(x, y, angle):
+        return x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)
+
+    def transform(x, y, z):
+        x, y = rotate(x, -y, -roll)
+        x, z = rotate(x, -z, heading)
+        y, z = rotate(y, z, pitch)
+        return x, y, z
+
+    vertices = []
+    for x, y, z, u, v, packed in struct.iter_unpack("<hhhBBI", corners):
+        normal = [(((packed >> bit)+512) & 1023)-512 for bit in (0, 10, 20)]
+        nx, ny, nz = transform(*normal)
+        light = 0.64+max(0, -nx-ny-2*nz)/1400
+        vertices.append((*transform(x, y, z), u, v, light))
+    x, y = list(zip(*vertices))[:2]
+    scale = min((2*WIDTH-4)/(max(x)-min(x)), (2*HEIGHT-4)/(max(y)-min(y)))
+    cx, cy = (min(x)+max(x))/2, (min(y)+max(y))/2
+    return [(round(WIDTH+(x-cx)*scale), round(HEIGHT+(y-cy)*scale), *attrs)
+            for x, y, *attrs in vertices]
+
+
+def raster(vertices, pixels, palette):
+    # Host-only orthographic depth buffer at twice the target resolution.
+    w = WIDTH*2
+    image = [(0, 0, 0)]*(w*HEIGHT*2)
+    depth = [float("inf")]*len(image)
+    for i in range(0, len(vertices), 3):
+        a, b, c = vertices[i:i+3]
+        ax, ay = a[:2]
+        bx, by = b[:2]
+        cx, cy = c[:2]
+        area = (bx-ax)*(cy-ay)-(cx-ax)*(by-ay)
+        if not area:
+            continue
+        for y in range(min(ay, by, cy), max(ay, by, cy)+1):
+            for x in range(min(ax, bx, cx), max(ax, bx, cx)+1):
+                j = ((x-ax)*(cy-ay)-(y-ay)*(cx-ax))/area
+                k = ((bx-ax)*(y-ay)-(by-ay)*(x-ax))/area
+                if j < 0 or k < 0 or j+k > 1.000001:
+                    continue
+                z, u, v, light = (a[t]*(1-j-k)+b[t]*j+c[t]*k for t in range(2, 6))
+                pos = y*w+x
+                if depth[pos] <= z:
+                    continue
+                u, v = round(u), round(v)
+                color = palette[(pixels[v*32+u//2] >> (4*(u&1))) & 15]
+                if color:
+                    image[pos] = tuple(min(31, round(channel*light)) for channel in rgb(color))
+                    depth[pos] = z
+    result = []
+    for y in range(0, HEIGHT*2, 2):
+        for x in range(0, w, 2):
+            i = y*w+x
+            result.append(tuple((sum(channel)+2)//4 for channel in zip(
+                image[i], image[i+1], image[i+w], image[i+w+1])))
+    return result
+
+
+def item_icon(disc, body, item):
+    # GameFs_UniqueItemModelLoad swaps the first two medicine IDs.
+    model = {32: 33, 33: 32}.get(item, item)
+    tmd = disc.read(f"ITEM/UNQ{model:02X}.TMD")
+    _, nv, _, nn, offset, faces = struct.unpack_from("<6I", tmd, 12)
+    material, page = struct.unpack_from("<H2xH", tmd, 18+offset)
+    clut = material >> 6
+    col, row = clut//4*64, clut%4*64
+    if page == 15:
+        pixels, colors = tim00_tile(disc, col, row, clut)
+    elif page == 14:
+        pixels, colors = key_item_tile(disc, row, clut, column=col, town=item in (71, 72, 100))
+    else:
+        raise ValueError("unsupported inventory texture page")
+    corners = model_corners(tmd, (nv, nn, faces), (material, page), row, row, u_offset=col)
+    pitch, roll = struct.unpack_from("<2h", body, 0x800262FC-BASE+4*(item-32))
+    vertices = project(corners, pitch*tau/4096, roll*tau/4096, tau/6)
+    return raster(vertices, pixels, struct.unpack("<16H", colors))
+
+
+def quantize(pixels, limit, start):
+    # Weighted median cut. Separate CLUT ranges let the portrait change tint
+    # without recoloring equipment or inventory tiles.
+    counts = Counter(pixels)
+    counts.pop((0, 0, 0), None)
+    groups = [list(counts)]
+
+    def span(group):
+        return max((max(values)-min(values), i) for i, values in enumerate(zip(*group)))
+
+    while len(groups) < limit:
+        group = max(groups, key=lambda g: span(g)[0]**2*sum(counts[c] for c in g))
+        width, axis = span(group)
+        if not width:
+            break
+        groups.remove(group)
+        group.sort(key=lambda c: c[axis])
+        remaining = sum(counts[c] for c in group)
+        for i, color in enumerate(group[:-1], 1):
+            remaining -= 2*counts[color]
+            if remaining <= 0:
+                break
+        groups.extend((group[:i], group[i:]))
+    palette = bytearray()
+    indices = {(0, 0, 0): 0}
+    for i, group in enumerate(groups, start):
+        total = sum(counts[c] for c in group)
+        values = [round(sum(c[j]*counts[c] for c in group)/total) for j in range(3)]
+        palette.extend(struct.pack("<H", values[0] | values[1]<<5 | values[2]<<10))
+        indices.update(dict.fromkeys(group, i))
+    return palette.ljust(2*limit, b"\0"), bytes(indices[c] for c in pixels)
+
+
+def inventory_data(disc, body, indexed_tim):
+    palette, pixels, stride, height = indexed_tim(disc.read("ITEM/HEROPIC2.TIM"), 1)
+    if (stride, height) != (104, 152):
+        raise ValueError("unexpected status portrait")
+    colors = list(map(rgb, struct.unpack("<256H", palette)))
+    face = [colors[pixels[((2*y+1)*152//96)*104+(2*x+1)*104//88]]
+            for y in range(48) for x in range(44)]
+    skin, portrait = quantize(face, 48, 1)
+    icons = [c for item in ITEMS for c in item_icon(disc, body, item)]
+    ink, tiles = quantize(icons, 143, 49)
+    data = bytearray(struct.pack("<4sI2x", b"SHUI", len(ITEMS))+skin+ink+portrait)
+    for i, item in enumerate(ITEMS):
+        data.extend(struct.pack("<B3x", item))
+        data.extend(item_text(body, 0x800ADB60, item-32, 32))
+        data.extend(item_text(body, 0x800ADE6C, item-32, 96))
+        data.extend(tiles[i*WIDTH*HEIGHT:(i+1)*WIDTH*HEIGHT])
+    return data
