@@ -219,11 +219,11 @@ int main(void)
     assert(enemyCameraFocus(0, 0, &focus) && focus.distance == 8192 && focus.watchY == -2050);
     const CombatFirearm gun = {.range = 6*4096, .aimRange = 6*4096, .aimAngle = 512,
                                .muzzleY = -3072, .pellets = 1, .pelletDamage = 48};
-    enemyShot(&gun, x, z, 0);
+    assert(enemyShot(&gun, x, z, 0, NULL));
     assert(fixtureHitMask == 4 && enemyGrabbed());
     assert(enemyCameraFocus(0, 0, &focus) && focus.distance == 12288);
     obstructedZ = 3*4096;
-    enemyShot(&gun, x, z, 0);
+    assert(enemyShot(&gun, x, z, 0, NULL));
     assert(fixtureHitMask == 6 && !enemyGrabbed());
     assert(enemyRadioSources(0, 0, true, sources) == 1 && sources[0].slot == 12);
     gameEnemyDefeat(MapSchoolGround, 4);

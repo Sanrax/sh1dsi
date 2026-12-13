@@ -605,7 +605,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         (street && header.pages <= layout.pageSplit) ||
         header.batches > MaxBatches || !header.batches ||
         header.textureBytes > (street ? 2u : 1u)*TextureBankBytes || (header.textureBytes & 7) ||
-        header.paletteBytes > TexturePaletteBankBytes || (header.paletteBytes % TexturePaletteBytes) ||
+        header.paletteBytes > EffectFirstPalette*TexturePaletteBytes || (header.paletteBytes % TexturePaletteBytes) ||
         roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
     unsigned bankSplit = street ? pages[layout.pageSplit].offset : sceneBytes;
@@ -1035,8 +1035,10 @@ void roomDraw(const Medallion *medal)
         otherworldDrawDrainWater((water->offset >> 3) | (TEXTURE_SIZE_64 << 20) | (TEXTURE_SIZE_128 << 23) |
                             (GL_RGB16 << 26) | GL_TEXTURE_COLOR0_TRANSPARENT, 2*water->firstPalette, fog, gutterFrame);
     }
-    if (geometryScale != 1)
+    if (geometryScale != 1) {
+        glPushMatrix();
         glScalef32(inttof32(geometryScale), inttof32(geometryScale), inttof32(geometryScale));
+    }
     bool visible[] = {
         [StaticBatch] = true,
         [HangingSilverBatch] = !solved,
@@ -1185,8 +1187,9 @@ void roomDraw(const Medallion *medal)
     }
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog, &lamp);
     statueDrawSmoke();
-    pickupDrawItem();
+    if (geometryScale != 1) glPopMatrix(1);
     particlesDraw(visibilityMatrix, horizontal, vertical, near, distance);
+    pickupDrawItem();
     uint32_t submitted = systemCounterGetTicks();
     while (GFX_BUSY) {}
     uint32_t drained = systemCounterGetTicks();

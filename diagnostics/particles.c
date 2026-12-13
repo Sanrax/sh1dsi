@@ -9,13 +9,20 @@
 #define POLY_CULL_NONE 0
 static unsigned GFX_VERTEX_RAM_USAGE, GFX_POLYGON_RAM_USAGE, GFX_TEX_FORMAT;
 #define RGB15(r,g,b) ((r)|((g)<<5)|((b)<<10))
-enum { TEXTURE_SIZE_32=2, TEXTURE_SIZE_128=4, GL_RGB32_A3=1 };
+enum { TEXTURE_SIZE_32=2, TEXTURE_SIZE_128=4, TEXTURE_SIZE_256=5, GL_RGB32_A3=1 };
 unsigned GFX_PAL_FORMAT;
 int sinLerp(int a) { return round(4096*sin(a*3.14159265/16384)); }
 int cosLerp(int a) { return sinLerp(a+8192); }
 static unsigned vertices;
 static void glLoadIdentity(void) {}
-static void glColor(unsigned color) { assert(color); }
+static int depth;
+static void glPushMatrix(void) { depth++; }
+static void glPopMatrix(int n) { depth-=n; assert(depth>=0); }
+static void glRotateXi(int angle) { (void)angle; }
+static void glRotateYi(int angle) { (void)angle; }
+static void glRotateZi(int angle) { (void)angle; }
+static void glTranslatef32(int x,int y,int z) { (void)x; (void)y; (void)z; }
+static void glColor(unsigned color) { assert(color < 32768); }
 #define glVertex3v16 countVertex
 static void countVertex(int x, int y, int z)
 {
@@ -36,7 +43,8 @@ static void draw(unsigned usedVertices, unsigned usedPolys, unsigned max)
     GFX_VERTEX_RAM_USAGE = usedVertices;
     GFX_POLYGON_RAM_USAGE = usedPolys;
     particlesDraw(clip,731,548,1024,224);
-    assert(vertices <= max && vertices%3 == 0);
+    assert(depth==0);
+    assert(vertices <= max && vertices%(activeEffects ? 4 : 3) == 0);
 }
 
 int main(void)
@@ -108,5 +116,32 @@ int main(void)
     particlesEnter(&heavy,outdoors);
     particlesStartSmoke();
     assert(!smokeReady);
+    particlesEnter(&clear,outdoors);
+    CombatPoint hit = {0,-4096,12288};
+    for (unsigned i=0; i<40; i++) particlesImpact(hit);
+    assert(activeEffects==31);
+    particlesFlash(hit,0,true);
+    particlesFlash(hit,0,false);
+    assert(activeEffects==32 && combatEffects[0].kind==Flash);
+    draw(0,0,148);
+    assert(vertices==148);
+    for (int i=0; i<25; i++) assert(particlesTick());
+    assert(!activeEffects && !particlesTick());
+    for (unsigned i=0; i<4; i++) {
+        const BloodColor colors[] = {BloodNormal,BloodGreen,BloodViolet,BloodBlack};
+        const unsigned tints[] = {RGB15(15,1,1), RGB15(2,15,2), RGB15(12,2,17), 0};
+        particlesBloodColor(colors[i]);
+        assert(bloodTint()==tints[i]);
+        particlesBlood(hit,3);
+        assert(activeEffects==3);
+        draw(0,0,12);
+        assert(vertices==12);
+        for (int t=0; t<77; t++) particlesTick();
+        assert(!activeEffects);
+    }
+    particlesFlash(hit,0,true);
+    assert(activeEffects==6);
+    particlesEnter(&heavy,outdoors);
+    assert(!activeEffects);
     puts("Verified snow, fire, smoke, camera cuts, lifecycle and geometry limits.");
 }

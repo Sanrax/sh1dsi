@@ -26,13 +26,15 @@ int main(void)
     const CombatPoint actor = {0};
     const CombatCylinder target = {0, 16000, -9000, 0, 2458};
     uint32_t seed = 0;
-    assert(combatFire(&shotgun, actor, 0, &target, NULL, &seed) == 601);
+    CombatPoint impact = {0};
+    assert(combatFire(&shotgun, actor, 0, &target, NULL, &seed, &impact) == 601);
     assert(seed == 2685635028u);
+    assert(impact.z > 13000 && impact.z < 16000 && impact.y < 0);
     seed = 0;
-    assert(combatFire(&shotgun, actor, 0, &target, blocked, &seed) == 0);
+    assert(combatFire(&shotgun, actor, 0, &target, blocked, &seed, &impact) == 0);
     uint32_t missed = seed;
     seed = 0;
-    assert(combatFire(&shotgun, actor, 2048, &target, NULL, &seed) == 0);
+    assert(combatFire(&shotgun, actor, 2048, &target, NULL, &seed, &impact) == 0);
     assert(seed == missed);
     assert(combatRemainingHealth(601, 32) == 569);
     assert(combatRemainingHealth(50, 601) == 0);

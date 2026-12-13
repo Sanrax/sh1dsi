@@ -17,7 +17,20 @@ int main(void)
         memset(palette, 0x57+slot, sizeof palette);
         assert(uploadEnemyTexture(slot, texture, sizeof texture, palette, sizeof palette, &regions[slot]));
     }
+    FILE *atlas = tmpfile();
+    assert(atlas && fwrite("SHFX",4,1,atlas)==1);
+    rewind(atlas);
+    assert(!uploadEffectTexture(atlas));
+    assert(fseek(atlas,4,SEEK_SET)==0 && fwrite(texture,sizeof texture,1,atlas)==1);
+    rewind(atlas);
+    assert(uploadEffectTexture(atlas));
+    assert(!memcmp(testVramB+EffectTextureOffset,texture,sizeof texture));
+    assert(fseek(atlas,0,SEEK_END)==0 && fputc(0,atlas)==0);
+    rewind(atlas);
+    assert(!uploadEffectTexture(atlas));
+    fclose(atlas);
     ActorTextureRegion rejected = {0};
+    assert(!uploadTextureBankD(0, texture, sizeof texture, EffectFirstPalette, palette, 32));
     assert(!uploadEnemyTexture(EnemyTextureSlots, texture, sizeof texture, palette, sizeof palette, &rejected));
     assert(!uploadEnemyTexture(0, texture, sizeof texture+8, palette, sizeof palette, &rejected));
     assert(!uploadEnemyTexture(0, texture, sizeof texture, palette, sizeof palette+32, &rejected));

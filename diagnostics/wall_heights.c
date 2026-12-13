@@ -47,5 +47,12 @@ int main(void)
 
     loadEdge(CountedEdges);
     assert(crosses(-8192, -8192, 0));
+    const int16_t walls[] = {2, 32,128,32,-128,0,4096, -32,128,-32,-128,0,4096};
+    RoomInput data = {.next=(void *)walls, .end=(void *)(walls+13)};
+    assert(collisionLoad(&data, SchoolCorridor, CountedEdges, NoFloorData, (RoomOrigin){0}));
+    CombatPoint a={-1024,0,0}, b={1024,-1024,0}, hit;
+    assert(collisionWallHit(a,b,&hit) && hit.x==-512 && hit.y==-256 && !hit.z);
+    assert(collisionWallHit(b,a,&hit) && hit.x==512 && hit.y==-768 && !hit.z);
+    assert(!collisionWallHit(a,a,&hit));
     puts("Verified low, sloping, and heightless walls for rays and actor movement.");
 }

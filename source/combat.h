@@ -39,7 +39,7 @@ static inline CombatPoint combatCylinderCenter(const CombatCylinder *target)
 int combatDirection(int x, int z);
 int combatRemainingHealth(int health, int damage);
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
-               const CombatCylinder *target, CombatObstruction blocked, uint32_t *random);
+               const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);
 CombatAim combatAimAt(CombatPoint origin, CombatPoint tip);
 CombatContact combatMelee(const CombatMelee *attack, CombatSwing *swing, int animationTime, CombatAim aim,
                          const CombatCylinder *target, CombatObstruction blocked, uint32_t *random);

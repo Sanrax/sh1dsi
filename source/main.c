@@ -459,6 +459,9 @@ int main(void)
 
     videoSetMode(MODE_5_3D);
     glInit();
+    FILE *particles = openAsset("particles");
+    if (!particles || !uploadEffectTexture(particles)) stop("Missing or invalid particles.dat.");
+    fclose(particles);
     bgHide(0);
     vramSetBankA(VRAM_A_MAIN_BG);
     vramSetBankF(VRAM_F_MAIN_SPRITE);

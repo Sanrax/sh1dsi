@@ -388,8 +388,9 @@ static int crossingHeight(int first, int last, int64_t firstSide, int64_t lastSi
     return first+(int)((((int64_t)last-first)*fraction) >> 12);
 }
 
-bool collisionBlocksLine(CombatPoint from, CombatPoint to)
+bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit)
 {
+    int nearest = 4097;
     int dx = to.x-from.x, dz = to.z-from.z;
     for (unsigned i = 0; i < edgeCount; i++) {
         const Edge *e = &edges[i];
@@ -403,11 +404,23 @@ bool collisionBlocksLine(CombatPoint from, CombatPoint to)
         int64_t start = sideOf(e->bx-e->ax, e->bz-e->az, from.x-e->ax, from.z-e->az);
         int64_t end = sideOf(e->bx-e->ax, e->bz-e->az, to.x-e->ax, to.z-e->az);
         if (!((start < 0 && end >= 0) || (start > 0 && end <= 0))) continue;
-        if (i >= heightEdgeCount) return true;
-        // The PS1 ray compares its Y at the intersection to the IPD split's top in Q8.
-        int rayY = crossingHeight(from.y >> 4, to.y >> 4, start, end);
-        int wallY = crossingHeight(e->ay, e->by, a, b);
-        if (rayY >= wallY) return true;
+        if (i < heightEdgeCount) {
+            // Compare ray height at the intersection to the IPD split's top in Q8.
+            int rayY = crossingHeight(from.y >> 4, to.y >> 4, start, end);
+            if (rayY < crossingHeight(e->ay, e->by, a, b)) continue;
+        }
+        if (!hit) return true;
+        int fraction = start*4096/(start-end);
+        if (fraction < nearest) nearest = fraction;
     }
-    return false;
+    if (nearest > 4096) return false;
+    *hit = (CombatPoint){from.x + (int)(((int64_t)dx*nearest)>>12),
+                        from.y + (int)((((int64_t)to.y-from.y)*nearest)>>12),
+                        from.z + (int)(((int64_t)dz*nearest)>>12)};
+    return true;
+}
+
+bool collisionBlocksLine(CombatPoint from, CombatPoint to)
+{
+    return collisionWallHit(from, to, NULL);
 }
