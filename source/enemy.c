@@ -288,13 +288,18 @@ bool enemyCameraFocus(int x, int z, CameraFocus *focus)
     return found;
 }
 
-void enemyDraw(unsigned fog, unsigned color)
+void enemyDraw(unsigned fog, const Flashlight *lamp)
 {
     if (!actorCount) return;
     RoomOrigin origin = roomOrigin();
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
-        if (enemySlot(ref)->active) ref.encounter->species->draw(ref.index, origin, fog, color);
+        if (!enemySlot(ref)->active) continue;
+        const EnemySpecies *species = ref.encounter->species;
+        EnemyLocation actor = species->location(ref.index);
+        unsigned color = lightingActorColor(lamp, (actor.position.x-origin.x)>>4, actor.watchY>>4,
+                                            (actor.position.z-origin.z)>>4, actor.yaw);
+        species->draw(ref.index, origin, fog, color);
     }
 }
 

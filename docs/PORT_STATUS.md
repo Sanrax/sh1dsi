@@ -17,12 +17,12 @@
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
 - The Midwich start includes the Pocket Radio. Both interference loops track nearby enemies and can be switched off from inventory.
 - All eight overlays use original environment presets. Normal Midwich now supports the flashlight. Point attenuation, 5-bit color and the W-buffer fog ramp are native approximations.
-- Engine acceptance remains open. No new frame pacing or physical hardware measurements.
+- Actor tint uses a single sample per actor. A stationary two-enemy courtyard probe measured 33.43 ms median draw interval in melonDS. Physical hardware and wider pacing checks remain open.
 
 ## Next work
 
-1. Modulate actor lighting by position, facing and light distance.
-2. Measure the rendering cost of lit geometry and actor shading in the courtyard.
-3. Add fixed-pool atmospheric and combat particles.
+1. Extract the weather rules and implement bounded snow and ash.
+2. Share the pool across combat and room effects and test exhaustion.
+3. Audit blending, shadows and independent prop transforms.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

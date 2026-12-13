@@ -10,7 +10,7 @@ static uint32_t projection[512];
 static uint16_t shading[256];
 static int beam = FullBeam, previousBeam = -1;
 static bool enabled = true;
-static int intensity, ambient, shadedBeam;
+static int intensity, ambient, shadedBeam, levelLimit;
 static Flashlight shadedLamp;
 static const RoomEnvironment *environment;
 static EnvironmentPair roomPair;
@@ -137,14 +137,14 @@ static void updateEnvironment(unsigned roadLight)
     intensity = interpolate(a->spot, b->spot, beam);
     if (flash && !dark) intensity += 1228;
     ambient = interpolate(a->ambient, b->ambient, beam) >> 5;
-    int limit = interpolate(a->limit, b->limit, beam);
+    levelLimit = interpolate(a->limit, b->limit, beam);
     unsigned tint[3];
     for (unsigned i = 0; i < 3; i++) {
         tint[i] = interpolate(a->tint[i], b->tint[i], beam) >> 5;
         clearColor[i] = interpolate(a->color[i], b->color[i], beam) >> 3;
     }
     for (int i = 0; i < 256; i++) {
-        unsigned level = i < limit ? i : limit;
+        unsigned level = i < levelLimit ? i : levelLimit;
         shading[i] = RGB15(component((tint[0]*level+256)>>9), component((tint[1]*level+256)>>9),
                            component((tint[2]*level+256)>>9));
     }
@@ -195,13 +195,12 @@ unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLi
     return fog ? POLY_FOG : 0;
 }
 
-uint16_t lightingActorColor(void)
+static uint16_t lightColor(int level)
 {
-    int level = ambient;
-    if (pointLight >= 0) level += pointLight/112;
-    else if (lightMode == LightSpot) level += intensity*65/2867;
-    return shading[level < 255 ? level : 255];
+    return shading[level < 0 ? 0 : level < 255 ? level : 255];
 }
+
+uint16_t lightingAmbientColor(void) { return lightColor(ambient); }
 
 static inline int screenCue(int dot, unsigned perspective)
 {
@@ -210,22 +209,78 @@ static inline int screenCue(int dot, unsigned perspective)
     return cue < 2047 ? cue : 2047;
 }
 
+static inline unsigned lightProjection(unsigned square)
+{
+    unsigned depth = square >> 12;
+    unsigned shift = depth >= 512 ? 23-__builtin_clz(depth) : 0;
+    return projection[depth >> shift] >> shift;
+}
+
+// Adapt func_8005A478's spotlight projection and ambient/direct split to
+// one sample per actor. The mesh batches carry no per-corner normals.
+uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw)
+{
+    if (lightMode == LightNone) return lightingAmbientColor();
+    int sx = sinLerp(yaw*8), sz = cosLerp(yaw*8);
+    if (lightMode == LightDirectional) {
+        int dot = -(sx*direction[0] + sz*direction[2]) >> 12;
+        return lightColor(ambient + (dot > 0 ? dot >> 6 : 0));
+    }
+    int source, dot;
+    if (pointLight >= 0) {
+        source = pointLight;
+        x -= pointOrigin[0];
+        y -= pointOrigin[1];
+        z -= pointOrigin[2];
+    } else {
+        if (!lamp) return lightingAmbientColor();
+        source = intensity;
+        x -= lamp->x;
+        y -= lamp->y;
+        z -= lamp->z;
+    }
+    // Ignore unlit distant actors before squaring large world offsets.
+    if (x < -10240 || x > 10240 || y < -10240 || y > 10240 || z < -10240 || z > 10240)
+        return lightingAmbientColor();
+    unsigned square = x*x+y*y+z*z;
+    int distance = sqrt32(square);
+    if (!distance) distance = 1;
+    unsigned perspective = lightProjection(square);
+    dot = pointLight >= 0 ? y : (lamp->dx*x + lamp->dy*y + lamp->dz*z) >> 12;
+    int along = screenCue((dot*source) >> 12, perspective);
+    int depthCue = (perspective * (source >> 8)) >> 12;
+    int radial = screenCue(distance, perspective);
+    int highlight = ((radial*(along+(depthCue >> 4))) >> 5)-16;
+    int spill = (along >> 1)+(depthCue >> 2);
+    int level = ((highlight > 0 ? highlight : 0) + (spill < 48 ? spill : 48)) >> 1;
+    if (level > levelLimit) level = levelLimit;
+    int indirect = level >> 2;
+    if (indirect > 40) indirect = 40;
+    // Average the illuminated side of the body, retaining fill on the
+    // opposite side. A near-field source covers both sides of the actor.
+    int facing = -(sx*x + sz*z) / distance;
+    if (facing > 4096) facing = 4096;
+    if (facing < -4096) facing = -4096;
+    int weight = 2560 + (facing*1536 >> 12);
+    if (distance < 256) weight += (4096-weight)*(256-distance) >> 8;
+    int direct = (level-indirect)*weight >> 12;
+    return lightColor(ambient + indirect + direct);
+}
+
 static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
                                    unsigned positionShift)
 {
     int x = (v->x >> positionShift)-lamp->x;
     int y = -(v->y >> positionShift)-lamp->y;
     int z = -(v->z >> positionShift)-lamp->z;
-    unsigned depth = (x*x + y*y + z*z) >> 12;
-    unsigned shift = depth >= 512 ? 23-__builtin_clz(depth) : 0;
-    unsigned perspective = projection[depth >> shift] >> shift;
+    unsigned perspective = lightProjection(x*x+y*y+z*z);
     int along = screenCue((lamp->dx*x + lamp->dy*y + lamp->dz*z) >> 12, perspective);
     int facing = screenCue((v->nx*x + v->ny*y + v->nz*z) >> 7, perspective);
     int depthCue = (perspective * (intensity >> 8)) >> 12;
     int highlight = ((facing*(along+(depthCue >> 4))) >> 5)-16;
     int spill = (along >> 1)+(depthCue >> 2);
     int light = ambient + (highlight > 0 ? highlight : 0) + (spill < 48 ? spill : 48);
-    return shading[light < 255 ? light : 255];
+    return lightColor(light);
 }
 
 ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
@@ -243,7 +298,7 @@ ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned c
             unsigned distance = dx*dx+dy*dy+dz*dz;
             unsigned light = ((unsigned)pointLight/128)*32768/(32768+distance/12);
             light = ambient + light*4;
-            colors[i] = shading[light < 255 ? light : 255];
+            colors[i] = lightColor(light);
         }
         return;
     }
@@ -256,12 +311,17 @@ ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned c
             const LitPoint *p = &points[i];
             int dot = (p->nx*direction[0] + p->ny*direction[1] + p->nz*direction[2]) >> 12;
             int light = ambient + (dot > 0 ? dot : 0);
-            colors[i] = shading[light < 255 ? light : 255];
+            colors[i] = lightColor(light);
         }
     } else if (intensity) {
-        for (unsigned i = 0; i < count; i++) colors[i] = vertexColor(&points[i], lamp, positionShift);
+        // WorldEnvRender_LightTransform scales the direction by intensity.
+        Flashlight scaled = *lamp;
+        scaled.dx = scaled.dx*intensity >> 12;
+        scaled.dy = scaled.dy*intensity >> 12;
+        scaled.dz = scaled.dz*intensity >> 12;
+        for (unsigned i = 0; i < count; i++) colors[i] = vertexColor(&points[i], &scaled, positionShift);
     } else {
-        uint16_t color = shading[ambient < 255 ? ambient : 255];
+        uint16_t color = lightingAmbientColor();
         for (unsigned i = 0; i < count; i++) colors[i] = color;
     }
 }

@@ -153,7 +153,7 @@ bool lockerBodyView(CameraPose *view)
     return true;
 }
 
-void lockerBodyDraw(unsigned fog)
+void lockerBodyDraw(unsigned fog, const Flashlight *lamp)
 {
     if (!samples || (!lockerBodyActive() && !(lockerFlags() & LockerBodyFell))) return;
     // DEAD.ANM clip 1 advances at 20 keyframes per second and holds at 16.
@@ -162,14 +162,18 @@ void lockerBodyDraw(unsigned fog)
     unsigned frame = time/3, mix = time%3;
     const PoseVertex *a = poses[frame], *b = poses[frame+(mix != 0)];
     static struct { uint32_t xy; int32_t z; } submitted[Vertices];
+    int sumX = 0, sumY = 0, sumZ = 0;
     for (unsigned i = 0; i < Vertices; i++) {
         int x = a[i].x+(b[i].x-a[i].x)*(int)mix/3;
         int y = a[i].y+(b[i].y-a[i].y)*(int)mix/3;
         int z = a[i].z+(b[i].z-a[i].z)*(int)mix/3;
+        sumX += x;
+        sumY -= y;
+        sumZ -= z;
         submitted[i].xy = (uint16_t)x | (uint32_t)(uint16_t)y << 16;
         submitted[i].z = z;
     }
-    glColor(lightingActorColor());
+    glColor(lightingActorColor(lamp, sumX/(8*Vertices), sumY/(8*Vertices), sumZ/(8*Vertices), 1024));
     GFX_TEX_FORMAT = (TextureOffset >> 3) | (TEXTURE_SIZE_256 << 20) |
                      (TEXTURE_SIZE_128 << 23) | (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
