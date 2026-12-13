@@ -14,7 +14,7 @@ from notebook import notebook_data
 from movie import movie_data
 from phone import phone_data
 from pickup import church_pickups, jammed_doors, prompt_data
-from vab import convert_tones, field_banks
+from vab import convert_tones, field_banks, radio_bank
 from room import camera_roads, map_interactions, map_transitions, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
@@ -206,6 +206,7 @@ def prepare(cue):
         sounds = field_banks(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                              disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"))
+        radio = radio_bank(disc.read("1ST/BASE.VAB"))
         jammed = jammed_doors(disc)
         notebook = notebook_data(disc, background)
         game_over = game_over_data(disc)
@@ -296,6 +297,7 @@ def prepare(cue):
         classroom_south = school_room(disc, 30)
     assets = {
         **sounds,
+        "radio.dat": radio,
         "camera.dat": cameras,
         "transitions.dat": transitions,
         "interactions.dat": interactions,

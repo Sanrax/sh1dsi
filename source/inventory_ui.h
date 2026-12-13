@@ -3,7 +3,7 @@
 
 #include "inventory.h"
 
-typedef enum { InventoryIdle, InventoryUse, InventoryEquip, InventoryReload } InventoryAction;
+typedef enum { InventoryIdle, InventoryUse, InventoryEquip, InventoryReload, InventoryTurnOn, InventoryTurnOff } InventoryAction;
 typedef struct {
     InventoryAction action;
     ItemId item;
@@ -12,6 +12,7 @@ typedef struct {
     const Inventory *items;
     unsigned healthPercent;
     ItemId equippedWeapon;
+    bool radioOn;
 } InventoryView;
 
 bool inventoryUiActive(void);

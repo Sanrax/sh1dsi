@@ -1,4 +1,6 @@
 #include "game_state.h"
+#include "radio.h"
+#include "lighting.h"
 #include "field_event.h"
 #include "arena.h"
 #include "boiler_gate.h"
@@ -32,6 +34,7 @@ void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 {
     playerSavePose(state);
     firearmSave(state);
+    state->itemToggles = (radioEnabled() ? RadioOn : 0) | (lightingEnabled() ? 0 : FlashlightOff);
     state->inventory = *inventoryCurrent();
     memcpy(state->enemyAlive, enemyAlive, sizeof enemyAlive);
     state->difficulty = difficulty;
@@ -68,6 +71,7 @@ void gameStateRestore(const GameState *state)
     shotgunStallRestore(state->schoolFlags & ShotgunStallOpen);
     pickupRestoreSupplies(state->schoolFlags);
     inventoryRestore(&state->inventory);
+    radioSetEnabled(state->itemToggles & RadioOn);
     firearmRestore(state);
     arenaRestore(state->campaignFlags & SplitHeadCleared);
     pickupRestoreGordonKey(state->campaignFlags & GordonKeyTaken);

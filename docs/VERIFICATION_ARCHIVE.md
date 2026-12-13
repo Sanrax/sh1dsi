@@ -1896,3 +1896,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 ### Channel priority
 
 - A sanitizer host mixer filled 16 channels, rejected same-priority starts, displaced radio before effects, then admitted stereo dialogue by replacing the oldest effects. Stale stop and owner release preserved the replacements. The 95-asset build booted at the piano in melonDS DSi mode. Hardware contention and listening checks remain open.
+
+### Pocket Radio and notebook switches
+
+- Manifest 15 adds 47,264 bytes of PCM from BASE.VAB. Effects 1321 and 1322 run at 12,371 and 10,982 Hz with 56- and 112-sample loop starts. All 95 earlier assets match byte for byte. ARM9 text/data/BSS measured 269,468 / 600 / 1,228,344 bytes.
+- Sanitizer tests covered attenuation, three candidates for two voices, stable identity on crossing, dialogue preemption, recovery, shutdown, invalid switches and all 524 interrupted save lengths. SHGS v6 reuses the reserved byte. Versions through 5 are obsolete.
+- Production booted at the piano and cold-loaded an isolated infirmary record with both switches off. This room lacked normals and ignored Y. The DSi room inspector showed simultaneous handles for courtyard slots 3 and 2, both stopped in inventory, silent on exit with radio off and restarted with new handles after re-enabling it. No volume calibration on hardware.
