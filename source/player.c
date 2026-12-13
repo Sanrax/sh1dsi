@@ -23,6 +23,7 @@
 #include "room_picker.h"
 #include "split_head.h"
 #include "enemy.h"
+#include "radio.h"
 #include "valve.h"
 #include <math.h>
 
@@ -733,6 +734,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
     enemySoundTick(x, z, &renderedView, dt);
+    if (harryHealth > 0) radioTick(x, z, &renderedView, roomOverlay(roomCurrent()) != MapOldTown);
+    else radioSilence();
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);
         clip = next;

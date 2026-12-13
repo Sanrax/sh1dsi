@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include "audio_spatial.h"
 
+enum { LevelMax = 255, BalanceMax = 127, StereoWeight = 2*BalanceMax, MixWeight = LevelMax*StereoWeight };
+
 static CameraVector offsetQ6(CameraVector a, CameraVector b)
 {
     return (CameraVector){(a.x-b.x)>>6, (a.y-b.y)>>6, (a.z-b.z)>>6};
@@ -42,7 +44,6 @@ static int attenuation(int x)
 SpatialMix audioSpatialMix(const CameraPose *camera, CameraVector player, CameraVector sound,
                            unsigned toneVolume, unsigned sourceLevel)
 {
-    enum { LevelMax = 255, BalanceMax = 127, StereoWeight = 2*BalanceMax, MixWeight = LevelMax*StereoWeight };
     CameraVector eye = {camera->x, camera->y, camera->z};
     int cameraGain = attenuation((64*length(offsetQ6(eye, player))-10240)/10);
     if (cameraGain > 4096) cameraGain = 4096;
@@ -51,6 +52,12 @@ SpatialMix audioSpatialMix(const CameraPose *camera, CameraVector player, Camera
     if (gain > 8192) gain = 8192;
     unsigned level = (sourceLevel*gain)>>12;
     if (level > LevelMax) level = LevelMax;
+    return audioStereoMix(camera, sound, toneVolume, level);
+}
+
+SpatialMix audioStereoMix(const CameraPose *camera, CameraVector sound, unsigned toneVolume, unsigned level)
+{
+    CameraVector eye = {camera->x, camera->y, camera->z};
     if (!level) return (SpatialMix){0,64};
 
     CameraVector offset = offsetQ6(sound, eye);

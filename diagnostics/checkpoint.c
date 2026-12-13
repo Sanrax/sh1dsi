@@ -70,7 +70,7 @@ static bool same(const GameState *a, const GameState *b)
            a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks &&
            a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
            a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
-           a->handgunLoaded == b->handgunLoaded &&
+           a->handgunLoaded == b->handgunLoaded && a->itemToggles == b->itemToggles &&
            a->equippedWeapon == b->equippedWeapon &&
            a->playerHealth == b->playerHealth && a->healthSaturation == b->healthSaturation &&
            a->difficulty == b->difficulty &&
@@ -95,6 +95,7 @@ int main(void)
     second.saves++;
     second.ticks += 600;
     second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags | PictureCardHeld;
+    second.itemToggles = RadioOn | FlashlightOff;
     second.playerHealth = 41*4096;
     second.healthSaturation = 123*4096;
     second.difficulty = DifficultyHard;
@@ -106,7 +107,7 @@ int main(void)
     second.shotgunLoaded = 2;
     second.inventory = (Inventory){.slots = {
         {ItemHealthDrink, 1}, {ItemFirstAidKit, 2}, {ItemShotgunShells, 5},
-        {ItemShotgun, 1}, {ItemPictureCard, 1}
+        {ItemShotgun, 1}, {ItemPictureCard, 1}, {ItemPocketRadio, 1}
     }};
     second.lockerFlags = CatLockerOpened | LockerBodyFell;
     gameSetEvent(&second, PhoneCallCompleted, true);
@@ -140,6 +141,11 @@ int main(void)
     assert(same(&loaded, &second));
 
     GameState invalid = first;
+    invalid.itemToggles = RadioOn;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid.itemToggles = 4;
+    assert(!checkpointWrite(".", 0, &invalid));
+    invalid = first;
     invalid.flags = MoonPlaced;
     assert(!checkpointWrite(".", 0, &invalid));
     invalid.flags = SunPlaced | ChemicalTaken | HandOpened;
@@ -193,9 +199,11 @@ int main(void)
     writePrevious("note03a.sav", 4);
     assert(checkpointRead(".", 1, &loaded) == SlotObsolete);
     assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
+    writePrevious("note03a.sav", 5);
+    assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
     GameState withHandgun = second;
-    withHandgun.inventory.slots[5] = (ItemStack){ItemHandgun, 1};
-    withHandgun.inventory.slots[6] = (ItemStack){ItemHandgunBullets, 3};
+    withHandgun.inventory.slots[6] = (ItemStack){ItemHandgun, 1};
+    withHandgun.inventory.slots[7] = (ItemStack){ItemHandgunBullets, 3};
     withHandgun.equippedWeapon = ItemHandgun;
     withHandgun.handgunLoaded = HandgunCapacity+1;
     assert(!checkpointWrite(".", 1, &withHandgun));
@@ -203,6 +211,6 @@ int main(void)
     assert(checkpointWrite(".", 1, &withHandgun));
     assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &withHandgun));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
-    puts("Verified independent magazines and enemy masks in version 5. Versions 3 and 4 are obsolete.");
+    puts("Verified independent magazines and enemy masks and radio/light switches in version 6. Versions 3 through 5 are obsolete.");
     return 0;
 }

@@ -38,6 +38,8 @@ bool lightingTick(bool toggle)
     return true;
 }
 
+bool lightingEnabled(void) { return enabled; }
+
 void lightingEnableFlashlight(void)
 {
     enabled = true;

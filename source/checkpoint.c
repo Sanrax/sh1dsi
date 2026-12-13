@@ -10,7 +10,7 @@
 #endif
 
 // Bump the version whenever semantics or offsets in the on-card state change.
-enum { SaveVersion = 5 };
+enum { SaveVersion = 6 };
 typedef struct {
     char magic[4];
     uint16_t version, stateBytes;
@@ -62,7 +62,10 @@ static bool valid(const GameState *p)
            handguns <= 1 && p->handgunLoaded <= (handguns ? HandgunCapacity : 0) &&
            inventoryValid(&p->inventory) &&
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
-           !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) && !p->reserved &&
+           !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&
+           !(p->itemToggles & ~(RadioOn | FlashlightOff)) &&
+           inventoryStoredAmount(&p->inventory, ItemPocketRadio) <= 1 &&
+           (!(p->itemToggles & RadioOn) || inventoryStoredAmount(&p->inventory, ItemPocketRadio)) &&
            (!gameEvent(p, PictureCardDoorOpened) || (p->flags & PictureCardHeld)) &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
            (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&

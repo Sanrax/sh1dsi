@@ -22,6 +22,7 @@ MUSIC, CORRIDOR, EAST, LANDING, SOUTH, INFIRMARY = 39, 32, 31, 12, 13, 9
 UPPER_NORTH, LAB, EQUIPMENT = 33, 34, 35
 HEALTH_DRINK, FIRST_AID_KIT = 32, 33
 CHEMICAL, GOLD, SILVER = 96, 97, 98
+POCKET_RADIO = 225
 FORMATS = {
     "current": "B", "x": "i", "z": "i", "yaw": "i", "harryHealth": "i",
     "placed": "I", "powered": "B", "collected": "I", "unlocked": "B", "inventory": "80s", "OamMemory": "HH", "assetDir": "I"
@@ -298,14 +299,14 @@ class Replay:
         state = self.wait(lambda s: s.room == dest, timeout=4)
         time.sleep(1.1)
         assert (state.x, state.z, state.yaw) == pose, state
-        assert state.items == ({SILVER: 1} if items is None else items) and state.collected & 2, state
+        assert state.items == ({POCKET_RADIO: 1, SILVER: 1} if items is None else items) and state.collected & 2, state
         self.log_step("entered", state, flush=True)
         return state
 
     def solve_piano(self):
         drive = b"sd:/sh1dsi" if self.args.storage == "sd" else b"fat:/sh1dsi"
         start = self.wait(lambda s: s.room == MUSIC and s.drive == drive)
-        assert not start.items and not start.collected and not start.latch, start
+        assert start.items == {POCKET_RADIO: 1} and not start.collected and not start.latch, start
         self.press(ACTION)
         self.press(ACTION)
         with (self.args.data / "piano.dat").open("rb") as file:
@@ -336,7 +337,7 @@ class Replay:
         self.press(BACK)
         time.sleep(1.4)
         state = self.frame()
-        assert not state.items and not state.collected, state
+        assert state.items == {POCKET_RADIO: 1} and not state.collected, state
         self.press(ACTION)
         time.sleep(2.5)
         self.press(ACTION)
@@ -368,7 +369,7 @@ class Replay:
             raise AssertionError(("east stair descent", landing))
         time.sleep(1.1)
         assert (landing.x, landing.z, landing.yaw) == (454656, 188006, 3072), landing
-        assert landing.items == {SILVER: 1} and landing.collected & 2, landing
+        assert landing.items == {POCKET_RADIO: 1, SILVER: 1} and landing.collected & 2, landing
         self.log_step("descended east stairs", landing, flush=True)
         self.go(442900, 188000, 600)
         self.go(442900, 201100, 480)
@@ -422,7 +423,7 @@ class Replay:
         time.sleep(2)
         self.press(ACTION)
         supplies = self.wait(lambda s: s.items.get(FIRST_AID_KIT) == 1)
-        assert supplies.items == {SILVER: 1, HEALTH_DRINK: 1, FIRST_AID_KIT: 1}, supplies
+        assert supplies.items == {POCKET_RADIO: 1, SILVER: 1, HEALTH_DRINK: 1, FIRST_AID_KIT: 1}, supplies
         assert supplies.collected & 48 == 48, supplies
         self.log_step("first aid kit", supplies, flush=True)
 

@@ -1,6 +1,7 @@
 #include <fat.h>
 #include <nds.h>
 #include "audio.h"
+#include "radio.h"
 #include <stdio.h>
 #include <string.h>
 #include "asset_manifest.h"
@@ -281,6 +282,7 @@ static bool inspectorAmmo;
 
 static void changeRoom(RoomExit exit, RoomId from, bool picked)
 {
+    radioSilence();
     RoomId previous = roomCurrent(), next = exit.room;
     unsigned leavingFeatures = roomFeatures(previous), enteringFeatures = roomFeatures(next);
     FILE *file = openRoom(next);
@@ -379,6 +381,11 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool l
         stop("Missing notebook.dat");
     }
     bool saved = boot == NotebookLoaded;
+    if (!saved) {
+        // The current start is after the radio pickup in MAP0_S01.
+        point->inventory.slots[0] = (ItemStack){ItemPocketRadio, 1};
+        point->itemToggles = RadioOn;
+    }
     gameStateRestore(point);
     if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
         stop("Missing or invalid handgun.dat.\nRun the asset converter.");
@@ -398,6 +405,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool l
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     lightingLoadRoom(true);
+    if (point->itemToggles & FlashlightOff) lightingExtinguishFlashlight();
     if (saved) {
         const char *error = fieldEventStartRoom(point->room, false, openAsset);
         if (error) stop(error);
@@ -421,6 +429,9 @@ int main(void)
         stop(message);
     }
     if (!fieldAudioInit(openAsset)) stop("Missing or invalid common sound bank.");
+    FILE *radio = openAsset("radio");
+    if (!radio || !radioLoad(radio)) stop("Missing or invalid radio.dat.");
+    fclose(radio);
     FILE *cameras = openAsset("camera");
     if (!cameras) stop("Missing camera data.\nRun the asset converter.");
     bool validCameras = playerLoadCameraRoads(cameras);
@@ -495,6 +506,7 @@ int main(void)
                     stop("Abandoning the event left a lock or changed saved state.");
             }
             enemyUnload();
+            radioSilence();
             fieldAudioReset();
             waterChannel = boilerChannel = -1;
             if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
@@ -584,6 +596,7 @@ int main(void)
         bool inventoryWasOpen = inventoryUiActive();
         if (inventoryAvailable && !inventoryWasOpen && (down & KEY_X)) {
             inventoryUiHide();
+            radioSilence();
             lightingScreen(false, 0);
             GameState pose = {.room = roomCurrent()};
             playerSavePose(&pose);
@@ -598,12 +611,16 @@ int main(void)
         }
         InventoryView inventoryView = {
             .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
-            .equippedWeapon = firearmEquipped(),
+            .equippedWeapon = firearmEquipped(), .radioOn = radioEnabled(),
         };
         InventoryIntent intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
         if (inventoryWasOpen || inventoryUiActive()) {
+            radioSilence();
             const ItemInfo *info = inventoryItemInfo(intent.item);
-            if (intent.action == InventoryUse && info->kind == ItemKey) {
+            if (intent.action == InventoryTurnOn || intent.action == InventoryTurnOff) {
+                radioSetEnabled(intent.action == InventoryTurnOn);
+                inventoryUiResult(radioEnabled() ? "Radio on." : "Radio off.", false);
+            } else if (intent.action == InventoryUse && info->kind == ItemKey) {
                 unsigned fade;
                 inventoryUiHide();
                 if (useFieldItem(intent.item, &fade)) {
@@ -636,6 +653,7 @@ int main(void)
             static const FieldEventSounds sounds = {playChurchDoor, playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
             if (inRoom && fieldEventTick(pressed, point.ticks, &sounds, &event)) {
+                radioSilence();
                 if (event.audioError) stop("Could not read church dialogue audio.");
                 if (event.destination != roomCurrent()) {
                     changeRoom((RoomExit){.room = event.destination}, roomCurrent(), false);
@@ -729,6 +747,7 @@ int main(void)
                         if (interaction.error) stop(interaction.error);
                         schoolDirectoryFlags |= interaction.townFlags;
                         if (interaction.notebook) {
+                            radioSilence();
                             gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
                             inventoryUiHide();
                             if (notebookMenu(assetDir, false, &point) == NotebookMissingArt)

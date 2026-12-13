@@ -28,6 +28,8 @@ void inventoryUiResult(const char *message, bool reopen)
 static const char *useLabel(InventoryAction action, bool equipped)
 {
     switch (action) {
+    case InventoryTurnOn: return "[On]";
+    case InventoryTurnOff: return "[Off]";
     case InventoryUse: return "[Use]";
     case InventoryEquip: return equipped ? "[Unequip]" : "[Equip]";
     case InventoryReload: return "[Reload]";
@@ -126,6 +128,7 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
         bool canReload = firearmCanReload(firearmForItem(item));
         reload = canReload && info->kind == ItemWeapon;
         if (info->kind == ItemMedicine || info->kind == ItemKey) action = InventoryUse;
+        if (item == ItemPocketRadio) action = view->radioOn ? InventoryTurnOff : InventoryTurnOn;
         if (info->kind == ItemWeapon) action = InventoryEquip;
         if (info->kind == ItemAmmo && canReload) action = InventoryReload;
         if ((pressed & KEY_Y) || (row == ActionRow && column >= 11 && column <= 21)) {

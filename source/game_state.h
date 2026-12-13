@@ -44,6 +44,7 @@ enum { PhoneCallCompleted = 98, WestHallUnlatched = 1149,
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
+enum { RadioOn = 1, FlashlightOff = 2 };
 enum { EnemyMapCount = 45 };
 
 typedef struct {
@@ -56,7 +57,7 @@ typedef struct {
     uint8_t room, lockerFlags, shotgunLoaded, equippedWeapon;
     int8_t difficulty;
     uint8_t campaignFlags;
-    uint8_t handgunLoaded, reserved;
+    uint8_t handgunLoaded, itemToggles;
     Inventory inventory;
     int32_t healthSaturation;
     // Indexed by original overlay ID and authored spawn slot.

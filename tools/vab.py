@@ -171,3 +171,21 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
         header = struct.pack("<4sIHH", b"SHFX", len(pcm), len(ids), loop)
         banks[f"fx{name}.dat"] = header + bytes(ids) + rows + pcm
     return banks
+
+
+def radio_bank(base):
+    # USA 1.1 SD_Call, VAB table 41/42. Keep the SPU loop starts in samples.
+    rows, pcm, repeats = bytearray(), bytearray(), []
+    for note, level in ((51, 127 - 100), (52, 127 - 80)):
+        tone = tone_row(base, 1, note)
+        vag = struct.unpack_from("<H", base, tone + 22)[0]
+        raw = sample_data(base, vag)
+        data = decode_vag(raw, looping=True)
+        starts = [i * 28 for i in range(len(data) // 56) if raw[16*i + 1] & 4]
+        if len(starts) != 1:
+            raise ValueError("expected one radio loop marker")
+        repeats.append(starts[0])
+        volume = base[tone+2] * base[33+16] * level // (127*127)
+        rows.extend(struct.pack("<IIHBB", len(pcm), len(data), tone_rate(base, tone, note), volume, 64))
+        pcm.extend(data)
+    return struct.pack("<4sIHH", b"SHRA", len(pcm), *repeats) + rows + pcm
