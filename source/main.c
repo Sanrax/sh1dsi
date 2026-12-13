@@ -2,6 +2,7 @@
 #include <nds.h>
 #include "audio.h"
 #include "radio.h"
+#include "particles.h"
 #include <stdio.h>
 #include <string.h>
 #include "asset_manifest.h"
@@ -530,6 +531,7 @@ int main(void)
         while (debt >= step) {
             int sound = -1;
             if (point.ticks != UINT32_MAX) point.ticks++;
+            if (inRoom) roomChanged |= particlesTick();
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !pickupActive() && !fieldEventLocksFlashlight());
             static const FieldEventSounds sounds = {playChurchDoor, playDrainSound, playValveSound, playSlotSound};

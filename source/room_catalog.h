@@ -2,6 +2,7 @@
 #define SH1_ROOM_CATALOG_H
 
 #include "environment.h"
+#include "particles.h"
 #include "field_audio.h"
 #include "vram_layout.h"
 
@@ -21,6 +22,7 @@ typedef struct {
     EnvironmentPair environment; // Optional explicit world-object preset pair.
     EnvironmentPair restoredEnvironment;
     int16_t lightOrigin[3]; // Room-local Q8, for a fixed source.
+    SnowRegion snow;
 } RoomDescription;
 
 extern const unsigned roomIdLimit;

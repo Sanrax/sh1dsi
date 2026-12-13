@@ -5,7 +5,7 @@
 - The production build starts at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 6 notebooks store radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The bottom screen supports item use, examination, equipment and reloading.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, event dispatch and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 16. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 17. Regenerate older packages locally.
 
 ## Engine work
 
@@ -18,11 +18,12 @@
 - The Midwich start includes the Pocket Radio. Both interference loops track nearby enemies and can be switched off from inventory.
 - All eight overlays use original environment presets. Normal Midwich now supports the flashlight. Point attenuation, 5-bit color and the W-buffer fog ramp are native approximations.
 - Actor tint uses a single sample per actor. A stationary two-enemy courtyard probe measured 33.43 ms median draw interval in melonDS. Physical hardware and wider pacing checks remain open.
+- Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 
 ## Next work
 
-1. Extract the weather rules and implement bounded snow and ash.
-2. Share the pool across combat and room effects and test exhaustion.
+1. Reuse the particle storage for scripted smoke and fire.
+2. Add combat effects with an independent slot budget and configurable blood color.
 3. Audit blending, shadows and independent prop transforms.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

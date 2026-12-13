@@ -815,6 +815,7 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
         fclose(file);
         return false;
     }
+    particlesEnter(environmentForMap(map), &info->snow);
     if (roomEntryScene(current, room) == RoomSceneOtherworldIntro) lightingReset(true);
     RoomStorage storage = info->storage;
     if (storage == RoomFlat) {
@@ -1175,5 +1176,6 @@ void roomDraw(const Medallion *medal)
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog, &lamp);
     statueDrawSmoke();
     pickupDrawItem();
+    particlesDraw(visibilityMatrix, horizontal, vertical, near, distance);
     glFlush(GL_WBUFFERING);
 }

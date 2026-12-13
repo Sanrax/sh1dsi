@@ -23,6 +23,7 @@
 #include "split_head.h"
 #include "enemy.h"
 #include "radio.h"
+#include "particles.h"
 #include "valve.h"
 #include <math.h>
 
@@ -1290,6 +1291,7 @@ bool playerFacingPoint(int worldX, int worldZ)
 static int setCameraPoseUp(const CameraPose *view, int origin, int originZ, CameraVector up)
 {
     renderedView = *view;
+    particlesCamera(view);
     int height = -view->y/2;
     gluLookAtf32((view->x-origin)/2, height, (originZ-view->z)/2,
                  (view->watchX-origin)/2, -view->watchY/2,

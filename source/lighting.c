@@ -127,6 +127,15 @@ static unsigned component(unsigned level)
     return level < 31 ? level : 31;
 }
 
+uint16_t lightingSnowColor(void)
+{
+    // PS1 semi-transparent, additive snow over the field backdrop.
+    unsigned rgb[3];
+    for (unsigned i = 0; i < 3; i++)
+        rgb[i] = component(clearColor[i] + (interpolate(off->snow[i], on->snow[i], beam) >> 2));
+    return RGB15(rgb[0], rgb[1], rgb[2]);
+}
+
 static void updateEnvironment(unsigned roadLight)
 {
     const EnvironmentPreset *a = off, *b = on;
