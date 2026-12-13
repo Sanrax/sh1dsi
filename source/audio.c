@@ -1,14 +1,37 @@
 #include <nds.h>
 #include <stdlib.h>
 #include "audio.h"
+#include "settings.h"
 
 enum { Channels = 16 };
 static struct {
     const void *owner;
     int handle;
     AudioPriority priority;
+    uint8_t volume, pan; // Store source values so changes are reversible.
 } channels[Channels];
 static unsigned generation;
+static unsigned musicGain = VolumeSteps, effectsGain = VolumeSteps;
+static bool mono;
+
+static unsigned level(AudioPriority priority, unsigned volume)
+{
+    unsigned gain = priority == AudioMusic ? musicGain : effectsGain;
+    return (volume*gain + VolumeSteps/2)/VolumeSteps;
+}
+
+void audioMix(bool monaural, unsigned bgm, unsigned se)
+{
+    if (bgm > VolumeSteps || se > VolumeSteps) return;
+    mono = monaural;
+    musicGain = bgm;
+    effectsGain = se;
+    for (unsigned i = 0; i < Channels; i++) {
+        if (!channels[i].handle) continue;
+        soundSetVolume(i, level(channels[i].priority, channels[i].volume));
+        soundSetPan(i, mono ? 64 : channels[i].pan);
+    }
+}
 
 _Static_assert(sizeof(AudioTone) == 12, "sound bank tone layout");
 
@@ -51,18 +74,21 @@ static int victim(AudioPriority priority)
 int audioPlayPriority(AudioPriority priority, const void *owner, const void *pcm, uint32_t bytes,
                       uint16_t rate, uint8_t volume, uint8_t pan, bool loop, uint16_t repeat)
 {
-    int channel = soundPlaySample(pcm, SoundFormat_16Bit, bytes, rate, volume, pan, loop, repeat);
+    unsigned gain = level(priority, volume), position = mono ? 64 : pan;
+    int channel = soundPlaySample(pcm, SoundFormat_16Bit, bytes, rate, gain, position, loop, repeat);
     if (channel < 0) {
         int handle = victim(priority);
         if (handle < 0) return -1;
         audioStop(handle);
-        channel = soundPlaySample(pcm, SoundFormat_16Bit, bytes, rate, volume, pan, loop, repeat);
+        channel = soundPlaySample(pcm, SoundFormat_16Bit, bytes, rate, gain, position, loop, repeat);
     }
     if (channel < 0 || channel >= Channels) return -1;
     // Keep the sign clear and reserve zero for a released handle.
     if (++generation == (1u << 27)) generation = 1;
     int handle = (int)(generation*Channels+channel);
     channels[channel].priority = priority;
+    channels[channel].volume = volume;
+    channels[channel].pan = pan;
     channels[channel].owner = owner;
     channels[channel].handle = handle;
     return handle;
@@ -103,13 +129,17 @@ void audioStop(int handle)
 void audioSetVolume(int handle, uint8_t volume)
 {
     int channel = ownedChannel(handle);
-    if (channel >= 0) soundSetVolume(channel, volume);
+    if (channel < 0) return;
+    channels[channel].volume = volume;
+    soundSetVolume(channel, level(channels[channel].priority, volume));
 }
 
 void audioSetPan(int handle, uint8_t pan)
 {
     int channel = ownedChannel(handle);
-    if (channel >= 0) soundSetPan(channel, pan);
+    if (channel < 0) return;
+    channels[channel].pan = pan;
+    soundSetPan(channel, mono ? 64 : pan);
 }
 
 void audioStopOwner(const void *owner)

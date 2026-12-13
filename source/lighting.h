@@ -35,6 +35,7 @@ bool lightingTick(bool toggle);
 bool lightingEnabled(void);
 void lightingEnableFlashlight(void);
 void lightingExtinguishFlashlight(void);
+void lightingSetBrightness(unsigned level);
 void lightingScreen(bool enabled, int border);
 unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight);
 uint16_t lightingSnowColor(void);

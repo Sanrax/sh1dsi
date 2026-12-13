@@ -4,6 +4,7 @@
 #include "camera.h"
 #include "combat.h"
 #include "environment.h"
+#include "settings.h"
 
 // Particle_BoundaryClamp reflects snow out of a sheltered region.
 // Edges in decimetres, zero for open sides.
@@ -12,7 +13,6 @@ typedef struct {
     uint8_t radius, height;
 } SnowRegion;
 
-typedef enum { BloodNormal = 0, BloodGreen = 2, BloodViolet = 5, BloodBlack = 11 } BloodColor;
 void particlesBloodColor(BloodColor color);
 void particlesBlood(CombatPoint hit, unsigned strength);
 void particlesImpact(CombatPoint hit);

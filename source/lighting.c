@@ -88,9 +88,16 @@ void lightingExtinguishFlashlight(void)
     beam = 0;
 }
 
+static unsigned brightness = 3;
+void lightingSetBrightness(unsigned level)
+{
+    if (level <= 7) brightness = level;
+}
+
 void lightingScreen(bool active, int border)
 {
     static int backdrop = -1, previousBorder = -1;
+    static unsigned previousLevel;
     if (!active) {
         if (previousBorder >= 0) {
             bgHide(backdrop);
@@ -100,6 +107,11 @@ void lightingScreen(bool active, int border)
         }
         return;
     }
+    // WorldEnv adds (level*8+4) in 8-bit space within the viewport.
+    if (border != previousBorder || previousLevel != brightness) {
+        BG_PALETTE[255] = RGB15(brightness, brightness, brightness);
+        previousLevel = brightness;
+    }
     if (border == previousBorder) return;
     if (backdrop < 0)
         backdrop = bgInitHidden(2, BgType_Bmp8, BgSize_B8_256x256, 4, 0);
@@ -107,8 +119,6 @@ void lightingScreen(bool active, int border)
     dmaFillHalfWords(0, mask, border*256);
     dmaFillHalfWords(0xffff, mask+border*128, (192-2*border)*256);
     dmaFillHalfWords(0, mask+(192-border)*128, border*256);
-    // The original brightness pass adds three RGB555 steps in the viewport.
-    BG_PALETTE[255] = RGB15(3, 3, 3);
     bgSetPriority(0, 2);
     bgSetPriority(backdrop, 1);
     REG_BLDALPHA = 16 | (16 << 8);
