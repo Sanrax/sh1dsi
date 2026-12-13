@@ -16,14 +16,14 @@ typedef struct {
     uint16_t version, bytes;
 } Format;
 
-static const Format gameFormat = {{'S','H','G','S'}, 6, sizeof(GameState)};
+static const Format gameFormat = {{'S','H','G','S'}, 7, sizeof(GameState)};
 static const Format optionsFormat = {{'S','H','O','P'}, 1, sizeof(Settings)};
 typedef struct {
     Format format;
     uint32_t generation;
     union { GameState game; Settings settings; };
 } Record;
-_Static_assert(sizeof(GameState) == 508 && offsetof(GameState, enemyAlive) == 328 &&
+_Static_assert(sizeof(GameState) == 512 && offsetof(GameState, enemyAlive) == 328 &&
                sizeof(Settings) == 16 && offsetof(Record, game) == 12, "save record layout");
 
 typedef struct {
@@ -85,7 +85,7 @@ static bool validGame(const GameState *p)
             (p->equippedWeapon == ItemHandgun && handguns) ||
             (p->equippedWeapon == ItemShotgun && inventoryStoredAmount(&p->inventory, ItemShotgun))) &&
            handguns <= 1 && p->handgunLoaded <= (handguns ? HandgunCapacity : 0) &&
-           inventoryValid(&p->inventory) &&
+           !(p->paperMapFlags & ~0x00fffffeu) && inventoryValid(&p->inventory) &&
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&
            !(p->itemToggles & ~(RadioOn | FlashlightOff)) &&

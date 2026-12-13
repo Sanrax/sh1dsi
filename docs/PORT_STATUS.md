@@ -3,9 +3,9 @@
 ## Playable route
 
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
-- Version 6 notebooks store radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The status screen shows a color-coded portrait, equipment, item strip, descriptions and contextual commands.
+- Version 7 notebooks store collected maps, radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The status screen shows a color-coded portrait, equipment, item strip, descriptions and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, event dispatch and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 21. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 22. Regenerate older packages locally.
 
 ## Engine work
 
@@ -23,11 +23,12 @@
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. Blood Color selects one of four tints.
 - Independent 32-byte settings records preserve brightness, separate mixer gains, mono, control preferences and ending unlocks. Title, pause and inventory share Options and Extra Options. Auto Load and Continue use the most recent valid notebook.
 - Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
+- The lower screen swaps between Status and a paused map with floor selection, 2× zoom and drag controls. The piano start assumes both Old Town and Midwich maps were collected.
 
 ## Next work
 
-1. Move maps to the bottom screen with direct inventory switching and touch controls.
-2. Generalize map projection, markings and persistence.
+1. Read PS1 map markings and persist changes at doors and story events.
+2. Add an optional live display for the current floor.
 3. Audit blending, shadows and independent prop transforms.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

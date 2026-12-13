@@ -62,6 +62,7 @@ typedef struct {
     int32_t healthSaturation;
     // Indexed by original overlay ID and authored spawn slot.
     uint32_t enemyAlive[EnemyMapCount];
+    uint32_t paperMapFlags;
 } GameState;
 
 static inline void gameStateInit(GameState *state)

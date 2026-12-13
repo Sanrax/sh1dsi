@@ -24,6 +24,7 @@
 #include "field_event.h"
 #include "inventory_ui.h"
 #include "paper_map.h"
+#include "map_layout.h"
 #include "valve.h"
 
 typedef struct {
@@ -335,6 +336,9 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
         point->inventory.slots[0] = (ItemStack){ItemPocketRadio, 1};
         point->inventory.slots[1] = (ItemStack){ItemFlashlight, 1};
         point->itemToggles = RadioOn;
+        // Assume the Old Town and school map pickups before this entry point.
+        mapCollect(point, PaperTown);
+        mapCollect(point, PaperGround);
     }
     gameStateRestore(point);
     if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
@@ -511,15 +515,13 @@ int main(void)
         if (intent.action == InventoryMap) {
             inventoryUiHide();
             radioSilence();
-            lightingScreen(false, 0);
-            GameState pose = {.room = roomCurrent()};
-            playerSavePose(&pose);
+            playerSavePose(&point);
             FILE *map = openAsset("papermap");
-            bool valid = map && paperMapShow(map, bg, &pose);
+            MapResult result = paperMapShow(map, assetDir, &point);
             if (map) fclose(map);
-            if (!valid) stop("Invalid paper map data.\nRun the asset converter.");
-            if (inventoryWasOpen) inventoryUiResult(NULL, true);
-            previousImage = -1;
+            if (result == MapFailed) stop("Invalid paper map data.\nRun the asset converter.");
+            if (result == MapStatus || (inventoryWasOpen && result == MapBack))
+                inventoryUiResult(NULL, true);
             previousTime = systemCounterGetTicks();
             suppress = keysHeld();
             debt = pressed = 0;

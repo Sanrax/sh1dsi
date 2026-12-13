@@ -73,6 +73,19 @@ void menuBar(MenuScreen *screen, int x, int y, int w, int h, uint8_t index)
     for (int row = y; row < y+h; row++) memset(screen->pixels+row*256+x, index, w);
 }
 
+void menuCyan(MenuScreen *screen)
+{
+    for (int i = 0; i < 16; i++) screen->palette[MenuGradient+i] = RGB15(0, 16*i/15, 24*i/15);
+}
+
+void menuGradientBar(MenuScreen *screen, int x, int y, int w, int h)
+{
+    for (int i = 0; i < 16; i++) {
+        int start = w*i/16, end = w*(i+1)/16;
+        menuBar(screen, x+start, y, end-start, h, MenuGradient+15-i);
+    }
+}
+
 static unsigned advance(const MenuScreen *screen, unsigned c)
 {
     return (c >= 39 && c <= 122) ? screen->font.widths[c-39] : 6;

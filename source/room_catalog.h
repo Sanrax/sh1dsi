@@ -23,6 +23,7 @@ typedef struct {
     EnvironmentPair restoredEnvironment;
     int16_t lightOrigin[3]; // Room-local Q8, for a fixed source.
     SnowRegion snow;
+    uint8_t paperPage; // Override the default floor of the overlay.
 } RoomDescription;
 
 extern const unsigned roomIdLimit;

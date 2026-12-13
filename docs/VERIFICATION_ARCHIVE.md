@@ -1956,3 +1956,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Manifest 21 adds a 27,812-byte pack of 19 route items and the portrait. The host reads item text, tilt, TIMs and TMDs from USA 1.1. It pre-renders 40 × 30 icons into 143 shared colors. The church pickup sheet now follows TIM02. Only churchitems.dat changed among the existing assets. All labels, descriptions, icon and portrait palette ranges passed host checks.
 - The active sub-screen holds the pack and one 57,848-byte menu surface. Only the touch shortcuts remain in VRAM during play. Static portrait border colors follow 39/65/85 HP thresholds. PS1 scanline effects and continuous model rotation are omitted.
 - melonDS verified both switches, Look and options, a 17-item fixture, reload from 5/30 to 15/20, healing from 25 to 65 to 100 HP, and key rejection across the bridge room followed by successful touch use at the panel.
+
+### Lower-screen maps and notebook v7
+
+- Manifest 22 regenerates only the manifest and paper map. BODYPROG supplies floor links, file indices and Midwich cell anchors. Nine pages share five sheets. One 107,904-byte sheet and one 57,848-byte menu surface are resident while browsing. Image sampling and the cyan marker approximate the original interlaced view.
+- ASan/UBSan covered all header truncations, room availability, both worlds, floor limits, Old Town fixed positions, reversed yaw, zero and negative cell edges, and all 528 torn notebook lengths. SHGS v7 stores the map mask. Older development saves are obsolete.
+- Production and inspector built. In melonDS 1.1 DSi mode, X opened the 2F sheet over the paused piano view. R selected RF, Down returned, A zoomed, Right panned, tapping the lower arrow selected 1F. Tap and button swaps restored Status. Holding Up across Exit left the pose at (-409605, 81765, 1024) until a fresh press. No matching hardware timings yet.
