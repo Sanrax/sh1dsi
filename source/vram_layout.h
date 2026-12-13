@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 
 // C, D and B map to texture slots 0, 1 and 2. E holds 16-color CLUT rows.
 enum {
@@ -13,16 +14,19 @@ enum {
     ChurchItemOffset = 108*1024, ChurchItemTileBytes = 2048, ChurchItemCount = 2, ChurchSkinOffset = 112*1024,
     SharedActorTextureOffset = 0,
     EnemyTextureOffset = 2*TextureBankBytes, EnemyFirstPalette = ChurchFirstItemPalette+ChurchItemCount,
-    EnemyTextureSlots = 3, EnemyTextureSlotBytes = 32*1024, EnemyPaletteSlotRows = 16
+    EnemyTextureSlots = 3, EnemyTextureSlotBytes = 32*1024, EnemyPaletteSlotRows = 16,
+    EffectTextureOffset = EnemyTextureSlots*EnemyTextureSlotBytes, EffectTextureBytes = 128*256,
+    EffectFirstPalette = EnemyFirstPalette+EnemyTextureSlots*EnemyPaletteSlotRows
 };
 
 _Static_assert(ChurchItemOffset+ChurchItemCount*ChurchItemTileBytes == ChurchSkinOffset, "church texture layout");
-_Static_assert(EnemyTextureSlots*EnemyTextureSlotBytes <= TextureBankBytes, "enemy texture layout");
-_Static_assert((EnemyFirstPalette+EnemyTextureSlots*EnemyPaletteSlotRows)*TexturePaletteBytes <=
+_Static_assert(EffectTextureOffset+EffectTextureBytes <= TextureBankBytes, "enemy texture layout");
+_Static_assert((EffectFirstPalette+2)*TexturePaletteBytes <=
                TexturePaletteBankBytes, "enemy palette layout");
 
 typedef struct { unsigned offset, firstPalette; } ActorTextureRegion;
 
+bool uploadEffectTexture(FILE *file);
 bool uploadTextureBankD(unsigned offset, const void *texture, size_t textureBytes,
                         unsigned firstPalette, const void *palettes, size_t paletteBytes);
 bool uploadEnemyTexture(unsigned slot, const void *texture, size_t textureBytes,

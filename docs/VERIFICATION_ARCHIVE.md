@@ -1924,3 +1924,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 ### Room particles
 
 - Sharing storage saved 1,192 bytes of ARM9 BSS. The host exercised 4,096 fire phases, 362 smoke frames and exhausted geometry. DSi room-inspector samples peaked at 3,564 vertices and 969 polygons in the arena and 2,589 vertices and 682 polygons at the lab pour. The lab camera places Harry in front of much of the plume. The inspector supplies the Chemical on lab entry for this isolated check.
+
+### Combat effects
+
+- Manifest 18 adds a 32 KiB A3I5 atlas derived locally from BLD.TIM in the unused end of bank B. Host sanitizers covered all 32 slots, repeated flashes under exhaustion, expiry, four tints, texture isolation, nearest wall in both directions and combat RNG order. ARM9 BSS was 1,233,152 bytes.
+- In the DSi room inspector the arena capture showed six flash strips and blood at the first damaging contact. Peak 3,556 vertices and 960 polygons. The four arena edges end at floor level. A temporary corridor fixture produced dust at the north wall and none facing along the corridor. Production booted at the piano.
+- Sprite coverage and tints approximate additive and subtractive PS1 blending. Blood uses three of five sequences. Miss dust uses a central trace against IPD walls. Individual pellet marks, moving props and decals remain outside this pass.

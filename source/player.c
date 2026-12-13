@@ -612,8 +612,31 @@ bool playerActionDone(PlayerAction action)
 void playerFireWeapon(const CombatFirearm *firearm)
 {
     lightingFlash();
-    if (roomCurrent() == SplitHeadArena) splitHeadShot(firearm, x, z, yaw);
-    else enemyShot(firearm, x, z, yaw);
+    // Original effect anchors on HarryBone_RightHand (func_8006342C).
+    static const int16_t offsets[][3] = {{2,-15,71}, {3,-18,109}};
+    bool shotgun = firearmEquipped() == ItemShotgun;
+    const int16_t *offset = offsets[shotgun];
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    int floor = collisionFloor(x,z).height;
+    ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
+                        .t = {x>>4,floor>>4,z>>4}};
+    ActorMatrix pose[11];
+    buildPlayerPose(pose, 11, &root);
+    const ActorMatrix *hand = &pose[10];
+    CombatPoint flash = {16*(hand->t[0]+actorDot(hand->r[0],offset)),
+                         16*(hand->t[1]+actorDot(hand->r[1],offset)),
+                         16*(hand->t[2]+actorDot(hand->r[2],offset))};
+    particlesFlash(flash, yaw, shotgun);
+    CombatPoint impact;
+    bool hit = roomCurrent() == SplitHeadArena ? splitHeadShot(firearm, x, z, yaw, &impact) :
+                                               enemyShot(firearm, x, z, yaw, &impact);
+    if (hit) {
+        particlesBlood(impact, shotgun ? 3 : 2);
+    } else {
+        CombatPoint start = {x, floor+firearm->muzzleY, z};
+        CombatPoint end = {x+((sine*firearm->range)>>12), start.y, z+((cosine*firearm->range)>>12)};
+        if (collisionWallHit(start,end,&impact)) particlesImpact(impact);
+    }
 }
 
 void playerStopMovement(void) { speed = hurtVelocity = 0; }
@@ -716,6 +739,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         }
     }
     if (harryHealth > 0) {
+        if (contact.damage > 0 && (contact.stagger || contact.fatal))
+            particlesBlood((CombatPoint){x, collisionFloor(x,z).height-4096, z}, 2);
         harryHealth = combatRemainingHealth(harryHealth, contact.damage);
         if (contact.fatal || harryHealth <= 0) {
             harryHealth = 0;

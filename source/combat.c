@@ -43,7 +43,7 @@ static int rayContact(CombatPoint muzzle, const CombatCylinder *target, int sine
 }
 
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
-               const CombatCylinder *target, CombatObstruction blocked, uint32_t *random)
+               const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
 {
     int dx = (target->x-actor.x)/16, dz = (target->z-actor.z)/16;
     int distance = sqrt32(dx*dx+dz*dz)*16;
@@ -75,6 +75,7 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
         CombatPoint hit = {muzzle.x+((along*sine) >> 12), muzzle.y+((along*rise) >> 12),
                            muzzle.z+((along*cosine) >> 12)};
         if (blocked && blocked(muzzle, hit)) continue;
+        if (!damageQ12 && impact) *impact = hit;
         // Each hit varies between 87.5 and 112.5 percent of the base damage.
         damageQ12 += firearm->pelletDamage*(18432-randomQ12(random))/4;
     }

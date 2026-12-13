@@ -5,12 +5,12 @@
 - The production build starts at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 6 notebooks store radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The bottom screen supports item use, examination, equipment and reloading.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, event dispatch and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 17. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 18. Regenerate older packages locally.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays with a separate USA 1.1 ID lookup.
-- The production build verified 97 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 98 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Field events handle contextual item use, arrival features and 22 original interaction points. The room inspector verified key use and lowering the drawbridge. Shared dynamic prop transforms remain open.
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
@@ -20,10 +20,11 @@
 - Actor tint uses a single sample per actor. A stationary two-enemy courtyard probe measured 33.43 ms median draw interval in melonDS. Physical hardware and wider pacing checks remain open.
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
+- Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. The four tint modes are tested on the host. The in-game option remains open.
 
 ## Next work
 
-1. Add combat effects with an independent slot budget and configurable blood color.
+1. Share the notebook recovery logic with an independent settings store.
 2. Implement persistent settings and the shared options menu.
 3. Audit blending, shadows and independent prop transforms.
 

@@ -41,6 +41,27 @@ def indexed_tim(data, mode):
     return data[20:20 + 2 * colors], data[img + 12:img + length], words * 2, height
 
 
+def particle_atlas(disc):
+    # USA 1.1 env_effects.c. Three eight-frame blood sequences at U=64..159,
+    # the flash at (224,128) and its smoke at (224,160..255).
+    tim = disc.read("TIM/BLD.TIM")
+    _, pixels, stride, height = indexed_tim(tim, 0)
+    if (stride, height) != (128, 256) or struct.unpack_from("<H", tim, 18)[0] != 16:
+        raise ValueError("unexpected particle TIM layout")
+    result = bytearray(b"SHFX")
+    for y in range(height):
+        for u, v, width, palette in ((64, y, 96, 0), (224, y, 32, 3 if y < 160 else 4)):
+            clut = struct.unpack_from("<16H", tim, 20 + palette*32)
+            # Approximate subtractive blood and additive smoke with A3I5 coverage.
+            levels = [max((c >> shift) & 31 for shift in (0, 5, 10)) for c in clut]
+            peak = max(levels)
+            alpha = [((7*v+peak//2)//peak)<<5 for v in levels]
+            start = v*stride + u//2
+            for byte in pixels[start:start+width//2]:
+                result.extend((alpha[byte & 15], alpha[byte >> 4]))
+    return result
+
+
 def background(data, uv_height=240):
     palette, pixels, stride, height = indexed_tim(data, 1)
     if (stride, height) != (320, 240):
@@ -193,6 +214,7 @@ def boiler_return_data(disc):
 def prepare(cue):
     with open_disc(cue) as disc:
         cameras = camera_roads(disc)
+        particles = particle_atlas(disc)
         environments = room_environments(disc, body_program(disc))
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
@@ -302,6 +324,7 @@ def prepare(cue):
         "radio.dat": radio,
         "camera.dat": cameras,
         "environment.dat": environments,
+        "particles.dat": particles,
         "transitions.dat": transitions,
         "interactions.dat": interactions,
         "movement.dat": movement,

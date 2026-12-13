@@ -450,10 +450,10 @@ static bool wheelBlocksShot(CombatPoint from, CombatPoint to)
     return wheelBlocks(from.x, from.z, to.x, to.z, WheelRadius/16);
 }
 
-void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw)
+bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
 {
     if (!model.vertexCount || !health || arenaIntroActive() ||
-        abs(x-bossX) > firearm->range+BossRadius || abs(z-bossZ) > firearm->range+BossRadius) return;
+        abs(x-bossX) > firearm->range+BossRadius || abs(z-bossZ) > firearm->range+BossRadius) return false;
 
     const ActorMatrix *pose = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
@@ -495,8 +495,8 @@ void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw)
     }
 
     const CombatCylinder target = {top.x, top.z, top.y, bottom.y, radius};
-    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng);
-    if (!damage) return;
+    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng, impact);
+    if (!damage) return false;
     if (vulnerable) damage *= 32;
     health = combatRemainingHealth(health, damage);
     wounded |= vulnerable;
@@ -507,6 +507,7 @@ void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw)
         setClip(mouthOpen ? FallOpen : FallClosed, mouthOpen ? 131 : 114);
         sound(DefeatTone);
     }
+    return true;
 }
 
 ARM_CODE void splitHeadDraw(void)

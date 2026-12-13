@@ -241,9 +241,9 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
     }
 }
 
-void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
+bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
 {
-    if (!actorCount) return;
+    if (!actorCount) return false;
     EnemySlotRef best = {0};
     CombatCylinder cylinder = {0};
     CombatPoint actor = {x, collisionFloor(x, z).height, z};
@@ -264,12 +264,13 @@ void enemyShot(const CombatFirearm *firearm, int x, int z, int yaw)
             closest = distance;
         }
     }
-    if (!best.encounter) return;
-    int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState);
+    if (!best.encounter) return false;
+    int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
     if (damage) {
         enemyReleaseGrab(best.encounter, best.index);
         best.encounter->species->takeDamage(best.index, damage*4096);
     }
+    return damage != 0;
 }
 
 bool enemyCameraFocus(int x, int z, CameraFocus *focus)
