@@ -1940,3 +1940,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 19 adds only the 49,540-byte options portrait. The menu uses H and I for 48 KiB of 8-bit sub-screen pixels and about 105 KiB of transient heap including the portrait and notebook font. The LCD position is fixed and vibration is omitted.
 - melonDS DSi mode verified touch and key changes, brightness 4, both volume levels 15, Black blood, locked extras on a new profile and Self View plus ×6 on a five-ending fixture. A second boot read back the exact 32-byte record. Restore Defaults preserved the ending mask and the player stayed at the piano. Gameplay effects of the control and unlock settings still need separate checks.
+
+### Control overrides
+
+- Host ASan/UBSan checks covered 4,096 masks per layout, toggle cancellation, manual and automatic targeting, 4,096 Self View headings, all six ammo bonuses and the Easy minimum. One box allowed 36 shells in a notebook and rejected 37.
+- In melonDS, Type 2 used R for Self View and reversed it correctly. Backward turns moved yaw below and above 1,024 under normal and reverse settings. Forward movement selected clips 3 and 31. Type 3 opened and closed the map with Select. A saved handgun held ready between taps and lowered on the next tap. The head camera uses the original offset and blend with distance to enemies. Camera noise and entry smoothing differ from PS1.

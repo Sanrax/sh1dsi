@@ -12,6 +12,7 @@
 #include "pickup.h"
 #include "notebook.h"
 #include "options.h"
+#include "field_controls.h"
 #include "statue.h"
 #include "firearm.h"
 #include "arena.h"
@@ -476,10 +477,11 @@ int main(void)
             setBrightness(1, -(int)(16*--inspectionFade/inspectionFadeLength));
         }
         scanKeys();
-        unsigned down = keysDown();
+        const Settings *controls = optionsCurrent();
+        unsigned down = fieldKeys(keysDown(), controls);
         pressed |= down;
         suppress &= keysHeld();
-        unsigned held = keysHeld() & ~suppress;
+        unsigned held = fieldKeys(keysHeld() & ~suppress, controls);
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
                                   !fieldEventActive() && !playerCombatLocked() && !firearmActive() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
@@ -496,6 +498,7 @@ int main(void)
             if (!valid) stop("Invalid paper map data.\nRun the asset converter.");
             previousImage = -1;
             previousTime = systemCounterGetTicks();
+            suppress = keysHeld();
             debt = pressed = 0;
             continue;
         }
@@ -574,7 +577,8 @@ int main(void)
                 bool playerFree = !wasActive && !playerCombatLocked() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
                 ItemId weapon = firearmEquipped();
-                bool aim = playerFree && (held & KEY_R) && weapon;
+                bool aim = firearmReadyInput(playerFree && weapon, controls->weaponSwitch,
+                                             held & KEY_R, pressed & KEY_R);
                 bool combat = aim || firearmActive();
                 if (combat) {
                     if (aim && !firearmActive() && !firearmLoad(assetDir, weapon))
@@ -585,13 +589,16 @@ int main(void)
                 if (playerFree) {
                     int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
                     move.walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
-                    move.run = !combat && (held & KEY_B);
+                    move.run = !combat && (!!(held & KEY_B) != controls->reverseRun);
                     if (held & KEY_L) {
                         move.sidestep = lateral;
                         move.quickTurn = (held & KEY_DOWN) && (pressed & (KEY_L | KEY_DOWN));
-                        move.search = !lateral && !(held & KEY_DOWN);
-                        if (!move.search) move.walk = 0;
-                    } else move.turn = lateral;
+                        if (lateral || (held & KEY_DOWN)) move.walk = 0;
+                        else move.search = !controls->reverseView;
+                    } else {
+                        move.turn = lateral;
+                        move.search = controls->reverseView;
+                    }
                 }
                 if (statueTick(pressed)) {
                     inspectionFadeLength = inspectionFade = StatueRevealVBlanks;

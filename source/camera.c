@@ -496,7 +496,7 @@ int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraF
     return weight;
 }
 
-CameraHeadWatch cameraBlendDoorHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy)
+CameraHeadWatch cameraBlendHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy)
 {
     if (!weight) return (CameraHeadWatch){0};
     const int16_t (*r)[3] = head->rotation;
@@ -704,6 +704,24 @@ static CameraVector farWatchTarget(const CameraRoad *road, CameraVector actor, c
     }
     return (CameraVector){actor.x+multiply(reach, headingSin), watchY,
                           actor.z+multiply(reach, headingCos)};
+}
+
+// vcMakeIdealCamPosByHeadPos offsets from the animated head by 0.18 m
+// at 140 degrees. Close enemies reduce head motion for a steadier view.
+CameraVector cameraSelfView(CameraAim *aim, const CameraRoad *road, const CameraSubject *subject,
+                            const CameraHead *head, const CameraFocus *focus, int dt)
+{
+    int heading = head->heading;
+    int offset = heading+1592;
+    CameraVector eye = {head->position.x+multiply(737, angleSin(offset)), head->position.y+286,
+                        head->position.z+multiply(737, angleSin(offset+1024))};
+    CameraVector target = farWatchTarget(road, subject->position, focus, angleSin(heading), angleSin(heading+1024));
+    CameraPose pose = {eye.x, eye.y, eye.z, target.x, target.y, target.z};
+    int weight = focus ? clamp((focus->distance-8192)/2,0,4096) : 4096;
+    CameraHeadWatch blend = cameraBlendHead(&pose, head, weight, focus != NULL);
+    cameraLimitRoadWatch(road, &pose, 224);
+    trackAim(aim, pose, subject, false, blend, 224, 0, dt);
+    return eye;
 }
 
 bool cameraFarWatch(const CameraRoad *road, CameraVector actor, const CameraFocus *focus,

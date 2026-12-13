@@ -11,6 +11,7 @@
 #include "statue.h"
 #include "shotgun_stall.h"
 #include "firearm.h"
+#include "options.h"
 #include "dahlia.h"
 
 typedef struct {
@@ -590,8 +591,9 @@ PickupSound pickupTick(unsigned pressed)
             if (previous != selected) flash = 0;
             if (pressed & (KEY_A|KEY_B)) {
                 bool accept = (pressed & KEY_A) && !selected && !(pressed & KEY_B);
-                const ItemStack *reward = &rewards[activeItem];
-                if (accept) accept = inventoryAdd(reward->id, reward->count);
+                if (accept)
+                    accept = inventoryCollect(rewards[activeItem], optionsCurrent()->bulletMultiplier,
+                                              gameDifficulty() == DifficultyEasy);
                 if (accept) {
                     if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);

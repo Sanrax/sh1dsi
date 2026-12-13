@@ -34,6 +34,8 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | START or touch **Inventory** | Examine, use or equip an item. Face the target before using a puzzle item. |
 | START in inventory | Open Options. L or R switches to Extra Options. |
 
+The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon.
+
 Use notebooks to save. On startup, A loads the highlighted save and B starts a new game.
 
 ## Development

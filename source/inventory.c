@@ -54,6 +54,17 @@ bool inventoryAdd(ItemId id, unsigned count)
     return true;
 }
 
+// Event_CommonItemTake scales only ammunition boxes. Easy grants at least
+// twice the base count, independently of how many endings are unlocked.
+bool inventoryCollect(ItemStack item, unsigned multiplier, bool easy)
+{
+    const ItemInfo *info = inventoryItemInfo(item.id);
+    if (!info) return false;
+    if (info->kind != ItemAmmo) return inventoryAdd(item.id, item.count);
+    if (easy && multiplier < 2) multiplier = 2;
+    return inventoryAdd(item.id, item.count*multiplier);
+}
+
 bool inventoryRemove(ItemId id, unsigned count)
 {
     unsigned index = findSlot(&inventory, id);

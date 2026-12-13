@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "paper_map.h"
+#include "field_controls.h"
+#include "options.h"
 #include "room.h"
 
 enum { Width = 256, Height = 384, ViewHeight = 192, Cell = 40*4096 };
@@ -152,7 +154,7 @@ bool paperMapShow(FILE *file, int bg, const GameState *pose)
         swiWaitForVBlank();
         scanKeys();
         unsigned pressed = keysDown(), held = keysHeld();
-        if (pressed & (KEY_X | KEY_B)) break;
+        if (fieldKeys(pressed, optionsCurrent()) & (KEY_X | KEY_B)) break;
         if (page != PaperTown) {
             if ((pressed & KEY_L) && page > PaperBasement) page--;
             if ((pressed & KEY_R) && page < PaperPages-1) page++;

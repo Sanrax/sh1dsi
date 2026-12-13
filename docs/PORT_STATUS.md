@@ -21,12 +21,13 @@
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. Blood Color selects one of four tints.
-- Independent 32-byte settings records preserve brightness, separate mixer gains, mono, control preferences and ending unlocks. The inventory opens Options and Extra Options. Control integration and title access remain open.
+- Independent 32-byte settings records preserve brightness, separate mixer gains, mono, control preferences and ending unlocks. Options and Extra Options work from inventory. Title access and Auto Load remain open.
+- Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
 
 ## Next work
 
-1. Apply controller presets and extra settings to movement, aiming and pickups.
-2. Add the title and difficulty menu and honor Auto Load.
+1. Add the title and difficulty menu and honor Auto Load.
+2. Replace the inventory console and move maps to the lower screen.
 3. Audit blending, shadows and independent prop transforms.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

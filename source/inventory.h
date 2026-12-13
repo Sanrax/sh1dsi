@@ -27,6 +27,7 @@ const ItemInfo *inventoryItemInfo(ItemId id);
 unsigned inventoryAmount(ItemId id);
 unsigned inventoryStoredAmount(const Inventory *items, ItemId id);
 bool inventoryAdd(ItemId id, unsigned count);
+bool inventoryCollect(ItemStack item, unsigned multiplier, bool easy);
 bool inventoryRemove(ItemId id, unsigned count);
 const Inventory *inventoryCurrent(void);
 void inventoryRestore(const Inventory *items);
