@@ -68,7 +68,7 @@ static void draw(const InventoryView *view, unsigned count, InventoryAction acti
             printf("\x1b[18;1H%s\x1b[18;12H[Examine]%s", useLabel(action, view->equippedWeapon == item->id),
                    reload ? "\x1b[18;23H[Reload]" : "");
         }
-        printf("\x1b[22;1H[Close]");
+        printf("\x1b[22;1H[Close]\x1b[22;16H[Start:Option]");
     }
     consoleSelect(prior);
 }
@@ -80,8 +80,9 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
         if (visible || active) inventoryUiHide();
         return intent;
     }
-    if (!active && visible && !(pressed & KEY_TOUCH)) return intent;
+    if (!active && visible && !(pressed & (KEY_TOUCH|KEY_START))) return intent;
     if (!initialized) {
+        videoSetModeSub(MODE_0_2D);
         vramSetBankH(VRAM_H_SUB_BG);
         consoleInit(&screen, 0, BgType_Text4bpp, BgSize_T_256x256, 7, 0, false, true);
         initialized = true;
@@ -95,10 +96,14 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
     }
     if (!visible || pressed & KEY_TOUCH)
         dirty = true;
-    if (!active && row >= CloseRow-1 && column < 14) {
+    if (!active && ((row >= CloseRow-1 && column < 14) || (pressed & KEY_START))) {
         active = true;
         examining = false;
         feedback = NULL;
+    } else if (active && ((pressed & KEY_START) || (row >= CloseRow-1 && column >= 16))) {
+        initialized = visible = false;
+        dirty = true;
+        return (InventoryIntent){InventoryOptions, ItemNone};
     } else if (active && ((pressed & KEY_B) || (row >= CloseRow-1 && column < 10))) {
         active = false;
         dirty = true;

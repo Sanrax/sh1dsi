@@ -89,15 +89,17 @@ void lightingExtinguishFlashlight(void)
 }
 
 static unsigned brightness = 3;
+static int previousBorder = -1;
 void lightingSetBrightness(unsigned level)
 {
-    if (level <= 7) brightness = level;
+    if (level > 7) return;
+    brightness = level;
+    if (previousBorder >= 0) BG_PALETTE[255] = RGB15(level, level, level);
 }
 
 void lightingScreen(bool active, int border)
 {
-    static int backdrop = -1, previousBorder = -1;
-    static unsigned previousLevel;
+    static int backdrop = -1;
     if (!active) {
         if (previousBorder >= 0) {
             bgHide(backdrop);
@@ -108,11 +110,8 @@ void lightingScreen(bool active, int border)
         return;
     }
     // WorldEnv adds (level*8+4) in 8-bit space within the viewport.
-    if (border != previousBorder || previousLevel != brightness) {
-        BG_PALETTE[255] = RGB15(brightness, brightness, brightness);
-        previousLevel = brightness;
-    }
     if (border == previousBorder) return;
+    BG_PALETTE[255] = RGB15(brightness, brightness, brightness);
     if (backdrop < 0)
         backdrop = bgInitHidden(2, BgType_Bmp8, BgSize_B8_256x256, 4, 0);
     uint16_t *mask = bgGetGfxPtr(backdrop);

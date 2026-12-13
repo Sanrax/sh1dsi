@@ -1,0 +1,34 @@
+#ifndef SH1_MENU_SCREEN_H
+#define SH1_MENU_SCREEN_H
+#include <stdbool.h>
+#include <stdint.h>
+
+enum { MenuWhite = 192, MenuHighlight = 208, MenuGradient = 224, MenuCustom = 240 };
+typedef struct {
+    uint8_t widths[84], glyphs[84][16][6];
+    uint16_t ink[16];
+} MenuFont;
+
+typedef struct {
+    char magic[4];
+    uint16_t palette[MenuWhite];
+    uint8_t pixels[256*192];
+} MenuArt;
+
+typedef struct {
+    uint8_t pixels[256*192];
+    uint16_t palette[256];
+    MenuFont font;
+    int bg;
+} MenuScreen;
+
+bool menuFontRead(const char *dir, MenuFont *font);
+MenuScreen *menuOpen(const char *dir);
+void menuClose(MenuScreen *screen);
+MenuArt *menuArtRead(const char *dir, const char *name);
+void menuPresent(const MenuScreen *screen);
+void menuBar(MenuScreen *screen, int x, int y, int w, int h, uint8_t index);
+int menuWidth(const MenuScreen *screen, const char *s);
+void menuText(MenuScreen *screen, int x, int y, unsigned color, const char *s);
+void menuCenter(MenuScreen *screen, int x, int y, unsigned color, const char *s);
+#endif

@@ -3,7 +3,7 @@
 
 #include "inventory.h"
 
-typedef enum { InventoryIdle, InventoryUse, InventoryEquip, InventoryReload, InventoryTurnOn, InventoryTurnOff } InventoryAction;
+typedef enum { InventoryIdle, InventoryUse, InventoryEquip, InventoryReload, InventoryTurnOn, InventoryTurnOff, InventoryOptions } InventoryAction;
 typedef struct {
     InventoryAction action;
     ItemId item;
