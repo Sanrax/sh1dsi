@@ -23,7 +23,7 @@ typedef struct {
 } MenuScreen;
 
 bool menuFontRead(const char *dir, MenuFont *font);
-MenuScreen *menuOpen(const char *dir);
+MenuScreen *menuOpen(const char *dir, int mainBg); // -1 for the touch screen
 void menuClose(MenuScreen *screen);
 MenuArt *menuArtRead(const char *dir, const char *name);
 void menuPresent(const MenuScreen *screen);

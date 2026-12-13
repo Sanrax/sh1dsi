@@ -13,7 +13,7 @@ bool inventoryUiActive(void) { return active; }
 
 void inventoryUiHide(void)
 {
-    active = visible = false;
+    initialized = active = visible = false;
     setBrightness(2, -16);
 }
 
@@ -80,7 +80,7 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
         if (visible || active) inventoryUiHide();
         return intent;
     }
-    if (!active && visible && !(pressed & (KEY_TOUCH|KEY_START))) return intent;
+    if (!active && visible && !(pressed & KEY_TOUCH)) return intent;
     if (!initialized) {
         videoSetModeSub(MODE_0_2D);
         vramSetBankH(VRAM_H_SUB_BG);
@@ -96,7 +96,7 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
     }
     if (!visible || pressed & KEY_TOUCH)
         dirty = true;
-    if (!active && ((row >= CloseRow-1 && column < 14) || (pressed & KEY_START))) {
+    if (!active && row >= CloseRow-1 && column < 14) {
         active = true;
         examining = false;
         feedback = NULL;

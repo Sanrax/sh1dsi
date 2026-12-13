@@ -21,6 +21,7 @@
 #include "enemy.h"
 #include "vram_layout.h"
 #include "game_over.h"
+#include "game_menu.h"
 #include "church_bell.h"
 #include "field_event.h"
 #include "inventory_ui.h"
@@ -369,21 +370,14 @@ static void finishArena(void)
     if (error) stop(error);
 }
 
-static bool startSchool(Piano *piano, Medallion *medal, GameState *point, bool loadCheckpoint)
+static bool startSchool(Piano *piano, Medallion *medal, GameState *point, LaunchAction launch)
 {
-    churchBellUnloadAudio();
-    roomStreamRelease();
     *piano = (Piano){0};
     *medal = (Medallion){0};
-    gameStateInit(point);
+    if (launch == LaunchFailed) stop("Missing or invalid menu data.");
     FILE *roomFile = openRoom(MusicRoom);
     if (!roomFile) return false;
-    NotebookResult boot = loadCheckpoint ? notebookMenu(assetDir, true, point) : NotebookClosed;
-    if (boot == NotebookMissingArt) {
-        fclose(roomFile);
-        stop("Missing notebook.dat");
-    }
-    bool saved = boot == NotebookLoaded;
+    bool saved = launch == LaunchSaved;
     if (!saved) {
         // The current start is after the radio pickup in MAP0_S01.
         point->inventory.slots[0] = (ItemStack){ItemPocketRadio, 1};
@@ -483,7 +477,8 @@ int main(void)
     Piano piano = {0};
     Medallion medal = {0};
     GameState point = {0};
-    bool hasRoom = startSchool(&piano, &medal, &point, false);
+    gameStateInit(&point);
+    bool hasRoom = startSchool(&piano, &medal, &point, LaunchNew);
     FILE *jammed = openAsset("jammeddoors");
     if (jammed) {
         bool valid = playerLoadJammedDoors(jammed) && jammedDoorMessageLoad(jammed);
@@ -518,10 +513,13 @@ int main(void)
             enemyUnload();
             radioSilence();
             fieldAudioReset();
+            churchBellUnloadAudio();
+            roomStreamRelease();
             waterChannel = boilerChannel = -1;
             if (!gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             inspectorAmmo = false;
-            inRoom = hasRoom = startSchool(&piano, &medal, &point, true);
+            LaunchAction launch = titleMenu(assetDir, bg, false, &point);
+            inRoom = hasRoom = startSchool(&piano, &medal, &point, launch);
             showPicker = hasRoom && !point.saves;
             previousImage = -1;
             inspectionFade = 0;
@@ -773,7 +771,7 @@ int main(void)
                             radioSilence();
                             gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
                             inventoryUiHide();
-                            if (notebookMenu(assetDir, false, &point) == NotebookMissingArt)
+                            if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
                                 stop("Missing notebook.dat");
                         }
                         roomChanged |= interaction.changed;

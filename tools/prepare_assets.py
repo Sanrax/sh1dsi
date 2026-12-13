@@ -90,6 +90,16 @@ def menu_background(image):
     return b"SHUI" + struct.pack("<192H", *palette) + pixels.translate(translation)
 
 
+def title_data(disc):
+    # The US title is a single interlaced 320 by 480 TIM.
+    palette, pixels, stride, height = indexed_tim(disc.read("TIM/TITLE_E.TIM"), 1)
+    if (stride, height) != (320, 480):
+        raise ValueError("unexpected title screen size")
+    image = bytes(pixels[((2*y+1)*5//4)*stride+(2*x+1)*5//8]
+                  for y in range(192) for x in range(256))
+    return menu_background(palette + image)
+
+
 def paper_map_data(disc):
     # The original renderer scrolls a 320x240 view over each 320x480 sheet.
     pages = bytearray(b"SHPM")
@@ -250,6 +260,7 @@ def prepare(cue):
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
         jammed = jammed_doors(disc)
         notebook = notebook_data(disc, background)
+        title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))
         game_over = game_over_data(disc)
         tower = tower_data(disc)
@@ -349,6 +360,7 @@ def prepare(cue):
         "papermap.dat": maps,
         "notebook.dat": notebook,
         "options.dat": options,
+        "title.dat": title,
         "gameover.dat": game_over,
         "tower.dat": tower,
         "hand.dat": hand,

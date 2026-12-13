@@ -115,9 +115,11 @@ int main(void)
     gameSetEvent(&second, PictureCardDoorOpened, true);
     gameSetEvent(&second, WestHallUnlatched, true);
 
+    assert(checkpointLatest(".", &loaded) == -1);
     for (unsigned i = 0; i < SaveSlots; i++) {
         assert(checkpointRead(".", i, &loaded) == SlotEmpty);
         assert(checkpointWrite(".", i, &first));
+        assert(checkpointLatest(".", &loaded) == (int)i);
         assert(checkpointRead(".", i, &loaded) == SlotReady);
         assert(same(&loaded, &first));
     }
@@ -130,7 +132,9 @@ int main(void)
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
         assert(same(&loaded, &second));
+        assert(checkpointLatest(".", &loaded) == 0 && same(&loaded, &second));
         truncateCopy("note01b.sav", length);
+        assert(checkpointLatest(".", &loaded) == SaveSlots-1 && same(&loaded, &first));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
         assert(same(&loaded, &first));
     }
@@ -228,6 +232,8 @@ int main(void)
             assert(inventoryAmount(ItemHealthDrink) == 1);
         }
     }
+    assert(checkpointWrite(".", 5, &first));
+    assert(checkpointLatest(".", &loaded) == 5 && same(&loaded, &first));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
     puts("Verified independent magazines and enemy masks and radio/light switches in version 6. Versions 3 through 5 are obsolete.");
     return 0;
