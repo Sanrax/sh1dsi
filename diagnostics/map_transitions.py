@@ -19,12 +19,17 @@ with open_disc(args.cue) as disc:
     interactions = map_interactions(disc) if args.interactions else None
 assert data == args.asset.read_bytes()
 magic, version, count = struct.unpack_from("<4sHH", data)
-assert (magic, version, count) == (b"SHTR", 3, 247)
+assert (magic, version, count) == (b"SHTR", 4, 247)
 transitions = {}
-for sx, sz, dx, dz, source, arrival, flags, heading in struct.iter_unpack("<4i4B", data[8:]):
+marks = {}
+for sx, sz, dx, dz, source, arrival, flags, heading, opened, locked in struct.iter_unpack("<4i4BHH", data[8:]):
+    marks[source, sx, sz] = (opened, locked)
     sound = flags >> 3
     assert sound < 25 and flags & 6 != 6
     transitions[source, arrival, sx, sz, dx, dz] = (flags & 7, heading, sound)
+assert marks[4, -417792, 97075] == (1225, 0)
+assert marks[6, -197427, 294502] == (1301, 1300)
+assert marks[5, 443187, 194764] == (1201, 1200)
 assert len(transitions) == count and sum(flags & 1 for flags, _, _ in transitions.values()) == 99
 # MAP1_S01 events 20/21, 64/65, and 66/67.
 for sx, sz, dx, dz, rail_in, rail_out in (
@@ -58,10 +63,10 @@ print(f"Verified {count} transitions, the hall and lobby arrival poses, and the 
 
 if interactions is not None:
     assert interactions == args.interactions.read_bytes()
-    assert struct.unpack_from("<4sHH", interactions) == (b"SHIE", 1, 22)
+    assert struct.unpack_from("<4sHHI", interactions) == (b"SHIE", 2, 22, 27)
     # Check the positions, original cardinal headings and facing widths
     # against the pre-migration interactions.
-    assert list(struct.iter_unpack("<iiBBBB", interactions[8:])) == [
+    assert list(struct.iter_unpack("<iiBBBB", interactions[12:12+22*12])) == [
         (84377, -71680, 2, 5, 1, 6),
         (-409600, -242483, 20, 6, 2, 6),
         (-68812, -72089, 36, 0, 0, 5),

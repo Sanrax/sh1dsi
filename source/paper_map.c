@@ -9,11 +9,7 @@
 #include "options.h"
 
 enum { Left = 16, Width = 224, Height = 168 };
-typedef struct {
-    uint16_t palette[MenuWhite];
-    uint8_t pixels[2*Height][320];
-} MapArt;
-_Static_assert(sizeof(MapArt) == 107904, "map sheet layout");
+_Static_assert((int)MapColors == MenuWhite && MapRows == 2*Height, "map display layout");
 
 typedef struct { int x, y; } Point;
 typedef struct {
@@ -118,8 +114,7 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
         unsigned below = mapOwned(layout, flags, page->below) ? page->below : 0;
         const MapPosition *pin = projected && current == view.page ? &marker : NULL;
         if (view.page != drawn) {
-            long offset = sizeof *layout+(page->sheet-1)*sizeof *art;
-            if (fseek(file, offset, SEEK_SET) || fread(art, sizeof *art, 1, file) != 1) {
+            if (!mapReadSheet(file, page, pose, art)) {
                 result = MapFailed;
                 break;
             }

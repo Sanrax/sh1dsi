@@ -2,6 +2,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "room_catalog.h"
+#include "map_discovery.h"
 #include "player.h"
 #include "collision.h"
 #include "pickup.h"
@@ -254,8 +255,9 @@ const Door *roomDoorArrival(unsigned index)
 typedef struct {
     int32_t sourceX, sourceZ, arrivalX, arrivalZ;
     uint8_t sourceMap, arrivalMap, flags, heading;
+    uint16_t openMark, lockedMark;
 } RoomTransition;
-_Static_assert(sizeof(RoomTransition) == 20, "room transition format");
+_Static_assert(sizeof(RoomTransition) == 24, "room transition format");
 enum { TransitionRail = 1, TransitionInward = 2, TransitionRelative = 4,
        TransitionPlacement = TransitionInward | TransitionRelative, TransitionSoundShift = 3 };
 
@@ -268,7 +270,7 @@ bool roomLoadTransitions(FILE *file)
     uint16_t version, count;
     transitionCount = 0;
     if (fread(magic, 1, 4, file) != 4 || memcmp(magic, "SHTR", 4) ||
-        fread(&version, sizeof version, 1, file) != 1 || version != 3 ||
+        fread(&version, sizeof version, 1, file) != 1 || version != 4 ||
         fread(&count, sizeof count, 1, file) != 1 || !count || count > sizeof transitions/sizeof transitions[0] ||
         fread(transitions, sizeof transitions[0], count, file) != count || fgetc(file) != EOF || ferror(file))
         return false;
@@ -276,6 +278,8 @@ bool roomLoadTransitions(FILE *file)
         const RoomTransition *entry = &transitions[i];
         if (entry->sourceMap >= MapOverlayCount ||
             entry->arrivalMap >= MapOverlayCount ||
+            (entry->openMark && !mapMarkValid(entry->openMark)) ||
+            (entry->lockedMark && !mapMarkValid(entry->lockedMark)) ||
             (entry->flags >> TransitionSoundShift) >= RoomSoundCount ||
             (entry->flags & TransitionPlacement) == TransitionPlacement)
             return false;
@@ -299,6 +303,13 @@ static const RoomTransition *doorTransition(const Door *door, const Door *arriva
     }
     // A destination map point can be offset from the return door.
     return matches == 1 ? match : NULL;
+}
+
+unsigned roomDoorMark(const Door *door, const Door *arrival, bool locked)
+{
+    const RoomTransition *entry = doorTransition(door, arrival);
+    if (!entry) return 0;
+    return locked ? entry->lockedMark : entry->openMark;
 }
 
 RoomSoundPair roomDoorSound(unsigned index)

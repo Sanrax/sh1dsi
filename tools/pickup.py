@@ -6,14 +6,14 @@ from notebook import font_advance
 
 
 def jammed_doors(disc):
-    output = bytearray(b"SHJD")
+    output = bytearray(b"SHJ2")
     base = 0x800c9578
     for scene in (0, 1, 2, 3, 6):
         overlay = disc.read(f"VIN/MAP1_S{scene:02d}.BIN")
         points, callbacks, events = struct.unpack_from("<3I", overlay, 0x20)
         doors = []
         while True:
-            required, trigger, point, flags = struct.unpack_from("<h2xBB2xI", overlay, events-base)
+            required, done, trigger, point, flags = struct.unpack_from("<hhBB2xI", overlay, events-base)
             events += 12
             if trigger & 15 == 15:  # EventTriggerType_EndOfArray
                 break
@@ -27,7 +27,7 @@ def jammed_doors(disc):
             angle, width = (params >> 16) & 255, params >> 24
             if angle % 64 or not width:
                 raise ValueError("unsupported jammed door trigger")
-            doors.append(struct.pack("<iiBB2x", x, z, angle//64, width))
+            doors.append(struct.pack("<iiBBH", x, z, angle//64, width, done if done > 867 else 0))
         output.extend(struct.pack("<I", len(doors)))
         output.extend(b"".join(doors))
     # These school overlays use the same USA MapMsgIdx_DoorJammed text.

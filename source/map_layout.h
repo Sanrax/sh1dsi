@@ -11,7 +11,8 @@ typedef enum {
 } PaperPage;
 typedef struct {
     uint8_t sheet, above, below;
-    char label[9];
+    char label[5];
+    uint32_t marks;
 } PageInfo;
 typedef struct {
     char magic[4];
@@ -20,6 +21,15 @@ typedef struct {
     int8_t anchors[56][2];
 } MapLayout;
 typedef struct { int x, y, yaw; } MapPosition;
+
+enum { MapColors = 192, MapRows = 336, MapColumns = 320 };
+typedef struct {
+    uint16_t palette[MapColors];
+    uint8_t pixels[MapRows][MapColumns];
+    uint8_t ink[MapColors][16];
+} MapArt;
+
+bool mapReadSheet(FILE *file, const PageInfo *page, const GameState *pose, MapArt *art);
 
 bool mapLayoutRead(FILE *file, MapLayout *layout);
 bool mapOwned(const MapLayout *layout, uint32_t flags, unsigned page);

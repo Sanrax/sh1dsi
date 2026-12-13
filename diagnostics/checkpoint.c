@@ -116,6 +116,8 @@ int main(void)
     gameSetEvent(&second, CardSlotInspected, true);
     gameSetEvent(&second, PictureCardDoorOpened, true);
     gameSetEvent(&second, WestHallUnlatched, true);
+    gameSetEvent(&second, 1225, true); // Music room arrows.
+    gameSetEvent(&second, 1270, true); // Piano sign.
 
     assert(checkpointLatest(".", &loaded) == -1);
     for (unsigned i = 0; i < SaveSlots; i++) {
