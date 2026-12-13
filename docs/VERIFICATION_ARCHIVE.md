@@ -1930,3 +1930,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Manifest 18 adds a 32 KiB A3I5 atlas derived locally from BLD.TIM in the unused end of bank B. Host sanitizers covered all 32 slots, repeated flashes under exhaustion, expiry, four tints, texture isolation, nearest wall in both directions and combat RNG order. ARM9 BSS was 1,233,152 bytes.
 - In the DSi room inspector the arena capture showed six flash strips and blood at the first damaging contact. Peak 3,556 vertices and 960 polygons. The four arena edges end at floor level. A temporary corridor fixture produced dust at the north wall and none facing along the corridor. Production booted at the piano.
 - Sprite coverage and tints approximate additive and subtractive PS1 blending. Blood uses three of five sequences. Miss dust uses a central trace against IPD walls. Individual pellet marks, moving props and decals remain outside this pass.
+
+### Settings storage and mixer
+
+- SHOP v1 and SHGS v6 share two alternating checksummed files per record. Host checks covered every truncated length, byte corruption, invalid fields, all five ending bits in 32 combinations, and all 524 interrupted notebook writes. Audio tests checked mute, independent gain changes, mono and stereo pan restoration on active voices.
+- In melonDS DSi mode a cold start recovered the older settings after a 31-byte write. ARM9 reported brightness 6, mono, BGM 13, SE 5 and Violet. A separate version 6 Infirmary load recovered both disabled switches and respected the flashlight button. Actual streamed BGM remains open.

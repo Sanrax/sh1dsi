@@ -11,6 +11,7 @@
 #include "player.h"
 #include "pickup.h"
 #include "notebook.h"
+#include "options.h"
 #include "statue.h"
 #include "firearm.h"
 #include "arena.h"
@@ -429,6 +430,7 @@ int main(void)
            sprite, -1, false, true, false, false, false);
 
     soundEnable();
+    optionsLoad(assetDir);
     Piano piano = {0};
     Medallion medal = {0};
     GameState point = {0};

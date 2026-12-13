@@ -9,18 +9,41 @@
 #error Save record requires a little-endian host
 #endif
 
-// Bump the version whenever semantics or offsets in the on-card state change.
-enum { SaveVersion = 6 };
+// Both kinds use the same two-generation envelope. Only the active payload
+// goes to disk, followed immediately by its checksum.
 typedef struct {
     char magic[4];
-    uint16_t version, stateBytes;
+    uint16_t version, bytes;
+} Format;
+
+static const Format gameFormat = {{'S','H','G','S'}, 6, sizeof(GameState)};
+static const Format optionsFormat = {{'S','H','O','P'}, 1, sizeof(Settings)};
+typedef struct {
+    Format format;
     uint32_t generation;
-    GameState state;
-    uint32_t checksum;
+    union { GameState game; Settings settings; };
 } Record;
 _Static_assert(sizeof(GameState) == 508 && offsetof(GameState, enemyAlive) == 328 &&
-               sizeof(Record) == 524 && offsetof(Record, state) == 12 && offsetof(Record, checksum) == 520,
-               "save record layout");
+               sizeof(Settings) == 16 && offsetof(Record, game) == 12, "save record layout");
+
+typedef struct {
+    const Format *format;
+    char name[9];
+} Store;
+
+static const Store options = {&optionsFormat, "options"};
+
+static Store notebook(unsigned slot)
+{
+    Store store = {.format = &gameFormat};
+    snprintf(store.name, sizeof store.name, "note%02u", slot+1);
+    return store;
+}
+
+static size_t recordSize(const Store *store)
+{
+    return offsetof(Record, game) + store->format->bytes;
+}
 
 static uint32_t checksum(const Record *r, size_t length)
 {
@@ -36,7 +59,7 @@ static unsigned shellSupply(unsigned flags)
     return ShotgunCapacity*(!!(flags & BasementShellsTaken)+!!(flags & BasementSpareShellsTaken));
 }
 
-static bool valid(const GameState *p)
+static bool validGame(const GameState *p)
 {
     unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
     unsigned handguns = inventoryStoredAmount(&p->inventory, ItemHandgun);
@@ -94,46 +117,54 @@ static bool valid(const GameState *p)
             (p->schoolFlags & RoofPuzzleFlags) == RoofPuzzleFlags);
 }
 
-static SlotState recordState(const Record *r, size_t size)
+static bool validSettings(const Settings *s)
 {
-    if ((size >= 4 && !memcmp(r->magic, "SHC", 3)) ||
-        (size >= 8 && !memcmp(r->magic, "SHGS", 4) && r->version < SaveVersion))
-        return SlotObsolete;
-    if (size != sizeof *r || memcmp(r->magic, "SHGS", 4) || r->version != SaveVersion ||
-        r->stateBytes != sizeof r->state ||
-        r->checksum != checksum(r, offsetof(Record, checksum)) || !valid(&r->state))
-        return SlotDamaged;
-    return SlotReady;
+    return s->brightness <= 7 && s->controller < ControllerPresets &&
+           s->autoLoad <= 1 && s->mono <= 1 && s->bgm <= VolumeSteps && s->se <= VolumeSteps &&
+           s->weaponSwitch <= 1 && s->reverseView <= 1 && s->reverseRetreat <= 1 &&
+           s->reverseRun <= 1 && s->autoAim <= 1 &&
+           (s->blood == BloodNormal || s->blood == BloodGreen ||
+            s->blood == BloodViolet || s->blood == BloodBlack) &&
+           !(s->endings & ~EndingMask) && s->selfView <= !!s->endings &&
+           s->bulletMultiplier && s->bulletMultiplier <= settingsBulletLimit(s->endings) &&
+           !s->reserved;
 }
 
-static FILE *openCopy(const char *dir, unsigned slot, unsigned copy, const char *mode)
+static FILE *openCopy(const char *dir, const Store *store, unsigned copy, const char *mode)
 {
     char path[64];
-    int length = snprintf(path, sizeof path, "%s/note%02u%c.sav", dir, slot+1, 'a'+copy);
-    if (slot >= SaveSlots || length < 0 || (size_t)length >= sizeof path) {
+    int length = snprintf(path, sizeof path, "%s/%s%c.sav", dir, store->name, 'a'+copy);
+    if (length < 0 || (size_t)length >= sizeof path) {
         errno = EINVAL;
         return NULL;
     }
     return fopen(path, mode);
 }
 
-static SlotState readCopy(const char *dir, unsigned slot, unsigned copy, Record *r)
+static SlotState readCopy(const char *dir, const Store *store, unsigned copy, Record *r)
 {
-    FILE *file = openCopy(dir, slot, copy, "rb");
+    FILE *file = openCopy(dir, store, copy, "rb");
     if (!file) return errno == ENOENT ? SlotEmpty : SlotUnavailable;
-    size_t size = fread(r, 1, sizeof *r, file);
-    SlotState state = fgetc(file) == EOF ? recordState(r, size) : SlotDamaged;
+    uint32_t hash;
+    size_t size = fread(r, 1, recordSize(store), file);
+    bool complete = size == recordSize(store) && fread(&hash, sizeof hash, 1, file) == 1 && fgetc(file) == EOF;
     bool failed = ferror(file);
     if (fclose(file) || failed) return SlotUnavailable;
-    return state;
+    if (store->format == &gameFormat && size >= 4 && !memcmp(r->format.magic, "SHC", 3)) return SlotObsolete;
+    if (size < sizeof(Format) || memcmp(r->format.magic, store->format->magic, 4)) return SlotDamaged;
+    if (r->format.version < store->format->version) return SlotObsolete;
+    if (!complete || memcmp(&r->format, store->format, sizeof(Format)) || hash != checksum(r, size))
+        return SlotDamaged;
+    bool valid = store->format == &gameFormat ? validGame(&r->game) : validSettings(&r->settings);
+    return valid ? SlotReady : SlotDamaged;
 }
 
 // Keep the last verified generation intact until its replacement has closed
 // and can be read back from the volume.
-static SlotState latest(const char *dir, unsigned slot, Record *out, unsigned *copy)
+static SlotState latest(const char *dir, const Store *store, Record *out, unsigned *copy)
 {
     Record other;
-    SlotState a = readCopy(dir, slot, 0, out), b = readCopy(dir, slot, 1, &other);
+    SlotState a = readCopy(dir, store, 0, out), b = readCopy(dir, store, 1, &other);
     if (a == SlotUnavailable || b == SlotUnavailable) return SlotUnavailable;
     if (b == SlotReady && (a != SlotReady || (int32_t)(other.generation-out->generation) > 0)) {
         *out = other;
@@ -146,29 +177,55 @@ static SlotState latest(const char *dir, unsigned slot, Record *out, unsigned *c
     return a == SlotEmpty && b == SlotEmpty ? SlotEmpty : SlotDamaged;
 }
 
+static bool writeRecord(const char *dir, const Store *store, Record *record)
+{
+    Record old;
+    unsigned copy;
+    SlotState state = latest(dir, store, &old, &copy);
+    if (state == SlotUnavailable) return false;
+    record->format = *store->format;
+    record->generation = state == SlotReady ? old.generation+1 : 1;
+    size_t size = recordSize(store);
+    uint32_t hash = checksum(record, size);
+    unsigned target = state == SlotEmpty ? 0 : 1-copy;
+    FILE *file = openCopy(dir, store, target, "wb");
+    if (!file) return false;
+    bool written = fwrite(record, 1, size, file) == size && fwrite(&hash, sizeof hash, 1, file) == 1;
+    if (fclose(file) || !written) return false;
+    return readCopy(dir, store, target, &old) == SlotReady && !memcmp(&old, record, size);
+}
+
 SlotState checkpointRead(const char *dir, unsigned slot, GameState *out)
 {
+    if (slot >= SaveSlots) return SlotUnavailable;
+    Store store = notebook(slot);
     Record r;
     unsigned copy;
-    SlotState state = latest(dir, slot, &r, &copy);
-    if (state == SlotReady) *out = r.state;
+    SlotState state = latest(dir, &store, &r, &copy);
+    if (state == SlotReady) *out = r.game;
     return state;
 }
 
 bool checkpointWrite(const char *dir, unsigned slot, const GameState *point)
 {
-    if (!valid(point)) return false;
-    Record old;
+    if (slot >= SaveSlots || !validGame(point)) return false;
+    Store store = notebook(slot);
+    Record r = {.game = *point};
+    return writeRecord(dir, &store, &r);
+}
+
+SlotState settingsRead(const char *dir, Settings *out)
+{
+    Record r;
     unsigned copy;
-    SlotState state = latest(dir, slot, &old, &copy);
-    if (state == SlotUnavailable) return false;
-    Record r = {.magic = {'S','H','G','S'}, .version = SaveVersion, .stateBytes = sizeof r.state,
-                .generation = state == SlotReady ? old.generation+1 : 1, .state = *point};
-    r.checksum = checksum(&r, offsetof(Record, checksum));
-    unsigned target = state == SlotEmpty ? 0 : 1-copy;
-    FILE *file = openCopy(dir, slot, target, "wb");
-    if (!file) return false;
-    bool written = fwrite(&r, 1, sizeof r, file) == sizeof r;
-    if (fclose(file) || !written) return false;
-    return readCopy(dir, slot, target, &old) == SlotReady && !memcmp(&old, &r, sizeof r);
+    SlotState state = latest(dir, &options, &r, &copy);
+    *out = state == SlotReady ? r.settings : settingsDefaults(0);
+    return state;
+}
+
+bool settingsWrite(const char *dir, const Settings *settings)
+{
+    if (!validSettings(settings)) return false;
+    Record r = {.settings = *settings};
+    return writeRecord(dir, &options, &r);
 }

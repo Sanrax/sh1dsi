@@ -21,11 +21,12 @@
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. The four tint modes are tested on the host. The in-game option remains open.
+- Independent 32-byte settings records preserve brightness, separate mixer gains, mono, control preferences and ending unlocks. Menu and control integration remain open.
 
 ## Next work
 
-1. Share the notebook recovery logic with an independent settings store.
-2. Implement persistent settings and the shared options menu.
+1. Build the shared options screen and hook it to the field menu.
+2. Apply controller presets and extra settings to movement, aiming and pickups.
 3. Audit blending, shadows and independent prop transforms.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
