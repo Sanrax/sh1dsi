@@ -501,23 +501,14 @@ int main(void)
         suppress &= keysHeld();
         unsigned held = fieldKeys(keysHeld() & ~suppress, controls);
         bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
-                                  !fieldEventActive() && !playerCombatLocked() && !firearmActive() &&
+                                  !fieldEventActive() && playerHealth() > 0 &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         bool inventoryWasOpen = inventoryUiActive();
         if (inventoryAvailable && !inventoryWasOpen && (down & KEY_START)) {
             followMap = false;
             paperMapClose();
-            inventoryUiHide();
-            radioSilence();
-            PauseAction action = pauseMenu(assetDir);
-            if (action == PauseFailed) stop("Invalid pause menu data.");
-            returnToTitle = action == PauseTitle;
-            if (action == PauseInventory) inventoryUiResult(NULL, true);
-            suppress = keysHeld();
-            previousTime = systemCounterGetTicks();
-            debt = pressed = 0;
-            if (action != PauseMap) continue;
-            down = KEY_X;
+            inventoryUiResult(NULL, true);
+            down = pressed = 0;
         }
         if (paperMapActive()) {
             if (!inRoom || fieldEventActive() || statueActive() || pickupActive()) {
@@ -563,7 +554,9 @@ int main(void)
         if (inventoryWasOpen || inventoryUiActive()) {
             radioSilence();
             if (intent.action == InventoryOptions) {
-                if (!optionsMenu(assetDir)) stop("Invalid options menu data.");
+                OptionsResult result = optionsMenu(assetDir, true);
+                if (result == OptionsFailed) stop("Invalid options menu data.");
+                returnToTitle = result == OptionsTitle;
             } else if (intent.action == InventoryTurnOn || intent.action == InventoryTurnOff) {
                 bool on = intent.action == InventoryTurnOn;
                 if (intent.item == ItemFlashlight) {
@@ -576,7 +569,7 @@ int main(void)
             } else if (intent.action == InventoryUse && inventoryItemKind(intent.item) == ItemKey) {
                 unsigned fade;
                 inventoryUiHide();
-                if (useFieldItem(intent.item, &fade)) {
+                if (!playerCombatLocked() && !firearmActive() && useFieldItem(intent.item, &fade)) {
                     inspectionFadeLength = inspectionFade = fade;
                     previousImage = -1;
                 } else inventoryUiResult("Can't use it here.", true);

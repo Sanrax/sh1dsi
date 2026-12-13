@@ -90,7 +90,7 @@ LaunchAction titleMenu(const char *dir, int bg, bool coldBoot, GameState *point)
         fieldAudioPlay(PromptConfirm);
         if (cursor == Start) choosing = true;
         else if (cursor == Option) {
-            if (!optionsMenu(dir)) break;
+            if (optionsMenu(dir, false) == OptionsFailed) break;
         } else {
             bgHide(bg);
             NotebookResult result = notebookMenu(dir, true, newest, point);
@@ -102,53 +102,4 @@ LaunchAction titleMenu(const char *dir, int bg, bool coldBoot, GameState *point)
     free(art);
     if (action != LaunchFailed) fieldAudioPlay(PromptConfirm);
     return action;
-}
-
-PauseAction pauseMenu(const char *dir)
-{
-    static const char *labels[] = {"Resume", "Inventory", "Map", "Option", "Return to Title"};
-    static const char *confirm[] = {"No", "Yes"};
-    bool leaving = false;
-    int cursor = PauseResume;
-    PauseAction result = PauseResume;
-    keysSetRepeat(20, 6);
-    for (;;) {
-        MenuScreen *screen = menuOpen(dir, -1);
-        if (!screen) return PauseFailed;
-        for (;;) {
-            int count = leaving ? 2 : PauseTitle+1;
-            memset(screen->pixels, 0, sizeof screen->pixels);
-            for (int i = 0; i < 16; i++)
-                menuBar(screen, 0, 18+i, 256, 1, MenuGradient+15-i);
-            menuCenter(screen, 128, 20, MenuWhite, leaving ? "Return to Title?" : "PAUSE");
-            if (leaving) menuCenter(screen, 128, 45, MenuWhite, "Unsaved progress will be lost.");
-            int top = leaving ? 80 : 49;
-            for (int i = 0; i < count; i++)
-                choice(screen, top+22*i, leaving ? confirm[i] : labels[i], cursor == i);
-            menuPresent(screen);
-            unsigned keys;
-            do { keys = input(); } while (!keys);
-            if (keys & KEY_TOUCH) {
-                touchPosition touch;
-                touchRead(&touch);
-                if (touch.py < top-5 || touch.py >= top-5+22*count) continue;
-                cursor = (touch.py-top+5)/22;
-                keys |= KEY_A;
-            }
-            if (keys & (KEY_START|KEY_B)) {
-                if (!leaving) { result = PauseResume; break; }
-                leaving = false;
-                cursor = PauseTitle;
-            } else if (!(keys & KEY_A)) cursor = navigate(cursor, count, keys);
-            else if (leaving && !cursor) { leaving = false; cursor = PauseTitle; }
-            else if (!leaving && cursor == PauseTitle) { leaving = true; cursor = 0; }
-            else {
-                result = leaving ? PauseTitle : cursor;
-                break;
-            }
-        }
-        menuClose(screen);
-        if (result != PauseOptions) return result;
-        if (!optionsMenu(dir)) return PauseFailed;
-    }
 }

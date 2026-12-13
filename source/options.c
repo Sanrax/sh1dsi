@@ -31,14 +31,14 @@ void optionsLoad(const char *dir)
 }
 
 typedef enum {
-    Exit, Brightness, Controller, AutoLoad, Sound, Music, Effects, Defaults,
+    Exit, Brightness, Controller, AutoLoad, Sound, Music, Effects, Defaults, ReturnTitle,
     Weapon, Blood, View, Retreat, Run, AutoAim, ViewMode, Bullets, Count
 } Entry;
-enum { FirstY = 24, RowHeight = 18, Footer = 172 };
+enum { FirstY = 24, Footer = 172 };
 
 static const char *labels[Count] = {
     "Exit", "Brightness Level", "Controller Config", "Auto Load",
-    "Sound", "BGM Volume", "SE Volume", "Restore Defaults",
+    "Sound", "BGM Volume", "SE Volume", "Restore Defaults", "Return to Title",
     "Weapon Control", "Blood Color", "View Control", "Retreat Turn",
     "Walk/Run Control", "Auto Aiming", "View Mode", "Bullet Adjust"
 };
@@ -106,12 +106,13 @@ static void adjust(Entry item, int dir)
     apply();
 }
 
-static int entryCount(bool extra)
+static int entryCount(bool extra, bool inGame)
 {
-    return extra ? (preferences.endings ? Count : ViewMode)-Weapon : Weapon;
+    if (extra) return (preferences.endings ? Count : ViewMode)-Weapon;
+    return inGame ? Weapon : ReturnTitle;
 }
 
-static void draw(MenuScreen *screen, const MenuArt *art, bool extra, int cursor)
+static void draw(MenuScreen *screen, const MenuArt *art, bool extra, int cursor, int count, int height)
 {
     static const char *controls[] = {"R Ready   L View   X Map", "L Ready   R View   X Map",
                                      "R Ready   L View   Select Map"};
@@ -122,13 +123,13 @@ static void draw(MenuScreen *screen, const MenuArt *art, bool extra, int cursor)
         menuBar(screen, 0, Footer+i, 256, 1, MenuGradient+i);
     }
     menuCenter(screen, 128, 4, MenuWhite, extra ? "EXTRA OPTIONS" : "OPTIONS");
-    for (int i = 0; i < entryCount(extra); i++) {
+    for (int i = 0; i < count; i++) {
         Entry item = (extra ? Weapon : Exit)+i;
-        int y = FirstY+i*RowHeight;
+        int y = FirstY+i*height;
         if (i == cursor) {
             for (int j = 0; j < 16; j++)
-                menuBar(screen, j*16, y, 16, RowHeight, MenuGradient+15-j);
-            if (item != Defaults && item != Exit) {
+                menuBar(screen, j*16, y, 16, height, MenuGradient+15-j);
+            if (item != Defaults && item != Exit && item != ReturnTitle) {
                 menuText(screen, 151, y+3, MenuWhite, "<");
                 menuText(screen, 235, y+3, MenuWhite, ">");
             }
@@ -154,20 +155,46 @@ static void draw(MenuScreen *screen, const MenuArt *art, bool extra, int cursor)
     menuPresent(screen);
 }
 
-bool optionsMenu(const char *dir)
+static bool confirmTitle(MenuScreen *screen)
+{
+    bool yes = false;
+    for (;;) {
+        memset(screen->pixels, 0, sizeof screen->pixels);
+        menuCenter(screen, 128, 20, MenuWhite, "Return to Title?");
+        menuCenter(screen, 128, 45, MenuWhite, "Unsaved progress will be lost.");
+        menuCenter(screen, 128, 80, MenuWhite, yes ? "No" : "[ No ]");
+        menuCenter(screen, 128, 102, MenuWhite, yes ? "[ Yes ]" : "Yes");
+        menuPresent(screen);
+        unsigned keys;
+        do { swiWaitForVBlank(); scanKeys(); keys = keysDown(); } while (!keys);
+        if (keys & (KEY_B|KEY_START)) return false;
+        if (keys & KEY_A) return yes;
+        if (keys & (KEY_UP|KEY_DOWN)) yes = !yes;
+        if (keys & KEY_TOUCH) {
+            touchPosition touch;
+            touchRead(&touch);
+            if (touch.py >= 75 && touch.py < 119) return touch.py >= 97;
+        }
+    }
+}
+
+OptionsResult optionsMenu(const char *dir, bool inGame)
 {
     MenuArt *art = menuArtRead(dir, "options");
-    if (!art) return false;
+    if (!art) return OptionsFailed;
     MenuScreen *screen = menuOpen(dir, -1);
-    if (!screen) { free(art); return false; }
+    if (!screen) { free(art); return OptionsFailed; }
     // Keep the options portrait behind the text at half intensity.
     for (int i = 0; i < MenuWhite; i++) art->palette[i] = (art->palette[i] >> 1) & RGB15(15,15,15);
     keysSetRepeat(20, 4);
     Settings prior = preferences;
     int cursor = 0, standard = 0;
     bool extra = false, dirty = true;
+    OptionsResult result = OptionsDone;
     for (;;) {
-        if (dirty) draw(screen, art, extra, cursor);
+        int count = entryCount(extra, inGame);
+        int height = count > 8 ? 16 : 18;
+        if (dirty) draw(screen, art, extra, cursor, count, height);
         dirty = false;
         swiWaitForVBlank();
         scanKeys();
@@ -178,7 +205,6 @@ bool optionsMenu(const char *dir)
             keys |= repeat & (KEY_LEFT|KEY_RIGHT);
         int step = !!(keys & KEY_DOWN) - !!(keys & KEY_UP);
         int delta = !!(keys & KEY_RIGHT) - !!(keys & KEY_LEFT);
-        int count = entryCount(extra);
         bool confirm = keys & KEY_A;
         if (keys & KEY_TOUCH) {
             touchPosition touch;
@@ -186,7 +212,7 @@ bool optionsMenu(const char *dir)
             if (touch.py >= Footer) keys |= KEY_B;
             else if (touch.py < FirstY) keys |= KEY_R;
             else {
-                int row = (touch.py-FirstY)/RowHeight;
+                int row = (touch.py-FirstY)/height;
                 if (row >= count) continue;
                 confirm = cursor == row && touch.px < 145;
                 cursor = row;
@@ -196,12 +222,14 @@ bool optionsMenu(const char *dir)
         }
         Entry item = (extra ? Weapon : Exit)+cursor;
         if ((!extra && (keys & KEY_B)) || (confirm && item == Exit)) break;
-        if (keys & (KEY_L | KEY_R | KEY_B)) {
+        if (item == ReturnTitle && confirm) {
+            if (confirmTitle(screen)) { result = OptionsTitle; break; }
+        } else if (keys & (KEY_L | KEY_R | KEY_B)) {
             if (!extra) standard = cursor;
             extra = !extra;
             cursor = extra ? 0 : standard;
         } else if (step) cursor = (cursor+count+step)%count;
-        else if (confirm || (delta && item != Defaults && item != Exit))
+        else if (confirm || (delta && item != Defaults && item != Exit && item != ReturnTitle))
             adjust(item, delta ? delta : 1);
         else if (!dirty) continue;
         fieldAudioPlay(confirm ? PromptConfirm : PromptMove);
@@ -216,5 +244,5 @@ bool optionsMenu(const char *dir)
     }
     menuClose(screen);
     free(art);
-    return true;
+    return result;
 }

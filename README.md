@@ -31,13 +31,13 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | A / B | Interact or confirm / cancel |
 | Hold R + press A | Ready and fire the equipped weapon |
 | X / Y | Open the map / toggle the flashlight |
-| START | Pause, open Inventory, Map or Options, or return to the title |
-| Touch **Inventory** | Left or Right selects an item. Up or Down chooses a command. Press A to confirm or Y to look. Face the target before using a puzzle item. |
+| START or tap **Inventory** | Pause play and open Status, including during combat. START resumes play. |
+| Status | Left or Right selects an item. Up or Down chooses a command. A confirms, Y examines and B goes back. X opens the map. |
 | Map | Press A or tap Zoom, then drag or use the D-pad to pan. L and R change floors. Y opens Status. B goes back. |
 | START or Live on the map | Resume play with the current floor on the touch screen. Tap Live Off to dismiss it or Map to pause and browse. |
-| START in inventory | Open Options. L or R switches to Extra Options. |
+| SELECT in Status | Open Options. L or R switches to Extra Options. Choose Return to Title to leave the game after confirmation. |
 
-The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon.
+The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT, including Map and Options in Status. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon. Lower it and face the target before using a puzzle item.
 
 Use notebooks to save. On the title screen, START begins a new game at the Midwich piano after you choose a difficulty. CONTINUE uses your most recent valid notebook. LOAD opens the slot list. Auto Load in OPTION resumes that notebook on startup.
 
