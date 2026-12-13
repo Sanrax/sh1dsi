@@ -20,7 +20,10 @@ def room_environments(disc, body):
         mode = data[4 + 0x16]
         pair = {0: 0, 1: int(interior), 2: 2 + int(interior), 3: 6}[mode]
         off, on = struct.unpack_from("<BB", body, 0x800A9F80 - base + 4*pair)
-        overlays.extend(struct.pack("<4B", overlay, flags, off, on))
+        weather = data[4 + 0x17]
+        if weather not in (0, 1, 2):
+            raise ValueError(f"unsupported weather in {name}")
+        overlays.extend(struct.pack("<5B", overlay, flags, off, on, weather))
         used.update((off, on))
 
     curve = struct.unpack_from("<17i", body, 0x800AE1C0 - base)

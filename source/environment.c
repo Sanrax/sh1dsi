@@ -8,7 +8,7 @@ static EnvironmentPreset presets[PresetCount];
 static RoomEnvironment maps[MapOverlayCount];
 static uint8_t curve[17];
 
-_Static_assert(sizeof(EnvironmentPreset) == 32 && sizeof(RoomEnvironment) == 4, "environment layout");
+_Static_assert(sizeof(EnvironmentPreset) == 32 && sizeof(RoomEnvironment) == 5, "environment layout");
 
 const RoomEnvironment *environmentForMap(MapOverlay map)
 {
@@ -34,7 +34,7 @@ bool environmentLoad(FILE *file)
     for (unsigned i = 0; i < header.maps; i++) {
         RoomEnvironment row;
         if (fread(&row, sizeof row, 1, file) != 1 || row.overlay >= MapOverlayCount ||
-            row.flags > 7 || environmentForMap(row.overlay)) return false;
+            row.flags > 7 || row.weather > 2 || environmentForMap(row.overlay)) return false;
         maps[row.overlay] = row;
     }
     for (unsigned i = 0; i < header.count; i++) {

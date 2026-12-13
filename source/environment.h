@@ -19,6 +19,7 @@ typedef struct { uint8_t off, on; } EnvironmentPair;
 typedef struct {
     uint8_t overlay, flags;
     EnvironmentPair presets;
+    uint8_t weather; // USA 1.1 overlay header byte 0x17.
 } RoomEnvironment;
 
 bool environmentLoad(FILE *file);
