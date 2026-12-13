@@ -32,7 +32,7 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | Hold R + press A | Ready and fire the equipped weapon |
 | X / Y | Open the map / toggle the flashlight |
 | START | Pause, open Inventory, Map or Options, or return to the title |
-| Touch **Inventory** | Examine, use or equip an item. Face the target before using a puzzle item. |
+| Touch **Inventory** | Left or Right selects an item. Up or Down chooses a command. Press A to confirm or Y to look. Face the target before using a puzzle item. |
 | START in inventory | Open Options. L or R switches to Extra Options. |
 
 The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon.

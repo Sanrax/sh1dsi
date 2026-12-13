@@ -1950,3 +1950,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 20 adds the USA interlaced title, resampled to 256 × 192. The title is static. Continue uses the latest valid notebook generation across slots, with no unsaved room checkpoint. Host tests checked fallback across slots for all 524 truncated lengths. The inspector retains direct entry.
 - In melonDS DSi mode, Start reached the piano at difficulties −1, 0 and 1. Tests covered title Options, manual load and cancel, Continue, Auto Load to the Infirmary, truncated save fallback, pause to inventory, and confirmed return to title without a second Auto Load. In a one-HP inspector fixture, a Split Head hit triggered Game Over, tips and title. Restart restored full health and the initial inventory. The original tip images still refer to PS1 buttons.
+
+### Status screen
+
+- Manifest 21 adds a 27,812-byte pack of 19 route items and the portrait. The host reads item text, tilt, TIMs and TMDs from USA 1.1. It pre-renders 40 × 30 icons into 143 shared colors. The church pickup sheet now follows TIM02. Only churchitems.dat changed among the existing assets. All labels, descriptions, icon and portrait palette ranges passed host checks.
+- The active sub-screen holds the pack and one 57,848-byte menu surface. Only the touch shortcuts remain in VRAM during play. Static portrait border colors follow 39/65/85 HP thresholds. PS1 scanline effects and continuous model rotation are omitted.
+- melonDS verified both switches, Look and options, a 17-item fixture, reload from 5/30 to 15/20, healing from 25 to 65 to 100 HP, and key rejection across the bridge room followed by successful touch use at the panel.

@@ -51,8 +51,8 @@
 - [x] **Pocket Radio:** Add `ItemPocketRadio` (inventory on/off) with enemy-proximity static that yields cleanly to dialogue/priority SFX and preserves original enemy-detection rules.
 
 ## 6. SH1-Themed Graphical Bottom-Screen Inventory & Map Integration (Start Now)
-- [ ] **Visual theme:** Strictly match Silent Hill 1's Select/Pause Screen aesthetic on the DSi 2D sub-engine (256×192): black background, SH1 cyan-blue gradient header/footer bars, serif typography, and original/pre-rendered item art. Do not use dual 3D engines.
-- [ ] **Layout (reference mockup):**
+- [x] **Visual theme:** Strictly match Silent Hill 1's Select/Pause Screen aesthetic on the DSi 2D sub-engine (256×192): black background, SH1 cyan-blue gradient header/footer bars, serif typography, and original/pre-rendered item art. Do not use dual 3D engines.
+- [x] **Layout (reference mockup):**
   - Top row (`Status` | `Equipment` | `Command`): Harry portrait with SH1 color-coded health status indicator (no generic modern health bar by default); equipped weapon icon + name and magazine/reserve ammo; context-sensitive command list (`Use`, `Look`, `Equip`/`Unequip`, `Reload`, `On`/`Off`) showing only valid actions.
   - Middle row: horizontally scrollable/paginated item tile strip with quantity badges and highlight frame.
   - Lower panel: item index (`No. X`), `Name`, and description.

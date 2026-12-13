@@ -11,19 +11,14 @@ typedef enum {
     ItemDrawbridgeKey = 72, ItemPictureCard = 85,
     ItemChemical = 96, ItemGoldMedallion = 97, ItemSilverMedallion = 98,
     ItemRubberBall = 99, ItemFlauros = 100, ItemHandgun = 160, ItemShotgun = 162,
-    ItemHandgunBullets = 192, ItemShotgunShells = 194, ItemPocketRadio = 225
+    ItemHandgunBullets = 192, ItemShotgunShells = 194, ItemFlashlight = 224, ItemPocketRadio = 225
 } ItemId;
 
 enum { InventorySlots = 40 };
 typedef struct { uint8_t id, count; } ItemStack;
 typedef struct { ItemStack slots[InventorySlots]; } Inventory;
-typedef enum { ItemInspect, ItemMedicine, ItemKey, ItemWeapon, ItemAmmo, ItemSwitch } ItemKind;
-typedef struct {
-    const char *name, *description;
-    ItemKind kind;
-} ItemInfo;
-
-const ItemInfo *inventoryItemInfo(ItemId id);
+typedef enum { ItemInvalid, ItemInspect, ItemMedicine, ItemKey, ItemWeapon, ItemAmmo, ItemSwitch } ItemKind;
+ItemKind inventoryItemKind(ItemId id);
 unsigned inventoryAmount(ItemId id);
 unsigned inventoryStoredAmount(const Inventory *items, ItemId id);
 bool inventoryAdd(ItemId id, unsigned count);

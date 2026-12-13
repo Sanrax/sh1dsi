@@ -3,14 +3,14 @@
 ## Playable route
 
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
-- Version 6 notebooks store radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The bottom screen supports item use, examination, equipment and reloading.
+- Version 6 notebooks store radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The status screen shows a color-coded portrait, equipment, item strip, descriptions and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, event dispatch and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 20. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 21. Regenerate older packages locally.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays with a separate USA 1.1 ID lookup.
-- The production build verified 100 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 101 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Field events handle contextual item use, arrival features and 22 original interaction points. The room inspector verified key use and lowering the drawbridge. Shared dynamic prop transforms remain open.
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
@@ -26,7 +26,7 @@
 
 ## Next work
 
-1. Replace the inventory console and move maps to the lower screen.
+1. Move maps to the bottom screen with direct inventory switching and touch controls.
 2. Generalize map projection, markings and persistence.
 3. Audit blending, shadows and independent prop transforms.
 

@@ -333,6 +333,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
     if (!saved) {
         // The current start is after the radio pickup in MAP0_S01.
         point->inventory.slots[0] = (ItemStack){ItemPocketRadio, 1};
+        point->inventory.slots[1] = (ItemStack){ItemFlashlight, 1};
         point->itemToggles = RadioOn;
     }
     gameStateRestore(point);
@@ -500,7 +501,14 @@ int main(void)
             if (action != PauseMap) continue;
             down = KEY_X;
         }
-        if (inventoryAvailable && !inventoryWasOpen && (down & KEY_X)) {
+        InventoryView inventoryView = {
+            .dir = assetDir, .flashlightOn = lightingEnabled(), .flashlightAllowed = lightingAllowsFlashlight(),
+            .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
+            .equippedWeapon = firearmEquipped(), .radioOn = radioEnabled(),
+        };
+        InventoryIntent intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
+        if (intent.action == InventoryFailed) stop("Invalid inventory data.");
+        if (intent.action == InventoryMap) {
             inventoryUiHide();
             radioSilence();
             lightingScreen(false, 0);
@@ -510,26 +518,27 @@ int main(void)
             bool valid = map && paperMapShow(map, bg, &pose);
             if (map) fclose(map);
             if (!valid) stop("Invalid paper map data.\nRun the asset converter.");
+            if (inventoryWasOpen) inventoryUiResult(NULL, true);
             previousImage = -1;
             previousTime = systemCounterGetTicks();
             suppress = keysHeld();
             debt = pressed = 0;
             continue;
         }
-        InventoryView inventoryView = {
-            .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
-            .equippedWeapon = firearmEquipped(), .radioOn = radioEnabled(),
-        };
-        InventoryIntent intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
         if (inventoryWasOpen || inventoryUiActive()) {
             radioSilence();
-            const ItemInfo *info = inventoryItemInfo(intent.item);
             if (intent.action == InventoryOptions) {
                 if (!optionsMenu(assetDir)) stop("Invalid options menu data.");
             } else if (intent.action == InventoryTurnOn || intent.action == InventoryTurnOff) {
-                radioSetEnabled(intent.action == InventoryTurnOn);
-                inventoryUiResult(radioEnabled() ? "Radio on." : "Radio off.", false);
-            } else if (intent.action == InventoryUse && info->kind == ItemKey) {
+                bool on = intent.action == InventoryTurnOn;
+                if (intent.item == ItemFlashlight) {
+                    lightingTick(on != lightingEnabled());
+                    inventoryUiResult(on ? "Flashlight on." : "Flashlight off.", false);
+                } else {
+                    radioSetEnabled(on);
+                    inventoryUiResult(on ? "Radio on." : "Radio off.", false);
+                }
+            } else if (intent.action == InventoryUse && inventoryItemKind(intent.item) == ItemKey) {
                 unsigned fade;
                 inventoryUiHide();
                 if (useFieldItem(intent.item, &fade)) {
