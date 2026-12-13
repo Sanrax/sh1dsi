@@ -21,7 +21,7 @@ MenuArt *menuArtRead(const char *dir, const char *name)
     return NULL;
 }
 
-MenuScreen *menuOpen(const char *dir)
+MenuScreen *menuOpen(const char *dir, int mainBg)
 {
     MenuScreen *screen = calloc(1, sizeof *screen);
     if (!screen || !menuFontRead(dir, &screen->font)) {
@@ -33,6 +33,12 @@ MenuScreen *menuOpen(const char *dir)
         screen->palette[MenuWhite+i] = RGB15(v, v, v);
         screen->palette[MenuHighlight+i] = RGB15(v, v/3, v/4);
         screen->palette[MenuGradient+i] = RGB15(i, i, i);
+    }
+    if (mainBg >= 0) {
+        bgHide(0);
+        bgHide(mainBg);
+        screen->bg = mainBg;
+        return screen;
     }
     // H and I back exactly the 192 visible rows. Never clear a full 256 rows.
     setBrightness(2, -16);
@@ -47,14 +53,16 @@ void menuPresent(const MenuScreen *screen)
 {
     DC_FlushRange(screen->pixels, sizeof screen->pixels);
     swiWaitForVBlank();
-    memcpy(BG_PALETTE_SUB, screen->palette, sizeof screen->palette);
+    bool sub = screen->bg >= 4;
+    memcpy(sub ? BG_PALETTE_SUB : BG_PALETTE, screen->palette, sizeof screen->palette);
     dmaCopyWords(3, screen->pixels, bgGetGfxPtr(screen->bg), sizeof screen->pixels);
-    setBrightness(2, 0);
+    bgShow(screen->bg);
+    if (sub) setBrightness(2, 0);
 }
 
 void menuClose(MenuScreen *screen)
 {
-    setBrightness(2, -16);
+    if (screen->bg >= 4) setBrightness(2, -16);
     bgHide(screen->bg);
     free(screen);
 }

@@ -1945,3 +1945,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Host ASan/UBSan checks covered 4,096 masks per layout, toggle cancellation, manual and automatic targeting, 4,096 Self View headings, all six ammo bonuses and the Easy minimum. One box allowed 36 shells in a notebook and rejected 37.
 - In melonDS, Type 2 used R for Self View and reversed it correctly. Backward turns moved yaw below and above 1,024 under normal and reverse settings. Forward movement selected clips 3 and 31. Type 3 opened and closed the map with Select. A saved handgun held ready between taps and lowered on the next tap. The head camera uses the original offset and blend with distance to enemies. Camera noise and entry smoothing differ from PS1.
+
+### Title, pause and restart
+
+- Manifest 20 adds the USA interlaced title, resampled to 256 × 192. The title is static. Continue uses the latest valid notebook generation across slots, with no unsaved room checkpoint. Host tests checked fallback across slots for all 524 truncated lengths. The inspector retains direct entry.
+- In melonDS DSi mode, Start reached the piano at difficulties −1, 0 and 1. Tests covered title Options, manual load and cancel, Continue, Auto Load to the Infirmary, truncated save fallback, pause to inventory, and confirmed return to title without a second Auto Load. In a one-HP inspector fixture, a Split Head hit triggered Game Over, tips and title. Restart restored full health and the initial inventory. The original tip images still refer to PS1 buttons.

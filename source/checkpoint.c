@@ -179,6 +179,31 @@ static SlotState latest(const char *dir, const Store *store, Record *out, unsign
     return a == SlotEmpty && b == SlotEmpty ? SlotEmpty : SlotDamaged;
 }
 
+// The generation spans all notebook slots, so Continue follows the latest
+// successful write even if another run has a higher in-game save count.
+static int findLatest(const char *dir, GameState *out, uint32_t *generation)
+{
+    int selected = -1;
+    *generation = 0;
+    for (unsigned i = 0; i < SaveSlots; i++) {
+        Store store = notebook(i);
+        Record r;
+        unsigned copy;
+        if (latest(dir, &store, &r, &copy) != SlotReady) continue;
+        if (selected >= 0 && (int32_t)(r.generation-*generation) <= 0) continue;
+        *generation = r.generation;
+        selected = i;
+        if (out) *out = r.game;
+    }
+    return selected;
+}
+
+int checkpointLatest(const char *dir, GameState *out)
+{
+    uint32_t generation;
+    return findLatest(dir, out, &generation);
+}
+
 static bool writeRecord(const char *dir, const Store *store, Record *record)
 {
     Record old;
@@ -186,7 +211,13 @@ static bool writeRecord(const char *dir, const Store *store, Record *record)
     SlotState state = latest(dir, store, &old, &copy);
     if (state == SlotUnavailable) return false;
     record->format = *store->format;
-    record->generation = state == SlotReady ? old.generation+1 : 1;
+    uint32_t generation = state == SlotReady ? old.generation : 0;
+    if (store->format == &gameFormat) {
+        uint32_t last;
+        if (findLatest(dir, NULL, &last) >= 0 && (state != SlotReady || (int32_t)(last-generation) > 0))
+            generation = last;
+    }
+    record->generation = generation+1;
     size_t size = recordSize(store);
     uint32_t hash = checksum(record, size);
     unsigned target = state == SlotEmpty ? 0 : 1-copy;

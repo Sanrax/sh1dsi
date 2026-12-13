@@ -128,7 +128,7 @@ static ARM_CODE void page(const Art *a, uint16_t *screen)
 
 typedef enum { Browse, Confirm, WriteError, Saved } MenuState;
 
-NotebookResult notebookMenu(const char *dir, bool loading, GameState *point)
+NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameState *point)
 {
     GameState slots[SaveSlots];
     SlotState states[SaveSlots];
@@ -142,12 +142,9 @@ NotebookResult notebookMenu(const char *dir, bool loading, GameState *point)
         }
     }
     if (!loading && empty != SaveSlots) entries[n++] = empty;
-    if (loading) {
-        // Highlight the most recently saved point in a progressing playthrough.
+    if (loading && preferred >= 0)
         for (unsigned i = 0; i < n; i++)
-            if (states[entries[i]] == SlotReady && (states[entries[cursor]] != SlotReady ||
-                slots[entries[i]].saves > slots[entries[cursor]].saves)) cursor = i;
-    }
+            if (entries[i] == (unsigned)preferred) cursor = i;
     if (!n) return NotebookClosed;
     Art *a = readArt(dir);
     if (!a) return NotebookMissingArt;
@@ -198,7 +195,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, GameState *point)
                 text(a, screen, "No", 166, 197, !yes);
             } else {
                 const char *hint = state == WriteError ? "Unable to save" : state == Saved ? "Saved" :
-                                   loading ? "A Load   B New game" : "A Save   B Return";
+                                   loading ? "A Load   B Return" : "A Save   B Return";
                 text(a, screen, hint, 20, 195, false);
             }
             bgShow(bg);

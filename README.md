@@ -31,12 +31,13 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | A / B | Interact or confirm / cancel |
 | Hold R + press A | Ready and fire the equipped weapon |
 | X / Y | Open the map / toggle the flashlight |
-| START or touch **Inventory** | Examine, use or equip an item. Face the target before using a puzzle item. |
+| START | Pause, open Inventory, Map or Options, or return to the title |
+| Touch **Inventory** | Examine, use or equip an item. Face the target before using a puzzle item. |
 | START in inventory | Open Options. L or R switches to Extra Options. |
 
 The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon.
 
-Use notebooks to save. On startup, A loads the highlighted save and B starts a new game.
+Use notebooks to save. On the title screen, START begins a new game at the Midwich piano after you choose a difficulty. CONTINUE uses your most recent valid notebook. LOAD opens the slot list. Auto Load in OPTION resumes that notebook on startup.
 
 ## Development
 

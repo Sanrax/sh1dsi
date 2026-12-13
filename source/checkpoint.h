@@ -5,6 +5,7 @@
 
 enum { SaveSlots = 11 };
 typedef enum { SlotEmpty, SlotReady, SlotObsolete, SlotDamaged, SlotUnavailable } SlotState;
+int checkpointLatest(const char *dir, GameState *out);
 SlotState checkpointRead(const char *dir, unsigned slot, GameState *out);
 bool checkpointWrite(const char *dir, unsigned slot, const GameState *state);
 

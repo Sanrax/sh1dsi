@@ -67,11 +67,11 @@
 
 ## 8. Original Options & Extra Options
 Implement a persistent settings store (independent of campaign saves, applied immediately, resettable to PS1 defaults) shared by Title and In-Game menus:
-- [ ] **Standard Options:** Brightness Level, Controller Config (DSi-adapted presets for fewer shoulder buttons + optional touch shortcuts), Screen Position (where meaningful), Auto Load, Sound (Stereo/Mono), BGM Volume, SE Volume. Omit/disable Vibration on unsupported DSi hardware.
+- [x] **Standard Options:** Brightness Level, Controller Config (DSi-adapted presets for fewer shoulder buttons + optional touch shortcuts), Screen Position (where meaningful), Auto Load, Sound (Stereo/Mono), BGM Volume, SE Volume. Omit/disable Vibration on unsupported DSi hardware.
 - [x] **Extra Options (hidden menu):** Weapon Control (Press/Switch), Blood Color (Normal/Green/Violet/Black), View Control (Normal/Reverse), Retreat Turn (Normal/Reverse), Walk/Run Control (Normal/Reverse), Auto Aiming (On/Off), View Mode (Normal/Self View), Bullet Adjust (×1–×6). Verify completion-locked Self View & Bullet Adjust via test fixtures.
 
 ## 9. Game Lifecycle, Save UI & Completion State
-- [ ] **State controller:** Add Title Screen, New Game, Difficulty (Easy/Normal/Hard), Continue, Load Game, Options, Pause, Inventory/Map, Cinematics, Game Over, and Return to Title (retaining a dev quick-entry hook).
+- [x] **State controller:** Add Title Screen, New Game, Difficulty (Easy/Normal/Hard), Continue, Load Game, Options, Pause, Inventory/Map, Cinematics, Game Over, and Return to Title (retaining a dev quick-entry hook).
 - [ ] **Save/load:** Add SH1-themed DSi save-slot UI and extend `GameState` with flashlight/radio state, map annotations, elapsed time, kill stats, and completion/Next Fear/unlockable records.
 - [ ] **Cinematics:** Generalize actor/camera sequencing, timed dialogue, fades, and skip-to-final-state cleanup alongside existing `movie.c` FMV playback.
 

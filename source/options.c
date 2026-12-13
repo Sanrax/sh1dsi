@@ -158,7 +158,7 @@ bool optionsMenu(const char *dir)
 {
     MenuArt *art = menuArtRead(dir, "options");
     if (!art) return false;
-    MenuScreen *screen = menuOpen(dir);
+    MenuScreen *screen = menuOpen(dir, -1);
     if (!screen) { free(art); return false; }
     // Keep the options portrait behind the text at half intensity.
     for (int i = 0; i < MenuWhite; i++) art->palette[i] = (art->palette[i] >> 1) & RGB15(15,15,15);
