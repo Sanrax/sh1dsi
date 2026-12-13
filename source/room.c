@@ -922,8 +922,18 @@ static ARM_CODE void submitVisible(const uint32_t *commands, const GeometryChunk
     if (run) submitGeometry(commands, run);
 }
 
+// Rolling per-draw diagnostic. Timings are microseconds, measured on the
+// ARM9 system counter. Drain the FIFO before sampling geometry RAM usage.
+typedef struct {
+    uint32_t start, submit, drain, vertices, polygons, room;
+} GeometrySample;
+enum { GeometryHistory = 128 };
+volatile GeometrySample geometrySamples[GeometryHistory];
+volatile unsigned geometrySequence;
+
 void roomDraw(const Medallion *medal)
 {
+    uint32_t drawStart = systemCounterGetTicks();
     bool solved = medal->phase >= MedalLanded;
     bool gameplay = playerReady() && (medal->phase == MedalHanging || medal->phase == MedalFinished);
     // MAP1_S01 medallion cameras. Local origin (-100, 0, 20), 2 metres/unit.
@@ -1175,5 +1185,13 @@ void roomDraw(const Medallion *medal)
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog);
     statueDrawSmoke();
     pickupDrawItem();
+    uint32_t submitted = systemCounterGetTicks();
+    while (GFX_BUSY) {}
+    uint32_t drained = systemCounterGetTicks();
+    geometrySamples[geometrySequence%GeometryHistory] = (GeometrySample){
+        systemCounterTicksToUsec(drawStart), systemCounterTicksToUsec(submitted-drawStart),
+        systemCounterTicksToUsec(drained-submitted), GFX_VERTEX_RAM_USAGE, GFX_POLYGON_RAM_USAGE, current,
+    };
+    geometrySequence++;
     glFlush(GL_WBUFFERING);
 }
