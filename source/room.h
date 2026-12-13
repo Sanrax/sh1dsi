@@ -83,7 +83,6 @@ typedef struct {
 RoomArrival roomDoorSpawn(RoomId from, const Door *arrival, int x, int z);
 
 RoomId roomCurrent(void);
-bool roomHasNormals(void);
 void roomTick(void);
 typedef struct { int x, z; } RoomOrigin; // Q12 world coordinates.
 RoomOrigin roomOrigin(void);

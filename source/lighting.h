@@ -1,7 +1,7 @@
 #ifndef SH1_LIGHTING_H
 #define SH1_LIGHTING_H
 
-#include <stdbool.h>
+#include "environment.h"
 #include <stdint.h>
 
 typedef struct {
@@ -24,16 +24,19 @@ typedef struct {
     int dx, dy, dz;    // Q12 beam direction.
 } Flashlight;
 
-void lightingLoadRoom(bool newMap);
+bool lightingEnter(MapOverlay map, EnvironmentPair override, const int16_t origin[3]);
+void lightingReset(bool on);
+bool lightingInterior(void);
+bool lightingBrightness(void);
+bool lightingAllowsFlashlight(void);
+void lightingOverride(EnvironmentPair pair);
+void lightingFlash(void);
 bool lightingTick(bool toggle);
 bool lightingEnabled(void);
 void lightingEnableFlashlight(void);
 void lightingExtinguishFlashlight(void);
 void lightingScreen(bool enabled, int border);
-void lightingArena(int brightness);
-unsigned lightingFog(void);
-unsigned lightingEntranceFog(void);
-unsigned lightingStreetFog(bool house);
+unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight);
 uint16_t lightingActorColor(void);
 void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                    const Flashlight *lamp, unsigned positionShift);

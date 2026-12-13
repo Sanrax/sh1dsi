@@ -1,0 +1,115 @@
+// Run from the locally converted package. The renderer records fog register writes.
+#include "lighting.h"
+#include "room_catalog.h"
+#include <assert.h>
+#include <math.h>
+
+static unsigned clear, fogColor, shift, ramp[32];
+static bool fogged, restored;
+
+int sinLerp(int a) { return round(4096*sin(a*3.14159265/16384)); }
+int cosLerp(int a) { return sinLerp(a+8192); }
+bool arenaCleared(void) { return restored; }
+void glClearColor(unsigned r,unsigned g,unsigned b,unsigned a) { assert(a==31); clear = RGB15(r,g,b); }
+void glFogColor(unsigned r,unsigned g,unsigned b,unsigned a) { assert(a==31); fogColor = RGB15(r,g,b); }
+void glFogShift(unsigned n) { shift = n; }
+void glFogOffset(unsigned n) { assert(!n); }
+void glFogDensity(unsigned i,unsigned v) { assert(i<32 && v<=127); ramp[i] = v; }
+void glEnable(unsigned n) { assert(n == GL_FOG); fogged = true; }
+void glDisable(unsigned n) { assert(n == GL_FOG); fogged = false; }
+
+static void enter(RoomId id)
+{
+    const RoomDescription *info = roomDescription(id);
+    MapOverlay map = roomOverlay(id);
+    assert(lightingEnter(map, map == info->restoredOverlay ? info->restoredEnvironment :
+                         info->environment, info->lightOrigin));
+}
+
+int main(void)
+{
+    FILE *file = fopen("environment.dat", "rb");
+    uint8_t data[1024];
+    assert(file);
+    size_t size = fread(data, 1, sizeof data, file);
+    assert(size == 316);
+    for (unsigned n=0; n<size; n++) {
+        FILE *f = tmpfile();
+        assert(f && fwrite(data, 1, n, f) == n);
+        rewind(f);
+        assert(!environmentLoad(f));
+        fclose(f);
+    }
+    rewind(file);
+    assert(environmentLoad(file));
+    fclose(file);
+    assert(!environmentForMap(0) && !environmentForMap(MapNoOverlay));
+    for (unsigned map = 0; map < MapOverlayCount; map++) {
+        const RoomEnvironment *env = environmentForMap(map);
+        if (!env) continue;
+        assert(environmentInterior(env) == (map != MapOldTown));
+        if (map >= 3 && map <= 6) assert(env->presets.off==7 && env->presets.on==4);
+    }
+    for (unsigned i=0; i<roomIdLimit; i++) {
+        const RoomDescription *room = roomDescription(i);
+        if (!room) continue;
+        restored = false;
+        enter(i);
+        if (room->restoredOverlay) {
+            restored = true;
+            enter(i);
+        }
+    }
+    restored = false;
+    enter(MusicRoom);
+    lightingReset(true);
+    assert(lightingAllowsFlashlight() && lightingBrightness());
+    assert(!lightingPrepare(-1,false,0) && !fogged);
+    const Flashlight lamp = {.dz = 4096};
+    const LitPoint points[] = {{0,0,-2048,0,0,127,0}, {0,0,2048,0,0,-127,0}};
+    uint16_t colors[2];
+    lightingShade(points,colors,2,&lamp,3);
+    assert(colors[0]>colors[1]);
+    for (int i=0; i<15; i++) {
+        assert(lightingTick(i==0));
+        assert(lightingPrepare(-1,false,0) && fogged);
+        for (int k=1; k<32; k++) assert(ramp[k-1]<=ramp[k]);
+    }
+    assert(!lightingTick(false) && !lightingEnabled() && !clear && shift==8 && ramp[9]==127);
+    lightingShade(points,colors,2,&lamp,3);
+    assert(colors[0]==colors[1] && colors[0]!=0);
+    unsigned dark = lightingActorColor();
+    lightingFlash();
+    lightingPrepare(-1,false,0);
+    assert(shift==7 && lightingActorColor()!=dark && lightingTick(false));
+    lightingPrepare(-1,false,0);
+    assert(shift==8 && lightingActorColor()==dark);
+    restored = true;
+    enter(BoilerRoom);
+    lightingOverride((EnvironmentPair){19,4});
+    lightingPrepare(-1,false,0);
+    assert(lightingActorColor()!=dark);
+    lightingOverride((EnvironmentPair){0});
+    lightingPrepare(-1,false,0);
+    assert(lightingActorColor()==dark);
+    enter(SchoolLobby);
+    assert(!lightingAllowsFlashlight() && lightingPrepare(-1,false,2));
+    assert(clear==RGB15(12,11,13) && fogColor==clear);
+    enter(SchoolStreet);
+    assert(!lightingInterior() && lightingPrepare(-1,false,0));
+    assert(clear==RGB15(13,12,14) && fogColor==clear);
+    enter(GordonHouse);
+    lightingPrepare(-1,false,0);
+    assert(clear==RGB15(11,10,12) && fogColor==clear);
+    enter(BalkanChurch);
+    lightingPrepare(-1,true,0);
+    assert(lightingInterior() && !clear && fogColor==RGB15(13,12,14));
+    enter(SplitHeadArena);
+    assert(!lightingPrepare(5670,false,0));
+    lightingShade(points,colors,2,&lamp,3);
+    unsigned lit = colors[0];
+    lightingPrepare(0,false,0);
+    lightingShade(points,colors,2,&lamp,3);
+    assert(colors[0]<lit);
+    puts("Verified all room environments, truncation, fog ramps, beam, flash, restored boiler and point source.");
+}
