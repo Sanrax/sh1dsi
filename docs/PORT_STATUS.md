@@ -19,11 +19,12 @@
 - All eight overlays use original environment presets. Normal Midwich now supports the flashlight. Point attenuation, 5-bit color and the W-buffer fog ramp are native approximations.
 - Actor tint uses a single sample per actor. A stationary two-enemy courtyard probe measured 33.43 ms median draw interval in melonDS. Physical hardware and wider pacing checks remain open.
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
+- Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
 
 ## Next work
 
-1. Reuse the particle storage for scripted smoke and fire.
-2. Add combat effects with an independent slot budget and configurable blood color.
+1. Add combat effects with an independent slot budget and configurable blood color.
+2. Implement persistent settings and the shared options menu.
 3. Audit blending, shadows and independent prop transforms.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

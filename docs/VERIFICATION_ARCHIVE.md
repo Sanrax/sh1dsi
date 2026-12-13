@@ -1920,3 +1920,7 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Manifest 17 adds eight header weather bytes. Only environment.dat and manifest.dat changed across 97 assets. Sanitizers covered every environment truncation, 12,000 weather ticks, camera cuts, bounds, lifecycle and both geometry ceilings.
 - In melonDS 1.1 DSi mode the school exit held a 33.430 ms median across the first 100 draws excluding ten startup draws. Mean submission rose from 1.882 to 2.465 ms. The snow run peaked at 2,630 vertices and 727 polygons. Inventory paused and resumed the simulation. Checked the restored lobby, yard, house, church and bridge control via the room inspector.
 - ARM9 BSS grew 4,296 bytes. Camera-relative snow uses the original horizontal distribution and movement with a single-pass initial age estimate. RGB555 alpha triangles, axis-aligned shelter reflection and flat ground replace the PS1 CLUTs, local variation in boundaries and individual surface queries. No matched PS1 pacing or physical DSi result.
+
+### Room particles
+
+- Sharing storage saved 1,192 bytes of ARM9 BSS. The host exercised 4,096 fire phases, 362 smoke frames and exhausted geometry. DSi room-inspector samples peaked at 3,564 vertices and 969 polygons in the arena and 2,589 vertices and 682 polygons at the lab pour. The lab camera places Harry in front of much of the plume. The inspector supplies the Chemical on lab entry for this isolated check.
