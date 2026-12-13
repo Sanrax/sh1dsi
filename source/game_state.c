@@ -1,4 +1,5 @@
 #include "game_state.h"
+#include "map_discovery.h"
 #include "radio.h"
 #include "lighting.h"
 #include "field_event.h"
@@ -53,6 +54,7 @@ void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
     gameSetEvent(state, CardSlotInspected, slotInspected());
     gameSetEvent(state, WestHallUnlatched, westLatchUnlocked());
     gameSetEvent(state, PhoneCallCompleted, phoneComplete());
+    mapStoryMarks(state);
 }
 
 void gameStateRestore(const GameState *state)

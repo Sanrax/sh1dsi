@@ -1,6 +1,7 @@
 #include <nds.h>
 #include <string.h>
 #include "field_event.h"
+#include "map_discovery.h"
 #include "arena.h"
 #include "boiler_gate.h"
 #include "boiler_return.h"
@@ -60,11 +61,12 @@ static unsigned interactionCount;
 
 bool fieldEventLoadInteractions(FILE *file)
 {
-    struct { char magic[4]; uint16_t version, count; } header;
+    struct { char magic[4]; uint16_t version, count; uint32_t visits; } header;
     InteractionPoint points[MaxInteractionPoints];
     if (fread(&header, sizeof header, 1, file) != 1 || memcmp(header.magic, "SHIE", 4) ||
-        header.version != 1 || !header.count || header.count > MaxInteractionPoints ||
+        header.version != 2 || !header.count || header.count > MaxInteractionPoints ||
         fread(points, sizeof points[0], header.count, file) != header.count ||
+        !mapLoadVisits(file, header.visits) ||
         fgetc(file) != EOF || ferror(file))
         return false;
 

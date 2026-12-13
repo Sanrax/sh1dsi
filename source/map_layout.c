@@ -45,7 +45,7 @@ static const Projection projections[MapOverlayCount] = {
 
 bool mapLayoutRead(FILE *file, MapLayout *layout)
 {
-    if (!file || fread(layout, sizeof *layout, 1, file) != 1 || memcmp(layout->magic, "SHP2", 4) ||
+    if (!file || fread(layout, sizeof *layout, 1, file) != 1 || memcmp(layout->magic, "SHP3", 4) ||
         !layout->sheets || layout->sheets >= PaperLimit) return false;
     for (unsigned i = 0; i < PaperLimit; i++) {
         const PageInfo *page = &layout->pages[i];

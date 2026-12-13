@@ -25,6 +25,7 @@
 #include "inventory_ui.h"
 #include "paper_map.h"
 #include "map_layout.h"
+#include "map_discovery.h"
 #include "valve.h"
 
 typedef struct {
@@ -234,8 +235,9 @@ static bool useDoorKey(ItemId item)
     return true;
 }
 
-static bool doorBlocksExit(const Door *door, int *sound)
+static bool doorBlocksExit(RoomExit exit, GameState *state, int *sound)
 {
+    const Door *door = exit.source;
     if (!door) return false;
     const DoorLock *lock = &door->lock;
     if ((lock->options & DoorClosesAfterGordon) && (schoolDoorFlags() & GordonDoorUnlocked)) {
@@ -243,13 +245,17 @@ static bool doorBlocksExit(const Door *door, int *sound)
         schoolDoorStart(SchoolFinishedMessage, 0);
         return true;
     }
-    if (roomDoorUnlocked(lock)) return false;
+    bool unlocked = roomDoorUnlocked(lock);
     bool unlatch = lock->options & DoorUnlatchFromHere;
+    bool hasKey = lock->key != ItemNone && inventoryAmount(lock->key);
+    unsigned mark = roomDoorMark(door, exit.arrival, !unlocked && !unlatch && !hasKey);
+    if (mark) gameSetEvent(state, mark, true);
+    if (unlocked) return false;
     if ((lock->options & DoorOriginalLatch) && !arenaCleared()) {
         if (latchStart()) *sound = DoorUnlock;
     } else if (lock->kind == DoorLockWestHall) {
         if (westLatchStart(unlatch)) *sound = unlatch ? DoorUnlock : DoorLocked;
-    } else if (lock->key != ItemNone && inventoryAmount(lock->key)) {
+    } else if (hasKey) {
         if (doorKeyMessage(lock)) *sound = UseKeySound;
     } else if (!(lock->options & DoorSilentWhenLocked)) {
         loadSchoolDoor(lock->kind != DoorLockReserve);
@@ -339,6 +345,8 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
         // Assume the Old Town and school map pickups before this entry point.
         mapCollect(point, PaperTown);
         mapCollect(point, PaperGround);
+        gameSetEvent(point, MarkSchoolCircle, true);
+        gameSetEvent(point, MarkSchoolCheck, true);
     }
     gameStateRestore(point);
     if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
@@ -515,7 +523,7 @@ int main(void)
         if (intent.action == InventoryMap) {
             inventoryUiHide();
             radioSilence();
-            playerSavePose(&point);
+            gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
             FILE *map = openAsset("papermap");
             MapResult result = paperMapShow(map, assetDir, &point);
             if (map) fclose(map);
@@ -636,6 +644,8 @@ int main(void)
                     roomTick();
                     roomChanged = true;
                 }
+                playerSavePose(&point);
+                mapDiscover(&point);
                 PickupSound pickupSound = pickupTick(pressed);
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
@@ -657,10 +667,13 @@ int main(void)
                     TowerPoint tower = pressed & KEY_A ? playerFacingTower() : NoTowerPoint;
                     if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
                         exit = (RoomExit){.room = ClockTower, .soundPair = RoomSoundTower};
-                    if (doorBlocksExit(exit.source, &sound)) {
+                    if (tower != NoTowerPoint) gameSetEvent(&point, MarkClockTower, true);
+                    if (doorBlocksExit(exit, &point, &sound)) {
                         // The lock or its notice consumes the action.
                     } else if (exit.room != roomCurrent()) {
                         inspectionFade = 0;
+                        if (roomEntryScene(roomCurrent(), exit.room) == RoomSceneOtherworldIntro)
+                            gameSetEvent(&point, MarkCourtyardQuestion, true);
                         changeRoom(exit);
                         enteringRoom = !fieldEventOwnsEntry();
                         roomChanged = true;
@@ -688,7 +701,7 @@ int main(void)
                     } else if (pressed & KEY_A) {
                         if (roomCurrent() == MusicRoom && !piano.solved && playerFacingPiano())
                             inRoom = false;
-                        else if (playerFacingJammedDoor()) {
+                        else if (playerFacingJammedDoor(&point)) {
                             if (schoolDoorStart(DoorJammedMessage, 0)) sound = DoorJammed;
                         } else if (roomCurrent() != MusicRoom || phase == MedalFinished)
                             pickupStart();

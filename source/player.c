@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include "player.h"
+#include "map_discovery.h"
 #include "actor.h"
 #include "collision.h"
 #include "room_catalog.h"
@@ -1120,13 +1121,13 @@ bool playerFacingMapEdge(int edgeX, int edgeZ, unsigned axis, unsigned width)
 
 static struct {
     unsigned count;
-    struct { int x, z; uint8_t axis, width; } points[24];
+    struct { int x, z; uint8_t axis, width; uint16_t mark; } points[24];
 } jammedDoors[5];
 
 bool playerLoadJammedDoors(FILE *file)
 {
     char magic[4];
-    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHJD", 4)) return false;
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHJ2", 4)) return false;
     for (unsigned i = 0; i < sizeof jammedDoors/sizeof jammedDoors[0]; i++) {
         unsigned count;
         if (fread(&count, sizeof count, 1, file) != 1 ||
@@ -1134,44 +1135,30 @@ bool playerLoadJammedDoors(FILE *file)
             fread(jammedDoors[i].points, sizeof jammedDoors[i].points[0], count, file) != count)
             return false;
         for (unsigned j = 0; j < count; j++)
-            if (jammedDoors[i].points[j].axis > 3 || !jammedDoors[i].points[j].width)
+            if (jammedDoors[i].points[j].axis > 3 || !jammedDoors[i].points[j].width ||
+                (jammedDoors[i].points[j].mark && !mapMarkValid(jammedDoors[i].points[j].mark)))
                 return false;
         jammedDoors[i].count = count;
     }
     return true;
 }
 
-bool playerFacingJammedDoor(void)
+bool playerFacingJammedDoor(GameState *state)
 {
-    unsigned scene;
-    switch (roomCurrent()) {
-    case SchoolLobby: case FirstFloor: case SouthHall: case NorthHall: case Infirmary:
-    case Courtyard: case BasementStair: case BoilerRoom: case ClockTower: case FarClockTower: case TowerPassage:
-        scene = arenaCleared() ? 4 : 0;
-        break;
-    case MusicRoom: case SchoolCorridor: case EastCorridor: case UpperNorthHall: case EquipmentRoom: case ChemistryLab:
-        scene = 1;
-        break;
-    case OtherworldCourtyard: case OtherworldLobby: case OtherworldNorthHall: case OtherworldSouthHall:
-    case OtherworldReception: case OtherworldSideHall: case OtherworldEastHall: case OtherworldEastLanding:
-    case NorthClassroom: case SouthClassroom: case OtherworldStorage: case TeachersSouth: case TeachersNorth:
-    case OtherworldWestHall: case OtherworldRestroom: case OtherworldMensRestroom:
-    case OtherworldBasementStair: case OtherworldBasementStorage: case OtherworldBoilerRoom:
-        scene = 2;
-        break;
-    case OtherworldUpperNorthHall: case OtherworldUpperSouthHall: case OtherworldUpperEastHall:
-    case OtherworldUpperRestroom: case OtherworldUpperWestHall: case OtherworldLockerRoom: case RoofStairs:
-    case SchoolRooftop: case OtherworldLibrary: case OtherworldLibraryReserve: case OtherworldWestClassroomNorth:
-    case OtherworldWestClassroomSouth: case OtherworldEastClassroomNorth: case OtherworldEastClassroomSouth:
-        scene = 3;
-        break;
-    default:
-        return false;
-    }
+    static const MapOverlay overlays[] = {
+        MapSchoolGround, MapSchoolUpper, MapOtherworldGround, MapOtherworldUpper, MapSchoolRestored
+    };
+    MapOverlay overlay = roomOverlay(roomCurrent());
+    unsigned scene = 0;
+    while (scene < sizeof overlays/sizeof *overlays && overlays[scene] != overlay) scene++;
+    if (scene == sizeof overlays/sizeof *overlays) return false;
     for (unsigned i = 0; i < jammedDoors[scene].count; i++) {
         if (playerFacingMapEdge(jammedDoors[scene].points[i].x, jammedDoors[scene].points[i].z,
-                                jammedDoors[scene].points[i].axis, jammedDoors[scene].points[i].width))
+                                jammedDoors[scene].points[i].axis, jammedDoors[scene].points[i].width)) {
+            unsigned mark = jammedDoors[scene].points[i].mark;
+            if (mark) gameSetEvent(state, mark, true);
             return true;
+        }
     }
     return false;
 }

@@ -12,6 +12,7 @@ from environment import room_environments
 from game_over import game_over_data
 from harry import card_slot_frames, movement_data
 from notebook import notebook_data
+from paper_map import paper_map_data
 from inventory import inventory_data
 from movie import movie_data
 from phone import phone_data
@@ -74,14 +75,14 @@ def background(data, uv_height=240):
     return palette + image
 
 
-def menu_image(image):
+def menu_image(image, extra_colors=()):
     # Retain the most used colors. Reserve index zero for the backdrop and
     # 192..255 for two font ramps, the menu gradient and screen-specific ink.
     from collections import Counter
     colors = struct.unpack_from("<256H", image)
     pixels = image[512:]
-    frequent = Counter(pixels).most_common(191)
-    palette = [0] + [colors[i] for i, _ in frequent]
+    frequent = Counter(pixels).most_common(191-len(extra_colors))
+    palette = [0] + [colors[i] for i, _ in frequent] + list(extra_colors)
     translation = bytes(min(range(len(palette)), key=lambda i: sum(
         ((color >> bit & 31)-(palette[i] >> bit & 31))**2 for bit in (0, 5, 10)))
         for color in colors)
@@ -103,36 +104,6 @@ def title_data(disc):
     image = bytes(pixels[((2*y+1)*5//4)*stride+(2*x+1)*5//8]
                   for y in range(192) for x in range(256))
     return menu_background(palette + image)
-
-
-def paper_map_data(disc, body):
-    # USA 1.1 g_PaperMapFileIdxs, floor neighbours and func_80067914 anchors.
-    # The two versions of Midwich share art but have separate markings.
-    base = 0x80024B60
-    files = body[0x800A99B4-base:0x800A99B4-base+24]
-    links = body[0x800AE740-base:0x800AE740-base+48]
-    anchors = body[0x800AE774-base:0x800AE774-base+112]
-    sheets = ("0TOWN", "SCLBF", "SCL1F", "SCL2F", "SCLRF")
-    labels = ("Town", "BF", "1F", "2F", "RF")
-    pages = bytearray(struct.pack("<4sI", b"SHP2", len(sheets)))
-    names = [s[7:-4] for s in sorted(disc.files) if s.startswith("TIM/MP_")]
-    for page in range(24):
-        if page != 1 and not 5 <= page <= 12:
-            pages.extend(bytes(12))
-            continue
-        index = sheets.index(names[files[page]])
-        pages.extend(struct.pack("<BBB9s", index+1, *links[page*2:page*2+2],
-                                 labels[index].encode("ascii")))
-    pages.extend(anchors)
-    for name in sheets:
-        palette, pixels, stride, height = indexed_tim(disc.read(f"TIM/MP_{name}.TIM"), 1)
-        if (stride, height) != (320, 480):
-            raise ValueError(f"unexpected paper map size for {name}")
-        # Preserve all columns for zooming. Two interlaced fields downsample
-        # to 336 rows at 2x, displayed as a 224 by 168 view above the controls.
-        rows = [(2*y+1)*height//672 for y in range(336)]
-        pages.extend(menu_image(palette + b"".join(pixels[y*stride:y*stride+stride] for y in rows)))
-    return pages
 
 
 def piano_cursor(data):
@@ -260,7 +231,7 @@ def prepare(cue):
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
         movement = movement_data(disc)
-        maps = paper_map_data(disc, body)
+        maps = paper_map_data(disc, body, indexed_tim, menu_image)
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578

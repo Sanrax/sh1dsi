@@ -62,10 +62,10 @@ def map_point_tables(disc, name):
 
 def map_events(data, offset, name):
     for pos in range(offset, len(data) - 11, 12):
-        trigger, point, item, _, action = struct.unpack_from("<BBBBI", data, pos + 4)
+        required, complete, trigger, point, item, _, action = struct.unpack_from("<hhBBBBI", data, pos)
         if trigger & 15 == 15:  # EventTriggerType_EndOfArray
             return
-        yield trigger, point, item, action
+        yield trigger, point, item, action, required, complete
     raise ValueError(f"missing event terminator in {name}")
 
 
@@ -75,7 +75,12 @@ def map_transitions(disc):
     transitions = {}
     for map_id, name in ROUTE_OVERLAYS:
         data, points, point_count, events = map_point_tables(disc, name)
-        for _, source, _, transition in map_events(data, events, name):
+        entries = list(map_events(data, events, name))
+        # Callback 1 records the locked response. The open flag may also
+        # be the prerequisite for travelling through an unlatched door.
+        locked = {point: done for trigger, point, _, action, _, done in entries
+                  if trigger == 0x23 and action & 0x1fff == (10 | (1 << 5)) and done > 867}
+        for _, source, _, transition, required, complete in entries:
             state = transition & 31
             if state not in (5, 6):  # SysState_LoadOverlay or SysState_LoadRoom
                 continue
@@ -96,12 +101,13 @@ def map_transitions(disc):
             sound_pair = (transition >> 19) & 31  # s_EventData.sfxPairIdx
             if sound_pair >= 25:
                 raise ValueError(f"invalid area-load sound pair in {name}")
-            settings = (flags | (sound_pair << 3), (arrival >> 16) & 255)
+            opened = complete if complete > 867 else required if required > 867 else 0
+            settings = (flags | (sound_pair << 3), (arrival >> 16) & 255, opened, locked.get(source, 0))
             if transitions.setdefault(key, settings) != settings:
                 raise ValueError(f"conflicting arrival data in {name}")
-    result = bytearray(struct.pack("<4sHH", b"SHTR", 3, len(transitions)))
+    result = bytearray(struct.pack("<4sHH", b"SHTR", 4, len(transitions)))
     for key, settings in sorted(transitions.items()):
-        result.extend(struct.pack("<4i4B", *key, *settings))
+        result.extend(struct.pack("<4i4BHH", *key, *settings))
     return result
 
 
@@ -149,7 +155,7 @@ def map_interactions(disc):
     for name, room, points_to_export in scenes:
         data, points, point_count, offset = map_point_tables(disc, name)
         events = defaultdict(set)
-        for trigger, point, required_item, action in map_events(data, offset, name):
+        for trigger, point, required_item, action, _, _ in map_events(data, offset, name):
             events[point].add((trigger, required_item, action & 31, (action >> 5) & 255))
         for point, interaction, expected in points_to_export:
             if point >= point_count or not events[point].issuperset(expected):
@@ -159,7 +165,20 @@ def map_interactions(disc):
             if angle % 64 or not width:
                 raise ValueError(f"unsupported facing edge at {name} point {point}")
             records.append(struct.pack("<iiBBBB", x, z, room, interaction, angle // 64, width))
-    return struct.pack("<4sHH", b"SHIE", 1, len(records)) + b"".join(records)
+    visits = []
+    for overlay, name in ROUTE_OVERLAYS:
+        data, points, count, events = map_point_tables(disc, name)
+        for trigger, point, _, action, required, done in map_events(data, events, name):
+            # SysState_EventSetFlag with a TouchAabb or TouchObb trigger.
+            if done <= 867 or action & 31 != 11 or trigger not in (0x11, 0x14):
+                continue
+            if point >= count:
+                raise ValueError(f"invalid discovery point in {name}")
+            x, params, z = struct.unpack_from("<iIi", data, points + 12*point)
+            visits.append(struct.pack("<iiHH4B", x, z, required, done, overlay, trigger & 15,
+                                      (params >> 16) & 255, params >> 24))
+    return (struct.pack("<4sHHI", b"SHIE", 2, len(records), len(visits)) +
+            b"".join(records) + b"".join(visits))
 
 
 ROOM_LAYOUTS = {

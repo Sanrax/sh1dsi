@@ -62,7 +62,7 @@
 
 ## 7. Generalized Map System
 - [x] **Descriptor-driven maps:** Replace school/Old Town assumptions in `paper_map.c` with per-area map descriptors (multi-floor buildings + outdoor areas, generalized world-to-map projection, collectible availability rules).
-- [ ] **Annotations:** Add persistent PS1 map markings (visited areas, open/locked/broken doors, directional arrows, POIs, progression marks) saved in `GameState`.
+- [x] **Annotations:** Add persistent PS1 map markings (visited areas, open/locked/broken doors, directional arrows, POIs, progression marks) saved in `GameState`.
 - [ ] **Controls:** Support touch panning, zooming, floor switching, and paused-map vs. optional live-map behavior without revealing unexplored info.
 
 ## 8. Original Options & Extra Options

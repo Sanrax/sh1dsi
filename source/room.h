@@ -71,6 +71,7 @@ typedef struct {
 extern const unsigned roomDoorCount;
 const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
+unsigned roomDoorMark(const Door *door, const Door *arrival, bool locked);
 RoomSoundPair roomDoorSound(unsigned index);
 bool roomDoorAvailable(const Door *door);
 bool roomDoorUnlocked(const DoorLock *lock);

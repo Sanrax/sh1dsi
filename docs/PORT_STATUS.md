@@ -3,9 +3,9 @@
 ## Playable route
 
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
-- Version 7 notebooks store collected maps, radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The status screen shows a color-coded portrait, equipment, item strip, descriptions and contextual commands.
+- Version 7 notebooks store collected maps and markings, radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The status screen shows a color-coded portrait, equipment, item strip, descriptions and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, event dispatch and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 22. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 23. Regenerate older packages locally.
 
 ## Engine work
 
@@ -27,8 +27,8 @@
 
 ## Next work
 
-1. Read PS1 map markings and persist changes at doors and story events.
-2. Add an optional live display for the current floor.
-3. Audit blending, shadows and independent prop transforms.
+1. Add an optional live display for the current floor.
+2. Audit blending, shadows and independent prop transforms.
+3. Generalize door and prop interaction dispatch.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
