@@ -34,6 +34,7 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | START | Pause, open Inventory, Map or Options, or return to the title |
 | Touch **Inventory** | Left or Right selects an item. Up or Down chooses a command. Press A to confirm or Y to look. Face the target before using a puzzle item. |
 | Map | Press A or tap Zoom, then drag or use the D-pad to pan. L and R change floors. Y opens Status. B goes back. |
+| START or Live on the map | Resume play with the current floor on the touch screen. Tap Live Off to dismiss it or Map to pause and browse. |
 | START in inventory | Open Options. L or R switches to Extra Options. |
 
 The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon.

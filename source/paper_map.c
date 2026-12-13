@@ -18,6 +18,14 @@ typedef struct {
     bool zoom;
 } View;
 
+static struct {
+    MenuScreen *screen;
+    MapArt *art;
+    MapLayout layout;
+    MapPosition marker;
+    bool projected;
+} live;
+
 static int edge(Point a, Point b, int x, int y)
 {
     return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x);
@@ -33,8 +41,6 @@ static void drawMarker(MenuScreen *screen, const View *view, MapPosition marker)
     Point v[3];
     for (unsigned i = 0; i < 3; i++)
         v[i] = (Point){x0+(offset[i][0]>>12), y0+(offset[i][1]>>12)};
-    screen->palette[MenuCustom] = RGB15(2,2,2);
-    screen->palette[MenuCustom+1] = RGB15(0,28,24);
     for (int y = y0-8; y <= y0+8; y++) {
         if ((unsigned)y >= Height) continue;
         for (int x = x0-8; x <= x0+8; x++) {
@@ -58,13 +64,12 @@ static Point center(const MapPosition *marker)
                    bound(marker->y*2*Height/240-Height/2, Height)};
 }
 
-static void drawSheet(MenuScreen *screen, const MapArt *art, const View *view)
+static void drawRows(MenuScreen *screen, const MapArt *art, const View *view, int first, int end)
 {
     uint16_t columns[Width];
-    int width = view->zoom ? 2*Width : Width;
     for (int x = 0; x < Width; x++)
-        columns[x] = (2*(x+view->scroll.x)+1)*160/width;
-    for (int y = 0; y < Height; y++) {
+        columns[x] = (2*(x+view->scroll.x)+1)*5/(view->zoom ? 14 : 7);
+    for (int y = first; y < end; y++) {
         const uint8_t *row = art->pixels[view->zoom ? y+view->scroll.y : 2*y+1];
         uint8_t *out = screen->pixels+256*y+Left;
         for (int x = 0; x < Width; x++) out[x] = row[columns[x]];
@@ -73,23 +78,96 @@ static void drawSheet(MenuScreen *screen, const MapArt *art, const View *view)
 
 static void footer(MenuScreen *screen, const View *view, const PageInfo *page, unsigned below, unsigned above)
 {
-    menuGradientBar(screen, 0, Height, 62, 24);
-    menuGradientBar(screen, 64, Height, 58, 24);
-    menuGradientBar(screen, 124, Height, 74, 24);
-    menuGradientBar(screen, 200, Height, 56, 24);
-    menuCenter(screen, 31, 174, MenuWhite, "Status");
-    menuCenter(screen, 93, 174, MenuWhite, view->zoom ? "Full" : "Zoom");
-    menuCenter(screen, 161, 174, MenuWhite, page->label);
-    if (below) menuCenter(screen, 133, 174, MenuWhite, "<");
-    if (above) menuCenter(screen, 188, 174, MenuWhite, ">");
-    menuCenter(screen, 228, 174, MenuWhite, "Exit");
+    menuGradientBar(screen, 0, Height, 51, 24);
+    menuGradientBar(screen, 53, Height, 47, 24);
+    menuGradientBar(screen, 102, Height, 68, 24);
+    menuGradientBar(screen, 172, Height, 40, 24);
+    menuGradientBar(screen, 214, Height, 42, 24);
+    menuCenter(screen, 25, 174, MenuWhite, "Status");
+    menuCenter(screen, 76, 174, MenuWhite, view->zoom ? "Full" : "Zoom");
+    menuCenter(screen, 136, 174, MenuWhite, page->label);
+    if (below) menuCenter(screen, 111, 174, MenuWhite, "<");
+    if (above) menuCenter(screen, 161, 174, MenuWhite, ">");
+    menuCenter(screen, 192, 174, MenuWhite, "Live");
+    menuCenter(screen, 235, 174, MenuWhite, "Exit");
 }
 
-static MapResult browse(FILE *file, const MapLayout *layout, const GameState *pose, MenuScreen *screen)
+bool paperMapActive(void) { return live.screen != NULL; }
+
+void paperMapClose(void)
+{
+    if (!live.screen) return;
+    menuClose(live.screen);
+    free(live.art);
+    live.screen = NULL;
+    live.art = NULL;
+}
+
+MapResult paperMapInput(unsigned down)
+{
+    if (down & KEY_X) return MapBack;
+    if (down & KEY_TOUCH) {
+        touchPosition touch;
+        touchRead(&touch);
+        if (touch.py < Height) return MapBack;
+        if (touch.px < 85) return MapStatus;
+        if (touch.px < 171) return MapExit;
+        return MapBack;
+    }
+    return MapLive;
+}
+
+static void startLive(MenuScreen *screen, MapArt *art, const MapLayout *layout, const GameState *pose)
+{
+    live.screen = screen;
+    live.art = art;
+    live.layout = *layout;
+    live.projected = mapProject(layout, pose, &live.marker);
+    memset(screen->pixels+256*Height, 0, 256*(192-Height));
+    memcpy(screen->palette, art->palette, sizeof art->palette);
+    drawRows(screen, art, &(View){0}, 0, Height);
+    if (live.projected) drawMarker(screen, &(View){0}, live.marker);
+    menuGradientBar(screen, 0, Height, 84, 24);
+    menuGradientBar(screen, 86, Height, 84, 24);
+    menuGradientBar(screen, 172, Height, 84, 24);
+    menuCenter(screen, 42, 174, MenuWhite, "Status");
+    menuCenter(screen, 128, 174, MenuWhite, "Live Off");
+    menuCenter(screen, 214, 174, MenuWhite, "Map");
+    menuPresent(screen);
+}
+
+// Called during the field loop's existing VBlank. No file reads, new
+// allocations or additional VBlank waits while following the player.
+void paperMapTrack(const GameState *pose)
+{
+    MapPosition marker = {0};
+    bool projected = mapProject(&live.layout, pose, &marker);
+    bool changed = mapApplyMarks(live.art, pose);
+    if (!changed && projected == live.projected && (!projected ||
+        (marker.x == live.marker.x && marker.y == live.marker.y && marker.yaw == live.marker.yaw))) return;
+    int first = 0, end = Height;
+    if (!changed) {
+        int oldY = (live.projected ? live.marker.y : marker.y)*Height/240;
+        int newY = projected ? marker.y*Height/240 : oldY;
+        first = bound((oldY < newY ? oldY : newY)-8, Height);
+        end = bound((oldY > newY ? oldY : newY)+9, Height);
+    }
+    MenuScreen *screen = live.screen;
+    drawRows(screen, live.art, &(View){0}, first, end);
+    if (projected) drawMarker(screen, &(View){0}, marker);
+    unsigned offset = 256*first, size = 256*(end-first);
+    DC_FlushRange(screen->pixels+offset, size);
+    dmaCopyWords(3, screen->pixels+offset, (uint8_t *)bgGetGfxPtr(screen->bg)+offset, size);
+    live.marker = marker;
+    live.projected = projected;
+}
+
+static MapResult browse(FILE *file, const MapLayout *layout, const GameState *pose, MenuScreen *screen, bool resumeLive)
 {
     unsigned current = mapRoomPage(pose->room), drawn = 0;
     uint32_t flags = pose->paperMapFlags;
     if (!mapOwned(layout, flags, current)) {
+        if (resumeLive) return MapExit;
         menuCenter(screen, 128, 78, MenuWhite, "I don't have a map for this area.");
         menuCenter(screen, 128, 174, MenuWhite, "Back");
         menuPresent(screen);
@@ -102,13 +180,15 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
     MapArt *art = malloc(sizeof *art);
     if (!art) return MapFailed;
     menuCyan(screen);
+    screen->palette[MenuCustom] = RGB15(2,2,2);
+    screen->palette[MenuCustom+1] = RGB15(0,28,24);
     View view = {.page = current};
     MapPosition marker;
     bool projected = mapProject(layout, pose, &marker);
-    MapResult result = MapBack;
+    MapResult result = resumeLive ? MapLive : MapBack;
     touchPosition previous = {0};
     bool dirty = true, dragging = false;
-    for (;;) {
+    while (result == MapBack) {
         const PageInfo *page = &layout->pages[view.page];
         unsigned above = mapOwned(layout, flags, page->above) ? page->above : 0;
         unsigned below = mapOwned(layout, flags, page->below) ? page->below : 0;
@@ -124,7 +204,7 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
             dirty = true;
         }
         if (dirty) {
-            drawSheet(screen, art, &view);
+            drawRows(screen, art, &view, 0, Height);
             if (pin) drawMarker(screen, &view, *pin);
             footer(screen, &view, page, below, above);
             menuPresent(screen);
@@ -133,6 +213,7 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
         scanKeys();
         unsigned down = keysDown(), held = keysHeld();
         if (fieldKeys(down, optionsCurrent()) & (KEY_X|KEY_B)) break;
+        if (down & KEY_START) { result = MapLive; break; }
         if (down & KEY_Y) { result = MapStatus; break; }
         int dx = 4*(!!(held & KEY_RIGHT)-!!(held & KEY_LEFT));
         int dy = 4*(!!(held & KEY_DOWN)-!!(held & KEY_UP));
@@ -142,9 +223,10 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
             if (down & KEY_TOUCH) {
                 dragging = touch.py < Height;
                 if (!dragging) {
-                    if (touch.px < 63) { result = MapStatus; break; }
-                    if (touch.px < 123) down |= KEY_A;
-                    else if (touch.px < 199) down |= touch.px < 161 ? KEY_L : KEY_R;
+                    if (touch.px < 52) { result = MapStatus; break; }
+                    if (touch.px < 101) down |= KEY_A;
+                    else if (touch.px < 171) down |= touch.px < 136 ? KEY_L : KEY_R;
+                    else if (touch.px < 213) { result = MapLive; break; }
                     else { result = MapExit; break; }
                 }
             } else if (dragging) {
@@ -165,17 +247,24 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
             view.scroll = next;
         }
     }
+    if (result == MapLive) {
+        if (drawn == current || mapReadSheet(file, &layout->pages[current], pose, art)) {
+            startLive(screen, art, layout, pose);
+            return result;
+        }
+        result = MapFailed;
+    }
     free(art);
     return result;
 }
 
-MapResult paperMapShow(FILE *file, const char *dir, const GameState *pose)
+MapResult paperMapShow(FILE *file, const char *dir, const GameState *pose, bool resumeLive)
 {
     MapLayout layout;
     if (!mapLayoutRead(file, &layout)) return MapFailed;
     MenuScreen *screen = menuOpen(dir, -1);
     if (!screen) return MapFailed;
-    MapResult result = browse(file, &layout, pose, screen);
-    menuClose(screen);
+    MapResult result = browse(file, &layout, pose, screen, resumeLive);
+    if (result != MapLive) menuClose(screen);
     return result;
 }

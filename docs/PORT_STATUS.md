@@ -23,12 +23,12 @@
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. Blood Color selects one of four tints.
 - Independent 32-byte settings records preserve brightness, separate mixer gains, mono, control preferences and ending unlocks. Title, pause and inventory share Options and Extra Options. Auto Load and Continue use the most recent valid notebook.
 - Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
-- The lower screen swaps between Status and a paused map with floor selection, 2× zoom and drag controls. The piano start assumes both Old Town and Midwich maps were collected.
+- The lower screen swaps between Status and a paused map with floor selection, 2× zoom and drag controls. Optional Live mode tracks the current floor during play. The piano start assumes both Old Town and Midwich maps were collected.
 
 ## Next work
 
-1. Add an optional live display for the current floor.
-2. Audit blending, shadows and independent prop transforms.
-3. Generalize door and prop interaction dispatch.
+1. Audit blending, shadows and independent prop transforms.
+2. Generalize door and prop interaction dispatch.
+3. Verify multi-level collision and moving surfaces.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
