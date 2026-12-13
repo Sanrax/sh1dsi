@@ -51,17 +51,18 @@ static void writeLegacy(const GameState *point)
 
 static void writePrevious(const char *name, unsigned version)
 {
-    unsigned char record[344];
+    unsigned char record[524];
+    size_t size = version == 6 ? 508 : 328;
     FILE *file = fopen(name, "rb");
-    assert(file && fread(record, sizeof record, 1, file) == 1 && fclose(file) == 0);
+    assert(file && fread(record, size+16, 1, file) == 1 && fclose(file) == 0);
     record[4] = version;
-    record[6] = 328 & 255;
-    record[7] = 328 >> 8;
+    record[6] = size & 255;
+    record[7] = size >> 8;
     uint32_t checksum = 2166136261u;
-    for (unsigned i = 0; i < 340; i++) checksum = (checksum ^ record[i]) * 16777619u;
-    memcpy(record+340, &checksum, sizeof checksum);
+    for (unsigned i = 0; i < size+12; i++) checksum = (checksum ^ record[i]) * 16777619u;
+    memcpy(record+size+12, &checksum, sizeof checksum);
     file = fopen(name, "wb");
-    assert(file && fwrite(record, sizeof record, 1, file) == 1 && fclose(file) == 0);
+    assert(file && fwrite(record, size+16, 1, file) == 1 && fclose(file) == 0);
 }
 
 static bool same(const GameState *a, const GameState *b)
@@ -73,7 +74,7 @@ static bool same(const GameState *a, const GameState *b)
            a->handgunLoaded == b->handgunLoaded && a->itemToggles == b->itemToggles &&
            a->equippedWeapon == b->equippedWeapon &&
            a->playerHealth == b->playerHealth && a->healthSaturation == b->healthSaturation &&
-           a->difficulty == b->difficulty &&
+           a->difficulty == b->difficulty && a->paperMapFlags == b->paperMapFlags &&
            !memcmp(a->eventFlags, b->eventFlags, sizeof a->eventFlags) &&
            !memcmp(a->enemyAlive, b->enemyAlive, sizeof a->enemyAlive) &&
            !memcmp(&a->inventory, &b->inventory, sizeof a->inventory);
@@ -93,6 +94,7 @@ int main(void)
     first.ticks = 3600;
     GameState second = first, loaded;
     second.saves++;
+    second.paperMapFlags = 0x1fe2;
     second.ticks += 600;
     second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags | PictureCardHeld;
     second.itemToggles = RadioOn | FlashlightOff;
@@ -127,7 +129,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
-    assert(recordSize == 524);
+    assert(recordSize == 528);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -205,6 +207,9 @@ int main(void)
     assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
     writePrevious("note03a.sav", 5);
     assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
+    assert(checkpointWrite(".", 1, &first));
+    writePrevious("note02b.sav", 6);
+    assert(checkpointRead(".", 1, &loaded) == SlotObsolete);
     GameState withHandgun = second;
     withHandgun.inventory.slots[6] = (ItemStack){ItemHandgun, 1};
     withHandgun.inventory.slots[7] = (ItemStack){ItemHandgunBullets, 3};
@@ -235,6 +240,6 @@ int main(void)
     assert(checkpointWrite(".", 5, &first));
     assert(checkpointLatest(".", &loaded) == 5 && same(&loaded, &first));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
-    puts("Verified independent magazines and enemy masks and radio/light switches in version 6. Versions 3 through 5 are obsolete.");
+    puts("Verified independent magazines and enemy masks and paper maps and radio/light switches in version 7. Versions 3 through 6 are obsolete.");
     return 0;
 }

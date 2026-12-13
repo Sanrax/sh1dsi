@@ -4,6 +4,7 @@
 #include "game_state.h"
 #include <stdio.h>
 
-bool paperMapShow(FILE *file, int bg, const GameState *pose);
+typedef enum { MapFailed, MapBack, MapStatus, MapExit } MapResult;
+MapResult paperMapShow(FILE *file, const char *dir, const GameState *pose);
 
 #endif

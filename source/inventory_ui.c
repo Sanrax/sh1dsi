@@ -104,14 +104,6 @@ static unsigned commands(const InventoryView *view, ItemId item, InventoryAction
     return n;
 }
 
-static void bar(int x, int y, int w, int h)
-{
-    for (int i = 0; i < 16; i++) {
-        int start = w*i/16, end = w*(i+1)/16;
-        menuBar(screen, x+start, y, end-start, h, MenuGradient+15-i);
-    }
-}
-
 static void frame(int x, int y, int w, int h, unsigned color)
 {
     menuBar(screen, x, y, w, 1, color);
@@ -128,9 +120,9 @@ static void icon(const Tile *entry, int x, int y)
 
 static void status(const InventoryView *view)
 {
-    bar(0, 0, 73, 14);
-    bar(75, 0, 101, 14);
-    bar(178, 0, 78, 14);
+    menuGradientBar(screen, 0, 0, 73, 14);
+    menuGradientBar(screen, 75, 0, 101, 14);
+    menuGradientBar(screen, 178, 0, 78, 14);
     menuCenter(screen, 36, 2, MenuWhite, "Status");
     menuCenter(screen, 125, 2, MenuWhite, "Equipment");
     menuCenter(screen, 217, 2, MenuWhite, "Command");
@@ -188,7 +180,7 @@ static void draw(const InventoryView *view, unsigned count, ItemId item,
     status(view);
     for (unsigned i = 0; i < n; i++) {
         int y = 16+i*17;
-        if (command == i) bar(178, y, 78, 16);
+        if (command == i) menuGradientBar(screen, 178, y, 78, 16);
         const char *name = labels[list[i]];
         if (list[i] == InventoryEquip && view->equippedWeapon == item) name = "Unequip";
         menuCenter(screen, 217, y+2, MenuWhite, name);
@@ -204,16 +196,16 @@ static void draw(const InventoryView *view, unsigned count, ItemId item,
         } else itemStrip(view, count);
         char index[16];
         snprintf(index, sizeof index, "No. %u", selection+1);
-        bar(0, 111, 62, 14);
-        bar(64, 111, 192, 14);
+        menuGradientBar(screen, 0, 111, 62, 14);
+        menuGradientBar(screen, 64, 111, 192, 14);
         menuText(screen, 6, 113, MenuWhite, index);
         menuText(screen, 68, 113, MenuWhite, "Name:");
         menuText(screen, 112, 113, MenuWhite, entry->name);
         menuText(screen, 8, 131, MenuWhite, feedback ? feedback : entry->description);
     } else menuCenter(screen, 128, 104, MenuWhite, "No items");
-    bar(0, Bottom, 84, 17);
-    bar(86, Bottom, 84, 17);
-    bar(172, Bottom, 84, 17);
+    menuGradientBar(screen, 0, Bottom, 84, 17);
+    menuGradientBar(screen, 86, Bottom, 84, 17);
+    menuGradientBar(screen, 172, Bottom, 84, 17);
     menuCenter(screen, 42, Bottom+3, MenuWhite, "Option");
     menuCenter(screen, 128, Bottom+3, MenuWhite, examining ? "Back" : "Exit");
     menuCenter(screen, 214, Bottom+3, MenuWhite, "Map");
@@ -225,7 +217,7 @@ static bool redraw(const InventoryView *view, unsigned count, ItemId item,
     if (!screen) {
         screen = menuOpen(view->dir, -1);
         if (!screen) return false;
-        for (int i = 0; i < 16; i++) screen->palette[MenuGradient+i] = RGB15(0, 16*i/15, 24*i/15);
+        menuCyan(screen);
         screen->palette[Frame] = RGB15(18,30,31);
     }
     if (active) {
@@ -234,8 +226,8 @@ static bool redraw(const InventoryView *view, unsigned count, ItemId item,
         draw(view, count, item, list, n);
     } else {
         memset(screen->pixels, 0, sizeof screen->pixels);
-        bar(0, Bottom, 96, 17);
-        bar(178, Bottom, 78, 17);
+        menuGradientBar(screen, 0, Bottom, 96, 17);
+        menuGradientBar(screen, 178, Bottom, 78, 17);
         menuCenter(screen, 48, Bottom+3, MenuWhite, "Inventory");
         menuCenter(screen, 217, Bottom+3, MenuWhite, "Map");
     }

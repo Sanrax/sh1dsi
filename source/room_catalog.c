@@ -1,5 +1,6 @@
 #include "room_catalog.h"
 #include "arena.h"
+#include "map_layout.h"
 
 static const RoomDescription roomDescriptions[] = {
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys},
@@ -28,8 +29,8 @@ static const RoomDescription roomDescriptions[] = {
     [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .format = "SHI3",
         .snow = {0,0,1370,0,6,10}},
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}, .audio = FxMedals},
-    [ClockTower] = {"clockroom", MapSchoolGround},
-    [FarClockTower] = {"fartower", MapSchoolGround},
+    [ClockTower] = {"clockroom", MapSchoolGround, .paperPage = PaperUnavailable},
+    [FarClockTower] = {"fartower", MapSchoolGround, .paperPage = PaperUnavailable},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4",
         .sceneFrom = FarClockTower, .entryScene = RoomSceneOtherworldIntro},
     [OtherworldNorthHall] = {"otherworldnorth", MapOtherworldGround, .features = RoomFeatureWestLatch},
@@ -52,24 +53,24 @@ static const RoomDescription roomDescriptions[] = {
     [TeachersSouth] = {"teacherssouth", MapOtherworldGround},
     [TeachersNorth] = {"teachersnorth", MapOtherworldGround, .features = RoomFeaturePhone},
     [OtherworldStorage] = {"storageroom", MapOtherworldGround},
-    [RoofStairs] = {"roofstairs", MapOtherworldUpper},
-    [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .format = "SHM3", .audio = FxRoof},
+    [RoofStairs] = {"roofstairs", MapOtherworldUpper, .paperPage = PaperAltRoof},
+    [SchoolRooftop] = {"rooftop", MapOtherworldUpper, .format = "SHM3", .audio = FxRoof, .paperPage = PaperAltRoof},
     [NorthClassroom] = {"classroomnorth", MapOtherworldGround},
     [SouthClassroom] = {"classroomsouth", MapOtherworldGround},
     [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
     [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
-    [TowerPassage] = {"passage", MapSchoolGround},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff, .audio = FxBoiler},
-    [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
-    [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6"},
-    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift},
+    [TowerPassage] = {"passage", MapSchoolGround, .paperPage = PaperUnavailable},
+    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff, .audio = FxBoiler, .paperPage = PaperBasement},
+    [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround, .paperPage = PaperAltBasement},
+    [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6", .paperPage = PaperAltBasement},
+    [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift, .paperPage = PaperAltBasement},
     [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .features = RoomFeatureArena,
         // MAP1_S05 sets (19.7, -3, -19.1) relative to the (20, -20) room centre.
         .lightOrigin = {-77, -768, 230}},
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .restoredEnvironment = {7,4}, .features = RoomFeatureBell, .audio = FxBoiler},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .restoredEnvironment = {7,4}, .paperPage = PaperBasement, .features = RoomFeatureBell, .audio = FxBoiler},
 };
 
 const unsigned roomIdLimit = sizeof roomDescriptions/sizeof roomDescriptions[0];

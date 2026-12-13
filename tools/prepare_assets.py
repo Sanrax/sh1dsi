@@ -74,21 +74,25 @@ def background(data, uv_height=240):
     return palette + image
 
 
-def menu_background(image):
+def menu_image(image):
     # Retain the most used colors. Reserve index zero for the backdrop and
     # 192..255 for two font ramps, the menu gradient and screen-specific ink.
     from collections import Counter
     colors = struct.unpack_from("<256H", image)
     pixels = image[512:]
-    if len(pixels) != 256*192:
-        raise ValueError("unexpected menu dimensions")
     frequent = Counter(pixels).most_common(191)
     palette = [0] + [colors[i] for i, _ in frequent]
     translation = bytes(min(range(len(palette)), key=lambda i: sum(
         ((color >> bit & 31)-(palette[i] >> bit & 31))**2 for bit in (0, 5, 10)))
         for color in colors)
     palette.extend([0]*(192-len(palette)))
-    return b"SHUI" + struct.pack("<192H", *palette) + pixels.translate(translation)
+    return struct.pack("<192H", *palette) + pixels.translate(translation)
+
+
+def menu_background(image):
+    if len(image) != 512+256*192:
+        raise ValueError("unexpected menu dimensions")
+    return b"SHUI" + menu_image(image)
 
 
 def title_data(disc):
@@ -101,26 +105,33 @@ def title_data(disc):
     return menu_background(palette + image)
 
 
-def paper_map_data(disc):
-    # The original renderer scrolls a 320x240 view over each 320x480 sheet.
-    pages = bytearray(b"SHPM")
-    for name in ("0TOWN", "SCLBF", "SCL1F", "SCL2F", "SCLRF"):
+def paper_map_data(disc, body):
+    # USA 1.1 g_PaperMapFileIdxs, floor neighbours and func_80067914 anchors.
+    # The two versions of Midwich share art but have separate markings.
+    base = 0x80024B60
+    files = body[0x800A99B4-base:0x800A99B4-base+24]
+    links = body[0x800AE740-base:0x800AE740-base+48]
+    anchors = body[0x800AE774-base:0x800AE774-base+112]
+    sheets = ("0TOWN", "SCLBF", "SCL1F", "SCL2F", "SCLRF")
+    labels = ("Town", "BF", "1F", "2F", "RF")
+    pages = bytearray(struct.pack("<4sI", b"SHP2", len(sheets)))
+    names = [s[7:-4] for s in sorted(disc.files) if s.startswith("TIM/MP_")]
+    for page in range(24):
+        if page != 1 and not 5 <= page <= 12:
+            pages.extend(bytes(12))
+            continue
+        index = sheets.index(names[files[page]])
+        pages.extend(struct.pack("<BBB9s", index+1, *links[page*2:page*2+2],
+                                 labels[index].encode("ascii")))
+    pages.extend(anchors)
+    for name in sheets:
         palette, pixels, stride, height = indexed_tim(disc.read(f"TIM/MP_{name}.TIM"), 1)
         if (stride, height) != (320, 480):
             raise ValueError(f"unexpected paper map size for {name}")
-        colors = struct.unpack("<256H", palette)
-        # Keep two CLUT entries for the player marker and translate any
-        # source pixels using those indices to the closest remaining color.
-        translation = list(range(256))
-        for index in (254, 255):
-            color = colors[index]
-            translation[index] = min(range(254), key=lambda i: sum(
-                ((color >> bit & 31)-(colors[i] >> bit & 31))**2 for bit in (0, 5, 10)))
-        pixels = pixels.translate(bytes(translation))
-        pages.extend(palette)
-        columns = [(2*x+1)*5//8 for x in range(256)]
-        rows = [(2*y+1)*5//8 for y in range(384)]
-        pages.extend(pixels[v*stride+u] for v in rows for u in columns)
+        # Preserve all columns for zooming. Two interlaced fields downsample
+        # to 336 rows at 2x, displayed as a 224 by 168 view above the controls.
+        rows = [(2*y+1)*height//672 for y in range(336)]
+        pages.extend(menu_image(palette + b"".join(pixels[y*stride:y*stride+stride] for y in rows)))
     return pages
 
 
@@ -249,7 +260,7 @@ def prepare(cue):
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
         movement = movement_data(disc)
-        maps = paper_map_data(disc)
+        maps = paper_map_data(disc, body)
         overlay = disc.read("VIN/MAP1_S01.BIN")
         # USA/maps/sym.map1_s01.txt and map1_s01.yaml identify the two tables.
         offset = 0x800DD500 - 0x800C9578
