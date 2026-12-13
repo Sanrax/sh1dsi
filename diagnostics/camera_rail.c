@@ -132,7 +132,7 @@ static bool compare(const CameraRoads *roads, FILE *file, unsigned overlay, unsi
                 if (!cameraTickRoad(&motion, roads, row.road, actor, row.dt, false)) return false;
                 handoff++;
             } else {
-                CameraHeadWatch look = weight ? cameraBlendDoorHead(&watch, &head, weight, nearEnemy) : (CameraHeadWatch){0};
+                CameraHeadWatch look = weight ? cameraBlendHead(&watch, &head, weight, nearEnemy) : (CameraHeadWatch){0};
                 unsigned diff = error((CameraVector){watch.watchX, watch.watchY, watch.watchZ}, row.watch);
                 if (diff > watchError) watchError = diff;
                 if (weight) {

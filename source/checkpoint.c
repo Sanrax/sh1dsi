@@ -56,7 +56,9 @@ static uint32_t checksum(const Record *r, size_t length)
 
 static unsigned shellSupply(unsigned flags)
 {
-    return ShotgunCapacity*(!!(flags & BasementShellsTaken)+!!(flags & BasementSpareShellsTaken));
+    // The player can lower Bullet Adjust after collecting a box.
+    unsigned boxes = !!(flags & BasementShellsTaken)+!!(flags & BasementSpareShellsTaken);
+    return boxes*ShotgunCapacity*settingsBulletLimit(EndingMask);
 }
 
 static bool validGame(const GameState *p)

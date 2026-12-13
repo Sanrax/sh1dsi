@@ -36,6 +36,11 @@ int main(void)
     seed = 0;
     assert(combatFire(&shotgun, actor, 2048, &target, NULL, &seed, &impact) == 0);
     assert(seed == missed);
+    CombatFirearm manual = shotgun;
+    manual.aimRange = 0;
+    assert(combatFire(&shotgun, actor, 400, &target, NULL, &seed, NULL) > 0);
+    assert(!combatFire(&manual, actor, 400, &target, NULL, &seed, NULL));
+    assert(combatFire(&manual, actor, 0, &target, NULL, &seed, NULL) > 0);
     assert(combatRemainingHealth(601, 32) == 569);
     assert(combatRemainingHealth(50, 601) == 0);
     puts("Verified firearm hit, obstruction, miss, damage and RNG order.");

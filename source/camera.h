@@ -88,7 +88,9 @@ int cameraEventProjection(int rate);
 bool cameraTrackEventAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                          int rate, int dt);
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus);
-CameraHeadWatch cameraBlendDoorHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy);
+CameraVector cameraSelfView(CameraAim *aim, const CameraRoad *road, const CameraSubject *subject,
+                            const CameraHead *head, const CameraFocus *focus, int dt);
+CameraHeadWatch cameraBlendHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy);
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt);
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim);

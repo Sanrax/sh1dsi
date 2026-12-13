@@ -215,7 +215,20 @@ static void continueFire(unsigned index, bool held)
 }
 
 bool firearmActive(void) { return firearmPhase != Lowered; }
-void firearmInterrupt(void) { setPhase(Lowered); }
+static bool readyLatched;
+
+void firearmInterrupt(void)
+{
+    readyLatched = false;
+    setPhase(Lowered);
+}
+
+bool firearmReadyInput(bool available, bool toggle, bool held, bool pressed)
+{
+    if (!available || !toggle) readyLatched = false;
+    else if (pressed) readyLatched = !readyLatched;
+    return available && (toggle ? readyLatched : held);
+}
 
 bool firearmVisible(void)
 {

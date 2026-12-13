@@ -210,6 +210,24 @@ int main(void)
     withHandgun.handgunLoaded = 9;
     assert(checkpointWrite(".", 1, &withHandgun));
     assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &withHandgun));
+    GameState adjusted = second;
+    adjusted.inventory.slots[2].count = 36;
+    assert(checkpointWrite(".", 2, &adjusted));
+    assert(checkpointRead(".", 2, &loaded) == SlotReady && same(&loaded, &adjusted));
+    adjusted.inventory.slots[2].count++;
+    assert(!checkpointWrite(".", 2, &adjusted));
+    for (unsigned mult = 1; mult <= 6; mult++) {
+        for (unsigned easy = 0; easy < 2; easy++) {
+            unsigned scale = easy && mult < 2 ? 2 : mult;
+            inventoryRestore(&(Inventory){0});
+            assert(inventoryCollect((ItemStack){ItemHandgunBullets, 15}, mult, easy));
+            assert(inventoryCollect((ItemStack){ItemShotgunShells, 6}, mult, easy));
+            assert(inventoryCollect((ItemStack){ItemHealthDrink, 1}, mult, easy));
+            assert(inventoryAmount(ItemShotgunShells) == 6*scale);
+            assert(inventoryAmount(ItemHandgunBullets) == 15*scale);
+            assert(inventoryAmount(ItemHealthDrink) == 1);
+        }
+    }
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
     puts("Verified independent magazines and enemy masks and radio/light switches in version 6. Versions 3 through 5 are obsolete.");
     return 0;

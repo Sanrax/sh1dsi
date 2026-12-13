@@ -25,6 +25,7 @@ void firearmRestore(const GameState *point);
 bool firearmActive(void);
 bool firearmVisible(void);
 void firearmInterrupt(void);
+bool firearmReadyInput(bool available, bool toggle, bool held, bool pressed);
 const CombatFirearm *firearmTick(bool aim, bool trigger);
 FirearmPose firearmPose(void);
 void firearmDraw(unsigned firstPalette, unsigned fog);

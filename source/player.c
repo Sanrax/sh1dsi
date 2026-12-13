@@ -18,6 +18,7 @@
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "firearm.h"
+#include "options.h"
 #include "fixed_angle.h"
 #include "arena.h"
 #include "room_picker.h"
@@ -94,7 +95,9 @@ static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
 static bool sampledNearEnemy;
 static MapOverlay cameraOverlay;
-static bool cameraSearch;
+static bool cameraSearch, selfRequested;
+static CameraAim selfAim;
+static CameraVector selfEye;
 static int cameraEventRate;
 static CameraMotion roadCamera;
 static LockerCameraState lockerCamera;
@@ -198,7 +201,7 @@ static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subje
     CameraPose watch;
     if (!cameraTickDoorRail(&arrivalRail, &roadCamera, &roads->roads[roadIndex],
                            subject, focus, dt, cameraSearch, &watch)) return false;
-    CameraHeadWatch headWatch = weight ? cameraBlendDoorHead(&watch, &head, weight, focus != NULL)
+    CameraHeadWatch headWatch = weight ? cameraBlendHead(&watch, &head, weight, focus != NULL)
                                      : (CameraHeadWatch){0};
     cameraLimitRoadWatch(roadCamera.road, &watch, 224);
     cameraTrackDoorAim(&roadCamera.aim, watch, subject, headWatch, dt);
@@ -318,6 +321,8 @@ static bool tickChancelCamera(int dt)
 
 static void advanceRoadCamera(int dt, int yawDelta)
 {
+    CameraAim previousSelf = selfAim;
+    selfAim.active = false;
     RoomId room = roomCurrent();
     MapOverlay overlay = roomOverlay(room);
     if (overlay != cameraOverlay) {
@@ -349,7 +354,11 @@ static void advanceRoadCamera(int dt, int yawDelta)
     if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
     CameraSubject subject = roadSubject(dt, yawDelta);
     subject.nearEnemy = nearEnemy;
-    tickRoad(roads, &subject, dt);
+    if (tickRoad(roads, &subject, dt) && selfRequested && !cameraEventRate) {
+        CameraHead head = playerCameraHead(&subject);
+        selfAim = previousSelf;
+        selfEye = cameraSelfView(&selfAim, roadCamera.road, &subject, &head, nearEnemy ? &focus : NULL, dt);
+    }
 }
 
 bool playerReady(void)
@@ -500,6 +509,7 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
     }
     if (speed) walk = direction;
     int turnRate = run ? 4 : walk > 0 ? 5 : walk < 0 ? -4 : 7;
+    if (walk < 0 && optionsCurrent()->reverseRetreat) turnRate = -turnRate;
     yaw = (yaw + ((turn * turnRate * dt) >> 4)) & 4095;
     if (speed) stepPlayer(yaw+(walk < 0 ? 2048 : 0), dt);
     if (run) return RunForward;
@@ -628,6 +638,12 @@ void playerFireWeapon(const CombatFirearm *firearm)
                          16*(hand->t[1]+actorDot(hand->r[1],offset)),
                          16*(hand->t[2]+actorDot(hand->r[2],offset))};
     particlesFlash(flash, yaw, shotgun);
+    CombatFirearm manual;
+    if (!optionsCurrent()->autoAim) {
+        manual = *firearm;
+        manual.aimRange = 0;
+        firearm = &manual;
+    }
     CombatPoint impact;
     bool hit = roomCurrent() == SplitHeadArena ? splitHeadShot(firearm, x, z, yaw, &impact) :
                                                enemyShot(firearm, x, z, yaw, &impact);
@@ -697,7 +713,8 @@ bool playerGameOverReady(void)
 static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
 {
     if (!ready) return false;
-    cameraSearch = input.search;
+    selfRequested = input.search && optionsCurrent()->selfView;
+    cameraSearch = input.search && !selfRequested;
     if (input.quickTurn && extraMoves && clip != QuickTurn) quickTurnRequested = true;
     halfFrame = !halfFrame;
     if (halfFrame) return false;
@@ -807,7 +824,7 @@ static void warp(int worldX, int worldZ, int heading)
     roadCamera.active = false;
     lockerCamera = LockerCameraIdle;
     arrivalRail.active = false;
-    cameraSearch = false;
+    cameraSearch = selfRequested = selfAim.active = false;
     cameraEventRate = 0;
     quickTurnRequested = false;
     speed = 0;
@@ -1448,10 +1465,11 @@ int playerSetCamera(void)
     CameraPose pour;
     if (statueView(&pour)) return setCameraPose(&pour, origin, originZ);
     if (roadCamera.active && roadCamera.aim.active) {
-        CameraPose view = cameraAimView(roadCamera.eye, &roadCamera.aim);
-        if (roadCamera.aim.roll) {
-            int sine = sinLerp(roadCamera.aim.roll*8), cosine = cosLerp(roadCamera.aim.roll*8);
-            int heading = roadCamera.aim.yaw*8, pitch = roadCamera.aim.pitch*8;
+        const CameraAim *aim = selfAim.active ? &selfAim : &roadCamera.aim;
+        CameraPose view = cameraAimView(selfAim.active ? selfEye : roadCamera.eye, aim);
+        if (aim->roll) {
+            int sine = sinLerp(aim->roll*8), cosine = cosLerp(aim->roll*8);
+            int heading = aim->yaw*8, pitch = aim->pitch*8;
             int tilt = (cosine*sinLerp(pitch))>>12;
             CameraVector up = {(sine*cosLerp(heading)-tilt*sinLerp(heading))>>12,
                                (cosine*cosLerp(pitch))>>12,
@@ -1547,7 +1565,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
             .dx = (s*pitch) >> 12, .dy = sinLerp(170*8), .dz = (c*pitch) >> 12
         };
     }
-    if (!visible) return;
+    if (!visible || selfAim.active) return;
     glColor(lightingActorColor(lamp, (x-origin.x)>>4, (height>>4)+world[1].t[1],
                                (z-origin.z)>>4, yaw));
     glPushMatrix();
