@@ -293,6 +293,7 @@ static bool inspectorAmmo;
 
 static void changeRoom(RoomExit exit, RoomId from, bool picked)
 {
+    paperMapClose();
     radioSilence();
     RoomId previous = roomCurrent(), next = exit.room;
     unsigned leavingFeatures = roomFeatures(previous), enteringFeatures = roomFeatures(next);
@@ -502,6 +503,7 @@ int main(void)
     int previousImage = -1;
     bool enteringRoom = false;
     bool showPicker = hasRoom;
+    bool followMap = false;
     unsigned inspectionFade = 0, inspectionFadeLength = 0;
     systemCounterSetup();
     uint32_t previousTime = systemCounterGetTicks(), debt = 0, pressed = 0;
@@ -516,6 +518,8 @@ int main(void)
         if (playerGameOverReady() || testAbandon) {
             GameState before = {0}, after = {0};
             if (testAbandon) gameStateCapture(&before, piano.solved, 0);
+            followMap = false;
+            paperMapClose();
             inventoryUiHide();
             fieldEventAbandon(bg);
             if (testAbandon) {
@@ -557,6 +561,8 @@ int main(void)
                                   !fieldEventActive() && !playerCombatLocked() && !firearmActive() &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         if (showPicker || ((pressed & KEY_START) && inventoryAvailable && !inventoryUiActive())) {
+            followMap = false;
+            paperMapClose();
             inventoryUiHide();
             RoomSelection selected;
             if (roomPicker(roomCurrent(), &selected)) {
@@ -619,25 +625,44 @@ int main(void)
             continue;
         }
         bool inventoryWasOpen = inventoryUiActive();
+        if (paperMapActive()) {
+            if (!inRoom || fieldEventActive() || statueActive() || pickupActive()) {
+                // Suspend for modal field events. Reopen on the current floor.
+                paperMapClose();
+            } else {
+                MapResult action = inventoryAvailable ? paperMapInput(down) : MapLive;
+                if (action == MapLive) paperMapTrack(&point);
+                else {
+                    paperMapClose();
+                    followMap = false;
+                    if (action == MapStatus) inventoryUiResult(NULL, true);
+                    down = action == MapBack ? KEY_X : 0;
+                    pressed = 0;
+                }
+            }
+        }
         InventoryView inventoryView = {
             .dir = assetDir, .flashlightOn = lightingEnabled(), .flashlightAllowed = lightingAllowsFlashlight(),
             .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
             .equippedWeapon = firearmEquipped(), .radioOn = radioEnabled(),
         };
-        InventoryIntent intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
+        bool resumeMap = followMap && !paperMapActive() && inventoryAvailable;
+        InventoryIntent intent = {0};
+        if (!followMap) intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
         if (intent.action == InventoryFailed) stop("Invalid inventory data.");
-        if (intent.action == InventoryMap) {
+        if (intent.action == InventoryMap || resumeMap) {
             inventoryUiHide();
             radioSilence();
             gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
             FILE *map = openAsset("papermap");
-            MapResult result = paperMapShow(map, assetDir, &point);
+            MapResult result = paperMapShow(map, assetDir, &point, resumeMap);
+            followMap = result == MapLive;
             if (map) fclose(map);
             if (result == MapFailed) stop("Invalid paper map data.\nRun the asset converter.");
             if (result == MapStatus || (inventoryWasOpen && result == MapBack))
                 inventoryUiResult(NULL, true);
             previousTime = systemCounterGetTicks();
-            suppress = keysHeld();
+            if (!resumeMap) suppress = keysHeld();
             debt = pressed = 0;
             continue;
         }
@@ -794,6 +819,7 @@ int main(void)
                         if (interaction.notebook) {
                             radioSilence();
                             gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
+                            paperMapClose();
                             inventoryUiHide();
                             if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
                                 stop("Missing notebook.dat");

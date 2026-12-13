@@ -72,7 +72,17 @@ int main(void)
             gameSetEvent(&state,mark.flag,false);
             layers++;
         }
-        assert(mapReadSheet(file,page,&state,&marked) && !memcmp(&original,&marked,sizeof marked));
+        assert(mapReadSheet(file,page,&state,&marked) && !memcmp(original.pixels,marked.pixels,sizeof marked.pixels));
+        // Live additions must never darken the same mark twice.
+        for (unsigned j=0; j<original.count; j++) {
+            gameSetEvent(&state,original.pending[j].flag,true);
+            assert(mapApplyMarks(&marked,&state));
+            assert(!mapApplyMarks(&marked,&state));
+            assert(marked.count == original.count-1-j);
+        }
+        assert(mapReadSheet(file,page,&state,&original));
+        assert(!memcmp(original.pixels,marked.pixels,sizeof marked.pixels));
+        memset(state.eventFlags,0,sizeof state.eventFlags);
     }
     assert(layers==193);
     fclose(file);
