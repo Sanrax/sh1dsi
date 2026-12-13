@@ -48,6 +48,7 @@ typedef struct {
     CameraVector position;
     int watchY;
     bool alive, radioSilent;
+    int16_t yaw;
 } EnemyLocation;
 
 struct EnemySpecies {

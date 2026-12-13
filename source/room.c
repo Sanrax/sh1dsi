@@ -982,7 +982,7 @@ void roomDraw(const Medallion *medal)
     unsigned fog = lightingPrepare(arena ? arenaLight() : -1, dahlia, playerRoadLight());
     glClearPolyID(63);
     glClearDepth(0x7fff);
-    uint16_t color = lightingActorColor();
+    uint16_t color = lightingAmbientColor();
     glColor(color);
     Flashlight lamp = {0};
     const LitCorner *lit = litGeometry;
@@ -1006,8 +1006,8 @@ void roomDraw(const Medallion *medal)
         playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette,
                    !lockerBodyActive() && !stall);
     }
-    if (arena) splitHeadDraw(lightingActorColor());
-    enemyDraw(fog, color);
+    if (arena) splitHeadDraw();
+    enemyDraw(fog, &lamp);
     if (dahlia) dahliaDraw(fog, color);
     if (lit) {
         if (roofValveHidePlayer()) {
@@ -1182,7 +1182,7 @@ void roomDraw(const Medallion *medal)
         arenaDrawFire((fire->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
                       (GL_RGB16 << 26) | GL_TEXTURE_COLOR0_TRANSPARENT, fire->firstPalette);
     }
-    if (current == OtherworldLockerRoom) lockerBodyDraw(fog);
+    if (current == OtherworldLockerRoom) lockerBodyDraw(fog, &lamp);
     statueDrawSmoke();
     pickupDrawItem();
     uint32_t submitted = systemCounterGetTicks();

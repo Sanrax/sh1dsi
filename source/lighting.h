@@ -37,7 +37,9 @@ void lightingEnableFlashlight(void);
 void lightingExtinguishFlashlight(void);
 void lightingScreen(bool enabled, int border);
 unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight);
-uint16_t lightingActorColor(void);
+uint16_t lightingAmbientColor(void);
+// Sample in room-local PS1 Q8 with a 12-bit heading.
+uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw);
 void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                    const Flashlight *lamp, unsigned positionShift);
 

@@ -544,7 +544,7 @@ static void stalkerTakeDamage(unsigned index, int damage)
 static EnemyLocation stalkerLocation(unsigned index)
 {
     const Enemy *e = &enemies[index];
-    return (EnemyLocation){.position = {e->x, e->y, e->z}, .watchY = e->y-2867, .alive = e->health > 0};
+    return (EnemyLocation){.position = {e->x, e->y, e->z}, .watchY = e->y-2867, .alive = e->health > 0, .yaw = e->yaw};
 }
 
 static void stalkerDeactivate(unsigned index)

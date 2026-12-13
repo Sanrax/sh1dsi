@@ -8,6 +8,14 @@
 enum { ProbeA = 201, ProbeCount = 3 };
 typedef struct { int x, z, health; unsigned slot; } Probe;
 static Probe probes[ProbeCount];
+#ifndef ARM9
+uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw)
+{
+    (void)lamp; (void)x; (void)z;
+    assert(y < 0 && !yaw);
+    return 0;
+}
+#endif
 static unsigned published[ProbeCount], freed[ProbeCount];
 static bool testGrab, silent[ProbeCount];
 static unsigned order[ProbeCount], steps;
@@ -85,7 +93,7 @@ static CombatContact tickProbe(const EnemyEncounter *encounter, unsigned index,
     static void damage##N(unsigned index, int damage) \
     { (void)index; probes[N].health = combatRemainingHealth(probes[N].health, damage); fixtureHitMask |= 1u << N; } \
     static EnemyLocation location##N(unsigned index) \
-    { (void)index; return (EnemyLocation){{probes[N].x, 0, probes[N].z}, -2048-N, probes[N].health != 0, silent[N]}; } \
+    { (void)index; return (EnemyLocation){{probes[N].x, 0, probes[N].z}, -2048-N, probes[N].health != 0, silent[N], 0}; } \
     static void draw##N(unsigned index, RoomOrigin origin, unsigned fog, unsigned color) \
     { (void)index; drawProbe(N, origin, fog, color); } \
     static bool behind##N(unsigned index) { (void)index; return N == 1; } \

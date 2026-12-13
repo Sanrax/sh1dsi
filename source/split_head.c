@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "arena.h"
+#include "lighting.h"
 #include "actor_asset.h"
 #include "collision.h"
 #include "fixed_angle.h"
@@ -508,7 +509,7 @@ void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw)
     }
 }
 
-ARM_CODE void splitHeadDraw(unsigned color)
+ARM_CODE void splitHeadDraw(void)
 {
     if (!model.vertexCount) return;
     const ActorMatrix *world = skeleton();
@@ -521,7 +522,9 @@ ARM_CODE void splitHeadDraw(unsigned color)
     GFX_TEX_FORMAT = ((TextureBankBytes+SharedActorTextureOffset) >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
                      (GL_RGB16 << 26);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT);
-    glColor(color);
+    Point body = landmark(&world[1], cosLerp(bossYaw*8), sinLerp(bossYaw*8), 0, 0, 0);
+    glColor(lightingActorColor(NULL, (body.x-origin.x)>>4, body.y>>4,
+                               (body.z-origin.z)>>4, bossYaw));
     bool open = first == Roar || first == Bite || first == HoldBite || first == FallOpen ||
                 (first == Recoil && blend) || (first == FallClosed && blend);
     unsigned hiddenMesh = open ? ClosedMesh : OpenMesh;

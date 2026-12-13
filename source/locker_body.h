@@ -10,6 +10,6 @@ bool lockerBodyActive(void);
 bool lockerBodyTick(void);
 bool lockerBodyView(CameraPose *view);
 int lockerBodyDoorAngle(void);
-void lockerBodyDraw(unsigned fog);
+void lockerBodyDraw(unsigned fog, const Flashlight *lamp);
 
 #endif

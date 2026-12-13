@@ -3,12 +3,12 @@
 
 #include "camera.h"
 #include "combat.h"
-#include "room.h"
+#include "lighting.h"
 
 // Load a room's species assets into an empty encounter.
 bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map);
 void enemyUnload(void);
-void enemyDraw(unsigned fog, unsigned color);
+void enemyDraw(unsigned fog, const Flashlight *lamp);
 CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool struggle);
 void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt);
 bool enemyGrabbed(void);

@@ -1521,6 +1521,8 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
         };
     }
     if (!visible) return;
+    glColor(lightingActorColor(lamp, (x-origin.x)>>4, (height>>4)+world[1].t[1],
+                               (z-origin.z)>>4, yaw));
     glPushMatrix();
     glTranslatef32(((x >> 4)-(origin.x >> 4))*8, -height/2,
                    ((origin.z >> 4)-(z >> 4))*8);

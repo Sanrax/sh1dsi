@@ -7,6 +7,7 @@
 static unsigned clear, fogColor, shift, ramp[32];
 static bool fogged, restored;
 
+unsigned sqrt32(unsigned square) { return sqrt(square); }
 int sinLerp(int a) { return round(4096*sin(a*3.14159265/16384)); }
 int cosLerp(int a) { return sinLerp(a+8192); }
 bool arenaCleared(void) { return restored; }
@@ -70,6 +71,14 @@ int main(void)
     uint16_t colors[2];
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]>colors[1]);
+    uint16_t face = lightingActorColor(&lamp,0,0,1024,2048);
+    uint16_t back = lightingActorColor(&lamp,0,0,1024,0);
+    uint16_t far = lightingActorColor(&lamp,0,0,2048,2048);
+    assert(face>back && face>far && face>lightingActorColor(&lamp,0,0,-1024,0));
+    assert(lightingActorColor(&lamp,0,0,1000000,0)==lightingAmbientColor());
+    for (int x=-16; x<=16; x++) for (int z=-16; z<=16; z++)
+        for (int scale=1; scale<=64; scale*=64) for (int yaw=0; yaw<4096; yaw+=128)
+            assert(lightingActorColor(&lamp, x*scale,0,z*scale,yaw)<=32767);
     for (int i=0; i<15; i++) {
         assert(lightingTick(i==0));
         assert(lightingPrepare(-1,false,0) && fogged);
@@ -78,23 +87,24 @@ int main(void)
     assert(!lightingTick(false) && !lightingEnabled() && !clear && shift==8 && ramp[9]==127);
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]==colors[1] && colors[0]!=0);
-    unsigned dark = lightingActorColor();
+    unsigned dark = lightingActorColor(&lamp,0,0,512,2048);
     lightingFlash();
     lightingPrepare(-1,false,0);
-    assert(shift==7 && lightingActorColor()!=dark && lightingTick(false));
+    assert(shift==7 && lightingActorColor(&lamp,0,0,512,2048)!=dark && lightingTick(false));
     lightingPrepare(-1,false,0);
-    assert(shift==8 && lightingActorColor()==dark);
+    assert(shift==8 && lightingActorColor(&lamp,0,0,512,2048)==dark);
     restored = true;
     enter(BoilerRoom);
     lightingOverride((EnvironmentPair){19,4});
     lightingPrepare(-1,false,0);
-    assert(lightingActorColor()!=dark);
+    assert(lightingActorColor(&lamp,0,0,512,2048)!=dark);
     lightingOverride((EnvironmentPair){0});
     lightingPrepare(-1,false,0);
-    assert(lightingActorColor()==dark);
+    assert(lightingActorColor(&lamp,0,0,512,2048)==dark);
     enter(SchoolLobby);
     assert(!lightingAllowsFlashlight() && lightingPrepare(-1,false,2));
     assert(clear==RGB15(12,11,13) && fogColor==clear);
+    assert(lightingActorColor(NULL,0,0,0,0)!=lightingActorColor(NULL,0,0,0,2048));
     enter(SchoolStreet);
     assert(!lightingInterior() && lightingPrepare(-1,false,0));
     assert(clear==RGB15(13,12,14) && fogColor==clear);
@@ -107,8 +117,10 @@ int main(void)
     enter(SplitHeadArena);
     assert(!lightingPrepare(5670,false,0));
     lightingShade(points,colors,2,&lamp,3);
+    assert(lightingActorColor(NULL,0,-240,0,0)>lightingActorColor(NULL,3000,-240,0,0));
     unsigned lit = colors[0];
     lightingPrepare(0,false,0);
+    assert(lightingActorColor(NULL,0,-240,0,0)==lightingAmbientColor());
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]<lit);
     puts("Verified all room environments, truncation, fog ramps, beam, flash, restored boiler and point source.");

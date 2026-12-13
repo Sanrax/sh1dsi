@@ -12,6 +12,6 @@ CombatContact splitHeadContact(int *x, int *z);
 void splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw);
 bool splitHeadKilled(void);
 bool splitHeadCameraFocus(int x, int z, CameraFocus *focus);
-void splitHeadDraw(unsigned color);
+void splitHeadDraw(void);
 
 #endif
