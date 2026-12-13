@@ -8,13 +8,18 @@
 #define POLY_ID(n) ((n)<<8)
 #define POLY_CULL_NONE 0
 static unsigned GFX_VERTEX_RAM_USAGE, GFX_POLYGON_RAM_USAGE, GFX_TEX_FORMAT;
+#define RGB15(r,g,b) ((r)|((g)<<5)|((b)<<10))
+enum { TEXTURE_SIZE_32=2, TEXTURE_SIZE_128=4, GL_RGB32_A3=1 };
+unsigned GFX_PAL_FORMAT;
+int sinLerp(int a) { return round(4096*sin(a*3.14159265/16384)); }
+int cosLerp(int a) { return sinLerp(a+8192); }
 static unsigned vertices;
 static void glLoadIdentity(void) {}
 static void glColor(unsigned color) { assert(color); }
 #define glVertex3v16 countVertex
 static void countVertex(int x, int y, int z)
 {
-    assert(abs(x) < 32768 && abs(y) < 32768 && z >= -32768 && z < -1024);
+    assert(abs(x) < 32768 && abs(y) < 32768 && abs(z) < 32768);
     vertices++;
 }
 unsigned sqrt32(unsigned n) { return sqrt(n); }
@@ -58,7 +63,7 @@ int main(void)
         view.watchX = view.x;
         particlesCamera(&view);
         for (unsigned j=0; j<snow.count; j++) {
-            Flake *p = &flakes[j];
+            Flake *p = &pool.flakes[j];
             assert(abs(p->x)+abs(p->z)<=snow.radius+1024);
             assert(p->height <= snow.height && p->rest<=32 && p->speed<1024);
         }
@@ -81,5 +86,27 @@ int main(void)
     particlesCamera(&view);
     assert(!particlesTick() && !snow.count);
     draw(0,0,0);
-    puts("Verified weather counts, camera cuts, room clipping, lifecycle and geometry limits.");
+    particlesDrawSmoke(0,0,0);
+    assert(!vertices);
+    particlesStartSmoke();
+    for (int i=0; i<362; i++) {
+        vertices = 0;
+        particlesDrawSmoke(i,0,0);
+        assert(vertices<=600 && vertices%4==0);
+        if (i < 180) assert(vertices>480);
+        if (i > 266) assert(!vertices);
+    }
+    for (int i=0; i<4096; i++) {
+        vertices = 0;
+        particlesDrawFire(i,5670,0,0);
+        assert(vertices>120 && vertices<=160 && vertices%4==0);
+    }
+    draw(0,2048,0);
+    particlesDrawFire(0,5670,0,0);
+    particlesDrawSmoke(0,0,0);
+    assert(!vertices);
+    particlesEnter(&heavy,outdoors);
+    particlesStartSmoke();
+    assert(!smokeReady);
+    puts("Verified snow, fire, smoke, camera cuts, lifecycle and geometry limits.");
 }

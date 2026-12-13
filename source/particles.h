@@ -12,6 +12,9 @@ typedef struct {
 } SnowRegion;
 
 void particlesEnter(const RoomEnvironment *env, const SnowRegion *region);
+void particlesStartSmoke(void);
+void particlesDrawSmoke(unsigned elapsed, unsigned texture, unsigned palette);
+void particlesDrawFire(int fireClock, int light, unsigned texture, unsigned palette);
 bool particlesTick(void);
 void particlesCamera(const CameraPose *view);
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection);

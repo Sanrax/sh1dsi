@@ -12,7 +12,17 @@ typedef struct {
     uint16_t height, speed;
     uint8_t rest;
 } Flake;
-static Flake flakes[MaxSnow];
+typedef struct {
+    int16_t x, z;
+    uint8_t offset, period, tile;
+} Smoke;
+// Snow and scripted smoke occupy disjoint rooms. Fire is procedural.
+enum { MaxSmoke = 150 };
+static union {
+    Flake flakes[MaxSnow];
+    Smoke smoke[MaxSmoke];
+} pool;
+static bool smokeReady;
 static struct {
     uint32_t seed;
     unsigned count, tick;
@@ -47,6 +57,7 @@ static void spawn(Flake *p)
 
 void particlesEnter(const RoomEnvironment *env, const SnowRegion *region)
 {
+    smokeReady = false;
     memset(&snow, 0, sizeof snow);
     if (!env->weather || !region->radius) return;
     snow.count = env->weather == 1 ? MaxSnow/2 : MaxSnow;
@@ -58,7 +69,7 @@ void particlesEnter(const RoomEnvironment *env, const SnowRegion *region)
     snow.south = region->south*Metre/10;
     snow.north = region->north*Metre/10;
     for (unsigned i = 0; i < snow.count; i++) {
-        Flake *p = &flakes[i];
+        Flake *p = &pool.flakes[i];
         spawn(p);
         // Approximate the 150-step warm start in a single pass.
         int age = random16()*150 >> 16;
@@ -96,7 +107,7 @@ void particlesCamera(const CameraPose *view)
     if (snow.anchored && (snow.x != x || snow.z != z)) {
         int mx = snow.x-x, mz = snow.z-z;
         bool cut = abs(mx)>10000 || abs(mz)>10000 || mx*mx+mz*mz > 10000*10000;
-        for (unsigned i = 0; i < snow.count; i++) move(&flakes[i], mx, mz, cut);
+        for (unsigned i = 0; i < snow.count; i++) move(&pool.flakes[i], mx, mz, cut);
     }
     snow.x = x;
     snow.z = z;
@@ -107,7 +118,7 @@ bool particlesTick(void)
 {
     if (!snow.count || (++snow.tick & 1)) return false;
     for (unsigned i = 0; i < snow.count; i++) {
-        Flake *p = &flakes[i];
+        Flake *p = &pool.flakes[i];
         if (p->rest) {
             if (++p->rest >= 31) spawn(p);
             continue;
@@ -144,24 +155,112 @@ static int transform(const int *row, int x, int y, int z)
     return row[12] + ((row[0]*x + row[4]*y + row[8]*z)>>12);
 }
 
+static unsigned particleBudget(unsigned requested, int sides)
+{
+    // Leave headroom for commands still in the geometry FIFO.
+    int available = (6144-384-(int)GFX_VERTEX_RAM_USAGE)/sides;
+    int polygons = 2048-128-(int)GFX_POLYGON_RAM_USAGE;
+    if (available > polygons) available = polygons;
+    if (available <= 0) return 0;
+    return (unsigned)available < requested ? (unsigned)available : requested;
+}
+
+void particlesDrawFire(int fireClock, int light, unsigned texture, unsigned palette)
+{
+    if (!light) return;
+    // Preserve the original flame tiles and hue changes. Use fewer
+    // translucent billboards for the DSi polygon and blend buffers.
+    unsigned count = particleBudget(40, 4);
+    GFX_TEX_FORMAT = texture;
+    GFX_PAL_FORMAT = 2*palette;
+    for (unsigned i = 0; i < count; i++) {
+        unsigned seed = i*2654435761u;
+        unsigned life = (fireClock*31 + (seed >> 17)) & 4095;
+        int radius = 280 - (int)life/24;
+        int x = -308 + (cosLerp(seed >> 17)*radius >> 12);
+        int y = 420 + (int)life*11/24;
+        int z = -922 + (sinLerp(seed >> 17)*radius >> 13);
+        int half = 180 + (seed >> 24)/2 + life/24;
+        int alpha = (4096-(int)life)*light/(4096*270);
+        if (alpha < 1) continue;
+        if (alpha > 28) alpha = 28;
+        int u = (i & 1) ? 64 : 0, v = (i & 2) ? 64 : 0;
+        glColor(RGB15(31, 30-life/256, 20-life/256));
+        glPolyFmt(POLY_ALPHA(alpha) | POLY_ID(i+1) | POLY_CULL_NONE);
+        glBegin(GL_QUADS);
+        glTexCoord2t16(u*16, (v+63)*16); glVertex3v16(x-half, y-half, z);
+        glTexCoord2t16((u+63)*16, (v+63)*16); glVertex3v16(x+half, y-half, z);
+        glTexCoord2t16((u+63)*16, v*16); glVertex3v16(x+half, y+half, z);
+        glTexCoord2t16(u*16, v*16); glVertex3v16(x-half, y+half, z);
+        glEnd();
+    }
+}
+
+void particlesStartSmoke(void)
+{
+    if (snow.count) return;
+    smokeReady = true;
+    uint32_t random = 1;
+    for (unsigned i = 0; i < MaxSmoke; i++) {
+        random = random*1664525u+1013904223u;
+        unsigned angle = (random >> 16) & 32767, radius = (random >> 4) % 369;
+        unsigned period = 65+(random >> 26)%22;
+        pool.smoke[i] = (Smoke){(int)radius*cosLerp(angle)/4096, (int)radius*sinLerp(angle)/4096,
+                                i*period/MaxSmoke, period, (random >> 24)%3};
+    }
+}
+
+void particlesDrawSmoke(unsigned elapsed, unsigned texture, unsigned palette)
+{
+    if (!smokeReady) return;
+    unsigned count = particleBudget(MaxSmoke, 4);
+    GFX_TEX_FORMAT = texture | (TEXTURE_SIZE_32 << 20) | (TEXTURE_SIZE_128 << 23) | (GL_RGB32_A3 << 26);
+    GFX_PAL_FORMAT = palette;
+    glColor(RGB15(31,31,31));
+    for (unsigned i = 0; i < count; i++) {
+        const Smoke *p = &pool.smoke[i];
+        unsigned t = elapsed+p->offset;
+        // The original sustains the cloud for three seconds, then lets it dissipate.
+        if (elapsed >= 180 && t/p->period != (180u+p->offset)/p->period) continue;
+        t %= p->period;
+        unsigned alpha = 13*(p->period-t)/p->period;
+        if (!alpha) continue;
+        int half = t < 10 ? 128+13*t : 256;
+        // Billboard basis for the authored cutscene camera in DS world axes.
+        int rx = (half*3930)>>12, rz = (half*1171)>>12;
+        int ux = -(half*549)>>12, uy = (half*3610)>>12, uz = (half*1840)>>12;
+        int x = (3277+p->x*(int)(128+t)/128)/2;
+        int z = (2048+p->z*(int)(128+t)/128)/2;
+        int y = 2048+14*t, v = p->tile*32;
+        glPolyFmt(POLY_ALPHA(alpha) | POLY_ID(1+i%62) | POLY_CULL_NONE);
+        glBegin(GL_QUADS);
+        glTexCoord2t16(0, v<<4);
+        glVertex3v16(x-rx+ux, y+uy, z-rz+uz);
+        glTexCoord2t16(31<<4, v<<4);
+        glVertex3v16(x+rx+ux, y+uy, z+rz+uz);
+        glTexCoord2t16(31<<4, (v+31)<<4);
+        glVertex3v16(x+rx-ux, y-uy, z+rz-uz);
+        glTexCoord2t16(0, (v+31)<<4);
+        glVertex3v16(x-rx-ux, y-uy, z-rz-uz);
+        glEnd();
+    }
+}
+
 // Last pass. Reuse the room clip matrix to reject offscreen particles before
 // submission. Eye-space triangles retain W depth and constant pixel sizes.
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection)
 {
     if (!snow.anchored) return;
     RoomOrigin origin = roomOrigin();
-    // Leave headroom for commands still in the geometry FIFO.
-    int available = (6144-384-(int)GFX_VERTEX_RAM_USAGE)/3;
-    int polygons = 2048-128-(int)GFX_POLYGON_RAM_USAGE;
-    if (available > polygons) available = polygons;
-    if (available <= 0) return;
+    unsigned available = particleBudget(snow.count, 3);
+    if (!available) return;
     int scaleX = horizontal*4096/near, scaleY = vertical*4096/near;
     int scalePixel = 5120/projection;
     glLoadIdentity();
     GFX_TEX_FORMAT = 0;
     glColor(lightingSnowColor());
     for (unsigned i = 0; i < snow.count && available > 0; i++) {
-        const Flake *p = &flakes[i];
+        const Flake *p = &pool.flakes[i];
         int x = snow.x+p->x, z = snow.z+p->z;
         reflect(&x, &z);
         x = (x-origin.x)/2;

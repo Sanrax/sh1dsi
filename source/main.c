@@ -541,6 +541,8 @@ int main(void)
             RoomSelection selected;
             if (roomPicker(roomCurrent(), &selected)) {
                 inspectionFade = 0;
+                if (selected.room == ChemistryLab && !statueOpened() && !inventoryAmount(ItemChemical))
+                    inventoryAdd(ItemChemical, 1);
                 if (selected.room == BoilerRoom) {
                     bool restored = selected.from == SplitHeadArena;
                     arenaRestore(restored);

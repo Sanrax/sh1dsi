@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include "arena.h"
 #include "player.h"
+#include "particles.h"
 #include "split_head.h"
 
 enum { LiftEnd = 288, LiftPose = 25, Ignition = 106, LightPeak = 721, IntroEnd = 841,
@@ -207,32 +208,5 @@ int arenaPropAngle(bool sphere)
 
 void arenaDrawFire(unsigned texture, unsigned palette)
 {
-    int light = arenaLight();
-    if (!light) return;
-    // Preserve the original flame tiles and hue changes. Use fewer
-    // translucent billboards for the DSi polygon and blend buffers.
-    enum { FireParticles = 40 };
-    GFX_TEX_FORMAT = texture;
-    GFX_PAL_FORMAT = 2*palette;
-    for (unsigned i = 0; i < FireParticles; i++) {
-        unsigned seed = i*2654435761u;
-        unsigned life = (fireClock*31 + (seed >> 17)) & 4095;
-        int radius = 280 - (int)life/24;
-        int x = -308 + (cosLerp(seed >> 17)*radius >> 12);
-        int y = 420 + (int)life*11/24;
-        int z = -922 + (sinLerp(seed >> 17)*radius >> 13);
-        int half = 180 + (seed >> 24)/2 + life/24;
-        int alpha = (4096-(int)life)*light/(4096*270);
-        if (alpha < 1) continue;
-        if (alpha > 28) alpha = 28;
-        int u = (i & 1) ? 64 : 0, v = (i & 2) ? 64 : 0;
-        glColor(RGB15(31, 30-life/256, 20-life/256));
-        glPolyFmt(POLY_ALPHA(alpha) | POLY_ID(i+1) | POLY_CULL_NONE);
-        glBegin(GL_QUADS);
-        glTexCoord2t16(u*16, (v+63)*16); glVertex3v16(x-half, y-half, z);
-        glTexCoord2t16((u+63)*16, (v+63)*16); glVertex3v16(x+half, y-half, z);
-        glTexCoord2t16((u+63)*16, v*16); glVertex3v16(x+half, y+half, z);
-        glTexCoord2t16(u*16, v*16); glVertex3v16(x-half, y+half, z);
-        glEnd();
-    }
+    particlesDrawFire(fireClock, arenaLight(), texture, palette);
 }
