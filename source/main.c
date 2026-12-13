@@ -356,8 +356,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point)
     playerStartSchool(saved ? point : NULL);
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
-    lightingLoadRoom(true);
-    if (point->itemToggles & FlashlightOff) lightingExtinguishFlashlight();
+    lightingReset(!(point->itemToggles & FlashlightOff));
     if (saved) {
         const char *error = fieldEventStartRoom(point->room, false, openAsset);
         if (error) stop(error);
@@ -384,6 +383,9 @@ int main(void)
     FILE *radio = openAsset("radio");
     if (!radio || !radioLoad(radio)) stop("Missing or invalid radio.dat.");
     fclose(radio);
+    FILE *environment = openAsset("environment");
+    if (!environment || !environmentLoad(environment)) stop("Missing or invalid environment.dat.");
+    fclose(environment);
     FILE *cameras = openAsset("camera");
     if (!cameras) stop("Missing camera data.\nRun the asset converter.");
     bool validCameras = playerLoadCameraRoads(cameras);
@@ -528,7 +530,7 @@ int main(void)
         while (debt >= step) {
             int sound = -1;
             if (point.ticks != UINT32_MAX) point.ticks++;
-            if (inRoom && roomHasNormals())
+            if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !pickupActive() && !fieldEventLocksFlashlight());
             static const FieldEventSounds sounds = {playChurchDoor, playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
@@ -676,7 +678,7 @@ int main(void)
                 roomChanged = true;
             }
         }
-        lightingScreen(inRoom && roomHasNormals(), fieldEventBorder());
+        lightingScreen(inRoom && lightingBrightness(), fieldEventBorder());
         int imageIndex = inRoom ? 2 : piano.checking;
         if (inRoom && !churchBellMapActive() && (previousImage != imageIndex || roomChanged)) {
             roomDraw(&medal);

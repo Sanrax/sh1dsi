@@ -11,8 +11,8 @@ static const RoomDescription roomDescriptions[] = {
     [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .afterSplitHead = true, .features = RoomFeatureBell},
     [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true, .features = RoomFeatureBell, .storage = RoomStreamed},
     [GordonYard] = {"gordonyard", MapOldTown, .storage = RoomIndexed},
-    [GordonHouse] = {"gordonhouse", MapOldTown, .storage = RoomIndexed},
-    [BalkanChurch] = {"balkanchurch", MapChurch, .features = RoomFeatureChurch, .storage = RoomIndexed},
+    [GordonHouse] = {"gordonhouse", MapOldTown, .storage = RoomIndexed, .environment = {13,13}},
+    [BalkanChurch] = {"balkanchurch", MapChurch, .features = RoomFeatureChurch, .storage = RoomIndexed, .environment = {1,1}},
     [BridgeControl] = {"bridgecontrol", MapOldTown, .features = RoomFeatureDrawbridge, .storage = RoomIndexed},
     [NorthHall] = {"north", MapSchoolGround, .format = "SHU1"},
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .format = "SHH1"},
@@ -55,11 +55,13 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround},
     [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6"},
     [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift},
-    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .features = RoomFeatureArena},
+    [SplitHeadArena] = {"splitheadarena", MapSchoolBoss, .features = RoomFeatureArena,
+        // MAP1_S05 sets (19.7, -3, -19.1) relative to the (20, -20) room centre.
+        .lightOrigin = {-77, -768, 230}},
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .features = RoomFeatureBell, .audio = FxBoiler},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .restoredEnvironment = {7,4}, .features = RoomFeatureBell, .audio = FxBoiler},
 };
 
 const unsigned roomIdLimit = sizeof roomDescriptions/sizeof roomDescriptions[0];

@@ -1,7 +1,7 @@
 #ifndef SH1_ROOM_CATALOG_H
 #define SH1_ROOM_CATALOG_H
 
-#include "room.h"
+#include "environment.h"
 #include "field_audio.h"
 #include "vram_layout.h"
 
@@ -18,6 +18,9 @@ typedef struct {
     uint16_t features;
     RoomId sceneFrom;
     RoomEntryScene entryScene;
+    EnvironmentPair environment; // Optional explicit world-object preset pair.
+    EnvironmentPair restoredEnvironment;
+    int16_t lightOrigin[3]; // Room-local Q8, for a fixed source.
 } RoomDescription;
 
 extern const unsigned roomIdLimit;

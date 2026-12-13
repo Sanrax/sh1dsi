@@ -7,7 +7,8 @@ from pathlib import Path
 
 from asset_manifest import NAME as MANIFEST_NAME, manifest_bytes
 from church_bell import church_bell_data
-from disc import open_disc
+from disc import body_program, open_disc
+from environment import room_environments
 from game_over import game_over_data
 from harry import card_slot_frames, movement_data
 from notebook import notebook_data
@@ -192,6 +193,7 @@ def boiler_return_data(disc):
 def prepare(cue):
     with open_disc(cue) as disc:
         cameras = camera_roads(disc)
+        environments = room_environments(disc, body_program(disc))
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
         movement = movement_data(disc)
@@ -299,6 +301,7 @@ def prepare(cue):
         **sounds,
         "radio.dat": radio,
         "camera.dat": cameras,
+        "environment.dat": environments,
         "transitions.dat": transitions,
         "interactions.dat": interactions,
         "movement.dat": movement,

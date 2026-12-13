@@ -99,6 +99,7 @@ typedef struct {
 } RoomExit;
 RoomExit playerDestination(bool action);
 void playerEnterRoom(RoomId from, RoomExit exit);
+unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);
 int playerSetCamera(void);

@@ -11,29 +11,66 @@ static uint16_t shading[256];
 static int beam = FullBeam, previousBeam = -1;
 static bool enabled = true;
 static int intensity, ambient, shadedBeam;
-static int arenaLight = -1, shadedArena = -1;
 static Flashlight shadedLamp;
+static const RoomEnvironment *environment;
+static EnvironmentPair roomPair;
+static const EnvironmentPreset *off, *on;
+static const int16_t *pointOrigin;
+static int pointLight = -1, shadedPoint = -1;
+static int lightMode, previousDirection;
+static int direction[3];
+static bool flash, previousFlash;
+static bool fog;
+static uint8_t clearColor[3];
 
-void lightingLoadRoom(bool newMap)
+static void invalidate(void)
 {
-    if (newMap) {
-        beam = FullBeam;
-        enabled = true;
-    }
-    previousBeam = shadedBeam = -1;
-    shadedArena = -1;
+    previousBeam = shadedBeam = shadedPoint = -1;
+    previousDirection = -1;
+}
+
+void lightingOverride(EnvironmentPair pair)
+{
+    if (!pair.off && !pair.on) pair = roomPair;
+    off = environmentPreset(pair.off);
+    on = environmentPreset(pair.on);
+    invalidate();
+}
+
+bool lightingEnter(MapOverlay map, EnvironmentPair override, const int16_t origin[3])
+{
+    environment = environmentForMap(map);
+    if (!environment) return false;
+    roomPair = override.on || override.off ? override : environment->presets;
+    lightingOverride(roomPair);
+    if (!on || !off) return false;
+    pointOrigin = origin;
+    flash = previousFlash = false;
     if (!projection[8]) {
         // H=16 in the PS1 lighting projection. The divide caps at 2.0.
         for (unsigned i = 0; i < 512; i++)
             projection[i] = i <= 8 ? 0x1ffff : (16u << 16)/i;
     }
+    return true;
 }
+
+void lightingReset(bool value)
+{
+    enabled = value;
+    beam = value ? FullBeam : 0;
+    invalidate();
+}
+
+bool lightingInterior(void) { return environmentInterior(environment); }
+bool lightingBrightness(void) { return (beam*2 < FullBeam ? off : on)->flags & EnvBrightness; }
+bool lightingAllowsFlashlight(void) { return (off->flags | on->flags) & EnvFlashlight; }
+void lightingFlash(void) { flash = lightingAllowsFlashlight(); }
 
 bool lightingTick(bool toggle)
 {
     if (toggle) enabled = !enabled;
     int target = enabled ? FullBeam : 0;
-    if (beam == target) return false;
+    if (beam == target) return flash || previousFlash;
     beam += enabled ? 1 : -1;
     return true;
 }
@@ -80,90 +117,90 @@ void lightingScreen(bool active, int border)
     previousBorder = border;
 }
 
-unsigned lightingFog(void)
+static int interpolate(int from, int to, int weight)
 {
-    if (arenaLight >= 0) {
-        glDisable(GL_FOG);
-        return 0;
+    return from + (to-from)*weight/FullBeam;
+}
+
+static unsigned component(unsigned level)
+{
+    return level < 31 ? level : 31;
+}
+
+static void updateEnvironment(unsigned roadLight)
+{
+    const EnvironmentPreset *a = off, *b = on;
+    // WorldEnv_Update uses preset 8 for one frame in darkness.
+    bool dark = (beam*2 < FullBeam ? off : on)->flags & EnvDark;
+    if (flash && dark) a = b = environmentPreset(PresetFlash);
+    lightMode = beam ? b->light : a->light;
+    intensity = interpolate(a->spot, b->spot, beam);
+    if (flash && !dark) intensity += 1228;
+    ambient = interpolate(a->ambient, b->ambient, beam) >> 5;
+    int limit = interpolate(a->limit, b->limit, beam);
+    unsigned tint[3];
+    for (unsigned i = 0; i < 3; i++) {
+        tint[i] = interpolate(a->tint[i], b->tint[i], beam) >> 5;
+        clearColor[i] = interpolate(a->color[i], b->color[i], beam) >> 3;
     }
-    if (beam != previousBeam) {
-        // MAP1_S02's applied endpoint presets.
-        intensity = (2867*beam)/FullBeam;
-        ambient = (56*(FullBeam-beam))/FullBeam;
-        int r = 51+(115-51)*beam/FullBeam;
-        int g = 89+(128-89)*beam/FullBeam;
-        int b = 128+(134-128)*beam/FullBeam;
-        for (int i = 0; i < 256; i++) {
-            int red = (r*i+256) >> 9, green = (g*i+256) >> 9, blue = (b*i+256) >> 9;
-            shading[i] = RGB15(red < 31 ? red : 31, green < 31 ? green : 31, blue < 31 ? blue : 31);
-        }
-        if (beam < FullBeam) {
-            static const uint8_t curve[] = {
-                0, 0, 38, 76, 94, 112, 133, 153, 176, 189, 209, 220, 230, 240, 245, 250, 255
-            };
-            int lateFade = beam*2-FullBeam;
-            int nearDistance = 2380;
-            if (lateFade > 0) nearDistance += (10240-2380)*lateFade/FullBeam;
-            glFogColor(0,0,0,31);
-            glFogShift(8);
-            glFogOffset(0);
-            // W-buffer fog entries are spaced one world metre apart.
-            for (int i = 0; i < 32; i++) {
-                unsigned position = (unsigned)(i+1)*256*4096/nearDistance;
-                unsigned index = position >> 8;
-                unsigned fraction = position & 255;
-                glFogDensity(i, index >= 16 ? 127 :
-                    (((256-fraction)*curve[index]+fraction*curve[index+1]) >> 9));
-            }
-        }
+    for (int i = 0; i < 256; i++) {
+        unsigned level = i < limit ? i : limit;
+        shading[i] = RGB15(component((tint[0]*level+256)>>9), component((tint[1]*level+256)>>9),
+                           component((tint[2]*level+256)>>9));
+    }
+    if (lightMode == LightDirectional) {
+        // VC_ROAD_DATA low nibble selects the directional light in func_8003F4DC.
+        static const int16_t yaw[] = {-1024, 0, 2218, -853, 170, 1194};
+        if (roadLight >= sizeof yaw/sizeof *yaw) roadLight = 0;
+        if (!roadLight) intensity = 0;
+        int pitch = roadLight == 1 ? 170 : 227;
+        int horizontal = intensity*cosLerp(pitch*8)>>12;
+        direction[0] = horizontal*sinLerp(yaw[roadLight]*8)>>12;
+        direction[1] = intensity*sinLerp(pitch*8)>>12;
+        direction[2] = horizontal*cosLerp(yaw[roadLight]*8)>>12;
+    }
+    fog = beam == FullBeam ? b->fog : a->fog || b->fog;
+    if (fog) {
+        int weight = beam;
+        if (a->fog && !b->fog) weight = beam*2 > FullBeam ? beam*2-FullBeam : 0;
+        unsigned distance = interpolate(a->distance, b->distance, weight) >> 4;
+        glFogColor(clearColor[0], clearColor[1], clearColor[2], 31);
+        // At shift 8 each W-buffer entry spans a metre. Widen the step for
+        // longer transition distances so the complete ramp fits 32 entries.
+        unsigned shift = 8, step = 256;
+        while (32*step < distance) { step *= 2; shift--; }
+        glFogShift(shift);
+        glFogOffset(0);
+        for (unsigned i = 0; i < 32; i++)
+            glFogDensity(i, environmentFogDensity(distance, (i+1)*step));
+    }
+    shadedBeam = shadedPoint = -1;
+}
+
+unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight)
+{
+    pointLight = pointIntensity;
+    if (on->light != LightDirectional) roadLight = 0;
+    if (beam != previousBeam || flash != previousFlash || (int)roadLight != previousDirection) {
+        updateEnvironment(roadLight);
+        previousDirection = roadLight;
         previousBeam = beam;
+        previousFlash = flash;
     }
-    if (beam == FullBeam) {
-        glDisable(GL_FOG);
-        return 0;
-    }
-    glEnable(GL_FOG);
-    return POLY_FOG;
-}
-
-void lightingArena(int brightness) { arenaLight = brightness; }
-
-unsigned lightingEntranceFog(void)
-{
-    glFogColor(10, 9, 12, 31);
-    glFogShift(8);
-    glFogOffset(0);
-    for (unsigned i = 0; i < 32; i++)
-        glFogDensity(i, i < 2 ? 0 : i < 12 ? (i-2)*13 : 127);
-    glEnable(GL_FOG);
-    // Invalidate the Otherworld fog table if a lit room is loaded later.
-    previousBeam = -1;
-    return POLY_FOG;
-}
-
-unsigned lightingStreetFog(bool house)
-{
-    glFogColor(house ? 11 : 13, house ? 10 : 12, house ? 12 : 14, 31);
-    glFogShift(8);
-    glFogOffset(0);
-    for (unsigned i = 0; i < 32; i++)
-        glFogDensity(i, i <= 2 ? 0 : i < 14 ? (i-2)*127/12 : 127);
-    glEnable(GL_FOG);
-    previousBeam = -1;
-    return POLY_FOG;
-}
-
-static uint16_t fireColor(int level)
-{
-    if (level > 31) level = 31;
-    return RGB15(level, level*3/5, level/3);
+    flash = false;
+    if (blackBackdrop) glClearColor(0,0,0,31);
+    else glClearColor(clearColor[0],clearColor[1],clearColor[2],31);
+    if (fog) glEnable(GL_FOG);
+    else glDisable(GL_FOG);
+    return fog ? POLY_FOG : 0;
 }
 
 uint16_t lightingActorColor(void)
 {
-    if (arenaLight >= 0) return fireColor(arenaLight/450+4);
-    // Harry's current mesh stream shares one tint across the actor.
-    return shading[ambient + 65*beam/FullBeam];
+    int level = ambient;
+    if (pointLight >= 0) level += pointLight/112;
+    else if (lightMode == LightSpot) level += intensity*65/2867;
+    return shading[level < 255 ? level : 255];
 }
 
 static inline int screenCue(int dot, unsigned perspective)
@@ -194,30 +231,37 @@ static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
 ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                             const Flashlight *lamp, unsigned positionShift)
 {
-    if (arenaLight >= 0) {
-        if (shadedArena == arenaLight) return;
-        shadedArena = arenaLight;
+    if (pointLight >= 0) {
+        if (shadedPoint == pointLight) return;
+        shadedPoint = pointLight;
         shadedBeam = -1;
-        // MAP1_S05 places its overhead light at (19.7, -3, -19.1).
         for (unsigned i = 0; i < count; i++) {
             const LitPoint *p = &points[i];
-            int dx = (p->x >> positionShift)+77;
-            int dy = 768-(p->y >> positionShift);
-            int dz = (p->z >> positionShift)+231;
+            int dx = (p->x >> positionShift)-pointOrigin[0];
+            int dy = -(p->y >> positionShift)-pointOrigin[1];
+            int dz = -(p->z >> positionShift)-pointOrigin[2];
             unsigned distance = dx*dx+dy*dy+dz*dz;
-            unsigned light = ((unsigned)arenaLight/128)*32768/(32768+distance/12);
-            colors[i] = fireColor(4+light);
+            unsigned light = ((unsigned)pointLight/128)*32768/(32768+distance/12);
+            light = ambient + light*4;
+            colors[i] = shading[light < 255 ? light : 255];
         }
         return;
     }
-    if (shadedBeam == beam && (!intensity || !memcmp(&shadedLamp, lamp, sizeof *lamp)))
+    if (shadedBeam == beam && (lightMode != LightSpot || !memcmp(&shadedLamp, lamp, sizeof *lamp)))
         return;
     shadedBeam = beam;
     shadedLamp = *lamp;
-    if (intensity) {
+    if (lightMode == LightDirectional && intensity) {
+        for (unsigned i = 0; i < count; i++) {
+            const LitPoint *p = &points[i];
+            int dot = (p->nx*direction[0] + p->ny*direction[1] + p->nz*direction[2]) >> 12;
+            int light = ambient + (dot > 0 ? dot : 0);
+            colors[i] = shading[light < 255 ? light : 255];
+        }
+    } else if (intensity) {
         for (unsigned i = 0; i < count; i++) colors[i] = vertexColor(&points[i], lamp, positionShift);
     } else {
-        uint16_t color = shading[ambient];
+        uint16_t color = shading[ambient < 255 ? ambient : 255];
         for (unsigned i = 0; i < count; i++) colors[i] = color;
     }
 }

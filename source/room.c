@@ -44,10 +44,7 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
        FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch };
 
-typedef RoomVertex Vertex;
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
-
-_Static_assert(sizeof(Vertex) == 8, "room vertex layout");
 
 static struct {
     char magic[4];
@@ -420,8 +417,6 @@ static uint16_t *lightColors;
 static uint16_t lightCount;
 static bool roofWater, courtyardGutter;
 
-bool roomHasNormals(void) { return litGeometry != NULL; }
-
 static bool upload(RoomInput *input, void *vram, unsigned size)
 {
     if (!size) return true;
@@ -442,69 +437,6 @@ static bool upload(RoomInput *input, void *vram, unsigned size)
         pos += n;
     }
     return true;
-}
-
-static unsigned packPosition(uint32_t **out, const Vertex *v, const Vertex *previous)
-{
-    uint32_t x = (uint16_t)v->x, y = (uint16_t)v->y, z = (uint16_t)v->z;
-    unsigned command;
-    uint32_t value;
-    if (previous && v->z == previous->z) {
-        command = FIFO_VERTEX_XY;
-        value = x | (y << 16);
-    } else if (previous && v->y == previous->y) {
-        command = FIFO_VERTEX_XZ;
-        value = x | (z << 16);
-    } else if (previous && v->x == previous->x) {
-        command = FIFO_VERTEX_YZ;
-        value = y | (z << 16);
-    } else {
-        command = FIFO_VERTEX16;
-        *(*out)++ = x | (y << 16);
-        value = (uint32_t)(int32_t)v->z;
-    }
-    *(*out)++ = value;
-    return command;
-}
-
-static uint32_t *loadGeometry(RoomInput *input, uint32_t *out, unsigned quads, GeometryChunk **chunk)
-{
-    Vertex vertices[4*ChunkQuads];
-    while (quads) {
-        unsigned count = quads < ChunkQuads ? quads : ChunkQuads;
-        if (roomRead(vertices, sizeof(Vertex)*4, count, input) != count) return NULL;
-        GeometryChunk *part = (*chunk)++;
-        part->bounds[0] = part->bounds[3] = vertices[0].x;
-        part->bounds[1] = part->bounds[4] = vertices[0].y;
-        part->bounds[2] = part->bounds[5] = vertices[0].z;
-
-        const uint32_t *start = out;
-        // Restart positions at chunk boundaries so either span can be skipped.
-        const Vertex *previous = NULL;
-        for (unsigned i = 0; i < count*4; i += 2) {
-            uint32_t *commands = out++;
-            const Vertex *first = &vertices[i], *second = first+1;
-            *out++ = ((uint32_t)first->v << 20) | ((uint32_t)first->u << 4);
-            unsigned firstPosition = packPosition(&out, first, previous);
-            *out++ = ((uint32_t)second->v << 20) | ((uint32_t)second->u << 4);
-            unsigned secondPosition = packPosition(&out, second, first);
-            *commands = FIFO_COMMAND_PACK(FIFO_TEX_COORD, firstPosition,
-                                          FIFO_TEX_COORD, secondPosition);
-            previous = second;
-        }
-        part->words = out-start;
-        for (unsigned i = 1; i < count*4; i++) {
-            const Vertex *v = &vertices[i];
-            if (v->x < part->bounds[0]) part->bounds[0] = v->x;
-            if (v->x > part->bounds[3]) part->bounds[3] = v->x;
-            if (v->y < part->bounds[1]) part->bounds[1] = v->y;
-            if (v->y > part->bounds[4]) part->bounds[4] = v->y;
-            if (v->z < part->bounds[2]) part->bounds[2] = v->z;
-            if (v->z > part->bounds[5]) part->bounds[5] = v->z;
-        }
-        quads -= count;
-    }
-    return out;
 }
 
 static bool loadLitGeometry(RoomInput *input, LitCorner *vertices, unsigned count, GeometryChunk **chunk)
@@ -614,15 +546,13 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     bool lobby = room == OtherworldLobby;
     bool pictureCard = room == NorthClassroom;
     bool rubberBall = room == OtherworldStorage;
-    bool litOverlay = info->overlay == MapOtherworldGround || info->overlay == MapOtherworldUpper ||
-                      info->overlay == MapSchoolBoss || restoredBoiler;
     RoomId streamRoom = info->sharedLayout ? info->sharedLayout : room;
     struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
     if (streamed && (roomRead(&layout, sizeof layout, 1, &input) != 1 ||
                      layout.room != streamRoom || (street ? !layout.pageSplit : layout.pageSplit != 0) ||
                      (street && layout.flags != RoomEdgeHeights) ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
-                     ((layout.flags & RoomNormals) && !litOverlay) ||
+                     (!street && !(layout.flags & RoomNormals)) ||
                      (restoredBoiler && layout.flags != RoomNormals) ||
                      ((layout.flags & RoomLadderAscent) && room != TowerPassage) ||
                      ((layout.flags & RoomDoorNotice) && room != ClockTower) ||
@@ -786,17 +716,18 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
                  !pickupLoadEmptyHand(file)))
         return false;
 
-    bool lit = layout.flags & RoomNormals;
     if (scenery) {
         free(lightPoints);
         free(lightColors);
         lightPoints = NULL;
         lightColors = NULL;
     }
-    if (lit) {
+    if (!street) {
         if (roomRead(&lightCount, sizeof lightCount, 1, &input) != 1 ||
             !lightCount || lightCount > MaxRoomVertices)
             return false;
+        // Continue reads only the shared player and pickup data from the music room.
+        if (!scenery) return true;
         lightPoints = malloc(lightCount*sizeof *lightPoints);
         lightColors = malloc(lightCount*sizeof *lightColors);
         if (!lightPoints || !lightColors ||
@@ -824,18 +755,15 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     long bytes = endOfFile - start - batchHeaders;
     unsigned maxVerts = streamed ? MaxRoomVertices :
                         music ? 6144 : 8192;
-    size_t stride = lit ? sizeof(LitCorner) : sizeof(Vertex);
+    size_t stride = sizeof(LitCorner);
     if (bytes <= 0 || bytes > maxVerts*(long)stride || bytes % (4*stride))
         return false;
-    if (!scenery) return true;
     unsigned pos = 0, total = bytes / stride;
-    // Two full vertices need six parameters and one packed command word.
-    size_t geometryBytes = total/2 * 7 * sizeof(*geometry);
     free(geometry);
+    geometry = NULL;
     free(litGeometry);
-    geometry = lit ? NULL : malloc(geometryBytes);
-    litGeometry = lit ? malloc(total*sizeof *litGeometry) : NULL;
-    if (!geometry && !litGeometry) return false;
+    litGeometry = malloc(total*sizeof *litGeometry);
+    if (!litGeometry) return false;
     unsigned maxState = restoredBoiler ? GordonKeyBatch : arena ? ArenaWheelBatch :
                         boilerGate ? BoilerLiftBatch : shotgun ? RestroomShotgunBatch :
                         basementItems ? BasementSpareShellsBatch : locker ? LibraryReserveKeyBatch :
@@ -844,7 +772,6 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
                         pictureCard ? PictureCardBatch : lobby ? LobbyFarFanBatch :
                         boiler ? BoilerGlowBatch : pour ? GoldAtHandBatch : chemical ? ChemicalBatch :
                         medical ? KitBatch : music ? FallenSilverBatch : StaticBatch;
-    uint32_t *end = geometry;
     GeometryChunk *chunk = chunks;
     for (unsigned i = 0; i < header.batches; i++) {
         Batch *b = &batches[i];
@@ -860,26 +787,11 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
             (locker && b->state != StaticBatch && b->state < LockerLeavesBatch) ||
             b->quads > (total-pos)/4)
             return false;
-        if (lit) {
-            if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, &chunk)) return false;
-            batchWords[i] = 4*b->quads;
-        } else {
-            uint32_t *next = loadGeometry(&input, end, b->quads, &chunk);
-            if (!next) return false;
-            batchWords[i] = next-end;
-            end = next;
-        }
+        if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, &chunk)) return false;
+        batchWords[i] = 4*b->quads;
         pos += 4*b->quads;
     }
     if (pos != total) return false;
-    if (lit) {
-        lightingLoadRoom(current == FarClockTower);
-    } else {
-        geometryBytes = (end-geometry)*sizeof(*geometry);
-        uint32_t *compact = realloc(geometry, geometryBytes);
-        if (compact) geometry = compact;
-        DC_FlushRange(geometry, geometryBytes);
-    }
     visibilityValid = false;
     currentOrigin = origin;
     current = room;
@@ -896,7 +808,15 @@ bool roomStreaming(void) { return stream.file != NULL; }
 bool roomLoad(FILE *file, RoomId room, int x, int z)
 {
     roomStreamRelease();
-    RoomStorage storage = roomStorage(room);
+    const RoomDescription *info = roomDescription(room);
+    MapOverlay map = roomOverlay(room);
+    if (!info || !lightingEnter(map, map == info->restoredOverlay ? info->restoredEnvironment :
+                                info->environment, info->lightOrigin)) {
+        fclose(file);
+        return false;
+    }
+    if (roomEntryScene(current, room) == RoomSceneOtherworldIntro) lightingReset(true);
+    RoomStorage storage = info->storage;
     if (storage == RoomFlat) {
         bool ok = loadRoom(file, room, true, 0, NULL);
         fclose(file);
@@ -1013,7 +933,6 @@ void roomDraw(const Medallion *medal)
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
     bool street = roomStorage(current) != RoomFlat;
-    bool house = current == GordonHouse;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = boilerReturnActive() || churchBellActive();
     bool dahlia = dahliaActive();
@@ -1050,18 +969,11 @@ void roomDraw(const Medallion *medal)
     glTranslatef32(0, -eyeY, 0);
 
     glEnable(GL_TEXTURE_2D | GL_BLEND);
-    lightingArena(arena ? arenaLight() : -1);
-    bool entrance = arenaCleared() && (current == FirstFloor || current == SouthHall || current == SchoolLobby);
-    unsigned fog = street ? lightingStreetFog(house) : litGeometry ? lightingFog() : entrance ? lightingEntranceFog() : 0;
-    if (!fog) glDisable(GL_FOG);
-    if (street && !dahlia) glClearColor(house ? 11 : 13, house ? 10 : 12, house ? 12 : 14, 31);
-    else glClearColor(0, 0, 0, 31);
+    unsigned fog = lightingPrepare(arena ? arenaLight() : -1, dahlia, playerRoadLight());
     glClearPolyID(63);
     glClearDepth(0x7fff);
-    // The restored stair landing uses MAP1_S06's directional preset 2.
-    // Retain its ambient tint on the static stream.
-    uint16_t color = entrance ? RGB15(17,19,20) : house ? RGB15(18,21,24) : RGB15(31,31,31);
-    glColor(litGeometry ? lightingActorColor() : color);
+    uint16_t color = lightingActorColor();
+    glColor(color);
     Flashlight lamp = {0};
     const LitCorner *lit = litGeometry;
     const uint32_t *commands = geometry;
@@ -1085,7 +997,7 @@ void roomDraw(const Medallion *medal)
                    !lockerBodyActive() && !stall);
     }
     if (arena) splitHeadDraw(lightingActorColor());
-    enemyDraw(fog, litGeometry ? lightingActorColor() : color);
+    enemyDraw(fog, color);
     if (dahlia) dahliaDraw(fog, color);
     if (lit) {
         if (roofValveHidePlayer()) {
@@ -1239,8 +1151,8 @@ void roomDraw(const Medallion *medal)
             if (lit) {
                 const LitCorner *vertices = lit;
                 for (unsigned j = 0; j < chunkCount; j++) {
-                    if (updated) inView[j] = spinning || turning || hinge || descending || arenaProp || chunkVisible(&chunk[j], updated);
-                    if (inView[j]) submitLitGeometry(vertices, chunk[j].words);
+                    if (updated) inView[j] = chunkVisible(&chunk[j], updated);
+                    if (b->state != StaticBatch || inView[j]) submitLitGeometry(vertices, chunk[j].words);
                     vertices += chunk[j].words;
                 }
             } else if (b->state == StaticBatch)
@@ -1263,5 +1175,5 @@ void roomDraw(const Medallion *medal)
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog);
     statueDrawSmoke();
     pickupDrawItem();
-    glFlush(litGeometry || entrance || street ? GL_WBUFFERING : 0);
+    glFlush(GL_WBUFFERING);
 }

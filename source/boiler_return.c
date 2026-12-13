@@ -60,6 +60,7 @@ bool boilerReturnStart(FILE *file)
     returnAge = 0;
     displayed = -1;
     playerScriptedPose(88268, -59881, 2048);
+    lightingOverride((EnvironmentPair){PresetBoilerReturn, 4});
     lightingExtinguishFlashlight();
     return true;
 }
@@ -87,6 +88,7 @@ void boilerReturnCancel(void)
     stopVoices();
     audioFree(voiceSamples);
     voiceSamples = NULL;
+    if (returnAge >= 0) lightingOverride((EnvironmentPair){0});
     returnAge = -1;
 }
 

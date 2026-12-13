@@ -610,6 +610,7 @@ bool playerActionDone(PlayerAction action)
 
 void playerFireWeapon(const CombatFirearm *firearm)
 {
+    lightingFlash();
     if (roomCurrent() == SplitHeadArena) splitHeadShot(firearm, x, z, yaw);
     else enemyShot(firearm, x, z, yaw);
 }
@@ -733,7 +734,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
     enemySoundTick(x, z, &renderedView, dt);
-    if (harryHealth > 0) radioTick(x, z, &renderedView, roomOverlay(roomCurrent()) != MapOldTown);
+    if (harryHealth > 0) radioTick(x, z, &renderedView, lightingInterior());
     else radioSilence();
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);
@@ -1312,6 +1313,7 @@ static int setCameraPose(const CameraPose *view, int origin, int originZ)
     return setCameraPoseUp(view, origin, originZ, up);
 }
 
+unsigned playerRoadLight(void) { return roadCamera.road ? roadCamera.road->mode & 15 : 0; }
 bool playerDoorCameraActive(void) { return arrivalRail.active; }
 int playerCameraEventProjection(void) { return cameraEventProjection(cameraEventRate); }
 

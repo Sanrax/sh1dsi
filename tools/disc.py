@@ -99,3 +99,16 @@ def open_disc(cue: Path):
         if digest != TRACK_SHA1:
             raise ValueError(f"unsupported track SHA-1 {digest}")
         yield GameDisc(track)
+
+
+def body_program(disc):
+    """Read USA 1.1 BODYPROG in the layout used by the decompilation symbols."""
+    # 1ST overlay format from shdecompilations tools/silentassets/extract.py.
+    body = disc.read("1ST/BODYPROG.BIN")
+    seed = 0
+    for i, (word,) in enumerate(struct.iter_unpack("<I", body)):
+        seed = ((seed + 0x01309125) * 0x03a452f7) & 0xffffffff
+        struct.pack_into("<I", body, 4*i, word ^ seed)
+    if hashlib.sha1(body).hexdigest() != "eb118537b0c3c1e5cccfa2c5d283b3119c5ec7a3":
+        raise ValueError("unexpected USA 1.1 BODYPROG")
+    return body

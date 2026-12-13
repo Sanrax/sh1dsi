@@ -5,23 +5,24 @@
 - The production build starts at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 6 notebooks store radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. The bottom screen supports item use, examination, equipment and reloading.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, event dispatch and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 15. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 16. Regenerate older packages locally.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays with a separate USA 1.1 ID lookup.
-- The production build verified 96 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 97 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Field events handle contextual item use, arrival features and 22 original interaction points. The room inspector verified key use and lowering the drawbridge. Shared dynamic prop transforms remain open.
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
-- The Midwich start includes the Pocket Radio. Both interference loops track nearby enemies and can be switched off from inventory. The flashlight control is still gated by the presence of lighting normals.
+- The Midwich start includes the Pocket Radio. Both interference loops track nearby enemies and can be switched off from inventory.
+- All eight overlays use original environment presets. Normal Midwich now supports the flashlight. Point attenuation, 5-bit color and the W-buffer fog ramp are native approximations.
 - Engine acceptance remains open. No new frame pacing or physical hardware measurements.
 
 ## Next work
 
-1. Extract the WorldEnv presets and map flags from BODYPROG and the eight overlays.
-2. Use those presets for fog, light availability and the arena override.
-3. Check actor and scenery lighting at fixed poses and distances.
+1. Modulate actor lighting by position, facing and light distance.
+2. Measure the rendering cost of lit geometry and actor shading in the courtyard.
+3. Add fixed-pool atmospheric and combat particles.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
