@@ -4,7 +4,7 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
-from room import ROOM_EDGE_HEIGHTS, RAISED_SPAN, controlled_edges, edge_stream, model_directory
+from room import ROOM_EDGE_HEIGHTS, RAISED_SPAN, controlled_edges, edge_stream, model_directory, prop_table
 
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
@@ -394,6 +394,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     width, depth = (bx-ax+1)*CHUNK_SIZE, (bz-az+1)*CHUNK_SIZE
     origin = (ax*CHUNK_SIZE + width//2, az*CHUNK_SIZE + depth//2)
     groups = defaultdict(list)
+    pivots = {}
     edges, cylinders, floors = [], [], []
     seams = {}
 
@@ -464,6 +465,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
             angle = radians(rotation)
             c, s = round(4096*cos(angle)), round(4096*sin(angle))
             x, y, z = (int(p*4096) >> 4 for p in position)
+            pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
             append_model(groups, models[name], materials, cluts, (c, 0, s, 0, 4096, 0, -s, 0, c, x, y, z),
                          (-origin[0], 0, -origin[1]), state=state)
 
@@ -476,6 +478,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         models, pages = model_directory(model_data), tuple(materials(model_data))
         x, z = (-35, 360) if room == 57 else (205, -80)
         pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, x*256, 0, z*256)
+        pivots[DRAWBRIDGE_SPAN_BATCH] = (2*(pose[9]-origin[0]), 0, 2*(origin[1]-pose[11]))
         for name in (b"AXIS1_HI", b"AXIS2_BA"):
             append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
                          state=DRAWBRIDGE_SPAN_BATCH)
@@ -542,7 +545,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         result.extend(b"".join(struct.pack("<5h", rx, y, rz, sx, sz) for rx, y, rz, _, sx, sz in planes))
         result.extend(samples)
     bounds = (origin[0]-dx, origin[1]-dz, origin[0]+dx, origin[1]+dz)
-    return bounds, result + geometry
+    return bounds, result + prop_table(pivots) + geometry
 
 
 def old_town(disc, room, coordinates, *, prefix="THR"):

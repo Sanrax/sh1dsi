@@ -27,6 +27,30 @@ static void enter(RoomId id)
                          info->environment, info->lightOrigin));
 }
 
+// Compare the inverse source transform with forward-rotated, translated
+// vertices. The projection table makes an exact comparison useful here.
+static void verifyPropLighting(void)
+{
+    const Flashlight lamp = {64, -16, -96, 0, 0, 4096};
+    const LitPoint vertex = {1024, -512, -2048, 64, 32, 96, 0};
+    // Pivot (0,0,-1024), then translate (512,256,0), all in DS units.
+    const LitPoint transformed[] = {
+        {1536, 1280, -1536,  64, -96,  32, 0},
+        {-512, -256, -2048, -96,  32,  64, 0},
+        {1024, 1280, -2048,  32, -64,  96, 0},
+        {1536, -256, -2048,  64,  32,  96, 0},
+    };
+    for (unsigned shift = 2; shift <= 3; shift++) {
+        for (unsigned i = 0; i < 4; i++) {
+            PropPose pose = {.axis=i%3,.angle=i==3 ? 0 : 8192,.pivot={0,0,-1024},.shift={512,256,0}};
+            uint16_t actual, expected;
+            lightingShadeProp(&vertex,&actual,1,&lamp,shift,&pose);
+            lightingShadeProp(&transformed[i],&expected,1,&lamp,shift,&(PropPose){0});
+            assert(actual == expected);
+        }
+    }
+}
+
 int main(void)
 {
     FILE *file = fopen("environment.dat", "rb");
@@ -72,6 +96,7 @@ int main(void)
     uint16_t colors[2];
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]>colors[1]);
+    verifyPropLighting();
     uint16_t face = lightingActorColor(&lamp,0,0,1024,2048);
     uint16_t back = lightingActorColor(&lamp,0,0,1024,0);
     uint16_t far = lightingActorColor(&lamp,0,0,2048,2048);
@@ -106,6 +131,7 @@ int main(void)
     assert(!lightingAllowsFlashlight() && lightingPrepare(-1,false,2));
     assert(clear==RGB15(12,11,13) && fogColor==clear);
     assert(lightingActorColor(NULL,0,0,0,0)!=lightingActorColor(NULL,0,0,0,2048));
+    verifyPropLighting();
     enter(SchoolStreet);
     assert(!lightingInterior() && lightingPrepare(-1,false,0));
     assert(clear==RGB15(13,12,14) && fogColor==clear);
@@ -119,10 +145,11 @@ int main(void)
     assert(!lightingPrepare(5670,false,0));
     lightingShade(points,colors,2,&lamp,3);
     assert(lightingActorColor(NULL,0,-240,0,0)>lightingActorColor(NULL,3000,-240,0,0));
+    verifyPropLighting();
     unsigned lit = colors[0];
     lightingPrepare(0,false,0);
     assert(lightingActorColor(NULL,0,-240,0,0)==lightingAmbientColor());
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]<lit);
-    puts("Verified all room environments, truncation, fog ramps, beam, flash, restored boiler and point source.");
+    puts("Verified all room environments, truncation, fog ramps, beam, flash, restored boiler, point source and all prop axes.");
 }

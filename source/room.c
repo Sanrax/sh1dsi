@@ -2,6 +2,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "room_catalog.h"
+#include "room_prop.h"
 #include "map_discovery.h"
 #include "player.h"
 #include "collision.h"
@@ -11,7 +12,6 @@
 #include "boiler_return.h"
 #include "church_bell.h"
 #include "dahlia.h"
-#include "drawbridge.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -36,15 +36,6 @@ typedef struct {
     uint32_t quads;
 } Batch;
 
-enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
-       IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
-       LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
-       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
-       LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
-       BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
-       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
-       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch };
-
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
 
 static struct {
@@ -57,7 +48,6 @@ enum { RoomEdgeHeights = 1, RoomFloorPlanes = 2, RoomWideVertices = 4, RoomGroun
 static RoomId current = MusicRoom;
 static RoomOrigin currentOrigin = {-100*4096, 20*4096};
 static bool wideGeometry;
-static unsigned fanAngle[2];
 static unsigned gutterFrame;
 
 // MAP1_S00–S02 door points. Each adjacent pair links two doors.
@@ -372,19 +362,13 @@ bool roomDoorAvailable(const Door *door)
 RoomId roomCurrent(void) { return current; }
 RoomOrigin roomOrigin(void) { return currentOrigin; }
 
+static bool hasFans;
+
 void roomTick(void)
 {
     if (current == OtherworldCourtyard && (roofDrainFlags() & RoofKeyFlushed))
         gutterFrame++;
-    if (current != OtherworldLobby) return;
-    // The two MAP1_S02 fans vary their angular speeds independently.
-    static uint32_t rng;
-    for (unsigned fan = 0; fan < 2; fan++) {
-        rng = rng*1664525u + 1013904223u;
-        unsigned speed = (fan ? 2332 : 2048) + ((rng >> 17) & 511);
-        // Rotation about Z changes sign in the DS room basis.
-        fanAngle[fan] = (fanAngle[fan] + ((speed*136) >> 12)) & 4095;
-    }
+    if (hasFans) roomPropTick();
 }
 
 static RoomOrigin fixedRoomOrigin(RoomId room)
@@ -426,7 +410,31 @@ static LitCorner *litGeometry;
 static LitPoint *lightPoints;
 static uint16_t *lightColors;
 static uint16_t lightCount;
+typedef struct {
+    PropPose pose;
+    uint16_t first, count;
+    bool present, visible;
+} RoomPart;
+static RoomPart parts[RoomPartCount];
 static bool roofWater, courtyardGutter;
+
+static bool loadParts(RoomInput *input)
+{
+    uint16_t count;
+    if (roomRead(&count, sizeof count, 1, input) != 1 || count >= RoomPartCount) return false;
+    memset(parts, 0, sizeof parts);
+    parts[StaticBatch].present = true;
+    for (unsigned i = 0; i < count; i++) {
+        struct { uint16_t state; int16_t pivot[3]; } prop;
+        if (roomRead(&prop, sizeof prop, 1, input) != 1 ||
+            prop.state >= RoomPartCount || parts[prop.state].present) return false;
+        RoomPart *part = &parts[prop.state];
+        part->present = true;
+        for (int j = 0; j < 3; j++) part->pose.pivot[j] = prop.pivot[j];
+    }
+    hasFans = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present;
+    return true;
+}
 
 static bool upload(RoomInput *input, void *vram, unsigned size)
 {
@@ -450,11 +458,11 @@ static bool upload(RoomInput *input, void *vram, unsigned size)
     return true;
 }
 
-static bool loadLitGeometry(RoomInput *input, LitCorner *vertices, unsigned count, GeometryChunk **chunk)
+static bool loadLitGeometry(RoomInput *input, LitCorner *vertices, unsigned count, unsigned state, GeometryChunk **chunk)
 {
     if (roomRead(vertices, sizeof *vertices, count, input) != count) return false;
     for (unsigned i = 0; i < count; i++)
-        if (vertices[i].point >= lightCount) return false;
+        if (vertices[i].point >= lightCount || lightPoints[vertices[i].point].state != state) return false;
     for (unsigned i = 0; i < count;) {
         GeometryChunk *part = (*chunk)++;
         unsigned size = count-i < 4*ChunkQuads ? count-i : 4*ChunkQuads;
@@ -497,6 +505,7 @@ static bool loadStreetGeometry(RoomInput *input, long bytes, RoomId room)
             b->palette >= pages[b->page].palettes || b->flags > 7 ||
             !b->quads || b->quads > MaxStreetVertices/4-quads)
             return false;
+        if (!parts[b->state].present) return false;
         quads += b->quads;
         unsigned parts = (b->quads+StreetChunkQuads-1)/StreetChunkQuads;
         if (parts > count.chunks-part) return false;
@@ -727,25 +736,30 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
                  !pickupLoadEmptyHand(file)))
         return false;
 
-    if (scenery) {
-        free(lightPoints);
-        free(lightColors);
-        lightPoints = NULL;
-        lightColors = NULL;
-    }
+    // Continue reads only the shared player and pickup data here.
+    if (!scenery) return true;
+    if (!loadParts(&input)) return false;
+    free(lightPoints);
+    free(lightColors);
+    lightPoints = NULL;
+    lightColors = NULL;
     if (!street) {
         if (roomRead(&lightCount, sizeof lightCount, 1, &input) != 1 ||
             !lightCount || lightCount > MaxRoomVertices)
             return false;
-        // Continue reads only the shared player and pickup data from the music room.
-        if (!scenery) return true;
         lightPoints = malloc(lightCount*sizeof *lightPoints);
         lightColors = malloc(lightCount*sizeof *lightColors);
         if (!lightPoints || !lightColors ||
             roomRead(lightPoints, sizeof *lightPoints, lightCount, &input) != lightCount)
             return false;
-        for (unsigned i = 0; i < lightCount; i++)
-            if (lightPoints[i].reserved) return false;
+        for (unsigned i = 0; i < lightCount; i++) {
+            unsigned state = lightPoints[i].state;
+            if (state >= RoomPartCount || !parts[state].present ||
+                (i && state < lightPoints[i-1].state)) return false;
+            RoomPart *part = &parts[state];
+            if (!part->count) part->first = i;
+            part->count++;
+        }
     }
 
     // Derive the command buffer size from the validated on-card vertex count.
@@ -798,7 +812,8 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
             (locker && b->state != StaticBatch && b->state < LockerLeavesBatch) ||
             b->quads > (total-pos)/4)
             return false;
-        if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, &chunk)) return false;
+        if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, b->state, &chunk)) return false;
+        if (!parts[b->state].present) return false;
         batchWords[i] = 4*b->quads;
         pos += 4*b->quads;
     }
@@ -934,6 +949,37 @@ static ARM_CODE void submitVisible(const uint32_t *commands, const GeometryChunk
     if (run) submitGeometry(commands, run);
 }
 
+static void prepareParts(const Medallion *medal, int scale, const Flashlight *lamp)
+{
+    unsigned shift = wideGeometry ? 2 : 3;
+    for (unsigned state = 0; state < RoomPartCount; state++) {
+        RoomPart *part = &parts[state];
+        if (!part->present) continue;
+        part->visible = roomPropPose(state, medal, currentOrigin, scale, &part->pose);
+        if (!part->visible || !part->count) continue;
+        if (state == StaticBatch)
+            lightingShade(lightPoints, lightColors, part->count, lamp, shift);
+        else
+            lightingShadeProp(lightPoints+part->first, lightColors+part->first, part->count,
+                              lamp, shift, &part->pose);
+    }
+}
+
+static bool pushPose(const PropPose *pose)
+{
+    const int *p = pose->pivot, *d = pose->shift;
+    if (!(pose->angle | d[0] | d[1] | d[2])) return false;
+    glPushMatrix();
+    glTranslatef32(p[0]+d[0], p[1]+d[1], p[2]+d[2]);
+    if (pose->angle) {
+        if (pose->axis == PropX) glRotateXi(pose->angle);
+        else if (pose->axis == PropY) glRotateYi(pose->angle);
+        else glRotateZi(pose->angle);
+    }
+    glTranslatef32(-p[0], -p[1], -p[2]);
+    return true;
+}
+
 // Rolling per-draw diagnostic. Timings are microseconds, measured on the
 // ARM9 system counter. Drain the FIFO before sampling geometry RAM usage.
 typedef struct {
@@ -1021,21 +1067,19 @@ void roomDraw(const Medallion *medal)
     if (arena) splitHeadDraw();
     enemyDraw(fog, &lamp);
     if (dahlia) dahliaDraw(fog, color);
-    if (lit) {
-        if (roofValveHidePlayer()) {
-            CameraPose camera;
-            roofValveView(&camera);
-            int dx = (camera.watchX-camera.x)/16, dy = (camera.watchY-camera.y)/16,
-                dz = (camera.watchZ-camera.z)/16;
-            int length = sqrt32(dx*dx+dy*dy+dz*dz);
-            if (length) {
-                RoomOrigin origin = roomOrigin();
-                lamp = (Flashlight){.x=(camera.x-origin.x)/16, .y=(camera.y > -6144 ? camera.y : -6144)/16,
-                    .z=(camera.z-origin.z)/16, .dx=4096*dx/length, .dy=4096*dy/length, .dz=4096*dz/length};
-            }
+    if (lit && roofValveHidePlayer()) {
+        CameraPose camera;
+        roofValveView(&camera);
+        int dx = (camera.watchX-camera.x)/16, dy = (camera.watchY-camera.y)/16,
+            dz = (camera.watchZ-camera.z)/16;
+        int length = sqrt32(dx*dx+dy*dy+dz*dz);
+        if (length) {
+            RoomOrigin origin = roomOrigin();
+            lamp = (Flashlight){.x=(camera.x-origin.x)/16, .y=(camera.y > -6144 ? camera.y : -6144)/16,
+                .z=(camera.z-origin.z)/16, .dx=4096*dx/length, .dy=4096*dy/length, .dz=4096*dz/length};
         }
-        lightingShade(lightPoints, lightColors, lightCount, &lamp, wideGeometry ? 2 : 3);
     }
+    prepareParts(medal, geometryScale, &lamp);
     if (roofWater && roofValveHidePlayer()) {
         const Page *water = &pages[header.pages-1];
         roofValveDrawWater((water->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
@@ -1050,117 +1094,19 @@ void roomDraw(const Medallion *medal)
         glPushMatrix();
         glScalef32(inttof32(geometryScale), inttof32(geometryScale), inttof32(geometryScale));
     }
-    bool visible[] = {
-        [StaticBatch] = true,
-        [HangingSilverBatch] = !solved,
-        [FallenSilverBatch] = solved && !pickupHidden(SilverMedallion),
-        [DrinkBatch] = !pickupHidden(HealthDrink),
-        [KitBatch] = !pickupHidden(FirstAidKit),
-        [ChemicalBatch] = !pickupHidden(Chemical),
-        [IntactHandBatch] = !statueOpened(),
-        [OpenHandBatch] = statueOpened(),
-        [GoldAtHandBatch] = statueOpened() && !pickupHidden(GoldMedallion),
-        [BoilerUnwiredBatch] = arenaCleared() || !(towerFlags() & MoonPlaced),
-        [BoilerReadyBatch] = !arenaCleared() && (towerFlags() & MoonPlaced),
-        [BoilerGlowBatch] = !arenaCleared() && boilerGlow(),
-        [LobbyKitBatch] = !pickupHidden(LobbyKit),
-        [LobbyBulletsBatch] = !pickupHidden(LobbyBullets),
-        [LobbyNearFanBatch] = true,
-        [LobbyFarFanBatch] = true,
-        [PictureCardBatch] = !pickupHidden(PictureCard),
-        [PhoneDeskBatch] = phoneDeskVisible(),
-        [RubberBallBatch] = !pickupHidden(RubberBall),
-        [RoofBallBatch] = (roofDrainFlags() & RoofBallPlugged) != 0,
-        [RoofValveBatch] = true,
-        [ClassroomKeyBatch] = !pickupHidden(ClassroomKey),
-        [LockerLeavesBatch] = true,
-        [LockerContentsBatch] = lockerAngle() <= -65,
-        [LockerBodyDoorBatch] = true,
-        [LockerBodyContentsBatch] = lockerBodyActive() || (lockerFlags() & LockerBodyFell),
-        [LibraryReserveKeyBatch] = !pickupHidden(LibraryReserveKey),
-        [BoilerNorthLeaf] = true,
-        [BoilerSouthLeaf] = true,
-        [BasementAmpouleBatch] = !pickupHidden(BasementAmpoule),
-        [BasementShellsBatch] = !pickupHidden(BasementShells),
-        [BasementSpareShellsBatch] = !pickupHidden(BasementSpareShells),
-        [ShotgunStallBatch] = true,
-        [RestroomShotgunBatch] = !pickupHidden(RestroomShotgun),
-        [BoilerLiftBatch] = true,
-        [ArenaSphereBatch] = true,
-        [ArenaWheelBatch] = true,
-        [GordonKeyBatch] = !pickupHidden(GordonKey),
-        [FlaurosBatch] = !pickupHidden(Flauros),
-        [DrawbridgeKeyBatch] = !pickupHidden(DrawbridgeKey),
-        [DrawbridgeSpanBatch] = true,
-    };
+    const RoomPart *boundPart = NULL;
+    bool pushed = false;
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
         unsigned count = batchWords[i];
         unsigned block = street ? StreetChunkQuads : ChunkQuads;
         unsigned chunkCount = (b->quads+block-1)/block;
-        if (count && visible[b->state]) {
-            bool spinning = b->state == LobbyNearFanBatch || b->state == LobbyFarFanBatch;
-            bool moving = b->state == HangingSilverBatch && medal->phase >= MedalSwing;
-            bool turning = b->state == RoofValveBatch && roofValveAngle();
-            bool bodyDoor = b->state == LockerBodyDoorBatch;
-            bool gateLeaf = b->state == BoilerNorthLeaf || b->state == BoilerSouthLeaf;
-            bool stallDoor = b->state == ShotgunStallBatch;
-            bool descending = b->state == BoilerLiftBatch && descent;
-            bool arenaProp = b->state == ArenaSphereBatch || b->state == ArenaWheelBatch;
-            bool bridge = b->state == DrawbridgeSpanBatch;
-            int hinge = b->state == LockerLeavesBatch ? lockerAngle() : bodyDoor ? lockerBodyDoorAngle() :
-                        gateLeaf ? (int)boilerGateAngle(b->state-BoilerNorthLeaf) : stallDoor ? shotgunStallAngle() : 0;
-            if (descending) {
-                glPushMatrix();
-                glTranslatef32(0, -arenaLiftDepth()/2, 0);
-            } else if (arenaProp) {
-                // MAP1_S05's two props share this XZ pivot in the wide stream.
-                glPushMatrix();
-                glTranslatef32(-308, 0, -924);
-                glRotateYi(-arenaPropAngle(b->state == ArenaSphereBatch));
-                glTranslatef32(308, 0, 924);
-            } else if (moving) {
-                // SHR1 stores the hanging model with its Q8 pivot baked in.
-                glPushMatrix();
-                glTranslatef32(2048, -medal->y / 2, (20 * 4096 - medal->z) / 2);
-                glRotateXi(medal->angle * 8);
-                glTranslatef32(-2048, -5488, 7640);
-            } else if (turning) {
-                // Convert VALVE_HI's baked world pivot into the scaled room geometry.
-                const RoomOrigin pivot = {-2686*16, -3308*16};
-                int scale = 2*geometryScale;
-                int px = (pivot.x-currentOrigin.x)/scale;
-                int py = 180*16/scale;
-                int pz = (currentOrigin.z-pivot.z)/scale;
-                glPushMatrix();
-                glTranslatef32(px,py,pz);
-                glRotateXi(roofValveAngle()*8);
-                glTranslatef32(-px,-py,-pz);
-            } else if (hinge) {
-                // Room-local Q8 pivots from the original world objects.
-                int px = (gateLeaf ? -410 : stallDoor ? -418 : bodyDoor ? -256 : 304)*8;
-                int pz = (gateLeaf ? (b->state == BoilerNorthLeaf ? -102 : 103) : stallDoor ? 126 : bodyDoor ? -248 : 507)*8;
-                glPushMatrix();
-                glTranslatef32(px, 0, pz);
-                glRotateYi(-hinge*8);
-                glTranslatef32(-px, 0, -pz);
-            } else if (bridge) {
-                int pivotX = current == BridgeControl ? -35 : 205;
-                int pivotZ = current == BridgeControl ? 360 : -80;
-                int px = (pivotX*4096-currentOrigin.x)/8;
-                int pz = (currentOrigin.z-pivotZ*4096)/8;
-                glPushMatrix();
-                glTranslatef32(px, 0, pz);
-                glRotateZi(-drawbridgeAngle()*8);
-                glTranslatef32(-px, 0, -pz);
-            } else if (spinning) {
-                // Pivots in Q8 relative to the (100, 140) lobby origin.
-                unsigned fan = b->state-LobbyNearFanBatch;
-                int depth = fan ? 1344*8 : 742*8;
-                glPushMatrix();
-                glTranslatef32(0, 410*8, -depth);
-                glRotateZi(fanAngle[fan]*8);
-                glTranslatef32(0, -410*8, depth);
+        const RoomPart *part = &parts[b->state];
+        if (count && part->visible) {
+            if (part != boundPart) {
+                if (pushed) glPopMatrix(1);
+                pushed = pushPose(&part->pose);
+                boundPart = part;
             }
             const Page *p = &pages[b->page];
             unsigned width = p->width == 64 ? TEXTURE_SIZE_64 :
@@ -1184,13 +1130,13 @@ void roomDraw(const Medallion *medal)
             else
                 submitGeometry(commands, count);
             glEnd();
-            if (moving || spinning || turning || hinge || descending || arenaProp || bridge) glPopMatrix(1);
         }
         if (lit) lit += count;
         else commands += count;
         chunk += chunkCount;
         inView += chunkCount;
     }
+    if (pushed) glPopMatrix(1);
     if (arena) {
         const Page *fire = &pages[3];
         arenaDrawFire((fire->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
