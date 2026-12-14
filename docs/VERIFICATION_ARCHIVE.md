@@ -2009,3 +2009,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - The C and Python overlay IDs match all 45 pinned e_MapIdx entries. The eight packaged overlays reproduced camera, environment, transition and interaction data byte for byte from the disc. The host catalog test checked 56 rooms and six restored variants, including assets, audio, entry scenes and rejection of absent camera data. The ARM9 descriptor tables shrank from 3,480 to 3,264 bytes.
 - Production and inspector builds passed. The host checks covered environment selection, save recovery and sector seams. In melonDS DSi mode the inspector crossed outdoor sector 0 to 1, production crossed the first music-room door, and the keypad-only Status test returned to title from a loaded notebook. Later areas remain unpackaged.
+
+### Backward evasive step
+
+- Manifest 27 adds HB_BASE frames 240–247 to movement.dat, increasing the frame pool by 1,248 bytes. Only movement and the manifest changed in a clean conversion. Both BlocksDS builds, manifest and audio checks, and the combat, collision, encounter and particle host fixtures passed.
+- Production melonDS DSi mode measured 5,816 Q12 units (1.42 m) of unobstructed travel at the piano. START paused the jump with position, vertical velocity and animation frozen, then resumed to ground level. Down alone retreated and L + Down turned 180 degrees. In an isolated infirmary notebook, holding ready allowed walks in both directions and a sidestep while suppressing the jump. Vertical motion currently follows the floor under the actor.

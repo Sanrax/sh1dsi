@@ -2,7 +2,7 @@
 
 A native Nintendo DSi port of the original PlayStation game, in development.
 The playable route starts at Midwich's piano and reaches Orridge Bridge.
-The game runs at 256 × 192 on the top screen, with a touch inventory below.
+The game runs at 256 × 192 on the top screen, with keypad and touch controls for the lower-screen inventory.
 
 ## Build and install
 
@@ -26,7 +26,8 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 
 | Input | Action |
 | --- | --- |
-| D-pad, B + Up | Walk or turn, run with B + Up |
+| D-pad | Walk or turn |
+| B + Up or Down | Run forward or jump backward while the weapon is lowered |
 | L, L + Left/Right, L + Down | Look ahead, sidestep, quick turn |
 | A / B | Interact or confirm / cancel |
 | Hold R + press A | Ready and fire the equipped weapon |

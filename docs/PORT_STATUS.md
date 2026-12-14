@@ -5,7 +5,7 @@
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 7 notebooks store collected maps and markings, radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 26. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 27. Regenerate older packages locally.
 
 ## Engine work
 
@@ -28,7 +28,7 @@
 ## Next work
 
 1. Audit blending, shadows, animated textures and fades.
-2. Add the backward jump and audit weapon-ready movement and damage.
+2. Audit damage scaling, knockdowns and player recovery.
 3. Verify multi-level collision and moving surfaces.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

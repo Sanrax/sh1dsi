@@ -314,11 +314,10 @@ int main(void)
     fclose(interactions);
     if (!validInteractions) stop("Invalid interaction data.\nRun the asset converter.");
     FILE *movement = openAsset("movement");
-    if (movement) {
-        bool valid = playerLoadMovement(movement);
-        fclose(movement);
-        if (!valid) stop("Invalid movement data.\nRun the asset converter.");
-    }
+    if (!movement) stop("Missing movement data.\nRun the asset converter.");
+    bool validMovement = playerLoadMovement(movement);
+    fclose(movement);
+    if (!validMovement) stop("Invalid movement data.\nRun the asset converter.");
 
     videoSetMode(MODE_5_3D);
     glInit();
@@ -539,6 +538,8 @@ int main(void)
                 if (playerFree) {
                     int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
                     move.walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
+                    // The original jump checks the physical run button even in reversed mode.
+                    move.jump = !combat && move.walk < 0 && (held & KEY_B) && !(held & KEY_L);
                     move.run = !combat && (!!(held & KEY_B) != controls->reverseRun);
                     if (held & KEY_L) {
                         move.sidestep = lateral;
