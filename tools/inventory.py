@@ -1,12 +1,29 @@
 """Prepare native inventory tiles from USA 1.1 BODYPROG, TMD and TIM files."""
 from collections import Counter
 from math import cos, sin, tau
+from pathlib import Path
+import re
 import struct
 
 from pickup import key_item_tile, model_corners, tim00_tile
 
-# The packaged route, plus the existing handgun and its supplies.
-ITEMS = (32, 33, 34, 69, 70, 71, 72, 85, 96, 97, 98, 99, 100, 160, 162, 192, 194, 224, 225)
+def packaged_items():
+    catalog = Path(__file__).resolve().parents[1] / "source/item_catalog.def"
+    items = []
+    for line in catalog.read_text().splitlines():
+        if not line or line.startswith("//"):
+            continue
+        entry = re.fullmatch(r"ITEM\(\w+, (\d+), \w+, \d+, ([01])\)", line)
+        if not entry:
+            raise ValueError(f"invalid inventory entry: {line}")
+        if entry[2] == "1":
+            items.append(int(entry[1]))
+    if not items or items != sorted(set(items)):
+        raise ValueError("invalid inventory tile order")
+    return tuple(items)
+
+
+ITEMS = packaged_items()
 BASE = 0x80024B60
 WIDTH, HEIGHT = 52, 40
 

@@ -533,7 +533,7 @@ class Replay:
         time.sleep(2.7)
         self.press(ACTION)
         gold = self.wait(lambda s: s.items.get(GOLD) == 1)
-        assert gold.items == (items | {GOLD: 1}) and gold.collected & 256, gold
+        assert gold.items == {k: v for k, v in (items | {GOLD: 1}).items() if k != CHEMICAL} and gold.collected & 256, gold
         self.log_step("gold pickup after using the Chemical by touch", gold, flush=True)
 
     def verify_record(self, state, slot=1):
@@ -699,11 +699,12 @@ def main():
             replay.return_to_equipment(items)
             items = replay.collect_chemical(items)
             replay.collect_gold(items)
-            items |= {GOLD: 1}
+            items.pop(CHEMICAL)
+            items[GOLD] = 1
             if stop > 0:
                 from school_courtyard import complete_courtyard
                 play_steps(replay, routes["courtyard_approach"], items)
-                complete_courtyard(replay, items)
+                items = complete_courtyard(replay, items)
                 print("PASS courtyard", flush=True)
             else:
                 print("PASS gold", flush=True)

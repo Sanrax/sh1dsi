@@ -64,12 +64,12 @@ static bool loadArt(const char *dir)
             if (art->portrait[y][x] >= 49) return false;
     for (unsigned i = 0; i < art->count; i++) {
         const Tile *t = &art->tiles[i];
-        if (!inventoryItemKind(t->id) || (i && t->id <= art->tiles[i-1].id) ||
+        if (!inventoryPackaged(t->id) || (i && t->id <= art->tiles[i-1].id) ||
             !memchr(t->name, 0, sizeof t->name) || !memchr(t->description, 0, sizeof t->description))
             return false;
     }
     for (unsigned i = 1; i <= UINT8_MAX; i++)
-        if (inventoryItemKind(i) && !tile(i)) return false;
+        if (inventoryPackaged(i) && !tile(i)) return false;
     return true;
 }
 

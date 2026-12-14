@@ -139,6 +139,8 @@ def complete_courtyard(replay, items):
     controls.tap(ACTION)
     escaped = replay.wait(lambda frame: frame.room == SOUTH, timeout=4)
     assert controls.read("placed") == SUN_PLACED | MOON_PLACED
-    assert escaped.health > 0 and escaped.items == items, escaped
-    assert all(escaped.items[item] == 1 for item in (CHEMICAL, GOLD, SILVER)), escaped
+    expected = {k: v for k, v in items.items() if k not in (GOLD, SILVER)}
+    assert escaped.health > 0 and escaped.items == expected, escaped
+    assert not set(escaped.items).intersection((CHEMICAL, GOLD, SILVER)), escaped
     replay.log_step("returned to the south hall with both slots filled", escaped, flush=True)
+    return escaped.items
