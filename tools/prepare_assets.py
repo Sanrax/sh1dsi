@@ -16,9 +16,9 @@ from paper_map import paper_map_data
 from inventory import inventory_data
 from movie import movie_data
 from phone import phone_data
-from pickup import church_pickups, jammed_doors, prompt_data
+from pickup import church_pickups, prompt_data
 from vab import convert_tones, field_banks, radio_bank
-from room import camera_roads, map_interactions, map_transitions, school_room
+from room import camera_roads, map_interactions, map_transitions, school_door_notices, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
@@ -243,7 +243,7 @@ def prepare(cue):
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                              disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"))
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
-        jammed = jammed_doors(disc)
+        notices = school_door_notices(disc)
         notebook = notebook_data(disc, background)
         title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))
@@ -367,7 +367,7 @@ def prepare(cue):
         "bridgecontrol.dat": bridge,
         "bridgepanel.dat": panel,
         "gordondoor.dat": gordon_door,
-        "jammeddoors.dat": jammed,
+        "jammeddoors.dat": notices,
         "teacherdirectory.dat": directory,
         "north.dat": north,
         "uppernorth.dat": upper_north,

@@ -2,6 +2,7 @@
 #include "arena.h"
 #include "field_audio.h"
 #include "pickup.h"
+#include "map_discovery.h"
 
 typedef enum { Library, Classroom, Gordon, BankCount } NoticeBank;
 
@@ -23,6 +24,65 @@ static bool notice(FieldEventAsset open, NoticeBank bank, DoorMessage message, u
         }
     }
     return schoolDoorStart(message, flag);
+}
+
+typedef struct {
+    int32_t x, z;
+    uint8_t axis, width;
+    uint16_t mark;
+} DoorEdge;
+_Static_assert(sizeof(DoorEdge) == 12, "door notice layout");
+
+static const MapOverlay overlays[] = {
+    MapSchoolGround, MapSchoolUpper, MapOtherworldGround, MapOtherworldUpper, MapSchoolRestored
+};
+typedef struct {
+    uint16_t jammed, locked;
+    DoorEdge edges[24];
+} DoorNotices;
+static DoorNotices notices[sizeof overlays/sizeof *overlays];
+
+bool fieldDoorLoadNotices(FILE *file)
+{
+    char magic[4];
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHJ3", 4)) return false;
+    for (unsigned i = 0; i < sizeof notices/sizeof *notices; i++) {
+        DoorNotices *bank = &notices[i];
+        if (fread(&bank->jammed, sizeof bank->jammed, 1, file) != 1 ||
+            fread(&bank->locked, sizeof bank->locked, 1, file) != 1) return false;
+        unsigned count = bank->jammed + bank->locked;
+        if (count > sizeof bank->edges/sizeof *bank->edges ||
+            fread(bank->edges, sizeof *bank->edges, count, file) != count) return false;
+        for (unsigned j = 0; j < count; j++) {
+            const DoorEdge *edge = &bank->edges[j];
+            if (edge->axis > 3 || !edge->width || !mapMarkValid(edge->mark)) return false;
+        }
+    }
+    return jammedDoorMessageLoad(file) && fgetc(file) == EOF && !ferror(file);
+}
+
+// Run only after the route's own travel, key and latch checks. Some
+// locked edges have a message and a mark but no playable destination.
+bool fieldDoorInspect(FieldEventAsset open, GameState *state, FieldInteraction *response)
+{
+    MapOverlay map = roomOverlay(roomCurrent());
+    for (unsigned i = 0; i < sizeof notices/sizeof *notices; i++) {
+        if (overlays[i] != map) continue;
+        const DoorNotices *bank = &notices[i];
+        for (unsigned j = 0; j < bank->jammed + bank->locked; j++) {
+            const DoorEdge *edge = &bank->edges[j];
+            if (!playerFacingMapEdge(edge->x, edge->z, edge->axis, edge->width)) continue;
+            bool jammed = j < bank->jammed;
+            if (jammed ? schoolDoorStart(DoorJammedMessage, 0) :
+                         notice(open, Classroom, DoorLockedMessage, 0, response)) {
+                gameSetEvent(state, edge->mark, true);
+                fieldAudioPlay(jammed ? DoorJammed : DoorLocked);
+            }
+            return true;
+        }
+        break;
+    }
+    return false;
 }
 
 static bool keyNotice(FieldEventAsset open, const DoorLock *lock, FieldInteraction *response)
@@ -64,13 +124,13 @@ bool fieldDoorBlocks(FieldEventAsset open, RoomExit exit, GameState *state, Fiel
     unsigned mark = roomDoorMark(door, exit.arrival, !unlocked && !unlatch && !hasKey);
     if (mark) gameSetEvent(state, mark, true);
     if (unlocked) return false;
-    if ((lock->options & DoorOriginalLatch) && !arenaCleared()) {
+    if (unlatch && (lock->options & DoorOriginalLatch) && !arenaCleared()) {
         if (latchStart()) fieldAudioPlay(DoorUnlock);
     } else if (lock->kind == DoorLockWestHall) {
         if (westLatchStart(unlatch)) fieldAudioPlay(unlatch ? DoorUnlock : DoorLocked);
     } else if (hasKey) {
         keyNotice(open, lock, response);
-    } else if (!(lock->options & DoorSilentWhenLocked)) {
+    } else if (!(lock->options & DoorSilentWhenLocked) || !arenaCleared()) {
         NoticeBank bank = lock->kind == DoorLockReserve ? Library : Classroom;
         DoorMessage message = unlatch ? DoorUnlatchedMessage : DoorLockedMessage;
         if (notice(open, bank, message, unlatch ? lock->flag : 0, response))

@@ -8,6 +8,21 @@ static Door door;
 static bool missing, unlocked, keyed, latch;
 static DoorMessage message;
 static int sound;
+static MapOverlay map;
+static int edgeX, edgeZ;
+static unsigned axis, width;
+
+RoomId roomCurrent(void) { return MusicRoom; }
+MapOverlay roomOverlay(RoomId room) { assert(room == MusicRoom); return map; }
+bool playerFacingMapEdge(int x, int z, unsigned heading, unsigned size)
+{
+    return x == edgeX && z == edgeZ && heading == axis && size == width;
+}
+bool jammedDoorMessageLoad(FILE *file)
+{
+    return fgetc(file) != EOF && !fseek(file, 0, SEEK_END);
+}
+
 static unsigned event, flags;
 
 static FILE *asset(const char *name)
@@ -33,7 +48,45 @@ unsigned roomDoorMark(const Door *source, const Door *arrival, bool locked)
     return locked ? 19 : 20;
 }
 
-int main(void)
+static void checkEdges(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    assert(file && fieldDoorLoadNotices(file));
+    static const MapOverlay maps[] = {
+        MapSchoolGround, MapSchoolUpper, MapOtherworldGround, MapOtherworldUpper, MapSchoolRestored
+    };
+    assert(!fseek(file, 4, SEEK_SET));
+    unsigned jams = 0, locks = 0;
+    for (unsigned i = 0; i < sizeof maps/sizeof *maps; i++) {
+        uint16_t counts[2];
+        assert(fread(counts, sizeof counts, 1, file) == 1);
+        jams += counts[0];
+        locks += counts[1];
+        for (unsigned j = 0; j < counts[0] + counts[1]; j++) {
+            struct { int32_t x, z; uint8_t heading, size; uint16_t mark; } edge;
+            assert(fread(&edge, sizeof edge, 1, file) == 1);
+            edgeX = edge.x;
+            edgeZ = edge.z;
+            width = edge.size;
+            axis = edge.heading;
+            FieldInteraction result = {0};
+            GameState state = {0};
+            map = MapSchoolBoss;
+            assert(!fieldDoorInspect(asset, &state, &result));
+            map = maps[i];
+            assert(!gameEvent(&state, edge.mark));
+            sound = 0;
+            assert(fieldDoorInspect(asset, &state, &result) && !result.error);
+            assert(gameEvent(&state, edge.mark));
+            assert(message == (j < counts[0] ? DoorJammedMessage : DoorLockedMessage));
+            assert(sound == (j < counts[0] ? DoorJammed : DoorLocked));
+        }
+    }
+    assert(jams == 36 && locks == 15);
+    fclose(file);
+}
+
+int main(int argc, char **argv)
 {
     FieldInteraction result = {0};
     RoomExit exit = {.source = &door};
@@ -67,7 +120,12 @@ int main(void)
     door.lock.options = DoorUnlatchFromHere;
     assert(fieldDoorBlocks(asset, exit, &state, &result) && latch && sound == DoorUnlock);
     latch = false;
-    door.lock.options = DoorOriginalLatch;
+    door.lock.options = DoorOriginalLatch | DoorSilentWhenLocked;
+    assert(fieldDoorBlocks(asset, exit, &state, &result) && !latch && sound == DoorLocked);
+    door.lock.options = DoorOriginalLatch | DoorUnlatchFromHere;
     assert(fieldDoorBlocks(asset, exit, &state, &result) && latch && sound == DoorUnlock);
+    assert(argc == 2);
+    checkEdges(argv[1]);
+    puts("Verified 36 jammed and 15 locked edges, marks and sounds.");
     puts("Verified locked, keyed, latched, traversable and closed routes and missing notice retry.");
 }

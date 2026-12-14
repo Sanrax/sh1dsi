@@ -40,7 +40,7 @@ enum { HandgunCapacity = 15, ShotgunCapacity = 6 };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 // IDs from the USA 1.1 savegame and MAP1_S02.
-enum { PhoneCallCompleted = 98, WestHallUnlatched = 1149,
+enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };

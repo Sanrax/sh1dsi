@@ -70,6 +70,33 @@ def map_events(data, offset, name):
     raise ValueError(f"missing event terminator in {name}")
 
 
+def school_door_notices(disc):
+    # A button event can still have a lock response when the route on
+    # the other side isn't in the room catalog. Keep these edges separate.
+    output = bytearray(b"SHJ3")
+    for scene in (0, 1, 2, 3, 6):
+        name = f"MAP1_S{scene:02d}"
+        data, points, count, events = map_point_tables(disc, name)
+        jammed, locked = [], []
+        for trigger, point, _, action, required, done in map_events(data, events, name):
+            # Button / TouchObbFacing / MapEvent_DoorJammed or DoorLocked.
+            callback = action & 0x1fff
+            if trigger != 0x23 or callback not in (10, 10 | (1 << 5)):
+                continue
+            if required or point >= count or done <= 867:
+                raise ValueError(f"unexpected door notice in {name}")
+            x, params, z = struct.unpack_from("<iIi", data, points+12*point)
+            angle, width = (params >> 16) & 255, params >> 24
+            if angle % 64 or not width:
+                raise ValueError(f"unsupported door edge in {name}")
+            group = jammed if callback == 10 else locked
+            group.append(struct.pack("<iiBBH", x, z, angle//64, width, done))
+        output.extend(struct.pack("<HH", len(jammed), len(locked)))
+        output.extend(b"".join(jammed + locked))
+    output.extend(prompt_data(disc, 11, choices=False, map_bearings=True))
+    return output
+
+
 def map_transitions(disc):
     record_bytes = 12
     routes = dict(ROUTE_OVERLAYS)
