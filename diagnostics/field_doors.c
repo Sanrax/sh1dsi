@@ -124,6 +124,15 @@ int main(int argc, char **argv)
     assert(fieldDoorBlocks(asset, exit, &state, &result) && !latch && sound == DoorLocked);
     door.lock.options = DoorOriginalLatch | DoorUnlatchFromHere;
     assert(fieldDoorBlocks(asset, exit, &state, &result) && latch && sound == DoorUnlock);
+    gameSetEvent(&state, 20, false);
+    door.lock = (DoorLock){.options = DoorEventLatch};
+    assert(fieldDoorBlocks(asset, exit, &state, &result) && message == DoorLockedMessage);
+    assert(!gameEvent(&state, 20) && gameEvent(&state, 19));
+    door.lock.options |= DoorUnlatchFromHere;
+    assert(fieldDoorBlocks(asset, exit, &state, &result) && message == DoorUnlatchedMessage);
+    assert(gameEvent(&state, 20) && event == 0);
+    door.lock.options = DoorEventLatch;
+    assert(!fieldDoorBlocks(asset, exit, &state, &result));
     assert(argc == 2);
     checkEdges(argv[1]);
     puts("Verified 36 jammed and 15 locked edges, marks and sounds.");

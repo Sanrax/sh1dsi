@@ -8,6 +8,9 @@ static const RoomVariant restoredBoiler = {
 };
 
 static const RoomDescription roomDescriptions[] = {
+#define SCHOOL_CELL(symbol, id, asset, overlay, x, z) [symbol] = {#asset, overlay},
+#include "school_cells.def"
+#undef SCHOOL_CELL
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},
@@ -16,7 +19,7 @@ static const RoomDescription roomDescriptions[] = {
         .snow = {1055,0,0,0,6,10}},
     [SouthHall] = {"south", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell,
         .snow = {0,0,0,240,6,10}},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, &restoredSchool, .afterSplitHead = true, .features = RoomFeatureBell,
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell,
         .snow = {0,0,150,0,6,10}},
     [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true, .features = RoomFeatureBell, .storage = RoomStreamed,
         .snow = {0,-2855,-1825,-1775,5,6}},

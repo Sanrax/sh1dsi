@@ -20,7 +20,7 @@ def verify(replay):
         return tuple(controls.read(key) for key in WORLD)
 
     time.sleep(1.8)
-    for _ in range(11):
+    for _ in range(31):
         replay.press("w")
     replay.press(ACTION)
     time.sleep(1.6)

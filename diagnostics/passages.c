@@ -7,7 +7,7 @@
 static RoomId current;
 static unsigned opened;
 static RoomOrigin origin;
-const unsigned roomDoorCount = 0;
+unsigned roomDoorCount = 0;
 const Door *roomDoor(unsigned i) { (void)i; return NULL; }
 RoomStorage roomStorage(RoomId id) { return id == SchoolStreet ? RoomStreamed : RoomFlat; }
 RoomId roomCurrent(void) { return current; }

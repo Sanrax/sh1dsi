@@ -1060,6 +1060,9 @@ static const StairExit stairExits[] = {
     {FirstFloor, EastCorridor, 462848, 188006, 6144, 6144, -192512, 174899, 3072},
     {FirstFloor, BasementStair, 462848, 174489, 6144, 6144, 237568, -77824, 3072},
     {BasementStair, FirstFloor, 245760, -77824, 6144, 6144, 454656, 174489, 3072},
+    // MAP1_S00 and MAP1_S01 both use point 81 for the west flight.
+    {SchoolWestHall, SchoolUpperWestHall, 229376, 303104, 6144, 6144, -413696, 316620, 1024},
+    {SchoolUpperWestHall, SchoolWestHall, -421888, 316620, 6144, 6144, 237568, 303104, 1024},
     // MAP1_S02 point 93 ascends to MAP1_S03. Point 70 descends.
     {OtherworldEastLanding, OtherworldUpperEastHall, 462848, 188006, 6144, 6144, -192512, 174899, 3072},
     {OtherworldUpperEastHall, OtherworldEastLanding, -184320, 174899, 6144, 6144, 454656, 188006, 3072},

@@ -8,7 +8,11 @@
 #include "medallion.h"
 #include "map_overlay.h"
 
-typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
+typedef enum {
+#define SCHOOL_CELL(symbol, id, asset, overlay, x, z) symbol = id,
+#include "school_cells.def"
+#undef SCHOOL_CELL
+               BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
                OtherworldLibrary = 43, OtherworldLibraryReserve = 42,
@@ -52,7 +56,8 @@ typedef enum {
 typedef enum { DoorLockFlag, DoorLockWestHall, DoorLockReserve, DoorLockCardSlot } DoorLockKind;
 enum {
     DoorUnlatchFromHere = 1, DoorOriginalLatch = 2, DoorSilentWhenLocked = 4,
-    DoorHiddenWhenLocked = 8, DoorClosesAfterGordon = 16, DoorClosedAfterSplitHead = 32
+    DoorHiddenWhenLocked = 8, DoorClosesAfterGordon = 16, DoorClosedAfterSplitHead = 32,
+    DoorEventLatch = 64
 };
 typedef struct {
     uint32_t flag;
@@ -66,7 +71,7 @@ typedef struct {
     uint8_t fallbackSound;
     DoorLock lock;
 } Door;
-extern const unsigned roomDoorCount;
+extern unsigned roomDoorCount;
 const Door *roomDoor(unsigned index);
 const Door *roomDoorArrival(unsigned index);
 unsigned roomDoorMark(const Door *door, const Door *arrival, bool locked);

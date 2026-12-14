@@ -1,5 +1,6 @@
 """Build Midwich room streams from the original IPD instances and embedded LM."""
 from collections import defaultdict
+from pathlib import Path
 import math
 import struct
 
@@ -30,6 +31,44 @@ MAP_NAMES = tuple(f"MAP{area}_S{scene:02d}"
                   for area, count in enumerate((3, 7, 5, 7, 7, 4, 6, 4))
                   for scene in range(count)) + ("MAPT_S00", "MAPX_S00")
 ROUTE_OVERLAYS = tuple((index, MAP_NAMES[index]) for index in (3, 4, 5, 6, 8, 9, 10, 11))
+
+
+SCHOOL_IPDS = {
+    2: ("SC", 0, -1), 3: ("SC", 1, -1), 9: ("SC", 1, 3), 12: ("SC", 2, 1),
+    13: ("SC", 3, 0), 16: ("SC", 3, 4), 20: ("SC", -3, -2), 21: ("SC", -4, -2),
+    22: ("SC", -2, -2), 23: ("SC", -1, -2), 31: ("SC", -2, 1), 32: ("SC", -1, 0),
+    33: ("SC", -1, 4), 34: ("SC", -2, 2), 35: ("SC", -3, 2), 39: ("SC", -3, 0),
+    52: ("SC", 2, 0),
+    4: ("SU", -1, 4), 5: ("SU", -1, 0), 6: ("SU", 0, 2), 7: ("SU", 0, 3),
+    8: ("SU", 1, 0), 10: ("SU", 1, 1), 11: ("SU", 3, 0), 14: ("SU", 0, 0),
+    17: ("SU", -3, 1), 18: ("SU", -2, -1), 19: ("SU", 2, 2), 24: ("SU", -1, -2),
+    25: ("SU", 3, 4), 26: ("SU", 2, 3), 27: ("SU", 3, 3), 28: ("SU", 2, 1),
+    29: ("SU", 3, 2), 30: ("SU", 3, 1), 36: ("SU", -1, -1), 37: ("SU", -2, 1),
+    38: ("SU", -2, 0), 40: ("SU", -4, 2), 41: ("SU", -4, 3), 42: ("SU", -3, 3),
+    43: ("SU", -2, 3), 44: ("SU", -1, 1), 45: ("SU", -1, 2), 47: ("SU", 1, -1),
+    48: ("SU", 0, -2), 49: ("SU", 1, -2), 50: ("SU", 0, 1), 51: ("SU", 0, -1),
+}
+SCHOOL_OVERLAYS = {"MapSchoolGround": 3, "MapSchoolUpper": 4,
+                   "MapOtherworldGround": 5, "MapOtherworldUpper": 6}
+
+
+def school_cells():
+    cells = Path(__file__).resolve().parents[1] / "source" / "school_cells.def"
+    for line in cells.read_text().splitlines():
+        if not line or line.startswith("//"):
+            continue
+        if not line.startswith("SCHOOL_CELL(") or not line.endswith(")"):
+            raise ValueError(f"invalid school cell {line}")
+        _, room, asset, overlay, x, z = line[12:-1].split(", ")
+        yield int(room), asset, SCHOOL_OVERLAYS[overlay], int(x), int(z)
+
+
+CELL_ASSETS = {}
+for room_id, asset, overlay, cx, cz in school_cells():
+    if room_id in SCHOOL_IPDS or asset in CELL_ASSETS.values():
+        raise ValueError(f"duplicate school cell {asset}")
+    SCHOOL_IPDS[room_id] = ("SC" if overlay < 5 else "SU", cx, cz)
+    CELL_ASSETS[room_id] = asset
 
 
 def camera_roads(disc):
@@ -97,10 +136,56 @@ def school_door_notices(disc):
     return output
 
 
+def school_links(map_id, entries, points, data):
+    # Reserve the scripted routes for room.c. These involve restored
+    # variants, story keys, split stair cells or the directed restroom loop.
+    scripted = {
+        3: {3, 5, 13, 33, 34, 38, 50},
+        4: set(),
+        5: {10, 12, 26, 27, 28, 56, 80, 81},
+        6: {9, 26, 32, 34, 37, 41, 42, 45, 46, 51, 52, 58},
+    }
+    if map_id not in scripted:
+        return
+    ipds = {cell: room for room, cell in SCHOOL_IPDS.items()}
+    prefix = "SC" if map_id < 5 else "SU"
+    doors = {}
+    latches = {}
+    for trigger, point, _, action, required, done in entries:
+        if trigger != 0x23 or point in scripted[map_id]:
+            continue
+        if action & 31 == 6:
+            doors[point] = (action >> 5) & 255, required
+        if action & 0x1fff == (10 | (2 << 5)):
+            latches[point] = done
+
+    def endpoint(point):
+        x, params, z = struct.unpack_from("<iIi", data, points+12*point)
+        room = ipds[prefix, x//(40*4096), z//(40*4096)]
+        width = params >> 24
+        if not 0 < width < 64 or params & (63 << 16):
+            raise ValueError("invalid school door extent or heading")
+        return room, x, z, width
+
+    for point, (other, required) in doors.items():
+        if doors.get(other) != (point, required) or point == other:
+            raise ValueError(f"unpaired door on map {map_id} point {point}")
+        if point > other:
+            continue
+        if required and (latches.get(point), latches.get(other)) not in ((required, None), (None, required)):
+            raise ValueError(f"unknown school door prerequisite {required}")
+        for a, b in ((point, other), (other, point)):
+            room, x, z, width = endpoint(a)
+            _, dx, dz, _ = endpoint(b)
+            latch = 0 if not required else 2 if a in latches else 1
+            yield (x, z, dx, dz, map_id, map_id), room, width | (latch << 6)
+
+
 def map_transitions(disc):
     record_bytes = 12
     routes = dict(ROUTE_OVERLAYS)
     transitions = {}
+    links = []
     for map_id, name in ROUTE_OVERLAYS:
         data, points, point_count, events = map_point_tables(disc, name)
         entries = list(map_events(data, events, name))
@@ -133,9 +218,14 @@ def map_transitions(disc):
             settings = (flags | (sound_pair << 3), (arrival >> 16) & 255, opened, locked.get(source, 0))
             if transitions.setdefault(key, settings) != settings:
                 raise ValueError(f"conflicting arrival data in {name}")
-    result = bytearray(struct.pack("<4sHH", b"SHTR", 4, len(transitions)))
-    for key, settings in sorted(transitions.items()):
-        result.extend(struct.pack("<4i4BHH", *key, *settings))
+        links.extend(school_links(map_id, entries, points, data))
+    result = bytearray(struct.pack("<4sHH", b"SHTR", 5, len(transitions)))
+    indices = {key: i for i, key in enumerate(sorted(transitions))}
+    for key in indices:
+        result.extend(struct.pack("<4i4BHH", *key, *transitions[key]))
+    result.extend(struct.pack("<H", len(links)))
+    for key, room, extent in links:
+        result.extend(struct.pack("<HBB", indices[key], room, extent))
     return result
 
 
@@ -210,6 +300,9 @@ def map_interactions(disc):
 
 
 ROOM_LAYOUTS = {
+    **dict.fromkeys(CELL_ASSETS, ROOM_EDGE_HEIGHTS),
+    75: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_WIDE_VERTICES | ROOM_GROUND_PLANES,
+    76: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_WIDE_VERTICES | ROOM_GROUND_PLANES,
     52: ROOM_WIDE_VERTICES,
     2: ROOM_BOILER_EVENT,
     3: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES,
@@ -360,8 +453,14 @@ def collision_edges(ipd, room):
                 28: (20480, 10240, 51, 13, 53, 0),
                 29: (30720, 20480, 34, 6, 34, 0), 30: (30720, 10240, 40, 6, 42, 0),
                 33: (-10240, 40960, 40, 8, 40, 0), 34: (-20480, 20480, 38, 5, 38, 15),
-                35: (-30720, 20480, 40, 7, 40, 0)}[room]
-    if (x, z, vertices, surfaces, count, cylinders) != expected:
+                35: (-30720, 20480, 40, 7, 40, 0)}.get(room)
+    if room in CELL_ASSETS:
+        _, cx, cz = SCHOOL_IPDS[room]
+        if ((x, z) != (cx*10240, cz*10240) or cylinders != int(room == 70) or
+                not vertices or not surfaces or not count or vert+6*vertices > len(collision) or
+                surface+12*surfaces > len(collision) or polygon+10*count > len(collision)):
+            raise ValueError(f"invalid school collision table in {CELL_ASSETS[room]}")
+    elif (x, z, vertices, surfaces, count, cylinders) != expected:
         raise ValueError("unexpected school collision header")
     output = bytearray()
     for i in range(count):
@@ -369,6 +468,17 @@ def collision_edges(ipd, room):
         if (max(a, b) >= vertices or floor >= surfaces or
                 (other != 255 and other >= surfaces) or length <= 0):
             raise ValueError("invalid school collision split")
+        if room in CELL_ASSETS:
+            # Flat interiors use open ground at foot level. The exposed
+            # boundaries of the higher surfaces are walls and furniture.
+            height = struct.unpack_from("<h", collision, surface+12*floor+2)[0]
+            if other != 255 or height >= -12:
+                continue
+            # West stairwells have an exterior shell outside the playable one.
+            if room == 75 and not (5 <= i < 15 or floor >= 5):
+                continue
+            if room == 76 and not (20 <= i < 24 or i >= 30):
+                continue
         # SCFF00 has an inner shell along the hallway, plus the benches
         # and counters. Its roof extends over the adjoining rooms.
         if room == 32 and not (floor in (1, 2, 3, 4, 5, 6) or
@@ -543,17 +653,18 @@ def collision_edges(ipd, room):
         if (flags, py, radius) != (12, -128, 508):
             raise ValueError("unexpected arena cylinder")
         output += struct.pack("<3h", px-5120, pz-5120, radius)
-    if room == 52:
+    if room in (52, 70):
         cylinder_offset, = struct.unpack_from("<I", collision, 0x18)
         flags, px, py, pz, radius = struct.unpack_from("<H4h", collision, cylinder_offset)
-        if (flags, py, radius) != (8, -110, 57):
-            raise ValueError("unexpected lobby cylinder")
+        expected = (8, -110, 57) if room == 52 else (32, -128, 92)
+        if (flags, py, radius) != expected:
+            raise ValueError("unexpected school obstacle cylinder")
         output += struct.pack("<3h", px-5120, pz-5120, radius)
     if layout is None or not layout & ROOM_FLOOR_PLANES:
         return output
 
     floors = bytearray()
-    floor_planes = {17: range(1, 8), 18: (0, 1, 2), 10: (2, 3, 4, 5), 11: (3,), 3: (0, 1), 22: range(3, 8), 31: (11, 12), 23: (*range(37, 41), *range(50, 60)),
+    floor_planes = {75: (1, 2, 3, 4), 76: (0, 1, 2, 3, 4), 17: range(1, 8), 18: (0, 1, 2), 10: (2, 3, 4, 5), 11: (3,), 3: (0, 1), 22: range(3, 8), 31: (11, 12), 23: (*range(37, 41), *range(50, 60)),
                     24: (15, 16, 17, 18, 28, 29), 25: (1,), 26: (2,), 28: range(1, 8), 37: (1, 2, 3, 4), 47: (1, 2)}[room]
     floor_count = 0
     for plane in floor_planes:
@@ -574,7 +685,7 @@ def collision_edges(ipd, room):
             if start[1] != -54 or end[1] != -54:
                 raise ValueError("unexpected east hall floor seam")
             edges.append((end, start))
-        if (room == 10 and plane == 4) or (room == 17 and plane in (2, 4, 5)):
+        if (room == 75 and plane == 3) or (room == 10 and plane == 4) or (room == 17 and plane in (2, 4, 5)):
             # Close the flat floor where the source joins the northern chunk.
             starts = {a for a, _ in edges}
             ends = {b for _, b in edges}
@@ -744,14 +855,37 @@ def prop_table(pivots):
         struct.pack("<H3h", state, *pivot) for state, pivot in sorted(pivots.items()))
 
 
+def rekey_tiles(page, page_info, cluts, groups, pages, palettes):
+    # Different PS1 CLUTs on a single page can key different indices.
+    # Remap only texels addressed by each CLUT. Check shared texels before
+    # writing anything so overlapping tiles cannot silently change colour.
+    offset, width, first, _ = page_info[page]
+    pixels = pages[offset:offset+128*width]
+    replacements = {}
+    for row, clut in enumerate(cluts):
+        key = clut.index(0) if 0 in clut else 0
+        remap = [i ^ key if c else 0 for i, c in enumerate(clut)]
+        for (_, mat, palette, flags), quads in groups.items():
+            if mat != page or palette != row or flags & 4:
+                continue
+            for start in range(0, len(quads), 32):
+                us, vs = quads[start+6:start+32:8], quads[start+7:start+32:8]
+                for y in range(min(vs), max(vs)+1):
+                    for x in range(min(us), max(us)+1):
+                        i = y*width + x % width
+                        value = remap[(pixels[i//2] >> (4*(i%2))) & 15]
+                        if replacements.setdefault(i, value) != value:
+                            raise ValueError(f"overlapping cutouts on page {page} row {row} at {x},{y}")
+        struct.pack_into("<16H", palettes, (first+row)*32, *(clut[i ^ key] for i in range(16)))
+    for i, value in replacements.items():
+        shift = 4*(i%2)
+        index = offset + i//2
+        pages[index] = (pages[index] & ~(15 << shift)) | (value << shift)
+
+
 def school_room(disc, room=39, *, boiler_return=False):
-    cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
-              23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
-              40: (252, 2), 41: (252, 3), 42: (253, 3), 43: (254, 3), 44: (255, 1), 45: (255, 2),
-              4: (255, 4), 5: (255, 0), 38: (254, 0), 37: (254, 1), 47: (1, 255), 48: (0, 254), 49: (1, 254), 50: (0, 1), 51: (0, 255),
-              3: (1, 255), 2: (0, 255), 20: (253, 254), 21: (252, 254), 22: (254, 254),
-              52: (2, 0)}[room]
-    prefix = "SU" if room in (4, 5, 6, 7, 8, 10, 11, 14, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 36, 37, 38, 40, 41, 42, 43, 44, 45, 47, 48, 49, 50, 51) else "SC"
+    prefix, cx, cz = SCHOOL_IPDS[room]
+    cx, cz = cx & 255, cz & 255
     data = disc.read(f"BG/{prefix}{cx:02X}{cz:02X}.IPD")
     if data[:4] != bytes((20, 0, cx, cz)):
         raise ValueError("unexpected school chunk coordinates")
@@ -1111,6 +1245,12 @@ def school_room(disc, room=39, *, boiler_return=False):
             x, y, z = (int(v*4096) >> 4 for v in position)
             add_model(name, identity, (x-10240, y, z+20480), state)
 
+    if room == 60:
+        # MAP1_S01 Map_WorldObjectsInit places both sides of the locker door.
+        identity = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
+        for name in (b"TOBIRA00", b"TOBIRA01"):
+            add_model(name, identity, (20480+(int(-58.81*4096)>>4), int(-1.3*4096)>>4, int(18.0198*256)))
+
     if room == 51:
         identity = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096)
         for name, y, state in ((b"SPHERE_H", 1.58, 35), (b"WHEEL_HI", -0.06, 36)):
@@ -1420,7 +1560,8 @@ def school_room(disc, room=39, *, boiler_return=False):
             indices = set().union(*(row_keys[row] for _, mat, row, flags in groups
                                     if mat == page and not flags & 4))
             if len(indices) > 1:
-                raise ValueError(f"incompatible transparent indices on {name}")
+                rekey_tiles(page, page_info, cluts, groups, pages, palettes)
+                continue
         key = next(iter(indices), 0)
         if key:
             offset, _, first, count = page_info[page]
@@ -1433,7 +1574,11 @@ def school_room(disc, room=39, *, boiler_return=False):
     result = bytearray(struct.pack("<4sHHII", magic, len(page_info), len(groups), len(pages), len(palettes)))
     if layout is not None:
         chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
-        result.extend(struct.pack("<BBHii", room, layout, 0, chunk_x+5120, chunk_z+5120))
+        split = 0
+        if room in CELL_ASSETS and len(pages) > 80*1024:
+            # Bank C retains Harry's skin from 80 KiB onwards.
+            split = max(i for i, page in enumerate(page_info) if page[0] <= 80*1024)
+        result.extend(struct.pack("<BBHii", room, layout, split, chunk_x+5120, chunk_z+5120))
     for page in page_info:
         result.extend(struct.pack("<IHHI", *page))
     result.extend(pages)

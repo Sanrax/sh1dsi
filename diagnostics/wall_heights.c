@@ -3,7 +3,7 @@
 #include <math.h>
 #include "collision.h"
 
-const unsigned roomDoorCount = 0;
+unsigned roomDoorCount = 0;
 const Door *roomDoor(unsigned index) { (void)index; return NULL; }
 RoomStorage roomStorage(RoomId id) { (void)id; return RoomFlat; }
 RoomId roomCurrent(void) { return SchoolCorridor; }

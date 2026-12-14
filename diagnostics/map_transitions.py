@@ -19,10 +19,30 @@ with open_disc(args.cue) as disc:
     interactions = map_interactions(disc) if args.interactions else None
 assert data == args.asset.read_bytes()
 magic, version, count = struct.unpack_from("<4sHH", data)
-assert (magic, version, count) == (b"SHTR", 4, 247)
+assert (magic, version, count) == (b"SHTR", 5, 247)
 transitions = {}
 marks = {}
-for sx, sz, dx, dz, source, arrival, flags, heading, opened, locked in struct.iter_unpack("<4i4BHH", data[8:]):
+offset = 8 + count*24
+records = list(struct.iter_unpack("<4i4BHH", data[8:offset]))
+link_count, = struct.unpack_from("<H", data, offset)
+links = list(struct.iter_unpack("<HBB", data[offset+2:]))
+assert len(links) == link_count == 152
+assert len(set(idx for idx, _, _ in links)) == link_count
+latches = set()
+for i, (idx, room, extent) in enumerate(links):
+    reverse, other, back = links[i ^ 1]
+    route, dest = records[idx], records[reverse]
+    assert route[:4] == dest[2:4] + dest[:2] and room != other
+    assert route[4] == route[5] == dest[4] and not (route[7] & 63)
+    assert extent & 63 and route[8] == dest[8]
+    if extent >> 6:
+        assert (back >> 6) + (extent >> 6) == 3
+        assert bool(route[9]) == (extent >> 6 == 1)
+        latches.add(route[8])
+assert latches == {1071, 1081, 1149, 1155, 1159, 1223, 1245}
+assert set(range(58, 78)) <= {room for _, room, _ in links}
+print(f"Verified {link_count//2} reciprocal door pairs, including {len(latches)} one-sided latches.")
+for sx, sz, dx, dz, source, arrival, flags, heading, opened, locked in records:
     marks[source, sx, sz] = (opened, locked)
     sound = flags >> 3
     assert sound < 25 and flags & 6 != 6

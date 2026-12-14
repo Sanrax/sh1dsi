@@ -50,13 +50,9 @@ static RoomOrigin currentOrigin = {-100*4096, 20*4096};
 static bool wideGeometry;
 static unsigned gutterFrame;
 
-// MAP1_S00–S02 door points. Each adjacent pair links two doors.
+// Scripted doors and cross-overlay routes. Ordinary pairs come from SHTR.
 // Normals point into the room.
 static const Door schoolDoors[] = {
-    {MusicRoom, SchoolCorridor, -417792, 97075, 0, -1, 2304},
-    {SchoolCorridor, MusicRoom, -116326, 75366, 0, 1, 2304},
-    {SchoolCorridor, EastCorridor, -42598, 81920, -1, 0, 3584},
-    {EastCorridor, SchoolCorridor, -210534, 201113, 1, 0, 3584},
     {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584,
         .lock = {.flag = RestoredEastLatch, .options = DoorUnlatchFromHere | DoorOriginalLatch}},
     {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584,
@@ -90,99 +86,30 @@ static const Door schoolDoors[] = {
     // MAP2_S00 points 49 and 51.
     {SchoolStreet, BridgeControl, 794624, -385024, -1, 0, 2048},
     {BridgeControl, SchoolStreet, -188006, 1417216, 1, 0, 2048},
-    {SouthHall, Infirmary, 591462, 75366, 0, 1, 2304},
-    {Infirmary, SouthHall, 233472, 589004, 0, -1, 2304},
-    {EastCorridor, UpperNorthHall, -210534, 292864, 1, 0, 3584},
-    {UpperNorthHall, EastCorridor, -61030, 784384, -1, 0, 3584},
-    {UpperNorthHall, ChemistryLab, -118374, 790937, 0, -1, 2304},
-    {ChemistryLab, UpperNorthHall, -261324, 396492, 0, 1, 2304},
-    {UpperNorthHall, EquipmentRoom, -131481, 790937, 0, -1, 2304},
-    {EquipmentRoom, UpperNorthHall, -403865, 396492, 0, 1, 2304},
     // MAP1_S06 point 5 uses the broken-door event after the basement fight.
     {SouthHall, Courtyard, 573440, 95027, 0, -1, 4864, .fallbackSound = RoomSoundHall,
         .lock = {.options = DoorClosedAfterSplitHead}},
     {Courtyard, SouthHall, -80691, -282214, 0, 1, 4864, .fallbackSound = RoomSoundHall,
         .lock = {.options = DoorClosedAfterSplitHead}},
-    {Courtyard, NorthHall, -80691, -215040, 0, -1, 4864},
-    {NorthHall, Courtyard, 546816, 771276, 0, 1, 4864},
-    {OtherworldCourtyard, OtherworldNorthHall, -80691, -215040, 0, -1, 4864},
-    {OtherworldNorthHall, OtherworldCourtyard, 546816, 771276, 0, 1, 4864},
-    {OtherworldNorthHall, OtherworldLobby, 546816, 790937, 0, -1, 4864},
-    {OtherworldLobby, OtherworldNorthHall, 409600, 560332, 0, 1, 4864},
-    {OtherworldNorthHall, OtherworldSideHall, 564838, 790937, 0, -1, 2304},
-    {OtherworldSideHall, OtherworldNorthHall, 543948, 560332, 0, 1, 2304},
-    {OtherworldSideHall, OtherworldEastHall, 570163, 560332, 0, 1, 2304},
-    {OtherworldEastHall, OtherworldSideHall, 441548, 299417, 0, -1, 2304},
-    {OtherworldEastHall, NorthClassroom, 449740, 294502, -1, 0, 2304},
-    {NorthClassroom, OtherworldEastHall, 556236, 431718, 1, 0, 2304},
-    {OtherworldEastHall, NorthClassroom, 449740, 251904, -1, 0, 2304},
-    {NorthClassroom, OtherworldEastHall, 556236, 387481, 1, 0, 2304},
-    {NorthClassroom, SouthClassroom, 578355, 383385, 0, 1, 2304},
-    {SouthClassroom, NorthClassroom, 586547, 271974, 0, -1, 2304},
-    {SouthClassroom, OtherworldEastHall, 564428, 223641, 1, 0, 2304},
-    {OtherworldEastHall, SouthClassroom, 449740, 199475, -1, 0, 2304},
-    {OtherworldEastHall, OtherworldSouthHall, 436633, 201113, 1, 0, 3584},
-    {OtherworldSouthHall, OtherworldEastHall, 612761, 81920, -1, 0, 3584},
     // MAP1_S02 points 27/28 are on opposite sides of the stair enclosure.
     {OtherworldEastHall, OtherworldEastLanding, 443187, 194764, 0, 1, 3072,
         .lock = {.flag = LowerEastUnlatched}},
     {OtherworldEastLanding, OtherworldEastHall, 443187, 194560, 0, -1, 3072,
         .lock = {.flag = LowerEastUnlatched, .options = DoorUnlatchFromHere}},
-    {OtherworldSouthHall, OtherworldReception, 539033, 65536, 0, 1, 2304},
-    {OtherworldReception, OtherworldSouthHall, 234291, 87244, 0, -1, 2304},
     {OtherworldReception, OtherworldWestHall, 229376, 79052, 1, 0, 2304,
         .lock = {.kind = DoorLockCardSlot}},
     {OtherworldWestHall, OtherworldReception, 255590, 173670, -1, 0, 2304,
         .lock = {.kind = DoorLockCardSlot}},
-    // MAP1_S02 points 83/87, 84/88, 86/91 and 89/92.
-    {OtherworldWestHall, TeachersSouth, 242483, 196608, 1, 0, 2304},
-    {TeachersSouth, OtherworldWestHall, 90931, 391577, -1, 0, 2304},
-    {OtherworldWestHall, TeachersSouth, 242483, 239206, 1, 0, 2304},
-    {TeachersSouth, OtherworldWestHall, 90931, 435814, -1, 0, 2304},
-    {OtherworldWestHall, TeachersNorth, 242483, 292044, 1, 0, 2304},
-    {TeachersNorth, OtherworldWestHall, 95027, 595558, -1, 0, 2304},
-    {TeachersSouth, TeachersNorth, 68812, 439910, 0, -1, 2304},
-    {TeachersNorth, TeachersSouth, 72908, 547225, 0, 1, 2304},
     // MAP1_S02 points 80 and 56, with a latch on the west-hall side.
     {OtherworldWestHall, OtherworldNorthHall, 255590, 289996, -1, 0, 3584,
         .lock = {.kind = DoorLockWestHall, .options = DoorUnlatchFromHere}},
     {OtherworldNorthHall, OtherworldWestHall, 507494, 784384, 1, 0, 3584,
         .lock = {.kind = DoorLockWestHall}},
-    // MAP1_S02 points 58 and 61, the storage room door.
-    {OtherworldNorthHall, OtherworldStorage, 512409, 790937, 0, -1, 2304},
-    {OtherworldStorage, OtherworldNorthHall, 407142, 395673, 0, 1, 2304},
-    // MAP1_S03 points 60–69 connect the two west classrooms around the break.
-    {OtherworldUpperWestHall, OtherworldWestClassroomSouth, -408780, 196608, 1, 0, 2304},
-    {OtherworldWestClassroomSouth, OtherworldUpperWestHall, -557875, 391577, -1, 0, 2304},
-    {OtherworldUpperWestHall, OtherworldWestClassroomSouth, -408780, 239206, 1, 0, 2304},
-    {OtherworldWestClassroomSouth, OtherworldUpperWestHall, -557875, 435814, -1, 0, 2304},
-    {OtherworldUpperWestHall, OtherworldWestClassroomNorth, -408780, 249036, 1, 0, 2304},
-    {OtherworldWestClassroomNorth, OtherworldUpperWestHall, -560332, 551321, -1, 0, 2304},
-    {OtherworldUpperWestHall, OtherworldWestClassroomNorth, -408780, 292044, 1, 0, 2304},
-    {OtherworldWestClassroomNorth, OtherworldUpperWestHall, -560332, 595558, -1, 0, 2304},
-    {OtherworldWestClassroomSouth, OtherworldWestClassroomNorth, -579993, 439910, 0, -1, 2304},
-    {OtherworldWestClassroomNorth, OtherworldWestClassroomSouth, -582451, 547225, 0, 1, 2304},
-    // MAP1_S03 points 57/33, 56/27 and 28/30.
-    {OtherworldUpperWestHall, OtherworldUpperNorthHall, -395673, 289996, -1, 0, 3584},
-    {OtherworldUpperNorthHall, OtherworldUpperWestHall, -139673, 784384, 1, 0, 3584},
-    {OtherworldUpperWestHall, OtherworldUpperSouthHall, -395673, 198246, -1, 0, 3584},
-    {OtherworldUpperSouthHall, OtherworldUpperWestHall, -121241, 81920, 1, 0, 3584},
-    {OtherworldUpperSouthHall, OtherworldLockerRoom, -63897, 75366, 0, 1, 2304},
-    {OtherworldLockerRoom, OtherworldUpperSouthHall, -230195, 68812, 0, 1, 2304},
-    // MAP1_S03 points 34/37, 38/55 and 54/47.
+    // MAP1_S03 points 34/37 require the library reserve key.
     {OtherworldUpperNorthHall, OtherworldLibraryReserve, -65945, 790937, 0, -1, 2304,
         .lock = {.kind = DoorLockReserve, .key = ItemLibraryReserveKey}},
     {OtherworldLibraryReserve, OtherworldUpperNorthHall, -397312, 560332, 0, 1, 2304,
         .lock = {.kind = DoorLockReserve}},
-    {OtherworldLibraryReserve, OtherworldLibrary, -393216, 580812, -1, 0, 2304},
-    {OtherworldLibrary, OtherworldLibraryReserve, -262144, 584908, 1, 0, 2304},
-    {OtherworldLibrary, OtherworldUpperEastHall, -258048, 564428, 0, 1, 2304},
-    {OtherworldUpperEastHall, OtherworldLibrary, -205619, 299417, 0, -1, 2304},
-    // MAP1_S03 points 43–53 are the two east classrooms and their shared door.
-    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, -197427, 199475, -1, 0, 2304},
-    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, -95027, 223641, 1, 0, 2304},
-    {OtherworldUpperEastHall, OtherworldEastClassroomSouth, -197427, 242073, -1, 0, 2304},
-    {OtherworldEastClassroomSouth, OtherworldUpperEastHall, -95027, 267878, 1, 0, 2304},
     {OtherworldUpperEastHall, OtherworldEastClassroomNorth, -197427, 251904, -1, 0, 2304,
         .lock = {.flag = ClassroomExitUnlatched}},
     {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 387481, 1, 0, 2304,
@@ -191,8 +118,6 @@ static const Door schoolDoors[] = {
         .lock = {.flag = ClassroomDoorUnlocked, .key = ItemClassroomKey}},
     {OtherworldEastClassroomNorth, OtherworldUpperEastHall, -95027, 431718, 1, 0, 2304,
         .lock = {.flag = ClassroomDoorUnlocked}},
-    {OtherworldEastClassroomSouth, OtherworldEastClassroomNorth, -72908, 271974, 0, -1, 2304},
-    {OtherworldEastClassroomNorth, OtherworldEastClassroomSouth, -72908, 383385, 0, 1, 2304},
     // MAP1_S03 points 26/41 and 32/42 latch from the east hall.
     {OtherworldUpperSouthHall, OtherworldUpperEastHall, -42598, 81920, -1, 0, 3584,
         .lock = {.flag = UpperEastSouthUnlatched}},
@@ -202,19 +127,6 @@ static const Door schoolDoors[] = {
         .lock = {.flag = UpperEastNorthUnlatched}},
     {OtherworldUpperEastHall, OtherworldUpperNorthHall, -210534, 292864, 1, 0, 3584,
         .lock = {.flag = UpperEastNorthUnlatched, .options = DoorUnlatchFromHere}},
-    // MAP1_S03 points 5 and 6 lead out to the roof.
-    {RoofStairs, SchoolRooftop, -231833, -70451, -1, 0, 2304},
-    {SchoolRooftop, RoofStairs, -124108, -45056, 1, 0, 2304},
-    {BasementStair, BoilerRoom, 219545, -70451, 1, 0, 2304},
-    {BoilerRoom, BasementStair, 93388, -79872, -1, 0, 2304},
-    // MAP1_S02 points 96/98 and 97/17.
-    {OtherworldBasementStair, OtherworldBasementStorage, 219545, -93388, 1, 0, 2304},
-    {OtherworldBasementStorage, OtherworldBasementStair, 93388, -236748, -1, 0, 2304},
-    {OtherworldBasementStair, OtherworldBoilerRoom, 219545, -70451, 1, 0, 2304},
-    {OtherworldBoilerRoom, OtherworldBasementStair, 258867, -244121, -1, 0, 2304},
-    // MAP1_S02 points 82 and 11.
-    {OtherworldWestHall, OtherworldMensRestroom, 242483, 183500, 1, 0, 2304},
-    {OtherworldMensRestroom, OtherworldWestHall, 95027, 243302, -1, 0, 2304},
 };
 _Static_assert((sizeof schoolDoors/sizeof schoolDoors[0]) % 2 == 0, "paired room doors");
 enum { PairedDoorCount = sizeof schoolDoors/sizeof schoolDoors[0] };
@@ -229,15 +141,19 @@ static const Door restroomDoors[] = {
     {OtherworldRestroom, OtherworldWestHall, 95313, 81510, -1, 0, 2304}
 };
 enum { RestroomDoorCount = sizeof restroomDoors/sizeof restroomDoors[0] };
-const unsigned roomDoorCount = PairedDoorCount + RestroomDoorCount;
+enum { StaticDoorCount = PairedDoorCount + RestroomDoorCount };
+static Door mapDoors[160];
+unsigned roomDoorCount = StaticDoorCount;
 
 const Door *roomDoor(unsigned index)
 {
+    if (index >= StaticDoorCount) return &mapDoors[index-StaticDoorCount];
     return index < PairedDoorCount ? &schoolDoors[index] : &restroomDoors[index-PairedDoorCount];
 }
 
 const Door *roomDoorArrival(unsigned index)
 {
+    if (index >= StaticDoorCount) return &mapDoors[(index-StaticDoorCount) ^ 1];
     return index < PairedDoorCount ? &schoolDoors[index ^ 1] :
            &restroomDoors[(index-PairedDoorCount+1)%RestroomDoorCount];
 }
@@ -251,18 +167,56 @@ _Static_assert(sizeof(RoomTransition) == 24, "room transition format");
 enum { TransitionRail = 1, TransitionInward = 2, TransitionRelative = 4,
        TransitionPlacement = TransitionInward | TransitionRelative, TransitionSoundShift = 3 };
 
-static RoomTransition transitions[512];
+static RoomTransition transitions[256];
 static unsigned transitionCount;
+
+// Each link references a transition and its reciprocal arrival. The
+// reverse heading gives the inward normal on this side of the doorway.
+static bool loadMapDoors(FILE *file, unsigned count)
+{
+    static const int8_t normal[4][2] = {{0,1}, {1,0}, {0,-1}, {-1,0}};
+    uint16_t n;
+    if (fread(&n, sizeof n, 1, file) != 1 || !n || (n & 1) || n > sizeof mapDoors/sizeof *mapDoors)
+        return false;
+    for (unsigned i = 0; i < n; i += 2) {
+        struct { uint16_t index; uint8_t room, extent; } pair[2];
+        if (fread(pair, sizeof pair, 1, file) != 1 ||
+            pair[0].index >= count || pair[1].index >= count || pair[0].room == pair[1].room)
+            return false;
+        for (unsigned j = 0; j < 2; j++) {
+            const RoomTransition *out = &transitions[pair[j].index], *in = &transitions[pair[1-j].index];
+            const RoomDescription *info = roomDescription(pair[j].room);
+            const RoomDescription *other = roomDescription(pair[1-j].room);
+            unsigned width = pair[j].extent & 63, latch = pair[j].extent >> 6;
+            if (!width || !info || !other || info->overlay != out->sourceMap || out->sourceMap != in->arrivalMap ||
+                out->sourceX != in->arrivalX || out->sourceZ != in->arrivalZ || (in->heading & 63) ||
+                (latch && (!out->openMark || out->openMark != in->openMark ||
+                           latch > 2 || latch + (pair[1-j].extent >> 6) != 3 ||
+                           (latch == 1) != (out->lockedMark != 0)))) return false;
+            const int8_t *axis = normal[in->heading >> 6];
+            Door *door = &mapDoors[i+j];
+            *door = (Door){pair[j].room, pair[1-j].room, out->sourceX, out->sourceZ,
+                           axis[0], axis[1], width*256, .fallbackSound = RoomSoundNone};
+            if (latch) door->lock.options = DoorEventLatch | (latch == 2 ? DoorUnlatchFromHere : 0);
+            if (info->restored && !other->restored)
+                door->lock.options |= DoorClosedAfterSplitHead;
+        }
+    }
+    if (fgetc(file) != EOF || ferror(file)) return false;
+    roomDoorCount = StaticDoorCount + n;
+    return true;
+}
 
 bool roomLoadTransitions(FILE *file)
 {
     char magic[4];
     uint16_t version, count;
     transitionCount = 0;
+    roomDoorCount = StaticDoorCount;
     if (fread(magic, 1, 4, file) != 4 || memcmp(magic, "SHTR", 4) ||
-        fread(&version, sizeof version, 1, file) != 1 || version != 4 ||
+        fread(&version, sizeof version, 1, file) != 1 || version != 5 ||
         fread(&count, sizeof count, 1, file) != 1 || !count || count > sizeof transitions/sizeof transitions[0] ||
-        fread(transitions, sizeof transitions[0], count, file) != count || fgetc(file) != EOF || ferror(file))
+        fread(transitions, sizeof transitions[0], count, file) != count)
         return false;
     for (unsigned i = 0; i < count; i++) {
         const RoomTransition *entry = &transitions[i];
@@ -274,6 +228,7 @@ bool roomLoadTransitions(FILE *file)
             (entry->flags & TransitionPlacement) == TransitionPlacement)
             return false;
     }
+    if (!loadMapDoors(file, count)) return false;
     transitionCount = count;
     return true;
 }
@@ -569,7 +524,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     RoomId streamRoom = info->sharedLayout ? info->sharedLayout : room;
     struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
     if (streamed && (roomRead(&layout, sizeof layout, 1, &input) != 1 ||
-                     layout.room != streamRoom || (street ? !layout.pageSplit : layout.pageSplit != 0) ||
+                     layout.room != streamRoom || (street && !layout.pageSplit) ||
                      (street && layout.flags != RoomEdgeHeights) ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
                      (!street && !(layout.flags & RoomNormals)) ||
@@ -620,16 +575,16 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
                           room == UpperNorthHall || pour ? 2 : 3;
     if ((music ? header.pages != 4 :
          (header.pages != scenePages + itemPages || !playerReady() ||
-          (!street && sceneBytes > skin.offset) || header.paletteBytes > skin.firstPalette*(unsigned)TexturePaletteBytes)) ||
+          (!layout.pageSplit && sceneBytes > skin.offset) || header.paletteBytes > skin.firstPalette*(unsigned)TexturePaletteBytes)) ||
         !header.pages || header.pages > (street ? sizeof pages/sizeof pages[0] : 5) ||
-        (street && header.pages <= layout.pageSplit) ||
+        (layout.pageSplit && (header.pages <= layout.pageSplit || itemPages)) ||
         header.batches > MaxBatches || !header.batches ||
         header.textureBytes > (street ? 2u : 1u)*TextureBankBytes || (header.textureBytes & 7) ||
         header.paletteBytes > EffectFirstPalette*TexturePaletteBytes || (header.paletteBytes % TexturePaletteBytes) ||
         roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
-    unsigned bankSplit = street ? pages[layout.pageSplit].offset : sceneBytes;
-    if (street && (bankSplit > skin.offset || bankSplit > sceneBytes ||
+    unsigned bankSplit = layout.pageSplit ? pages[layout.pageSplit].offset : sceneBytes;
+    if (layout.pageSplit && (bankSplit > skin.offset || bankSplit > sceneBytes ||
                    sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : TextureBankBytes))) return false;
     for (unsigned i = 0; i < header.pages; i++) {
         const Page *p = &pages[i];
@@ -641,12 +596,12 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
             p->offset != sceneBytes+((smoke || gutter) ? KeyTileBytes : 0) ||
             p->palettes != (smoke || lobby ? 2u : medical ? 4u : basementItems ? 3u : 1u)))
             return false;
-        unsigned limit = street && i < layout.pageSplit ? bankSplit :
+        unsigned limit = i < layout.pageSplit ? bankSplit :
                          atlas ? header.textureBytes : sceneBytes;
         unsigned pageBytes = smoke ? SmokeTileBytes : squareAtlas ? WaterTileBytes : gutter ? GutterTileBytes : atlas && lobby ? SupplyTileBytes :
                              atlas && !medical && !basementItems ? KeyTileBytes : p->width*128u;
         if ((!atlas && p->width != 128 && p->width != 256) || (p->offset & 7) ||
-            (street && i >= layout.pageSplit && p->offset < bankSplit) ||
+            (layout.pageSplit && i >= layout.pageSplit && p->offset < bankSplit) ||
             p->offset > limit || pageBytes > limit-p->offset ||
             p->firstPalette > header.paletteBytes/TexturePaletteBytes ||
             p->palettes > header.paletteBytes/TexturePaletteBytes - p->firstPalette)
@@ -658,7 +613,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     vramSetBankC(VRAM_C_LCD);
     vramSetBankE(VRAM_E_LCD);
     if (!upload(&input, (uint8_t *)VRAM_C + textureStart, bankSplit-textureStart)) return false;
-    if (street) {
+    if (layout.pageSplit) {
         vramSetBankD(VRAM_D_LCD);
         if (!upload(&input, VRAM_D, sceneBytes-bankSplit)) return false;
         for (unsigned i = layout.pageSplit; i < header.pages; i++)

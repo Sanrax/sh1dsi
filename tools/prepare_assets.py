@@ -18,7 +18,7 @@ from movie import movie_data
 from phone import phone_data
 from pickup import church_pickups, prompt_data
 from vab import convert_tones, field_banks, radio_bank
-from room import camera_roads, map_interactions, map_transitions, school_door_notices, school_room
+from room import CELL_ASSETS, camera_roads, map_interactions, map_transitions, school_door_notices, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
@@ -333,7 +333,9 @@ def prepare(cue):
         phone = phone_data(disc)
         classroom_north = school_room(disc, 29)
         classroom_south = school_room(disc, 30)
+        cells = {f"{asset}.dat": school_room(disc, room_id) for room_id, asset in CELL_ASSETS.items()}
     assets = {
+        **cells,
         **sounds,
         "radio.dat": radio,
         "camera.dat": cameras,

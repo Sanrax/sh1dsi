@@ -64,7 +64,27 @@ static const RoomChoice rooms[] = {
     {{GordonHouse, GordonYard}, "K. Gordon house"},
     {{BalkanChurch, SchoolStreet}, "Balkan Church"},
     {{BalkanChurch, BalkanChurch}, "Balkan Church dialogue"},
-    {{BridgeControl, SchoolStreet}, "Orridge Bridge controls"}
+    {{BridgeControl, SchoolStreet}, "Orridge Bridge controls"},
+    {{SchoolEastClassSouth, FirstFloor}, "School 1F SE classroom"},
+    {{SchoolEastClassNorth, FirstFloor}, "School 1F NE classroom"},
+    {{SchoolLockerRoom, SchoolCorridor}, "School locker room"},
+    {{OtherworldInfirmary, OtherworldSouthHall}, "OW infirmary"},
+    {{OtherworldEntrance, OtherworldSouthHall}, "OW entrance"},
+    {{SchoolUpperEastClassSouth, EastCorridor}, "School 2F SE classroom"},
+    {{SchoolUpperEastClassNorth, EastCorridor}, "School 2F NE classroom"},
+    {{SchoolLibrary, EastCorridor}, "School library"},
+    {{SchoolLibraryReserve, SchoolLibrary}, "School library reserve"},
+    {{SchoolUpperWestClassSouth, SchoolUpperWestHall}, "School 2F SW classroom"},
+    {{SchoolUpperWestClassNorth, SchoolUpperWestHall}, "School 2F NW classroom"},
+    {{SchoolRearHall, NorthHall}, "School rear hall"},
+    {{SchoolReception, SouthHall}, "School reception"},
+    {{SchoolRestroom, SchoolWestHall}, "School 1F restroom"},
+    {{SchoolMensRestroom, SchoolWestHall}, "School 1F men's restroom"},
+    {{SchoolUpperRestroom, SchoolUpperWestHall}, "School 2F restroom"},
+    {{SchoolUpperMensRestroom, SchoolUpperWestHall}, "School 2F men's restroom"},
+    {{SchoolWestHall, NorthHall}, "School 1F west hall"},
+    {{SchoolUpperWestHall, UpperNorthHall}, "School 2F west hall"},
+    {{OtherworldUpperMensRestroom, OtherworldUpperWestHall}, "OW 2F men's restroom"}
 };
 
 enum { RoomCount = sizeof rooms/sizeof rooms[0], Rows = 16 };
