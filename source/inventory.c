@@ -3,25 +3,37 @@
 
 static Inventory inventory;
 
+typedef struct { uint8_t kind, order, packaged; } ItemInfo;
+static const ItemInfo catalog[256] = {
+#define ITEM(name, id, kind, order, packaged) [Item##name] = {Item##kind, order, packaged},
+#include "item_catalog.def"
+#undef ITEM
+};
+
 ItemKind inventoryItemKind(ItemId id)
 {
-    switch (id) {
-    case ItemHealthDrink: case ItemFirstAidKit: case ItemAmpoule:
-        return ItemMedicine;
-    case ItemLibraryReserveKey: case ItemClassroomKey: case ItemGordonKey: case ItemDrawbridgeKey:
-    case ItemPictureCard: case ItemChemical: case ItemGoldMedallion: case ItemSilverMedallion: case ItemRubberBall:
-        return ItemKey;
-    case ItemFlauros:
-        return ItemInspect;
-    case ItemFlashlight: case ItemPocketRadio:
-        return ItemSwitch;
-    case ItemHandgun: case ItemShotgun:
-        return ItemWeapon;
-    case ItemHandgunBullets: case ItemShotgunShells:
-        return ItemAmmo;
-    default:
-        return ItemInvalid;
+    return (unsigned)id <= UINT8_MAX ? catalog[id].kind : ItemInvalid;
+}
+
+bool inventoryPackaged(ItemId id)
+{
+    return (unsigned)id <= UINT8_MAX && catalog[id].packaged;
+}
+
+static unsigned limit(ItemId id)
+{
+    ItemKind kind = inventoryItemKind(id);
+    return kind == ItemMedicine ? 100 : kind == ItemAmmo ? 200 : 1;
+}
+
+// Keep the original menu order without sorting all 40 slots on each pickup.
+static void insert(unsigned index, ItemStack item)
+{
+    while (index && catalog[inventory.slots[index-1].id].order > catalog[item.id].order) {
+        inventory.slots[index] = inventory.slots[index-1];
+        index--;
     }
+    inventory.slots[index] = item;
 }
 
 static unsigned findSlot(const Inventory *items, ItemId id)
@@ -42,11 +54,14 @@ unsigned inventoryAmount(ItemId id) { return inventoryStoredAmount(&inventory, i
 
 bool inventoryAdd(ItemId id, unsigned count)
 {
-    if (!inventoryItemKind(id) || !count) return false;
+    if (!inventoryPackaged(id) || !count || count > limit(id)) return false;
     unsigned index = findSlot(&inventory, id);
-    if (index == InventorySlots || count > (unsigned)UINT8_MAX-inventory.slots[index].count) return false;
-    inventory.slots[index].id = id;
-    inventory.slots[index].count += count;
+    if (index == InventorySlots) return false;
+    ItemStack *slot = &inventory.slots[index];
+    if (slot->id) {
+        unsigned total = slot->count+count;
+        slot->count = total > limit(id) ? limit(id) : total;
+    } else insert(index, (ItemStack){id, count});
     return true;
 }
 
@@ -58,7 +73,9 @@ bool inventoryCollect(ItemStack item, unsigned multiplier, bool easy)
     if (!kind) return false;
     if (kind != ItemAmmo) return inventoryAdd(item.id, item.count);
     if (easy && multiplier < 2) multiplier = 2;
-    return inventoryAdd(item.id, item.count*multiplier);
+    if (!multiplier || multiplier > 6) return false;
+    unsigned total = item.count*multiplier;
+    return inventoryAdd(item.id, total > limit(item.id) ? limit(item.id) : total);
 }
 
 bool inventoryRemove(ItemId id, unsigned count)
@@ -75,7 +92,12 @@ bool inventoryRemove(ItemId id, unsigned count)
 }
 
 const Inventory *inventoryCurrent(void) { return &inventory; }
-void inventoryRestore(const Inventory *items) { inventory = *items; }
+void inventoryRestore(const Inventory *items)
+{
+    inventory = *items;
+    for (unsigned i = 1; i < InventorySlots && inventory.slots[i].id; i++)
+        insert(i, inventory.slots[i]);
+}
 
 bool inventoryValid(const Inventory *items)
 {
@@ -88,7 +110,8 @@ bool inventoryValid(const Inventory *items)
             continue;
         }
         uint32_t mask = 1u << (item->id%32);
-        if (reachedEnd || !inventoryItemKind(item->id) || !item->count || (seen[item->id/32] & mask))
+        if (reachedEnd || !inventoryPackaged(item->id) || !item->count ||
+            item->count > limit(item->id) || (seen[item->id/32] & mask))
             return false;
         seen[item->id/32] |= mask;
     }

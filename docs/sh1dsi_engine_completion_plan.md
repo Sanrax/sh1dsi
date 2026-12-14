@@ -58,7 +58,7 @@
   - Lower panel: item index (`No. X`), `Name`, and description.
   - Bottom bar: `Option` | `Exit` | `Map`.
 - [x] **Dual-screen swap:** Support instant switching on the bottom screen between **Status/Inventory** and the **active Map** (via the bottom `Map` bar button or physical shortcut), with both touchscreen and D-pad/button navigation, proper simulation pause behavior, and zero input leakage to gameplay.
-- [ ] **Inventory data:** Complete the PS1 `ItemId` namespace, metadata, ordering, and individual contextual puzzle-item use rules (no SH2+ item combining).
+- [x] **Inventory data:** Complete the PS1 `ItemId` namespace, metadata, ordering, and individual contextual puzzle-item use rules (no SH2+ item combining).
 
 ## 7. Generalized Map System
 - [x] **Descriptor-driven maps:** Replace school/Old Town assumptions in `paper_map.c` with per-area map descriptors (multi-floor buildings + outdoor areas, generalized world-to-map projection, collectible availability rules).

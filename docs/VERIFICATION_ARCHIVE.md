@@ -2025,3 +2025,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Manifest 28 reads directional stagger rates from each overlay. Only the courtyard encounter, arena and manifest changed. MAP1_S05 uses 52 additional push keys from HB_BASE in the mutually exclusive 72-key grab buffer. Scripted control suppresses damage and grabs. Ordinary stagger locks the reaction while retaining damage, following Player_ReceiveDamage.
 - Sanitized probes covered pressure saturation, thresholds, directional angles, release and protected contacts. Both builds passed with 101 assets. The melonDS DSi inspector reported 15/15/10/10 in the courtyard and 25/25/20/20 with 20/20 pushes in the arena. Forced overlap from opposite headings exercised both falls, mid-reaction Status pauses and recovery to idle. This tests dispatch, not the frequency or framing of naturally occurring hits.
 - Production jump, arena equipment pause and courtyard movement passed. Exact overlap handling, ledges and physical DSi timing still require validation.
+
+### Inventory order and puzzle use
+
+- The USA 1.1 BODYPROG table and decompilation agree on 75 inventory entries. Host checks verified ranks, names and descriptions, the 19 packaged tiles, stacking limits, unordered notebook restore and malformed slots. Later story items remain outside the playable route.
+- All six single-use puzzle items passed the field shortcut and explicit selection tests, including rejection and failed loads. Door keys still commit on acknowledgement. Both BlocksDS builds passed with 101 packaged assets. In melonDS DSi mode the drawbridge rejected the key away from the panel and spent it at the panel. The lab spent the Chemical, showed fumes and returned from the close camera on START.

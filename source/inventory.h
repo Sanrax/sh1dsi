@@ -6,12 +6,13 @@
 // USA 1.1 e_InvItemId values.
 typedef enum {
     ItemNone = 0,
-    ItemHealthDrink = 32, ItemFirstAidKit = 33, ItemAmpoule = 34,
-    ItemLibraryReserveKey = 69, ItemClassroomKey = 70, ItemGordonKey = 71,
-    ItemDrawbridgeKey = 72, ItemPictureCard = 85,
-    ItemChemical = 96, ItemGoldMedallion = 97, ItemSilverMedallion = 98,
-    ItemRubberBall = 99, ItemFlauros = 100, ItemHandgun = 160, ItemShotgun = 162,
-    ItemHandgunBullets = 192, ItemShotgunShells = 194, ItemFlashlight = 224, ItemPocketRadio = 225
+#define ITEM(name, id, kind, order, packaged) Item##name = id,
+#include "item_catalog.def"
+#undef ITEM
+    // Scene props cannot occupy an inventory slot.
+    ItemCutscenePhone = 164, ItemCutsceneFlauros, ItemCutsceneAglaophotis,
+    ItemCutscenePlasticBottle, ItemCutsceneBaby, ItemCutsceneBloodPack,
+    ItemEmpty = 255
 } ItemId;
 
 enum { InventorySlots = 40 };
@@ -19,6 +20,7 @@ typedef struct { uint8_t id, count; } ItemStack;
 typedef struct { ItemStack slots[InventorySlots]; } Inventory;
 typedef enum { ItemInvalid, ItemInspect, ItemMedicine, ItemKey, ItemWeapon, ItemAmmo, ItemSwitch } ItemKind;
 ItemKind inventoryItemKind(ItemId id);
+bool inventoryPackaged(ItemId id);
 unsigned inventoryAmount(ItemId id);
 unsigned inventoryStoredAmount(const Inventory *items, ItemId id);
 bool inventoryAdd(ItemId id, unsigned count);

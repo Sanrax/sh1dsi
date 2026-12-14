@@ -200,6 +200,14 @@ static void towerSound(bool chime)
     fieldAudioPlay(chime ? TowerChime : InsertMedallion);
 }
 
+// Inventory step 11 spends an item only after the matching event accepts
+// it. Door keys are committed separately when their notice is acknowledged.
+static FieldInteraction usePuzzleItem(ItemId item, FieldInteraction result)
+{
+    if (result.handled && !result.error) inventoryRemove(item, 1);
+    return result;
+}
+
 FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, ItemId item)
 {
     static const ItemId required[InteractionCount] = {
@@ -221,20 +229,21 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
         case InspectHand:
             if (!statueStart()) return none;
             setBrightness(1, 0);
-            return started(true, NULL);
+            return usePuzzleItem(need, started(true, NULL));
         case InspectSlot:
             if (slotUnlocked()) return none;
-            return started(slotStart(directory), "Missing or invalid cardslot.dat.");
+            return usePuzzleItem(need, started(slotStart(directory), "Missing or invalid cardslot.dat."));
         case InspectBallDrain:
-            return drain(directory, RubberBallDrain, true);
+            return usePuzzleItem(need, drain(directory, RubberBallDrain, true));
         case InspectBridge:
-            return drawbridgeStart(true) ? started(true, NULL) : none;
+            return drawbridgeStart(true) ? usePuzzleItem(need, started(true, NULL)) : none;
         }
     }
     TowerPoint tower = playerFacingTower();
-    if (towerCanPlace(tower) && (!item || item == (tower == GoldenSun ? ItemGoldMedallion : ItemSilverMedallion)))
-        return inspected(towerPlace(directory, tower, towerSound), "Missing or invalid tower.dat.");
-    return none;
+    ItemId medal = tower == GoldenSun ? ItemGoldMedallion : ItemSilverMedallion;
+    if ((item && item != medal) || !towerCanPlace(tower)) return none;
+    unsigned fade = towerPlace(directory, tower, towerSound);
+    return usePuzzleItem(medal, inspected(fade, "Missing or invalid tower.dat."));
 }
 
 // A trigger owns its input tick. Stairs may fire without A, but a blocked
