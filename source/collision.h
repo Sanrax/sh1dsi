@@ -12,6 +12,8 @@ typedef struct { int height, slopeX, slopeZ; } Floor;
 Floor collisionFloor(int x, int z);
 void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight);
 void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius);
+typedef enum { RunClear, RunLowObstacle, RunHighObstacle } RunObstacle;
+RunObstacle collisionRunObstacle(CombatPoint feet, int sine, int cosine, int speed, bool *close);
 bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit);
 bool collisionBlocksLine(CombatPoint from, CombatPoint to);
 

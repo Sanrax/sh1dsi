@@ -41,7 +41,8 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
-       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted };
+       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted,
+       StopRight, StopLeft, Stumble };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
@@ -51,25 +52,28 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       785+ValveFrames, 793+ValveFrames, 811+ValveFrames, 829+ValveFrames, 847+ValveFrames,
                                       // Arena push reactions reuse the courtyard grab buffer.
                                       [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames,
-                                      [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames};
+                                      [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames,
+                                      [StopRight] = 963+ValveFrames, [StopLeft] = 973+ValveFrames,
+                                      [Stumble] = 983+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
                                       20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29,
-                                      [RestLook] = 73, [Exhausted] = 25};
+                                      [RestLook] = 73, [Exhausted] = 25, [StopRight] = 10, [StopLeft] = 10, [Stumble] = 10};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
                                     [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18,
-                                    [RestLook] = 7, [Exhausted] = 0};
+                                    [RestLook] = 7, [Exhausted] = 0, [StopRight] = 15, [StopLeft] = 15, [Stumble] = 15};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
                                     [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
-                                    [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5};
-static int8_t frames[963+ValveFrames][156];
+                                    [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5,
+                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50};
+static int8_t frames[993+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -90,7 +94,8 @@ static ActorCorner corners[1500];
 static ActorBatch batches[30];
 static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
-static unsigned idleTicks;
+static unsigned idleTicks, runSteps;
+static int runDistance;
 static int exhaustion;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
@@ -425,10 +430,10 @@ bool playerLoadMovement(FILE *file)
 {
     char magic[4];
     unsigned count = firstFrame[GrabFront] - firstFrame[RunForward];
-    unsigned rest = frameCount[RestLook] + frameCount[Exhausted];
-    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM4", 4) &&
+    unsigned extra = sizeof frames/sizeof frames[0] - firstFrame[RestLook];
+    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM5", 4) &&
            fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
-           fread(frames+firstFrame[RestLook], sizeof frames[0], rest, file) == rest &&
+           fread(frames+firstFrame[RestLook], sizeof frames[0], extra, file) == extra &&
            fgetc(file) == EOF && !ferror(file);
 }
 
@@ -463,12 +468,38 @@ static void stepPlayer(int heading, int dt)
     collisionMove(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
 }
 
+static RunObstacle runObstacleAhead(bool *close)
+{
+    CombatPoint feet = {x, collisionFloor(x, z).height, z};
+    return collisionRunObstacle(feet, sinLerp(yaw*8), cosLerp(yaw*8), speed, close);
+}
+
+static bool stopping(void)
+{
+    return clip == StopLeft || clip == StopRight || clip == Stumble;
+}
+
 // Digital Player_LowerBodyUpdate with the native collision query.
 static unsigned locomotion(PlayerMoveInput input, int dt)
 {
     int turn = input.turn, walk = input.walk;
     unsigned frame = frameQ12 >> 12;
     int acceleration = dt * 1638 / 136;
+    if (stopping()) {
+        int brake = acceleration/2;
+        if (clip == Stumble) {
+            bool close;
+            brake = 2*acceleration/3;
+            if (speed && runObstacleAhead(&close) != RunClear && close) brake += 4*acceleration;
+        } else {
+            yaw = (yaw + ((turn*4*dt)>>4)) & 4095;
+        }
+        speed = approachSpeed(0, brake);
+        if (speed) stepPlayer(yaw, dt);
+        if (frame < (clip == Stumble ? 9u : 8u)) return clip;
+        speed = 0;
+        return Idle;
+    }
     // PlayerLowerBodyState_JumpBackward, HB_BASE keyframes 240–247.
     // Keep the horizontal sweep against the floor while the model rises.
     if (clip == JumpBackward || (input.jump && (clip == Idle || clip == RestLook || clip == Exhausted ||
@@ -520,6 +551,22 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
         return input.sidestep < 0 ? StepLeft : StepRight;
     int direction = clip == WalkForward || clip == RunForward ? 1 : clip == WalkBackward ? -1 : 0;
     bool run = input.run && walk > 0;
+    if (clip == RunForward && !blendQ12) {
+        // The PS1 checks impact only after ten metres of actual travel.
+        if (runDistance >= 10*4096) {
+            bool close;
+            RunObstacle obstacle = runObstacleAhead(&close);
+            if (obstacle != RunClear) return obstacle == RunLowObstacle ? StopLeft : Stumble;
+        }
+        // Release forward at speed after five footfalls. Keep running
+        // to the next planted foot (HB_BASE 33-34 or 43-44).
+        if (walk <= 0 && runSteps >= 5 && speed >= 12800) {
+            if (frame == 7 || frame == 8) return StopLeft;
+            if (frame == 17 || frame == 18) return StopRight;
+            walk = 1;
+            run = true;
+        }
+    }
     if (direction && walk == direction) {
         int limit = run ? mapRunSpeed(roomOverlay(roomCurrent()), x, z) : direction > 0 ? 5734 : 4710;
         if (run) {
@@ -538,7 +585,14 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
     int turnRate = run ? 4 : walk > 0 ? 5 : walk < 0 ? -4 : 7;
     if (walk < 0 && optionsCurrent()->reverseRetreat) turnRate = -turnRate;
     yaw = (yaw + ((turn * turnRate * dt) >> 4)) & 4095;
-    if (speed) stepPlayer(yaw+(walk < 0 ? 2048 : 0), dt);
+    if (speed) {
+        int startX = x, startZ = z;
+        stepPlayer(yaw+(walk < 0 ? 2048 : 0), dt);
+        if (run && runDistance < 10*4096) {
+            int dx = x-startX, dz = z-startZ;
+            runDistance += sqrt32(dx*dx+dz*dz);
+        }
+    }
     if (run) return RunForward;
     if (walk) return walk > 0 ? WalkForward : WalkBackward;
     return turn < 0 ? TurnLeft : turn > 0 ? TurnRight : Idle;
@@ -765,10 +819,12 @@ bool playerGameOverReady(void)
 // The base idle loop gives way to a sustained look-around until input.
 static unsigned restAnimation(unsigned next, int dt, bool controlled)
 {
-    if (next == RunForward && clip == RunForward && !blendQ12)
-        exhaustion += dt;
+    // The run state charges once in the movement branch and once
+    // again during active run playback. Rest and braking recover twice.
+    if (clip == RunForward)
+        exhaustion += !blendQ12 && next == RunForward ? dt*2 : dt;
     else
-        exhaustion -= next == Idle ? dt*2 : dt;
+        exhaustion -= next == Idle || stopping() ? dt*2 : dt;
     if (exhaustion < 0) exhaustion = 0;
     if (exhaustion > 35*4096) exhaustion = 35*4096;
     if (controlled || next != Idle) {
@@ -857,6 +913,10 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         }
     }
     next = restAnimation(next, dt, scriptedControl || input.struggle || firearmActive());
+    if (next != RunForward) {
+        runDistance = 0;
+        runSteps = 0;
+    }
     if (next != JumpBackward) jumpOffset = fallSpeed = 0;
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
@@ -873,6 +933,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         unsigned advance = dt * blendRate[clip];
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
+        unsigned previous = frameQ12 >> 12;
         if (clip == Exhausted) {
             // Player_VariableAnimDurationGet preserves fractional health.
             int rate = health < 30*4096 ? 40*4096-health : exhaustion & ~4095;
@@ -885,6 +946,10 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             frameQ12 %= frameCount[clip]*4096;
         else if (frameQ12 >= (frameCount[clip]-1)*4096)
             frameQ12 = (frameCount[clip]-1)*4096;
+        // Player_FootstepSfxPlay marks frames 31 and 41, relative to 26.
+        unsigned frame = frameQ12 >> 12;
+        if (clip == RunForward && runSteps < 5 &&
+            ((previous < 5 && frame >= 5) || (previous < 15 && frame >= 15))) runSteps++;
     }
     return true;
 }
@@ -921,6 +986,8 @@ static void warp(int worldX, int worldZ, int heading)
     speed = 0;
     chancelView = false;
     clip = Idle;
+    runDistance = 0;
+    runSteps = 0;
     idleTicks = 0;
     frameQ12 = blendQ12 = 0;
 }

@@ -54,5 +54,15 @@ int main(void)
     assert(collisionWallHit(a,b,&hit) && hit.x==-512 && hit.y==-256 && !hit.z);
     assert(collisionWallHit(b,a,&hit) && hit.x==512 && hit.y==-768 && !hit.z);
     assert(!collisionWallHit(a,a,&hit));
-    puts("Verified low, sloping, and heightless walls for rays and actor movement.");
+    bool close;
+    assert(collisionRunObstacle((CombatPoint){-1700,0,0},4096,0,16384,&close)==RunHighObstacle && close);
+    assert(collisionRunObstacle((CombatPoint){-4300,0,0},4096,0,16384,&close)==RunHighObstacle && !close);
+    assert(collisionRunObstacle((CombatPoint){-1700,0,1400},4096,0,16384,&close)==RunClear);
+    assert(collisionRunObstacle((CombatPoint){-3800,0,-2300},2896,2896,16384,&close)==RunClear);
+    const int16_t bench[] = {1, 0,128,0,-128,0,4096,-240,-240};
+    data = (RoomInput){.next=(void *)bench, .end=(void *)(bench+9)};
+    assert(collisionLoad(&data, SchoolCorridor, HeightEdges, NoFloorData, (RoomOrigin){0}));
+    assert(collisionRunObstacle((CombatPoint){-1700,0,0},4096,0,16384,&close)==RunLowObstacle);
+    assert(collisionRunObstacle((CombatPoint){-4900,0,0},4096,0,16384,&close)==RunClear);
+    puts("Verified low, sloping and heightless walls, paired run probes and glancing contacts.");
 }

@@ -403,7 +403,7 @@ static int crossingHeight(int first, int last, int64_t firstSide, int64_t lastSi
     return first+(int)((((int64_t)last-first)*fraction) >> 12);
 }
 
-bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit)
+static bool traceWall(CombatPoint from, CombatPoint to, CombatPoint *hit, int *height)
 {
     int nearest = 4097;
     int dx = to.x-from.x, dz = to.z-from.z;
@@ -419,20 +419,51 @@ bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit)
         int64_t start = sideOf(e->bx-e->ax, e->bz-e->az, from.x-e->ax, from.z-e->az);
         int64_t end = sideOf(e->bx-e->ax, e->bz-e->az, to.x-e->ax, to.z-e->az);
         if (!((start < 0 && end >= 0) || (start > 0 && end <= 0))) continue;
+        int top = INT_MIN;
         if (i < heightEdgeCount) {
             // Compare ray height at the intersection to the IPD split's top in Q8.
             int rayY = crossingHeight(from.y >> 4, to.y >> 4, start, end);
-            if (rayY < crossingHeight(e->ay, e->by, a, b)) continue;
+            top = crossingHeight(e->ay, e->by, a, b);
+            if (rayY < top) continue;
         }
         if (!hit) return true;
         int fraction = start*4096/(start-end);
-        if (fraction < nearest) nearest = fraction;
+        if (fraction < nearest) {
+            nearest = fraction;
+            if (height) *height = top == INT_MIN ? INT_MIN : top*16;
+        }
     }
     if (nearest > 4096) return false;
     *hit = (CombatPoint){from.x + (int)(((int64_t)dx*nearest)>>12),
                         from.y + (int)((((int64_t)to.y-from.y)*nearest)>>12),
                         from.z + (int)(((int64_t)dz*nearest)>>12)};
     return true;
+}
+
+bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit)
+{
+    return traceWall(from, to, hit, NULL);
+}
+
+// Player_LowerBodyMoveStateGet checks two rising rays 0.2 m either
+// side of Harry. Ignore glancing contacts and openings on either side.
+RunObstacle collisionRunObstacle(CombatPoint feet, int sine, int cosine, int speed, bool *close)
+{
+    int reach = 3072 + speed/8, distance[2], height[2];
+    *close = false;
+    for (int i = 0; i < 2; i++) {
+        int offset = i ? -819 : 819;
+        CombatPoint start = {feet.x+((offset*cosine)>>12), feet.y-1638, feet.z-((offset*sine)>>12)};
+        CombatPoint end = {start.x+((reach*sine)>>12), feet.y-4096-speed/16, start.z+((reach*cosine)>>12)};
+        CombatPoint hit;
+        if (!traceWall(start, end, &hit, &height[i])) return RunClear;
+        distance[i] = ((hit.x-start.x)*sine+(hit.z-start.z)*cosine)>>12;
+    }
+    // The two hit depths differ by 0.4*tan(angle). The original accepts
+    // normals within 20 degrees of head-on.
+    if (abs(distance[0]-distance[1]) >= 596) return RunClear;
+    *close = distance[0]+distance[1] <= 4096;
+    return height[0] > feet.y-5324 ? RunLowObstacle : RunHighObstacle;
 }
 
 bool collisionBlocksLine(CombatPoint from, CombatPoint to)

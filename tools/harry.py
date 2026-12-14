@@ -88,11 +88,12 @@ def movement_data(disc):
     # These are separate from the scripted courtyard clip in HB_M1S02.
     source = disc.read("ANIM/HB_BASE.ANM")
     offset, _, _, stride = struct.unpack_from("<HBBH", source)
-    clips = ((26, 46), (70, 95), (95, 120), (206, 218), (240, 248), (248, 321), (543, 568))
+    clips = ((26, 46), (70, 95), (95, 120), (206, 218), (240, 248), (248, 321), (543, 568),
+             (150, 180))  # Right and left running stops, then the forward stumble.
     frames = b"".join(source[offset+start*stride:offset+end*stride] for start, end in clips)
-    if stride != 156 or len(frames) != (90+73+25)*156:
+    if stride != 156 or len(frames) != (90+73+25+30)*156:
         raise ValueError("incomplete movement animations")
-    return b"SHM4" + frames
+    return b"SHM5" + frames
 
 
 def player_data(disc):
