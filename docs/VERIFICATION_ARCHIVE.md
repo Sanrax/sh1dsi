@@ -2050,3 +2050,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - The host converter shares FONT16 with the notebook and removes blank TIM margins at native scale. All 15 tip cards retained every ink pixel and palette entry. The widest used 255 columns. Only gameover.dat and the host checksum in manifest.dat changed, with no increase in runtime memory.
 - Both builds verified 101 assets. In the isolated melonDS DSi arena, the fatal sequence showed the new lettering and tip, returned to title and restarted with 100 HP.
+
+### Midwich door coverage
+
+- Manifest 30 adds 20 school IPDs and an SHTR v5 index into the 247 USA transitions. Host tests checked all 152 reciprocal endpoints, seven latch flags, 76 room descriptors and the existing 51 locked or jammed checks. The new scenes use the existing 3D pipeline. Textures past the 80 KiB scenery area in bank C use the existing bank D upload.
+- Focused melonDS DSi checks used the inspector and positioned Harry at the original door edges. All 20 new rooms loaded through gameplay doors in 44 transitions, including both first-floor classrooms, the locker room, the Otherworld entrance and infirmary. Verified the first-floor north latch from the landing and the return trip, the Otherworld south hall locked west response, and the courtyard unlock and return. These checks do not establish full walkability, enemy population or scripted content.

@@ -140,7 +140,8 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
     int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
     bool street = roomStorage(room) != RoomFlat;
-    bool hallSeam = room == OtherworldEastHall || room == OtherworldWestHall ||
+    bool hallSeam = room == SchoolWestHall || room == SchoolUpperWestHall ||
+                    room == OtherworldEastHall || room == OtherworldWestHall ||
                     room == OtherworldEastLanding || room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
     int maxZ = street ? 42*4096 : room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
     bool wideHall = room == NorthHall || room == OtherworldNorthHall || room == OtherworldUpperEastHall;
@@ -162,7 +163,7 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
         e->az += origin.z;
         e->bz += origin.z;
     }
-    if (room == ChemistryLab || room == SplitHeadArena || room == SchoolLobby || street) {
+    if (room == ChemistryLab || room == SplitHeadArena || room == SchoolLobby || room == SchoolReception || street) {
         cylinderCount = room == ChemistryLab ? 15 : 1;
         if (street) {
             uint16_t n;

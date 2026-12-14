@@ -118,6 +118,19 @@ bool fieldDoorBlocks(FieldEventAsset open, RoomExit exit, GameState *state, Fiel
         notice(open, Gordon, SchoolFinishedMessage, 0, response);
         return true;
     }
+    // For ordinary one-way latches the PS1 travel prerequisite is the
+    // same event bit that draws the open arrows on the map.
+    if (lock->options & DoorEventLatch) {
+        unsigned opened = roomDoorMark(door, exit.arrival, false);
+        if (opened && gameEvent(state, opened)) return false;
+        bool release = lock->options & DoorUnlatchFromHere;
+        unsigned mark = release ? opened : roomDoorMark(door, exit.arrival, true);
+        if (notice(open, Classroom, release ? DoorUnlatchedMessage : DoorLockedMessage, 0, response)) {
+            if (mark) gameSetEvent(state, mark, true);
+            fieldAudioPlay(release ? DoorUnlock : DoorLocked);
+        }
+        return true;
+    }
     bool unlocked = roomDoorUnlocked(lock);
     bool unlatch = lock->options & DoorUnlatchFromHere;
     bool hasKey = lock->key != ItemNone && inventoryAmount(lock->key);
