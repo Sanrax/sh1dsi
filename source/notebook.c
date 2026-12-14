@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "notebook.h"
+#include "lighting.h"
 #include "menu_screen.h"
 #include <stddef.h>
 #include "room.h"
@@ -148,6 +149,9 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
     if (!n) return NotebookClosed;
     Art *a = readArt(dir);
     if (!a) return NotebookMissingArt;
+    // The 16-bit page occupies 96 KiB of bank A. Its last 32 KiB overlap
+    // the field brightness mask. Hide it and rebuild it on the next field draw.
+    lightingScreen(false, 0);
     int bg = bgInitHidden(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bg, 0);
     uint16_t *screen = bgGetGfxPtr(bg);

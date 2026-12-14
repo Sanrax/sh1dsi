@@ -2030,3 +2030,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - The USA 1.1 BODYPROG table and decompilation agree on 75 inventory entries. Host checks verified ranks, names and descriptions, the 19 packaged tiles, stacking limits, unordered notebook restore and malformed slots. Later story items remain outside the playable route.
 - All six single-use puzzle items passed the field shortcut and explicit selection tests, including rejection and failed loads. Door keys still commit on acknowledgement. Both BlocksDS builds passed with 101 packaged assets. In melonDS DSi mode the drawbridge rejected the key away from the panel and spent it at the panel. The lab spent the Chemical, showed fumes and returned from the close camera on START.
+
+### Infirmary overlays
+
+- Production melonDS DSi mode reproduced the corrupted notebook introduction and the persistent overlay after cancel. The 96 KiB save page overlapped the brightness mask in bank A. Hiding and invalidating the mask before switching formats restored a clean introduction and field view.
+- With and without opening the notebook, the close follow camera obscured the pickup meshes. Using the smaller inspection frustum throughout kept both the drink and kit visible at different angles. Accepting both set both collection flags. Save recovery checks and both BlocksDS builds passed with the existing 101 assets.
