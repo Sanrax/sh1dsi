@@ -301,18 +301,46 @@ static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
     return lightColor(light);
 }
 
-ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
-                            const Flashlight *lamp, unsigned positionShift)
+// Apply the inverse of the hardware model transform to the source once
+// per prop. Light positions and normals use the PS1 basis (+Y down, +Z
+// forward). The hardware vertex basis negates Y and Z.
+static void localLight(Flashlight *source, unsigned positionShift, const PropPose *pose)
 {
+    int p[3] = {source->x, -source->y, -source->z};
+    int d[3] = {source->dx, -source->dy, -source->dz};
+    for (int i = 0; i < 3; i++)
+        p[i] -= (pose->pivot[i]+pose->shift[i]) >> positionShift;
+    if (pose->angle) {
+        unsigned a = pose->axis == PropZ ? 0 : pose->axis+1;
+        unsigned b = a == 2 ? 0 : a+1;
+        int c = cosLerp(pose->angle), s = sinLerp(pose->angle);
+        int x = p[a], y = p[b];
+        p[a] = (c*x+s*y) >> 12;
+        p[b] = (c*y-s*x) >> 12;
+        x = d[a];
+        y = d[b];
+        d[a] = (c*x+s*y) >> 12;
+        d[b] = (c*y-s*x) >> 12;
+    }
+    for (int i = 0; i < 3; i++) p[i] += pose->pivot[i] >> positionShift;
+    *source = (Flashlight){p[0],-p[1],-p[2],d[0],-d[1],-d[2]};
+}
+
+static ARM_CODE void shade(const LitPoint *points, uint16_t *colors, unsigned count,
+                           const Flashlight *lamp, unsigned positionShift, const PropPose *pose)
+{
+    Flashlight source = *lamp;
+    if (pointLight >= 0)
+        source = (Flashlight){.x=pointOrigin[0], .y=pointOrigin[1], .z=pointOrigin[2]};
+    else if (lightMode == LightDirectional)
+        source = (Flashlight){.dx=direction[0], .dy=direction[1], .dz=direction[2]};
+    if (pose) localLight(&source, positionShift, pose);
     if (pointLight >= 0) {
-        if (shadedPoint == pointLight) return;
-        shadedPoint = pointLight;
-        shadedBeam = -1;
         for (unsigned i = 0; i < count; i++) {
             const LitPoint *p = &points[i];
-            int dx = (p->x >> positionShift)-pointOrigin[0];
-            int dy = -(p->y >> positionShift)-pointOrigin[1];
-            int dz = -(p->z >> positionShift)-pointOrigin[2];
+            int dx = (p->x >> positionShift)-source.x;
+            int dy = -(p->y >> positionShift)-source.y;
+            int dz = -(p->z >> positionShift)-source.z;
             unsigned distance = dx*dx+dy*dy+dz*dz;
             unsigned light = ((unsigned)pointLight/128)*32768/(32768+distance/12);
             light = ambient + light*4;
@@ -320,20 +348,16 @@ ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned c
         }
         return;
     }
-    if (shadedBeam == beam && (lightMode != LightSpot || !memcmp(&shadedLamp, lamp, sizeof *lamp)))
-        return;
-    shadedBeam = beam;
-    shadedLamp = *lamp;
     if (lightMode == LightDirectional && intensity) {
         for (unsigned i = 0; i < count; i++) {
             const LitPoint *p = &points[i];
-            int dot = (p->nx*direction[0] + p->ny*direction[1] + p->nz*direction[2]) >> 12;
+            int dot = (p->nx*source.dx + p->ny*source.dy + p->nz*source.dz) >> 12;
             int light = ambient + (dot > 0 ? dot : 0);
             colors[i] = lightColor(light);
         }
     } else if (intensity) {
         // WorldEnvRender_LightTransform scales the direction by intensity.
-        Flashlight scaled = *lamp;
+        Flashlight scaled = source;
         scaled.dx = scaled.dx*intensity >> 12;
         scaled.dy = scaled.dy*intensity >> 12;
         scaled.dz = scaled.dz*intensity >> 12;
@@ -342,4 +366,28 @@ ARM_CODE void lightingShade(const LitPoint *points, uint16_t *colors, unsigned c
         uint16_t color = lightingAmbientColor();
         for (unsigned i = 0; i < count; i++) colors[i] = color;
     }
+}
+
+// Only the stationary room geometry can reuse the previous light pass.
+void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
+                   const Flashlight *lamp, unsigned positionShift)
+{
+    if (pointLight >= 0) {
+        if (shadedPoint == pointLight) return;
+        shadedPoint = pointLight;
+        shadedBeam = -1;
+    } else {
+        if (shadedBeam == beam && (lightMode != LightSpot || !memcmp(&shadedLamp, lamp, sizeof *lamp)))
+            return;
+        shadedBeam = beam;
+        shadedLamp = *lamp;
+        shadedPoint = -1;
+    }
+    shade(points, colors, count, lamp, positionShift, NULL);
+}
+
+void lightingShadeProp(const LitPoint *points, uint16_t *colors, unsigned count,
+                       const Flashlight *lamp, unsigned positionShift, const PropPose *pose)
+{
+    shade(points, colors, count, lamp, positionShift, pose);
 }

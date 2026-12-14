@@ -2,6 +2,7 @@
 #define SH1_LIGHTING_H
 
 #include "environment.h"
+#include "room_prop.h"
 #include <stdint.h>
 
 typedef struct {
@@ -11,7 +12,8 @@ typedef struct {
 
 typedef struct {
     int16_t x, y, z;
-    int8_t nx, ny, nz, reserved;
+    int8_t nx, ny, nz;
+    uint8_t state;
 } LitPoint;
 
 typedef struct {
@@ -44,5 +46,7 @@ uint16_t lightingAmbientColor(void);
 uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw);
 void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                    const Flashlight *lamp, unsigned positionShift);
+void lightingShadeProp(const LitPoint *points, uint16_t *colors, unsigned count,
+                       const Flashlight *lamp, unsigned positionShift, const PropPose *pose);
 
 #endif

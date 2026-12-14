@@ -1,0 +1,27 @@
+#ifndef SH1_ROOM_PROP_H
+#define SH1_ROOM_PROP_H
+
+#include "room.h"
+
+// Batch state IDs in tools/room.py and tools/old_town.py.
+enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
+       IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
+       LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
+       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
+       LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
+       BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
+       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
+       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, RoomPartCount };
+
+enum { PropX, PropY, PropZ };
+typedef struct {
+    // Vertex units in the DS room basis. Rotate around pivot, then translate.
+    int pivot[3], shift[3];
+    int angle; // 32768 units per turn
+    unsigned axis;
+} PropPose;
+
+void roomPropTick(void);
+bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int scale, PropPose *pose);
+
+#endif

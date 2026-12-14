@@ -710,6 +710,12 @@ def water_atlas(disc, *, gutter=False):
     return pixels, palette
 
 
+def prop_table(pivots):
+    """Store the baked model origins in the same V16 basis as their vertices."""
+    return struct.pack("<H", len(pivots)) + b"".join(
+        struct.pack("<H3h", state, *pivot) for state, pivot in sorted(pivots.items()))
+
+
 def school_room(disc, room=39, *, boiler_return=False):
     cx, cz = {39: (253, 0), 32: (255, 0), 31: (254, 1), 12: (2, 1), 13: (3, 0), 11: (3, 0), 6: (0, 2), 7: (0, 3), 8: (1, 0), 10: (1, 1), 14: (0, 0), 17: (253, 1), 18: (254, 255), 19: (2, 2), 36: (255, 255), 9: (1, 3),
               23: (255, 254), 24: (255, 254), 25: (3, 4), 26: (2, 3), 27: (3, 3), 28: (2, 1), 29: (3, 2), 30: (3, 1), 16: (3, 4), 33: (255, 4), 34: (254, 2), 35: (253, 2),
@@ -892,7 +898,16 @@ def school_room(disc, room=39, *, boiler_return=False):
         layout |= ROOM_NORMALS
     wide = room in (12, 16) if layout is None else (layout & ROOM_WIDE_VERTICES) != 0
     vertex_scale = 4 if wide else 8
+    pivots = {}
+
+    def local_vertex(x, y, z):
+        return (x-5120)*vertex_scale, -y*vertex_scale, -(z-5120)*vertex_scale
+
     def add_model(name, matrix, position, state=0, *, item_page=None):
+        if state:
+            pivot = local_vertex(*position)
+            if pivots.setdefault(state, pivot) != pivot:
+                raise ValueError("inconsistent pivot for shared room object")
         model_data, meshes, base, ptr = models[name]
         for j in range(meshes):
             faces, nverts, normal_count, ref_count, prim, xy, z, normal_ptr, refs = struct.unpack_from(
@@ -904,7 +919,7 @@ def school_room(disc, room=39, *, boiler_return=False):
             for i in range(normal_count):
                 *normal, count = struct.unpack_from("<3bB", model_data, normal_ptr+4*i)
                 rotated = [sum(matrix[3*a+k]*normal[k] for k in range(3)) >> 12 for a in range(3)]
-                encoded = struct.pack("<3bx", *(max(-128, min(127, n)) for n in rotated))
+                encoded = struct.pack("<3bB", *(max(-128, min(127, n)) for n in rotated), state)
                 corner_normals.extend([encoded] * count)
             if len(corner_normals) != ref_count:
                 raise ValueError("unexpected LM normal map")
@@ -914,9 +929,7 @@ def school_room(disc, room=39, *, boiler_return=False):
                          *struct.unpack_from("<h", model_data, z+2*v))
                 transformed = [position[a] + (sum(matrix[3*a+k]*coord[k] for k in range(3)) >> 12)
                                for a in range(3)]
-                x, y, zpos = transformed
-                # The longer hallways need the wider V16 range.
-                vertices.append(((x-5120)*vertex_scale, -y*vertex_scale, -(zpos-5120)*vertex_scale))
+                vertices.append(local_vertex(*transformed))
             for k in range(faces):
                 face = model_data[prim+20*k:prim+20*(k+1)]
                 mat = face[7] & 127
@@ -1399,21 +1412,24 @@ def school_room(disc, room=39, *, boiler_return=False):
     result.extend(palettes)
     result.extend(collision_edges(data, room))
     result.extend(extra)
+    result.extend(prop_table(pivots))
     batches = sorted(groups.items(), key=lambda group: (group[0][3] & 1, group[0]))
-    # A position and normal can be shared even across texture seams.
+    # Share points across texture seams within one object's local frame.
+    # Keep each object's lighting contiguous even when translucent faces
+    # are submitted in a later pass.
     points = {}
-    corners = []
-    for key, quads in batches:
+    corners = {}
+    for key, quads in sorted(groups.items()):
         batch = bytearray()
         for vertex, normal in zip(struct.iter_unpack("<6s2s", quads),
                                   struct.iter_unpack("<4s", normals[key]), strict=True):
             position, uv = vertex
             point = points.setdefault(position + normal[0], len(points))
             batch.extend(struct.pack("<H2s", point, uv))
-        corners.append(batch)
+        corners[key] = batch
     result.extend(struct.pack("<H", len(points)))
     result.extend(b"".join(points))
-    for (key, quads), batch in zip(batches, corners, strict=True):
+    for key, quads in batches:
         result.extend(struct.pack("<4BI", *key, len(quads)//32))
-        result.extend(batch)
+        result.extend(corners[key])
     return result
