@@ -2014,3 +2014,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 27 adds HB_BASE frames 240–247 to movement.dat, increasing the frame pool by 1,248 bytes. Only movement and the manifest changed in a clean conversion. Both BlocksDS builds, manifest and audio checks, and the combat, collision, encounter and particle host fixtures passed.
 - Production melonDS DSi mode measured 5,816 Q12 units (1.42 m) of unobstructed travel at the piano. START paused the jump with position, vertical velocity and animation frozen, then resumed to ground level. Down alone retreated and L + Down turned 180 degrees. In an isolated infirmary notebook, holding ready allowed walks in both directions and a sidestep while suppressing the jump. Vertical motion currently follows the floor under the actor.
+
+### Player health and Status
+
+- Player_ReceiveDamage scales ordinary hits by 3/4 on Easy and 6/4 on Hard. MAP0_S00 doubles hits and MAP1_S05 body pressure uses direct subtraction. Fatal contacts clear ampoule saturation. A sanitized host fixture checked all three difficulties, both exceptions, fractional damage, lethal hits, medicine, regeneration expiry and portrait thresholds.
+- Both builds verified. A production melonDS DSi notebook fixture healed from 25 to 65 to 100 HP, returned to the field and retained the expected ammunition. The inspector arena pause and version 7 notebook recovery tests passed.

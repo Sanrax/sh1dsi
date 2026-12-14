@@ -428,7 +428,7 @@ int main(void)
         }
         InventoryView inventoryView = {
             .dir = assetDir, .flashlightOn = lightingEnabled(), .flashlightAllowed = lightingAllowsFlashlight(),
-            .items = inventoryCurrent(), .healthPercent = playerHealth()/4096,
+            .items = inventoryCurrent(), .condition = playerCondition(),
             .equippedWeapon = firearmEquipped(), .radioOn = radioEnabled(),
         };
         bool resumeMap = followMap && !paperMapActive() && inventoryAvailable;

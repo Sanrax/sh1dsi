@@ -104,7 +104,7 @@ static LockerCameraState lockerCamera;
 static CameraDoorRail arrivalRail;
 static const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516, -98304};
 static const CameraPose chancelCamera = {80158, -11919, 97935, 84746, 3768, 99205};
-static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
+static int hurtVelocity, hurtDirection;
 static int speed, moveHeading;
 static bool ready, halfFrame, quickTurnRequested;
 static int jumpOffset, fallSpeed;
@@ -722,7 +722,7 @@ bool playerCombatLocked(void)
 
 bool playerGameOverReady(void)
 {
-    return (clip == ArenaDeath || clip == ArenaBiteDeath) && harryHealth <= 0 &&
+    return (clip == ArenaDeath || clip == ArenaBiteDeath) && playerHealth() <= 0 &&
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
@@ -737,14 +737,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     tickFraction += 33366 * 4096;
     int dt = tickFraction / 1000000;
     tickFraction %= 1000000;
-    // The original controller regenerates one HP per second while saturated.
-    if (harryHealth > 0 && healthSaturation > 0) {
-        healthSaturation = healthSaturation > dt ? healthSaturation-dt : 0;
-        if (healthSaturation) {
-            harryHealth += dt;
-            if (harryHealth > MaxPlayerHealth) harryHealth = MaxPlayerHealth;
-        }
-    }
+    playerHealthTick(dt);
+    int health = playerHealth();
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
@@ -754,30 +748,30 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         int direction = hurtDirection*8;
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
         hurtVelocity = hurtVelocity*3/4;
-    } else if (!hurt && !wasGrabbed && harryHealth > 0) {
+    } else if (!hurt && !wasGrabbed && health > 0) {
         next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
     }
     CombatContact contact = {0};
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
         splitHeadTick(x, z, dt);
-        if (harryHealth > 0) contact = splitHeadContact(&x,&z);
+        if (health > 0) contact = splitHeadContact(&x,&z);
     } else if (roomCurrent() != SplitHeadArena) {
-        contact = enemyTick(&x,&z,yaw,harryHealth,dt,input.struggle);
-        if (harryHealth > 0 && enemyGrabbed()) {
+        contact = enemyTick(&x,&z,yaw,health,dt,input.struggle);
+        if (health > 0 && enemyGrabbed()) {
             next = enemyGrabFromBehind() ? GrabBack : GrabFront;
             yaw = enemyGrabFacing(yaw);
             hurtVelocity = speed = 0;
             if (!wasGrabbed) firearmInterrupt();
-        } else if (harryHealth > 0 && wasGrabbed) {
+        } else if (health > 0 && wasGrabbed) {
             next = clip == GrabBack ? GrabReleaseBack : GrabReleaseFront;
         }
     }
-    if (harryHealth > 0) {
+    if (health > 0) {
         if (contact.damage > 0 && (contact.stagger || contact.fatal))
             particlesBlood((CombatPoint){x, collisionFloor(x,z).height-4096, z}, 2);
-        harryHealth = combatRemainingHealth(harryHealth, contact.damage);
-        if (contact.fatal || harryHealth <= 0) {
-            harryHealth = 0;
+        if (contact.damage || contact.fatal)
+            playerTakeDamage(contact.damage, contact.fatal, roomOverlay(roomCurrent()), gameDifficulty());
+        if (playerHealth() <= 0) {
             next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
             hurtVelocity = speed = 0;
             firearmInterrupt();
@@ -795,7 +789,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
     enemySoundTick(x, z, &renderedView, dt);
-    if (harryHealth > 0) radioTick(x, z, &renderedView, lightingInterior());
+    if (playerHealth() > 0) radioTick(x, z, &renderedView, lightingInterior());
     else radioSilence();
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);
@@ -1282,26 +1276,7 @@ void playerSavePose(GameState *point)
     point->x = x;
     point->z = z;
     point->yaw = yaw;
-    point->playerHealth = harryHealth;
-    point->healthSaturation = healthSaturation;
-}
-
-int playerHealth(void) { return harryHealth; }
-
-bool playerUseMedicine(ItemId item)
-{
-    int healing;
-    switch (item) {
-    case ItemHealthDrink: healing = 40*4096; break;
-    case ItemFirstAidKit: healing = 80*4096; break;
-    case ItemAmpoule: healing = MaxPlayerHealth; break;
-    default: return false;
-    }
-    if (harryHealth <= 0 || !inventoryRemove(item, 1)) return false;
-    harryHealth += healing;
-    if (harryHealth > MaxPlayerHealth) harryHealth = MaxPlayerHealth;
-    if (item == ItemAmpoule) healthSaturation = AmpouleDuration;
-    return true;
+    playerHealthSave(point);
 }
 
 void playerRestorePose(const GameState *point)
@@ -1312,8 +1287,7 @@ void playerRestorePose(const GameState *point)
 
 void playerStartSchool(const GameState *point)
 {
-    harryHealth = point ? point->playerHealth : MaxPlayerHealth;
-    healthSaturation = point ? point->healthSaturation : 0;
+    playerHealthRestore(point);
     hurtVelocity = 0;
     if (point) playerRestorePose(point);
     else {
