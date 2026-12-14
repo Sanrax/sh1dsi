@@ -3,7 +3,7 @@
 
 #include "camera.h"
 #include "combat.h"
-#include "environment.h"
+#include "lighting.h"
 #include "settings.h"
 
 // Particle_BoundaryClamp reflects snow out of a sheltered region.
@@ -23,6 +23,7 @@ void particlesDrawSmoke(unsigned elapsed, unsigned texture, unsigned palette);
 void particlesDrawFire(int fireClock, int light, unsigned texture, unsigned palette);
 bool particlesTick(void);
 void particlesCamera(const CameraPose *view);
-void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection);
+void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
+                   const Flashlight *lamp);
 
 #endif

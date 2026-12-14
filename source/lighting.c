@@ -7,7 +7,8 @@
 
 enum { FullBeam = 15 };
 static uint32_t projection[512];
-static uint16_t shading[256];
+static uint16_t shading[256], scenery[256];
+static bool expanded;
 static int beam = FullBeam, previousBeam = -1;
 static bool enabled = true;
 static int intensity, ambient, shadedBeam, levelLimit;
@@ -41,6 +42,7 @@ bool lightingEnter(MapOverlay map, EnvironmentPair override, const int16_t origi
 {
     environment = environmentForMap(map);
     if (!environment) return false;
+    expanded = false;
     roomPair = override.on || override.off ? override : environment->presets;
     lightingOverride(roomPair);
     if (!on || !off) return false;
@@ -136,6 +138,27 @@ static unsigned component(unsigned level)
     return level < 31 ? level : 31;
 }
 
+// PS1 modulation can double a texel. The DS can only attenuate it.
+// Give the spot-lit room palette headroom at load time, keeping a
+// shoulder for bright texels so pale surfaces retain their detail.
+static unsigned expandChannel(unsigned value)
+{
+    if (!value) return 0;
+    return value <= 10 ? 2*value-1 : 19 + ((value-10)*12+10)/21;
+}
+
+void lightingScenePalette(uint16_t *palette, unsigned count)
+{
+    if (on->light != LightSpot || !(on->flags & EnvFlashlight)) return;
+    for (unsigned i = 0; i < count; i++) {
+        unsigned c = palette[i];
+        palette[i] = RGB15(expandChannel(c & 31), expandChannel(c >> 5 & 31),
+                           expandChannel(c >> 10 & 31));
+    }
+    expanded = true;
+    invalidate();
+}
+
 uint16_t lightingSnowColor(void)
 {
     // PS1 semi-transparent, additive snow over the field backdrop.
@@ -143,6 +166,17 @@ uint16_t lightingSnowColor(void)
     for (unsigned i = 0; i < 3; i++)
         rgb[i] = component(clearColor[i] + (interpolate(off->snow[i], on->snow[i], beam) >> 2));
     return RGB15(rgb[0], rgb[1], rgb[2]);
+}
+
+unsigned lightingFlarePower(void)
+{
+    if (lightMode != LightSpot || pointLight >= 0) return 0;
+    return interpolate(off->flags & EnvLensFlare ? 256 : 0, on->flags & EnvLensFlare ? 256 : 0, beam);
+}
+
+static unsigned sceneComponent(unsigned product)
+{
+    return product < 1024 ? 0 : component((product >> 10)-1);
 }
 
 static void updateEnvironment(unsigned roadLight)
@@ -165,6 +199,9 @@ static void updateEnvironment(unsigned roadLight)
         unsigned level = i < levelLimit ? i : levelLimit;
         shading[i] = RGB15(component((tint[0]*level+256)>>9), component((tint[1]*level+256)>>9),
                            component((tint[2]*level+256)>>9));
+        // Account for the DS modulator's +1 on each operand before rounding.
+        scenery[i] = expanded ? RGB15(sceneComponent(tint[0]*level), sceneComponent(tint[1]*level),
+                                      sceneComponent(tint[2]*level)) : shading[i];
     }
     if (lightMode == LightDirectional) {
         // VC_ROAD_DATA low nibble selects the directional light in func_8003F4DC.
@@ -286,7 +323,7 @@ uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw
 }
 
 static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
-                                   unsigned positionShift)
+                                   unsigned positionShift, const uint16_t *table)
 {
     int x = (v->x >> positionShift)-lamp->x;
     int y = -(v->y >> positionShift)-lamp->y;
@@ -298,7 +335,7 @@ static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
     int highlight = ((facing*(along+(depthCue >> 4))) >> 5)-16;
     int spill = (along >> 1)+(depthCue >> 2);
     int light = ambient + (highlight > 0 ? highlight : 0) + (spill < 48 ? spill : 48);
-    return lightColor(light);
+    return table[light < 255 ? light : 255];
 }
 
 // Apply the inverse of the hardware model transform to the source once
@@ -327,7 +364,8 @@ static void localLight(Flashlight *source, unsigned positionShift, const PropPos
 }
 
 static ARM_CODE void shade(const LitPoint *points, uint16_t *colors, unsigned count,
-                           const Flashlight *lamp, unsigned positionShift, const PropPose *pose)
+                           const Flashlight *lamp, unsigned positionShift, const PropPose *pose,
+                           const uint16_t *table)
 {
     Flashlight source = *lamp;
     if (pointLight >= 0)
@@ -361,9 +399,9 @@ static ARM_CODE void shade(const LitPoint *points, uint16_t *colors, unsigned co
         scaled.dx = scaled.dx*intensity >> 12;
         scaled.dy = scaled.dy*intensity >> 12;
         scaled.dz = scaled.dz*intensity >> 12;
-        for (unsigned i = 0; i < count; i++) colors[i] = vertexColor(&points[i], &scaled, positionShift);
+        for (unsigned i = 0; i < count; i++) colors[i] = vertexColor(&points[i], &scaled, positionShift, table);
     } else {
-        uint16_t color = lightingAmbientColor();
+        uint16_t color = table[ambient < 255 ? ambient : 255];
         for (unsigned i = 0; i < count; i++) colors[i] = color;
     }
 }
@@ -383,11 +421,12 @@ void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
         shadedLamp = *lamp;
         shadedPoint = -1;
     }
-    shade(points, colors, count, lamp, positionShift, NULL);
+    shade(points, colors, count, lamp, positionShift, NULL, scenery);
 }
 
 void lightingShadeProp(const LitPoint *points, uint16_t *colors, unsigned count,
-                       const Flashlight *lamp, unsigned positionShift, const PropPose *pose)
+                       const Flashlight *lamp, unsigned positionShift, const PropPose *pose,
+                       bool itemPalette)
 {
-    shade(points, colors, count, lamp, positionShift, pose);
+    shade(points, colors, count, lamp, positionShift, pose, itemPalette ? shading : scenery);
 }

@@ -432,14 +432,126 @@ static void drawEffects(const int *clip, RoomOrigin origin, int scaleX, int scal
 
 // Reuse the room clip matrix to reject offscreen particles before
 // submission. Eye-space triangles retain W depth and constant pixel sizes.
-void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection)
+// shLensFlareMakeEffectTargetRate, expressed in Q8. Interpolate the
+// angle knots in cosine space to avoid an inverse trig call on ARM9.
+static int flareCurve(const int16_t knots[7], const int16_t values[7], int x)
 {
-    if (!snow.anchored && !activeEffects) return;
+    if (x <= knots[0]) return values[0];
+    for (int i = 1; i < 7; i++) {
+        if (x < knots[i])
+            return values[i-1] + (values[i]-values[i-1])*(x-knots[i-1])/(knots[i]-knots[i-1]);
+    }
+    return values[6];
+}
+
+static int flareTarget(int facing, int depth)
+{
+    static const int16_t angle[] = {-1060, 24, 1106, 2110, 2963, 3605, 3991};
+    static const int16_t gain[] = {38, 51, 64, 77, 90, 128, 333};
+    static const int16_t distance[] = {204, 725, 1245, 1766, 2287, 2807, 3328};
+    static const int16_t falloff[] = {1024, 333, 230, 179, 128, 90, 51};
+    int target = flareCurve(angle, gain, facing)*flareCurve(distance, falloff, depth)>>8;
+    return target > 384 ? 384 : target;
+}
+
+static void flareQuad(int x, int y, int w, int radius, int tile, int alpha, int id)
+{
+    if (alpha < 1 || radius < 1) return;
+    int v = tile*32;
+    glPolyFmt(POLY_ALPHA(alpha > 31 ? 31 : alpha) | POLY_ID(id) | POLY_CULL_NONE);
+    glBegin(GL_QUADS);
+    glTexCoord2t16(96*16,v*16);       glVertex3v16(x-radius,y+radius,-w);
+    glTexCoord2t16(127*16,v*16);      glVertex3v16(x+radius,y+radius,-w);
+    glTexCoord2t16(127*16,(v+31)*16); glVertex3v16(x+radius,y-radius,-w);
+    glTexCoord2t16(96*16,(v+31)*16);  glVertex3v16(x-radius,y-radius,-w);
+    glEnd();
+}
+
+// The streak tile runs diagonally across a diamond in shLensFlareEffect_Draw.
+// Use the same angles and position-dependent mask in the native viewport.
+static void flareStreaks(int x, int y, int w, int unit, int rate, int facing, unsigned count)
+{
+    static const int16_t degrees[] = {
+        -175,-168,-130,-115,-60,-50,-15,-2,5,35,40,60,110,142,147,155
+    };
+    int offset = (x-y)*16/unit;
+    int turn = 32768/6 - (facing+4096) + 32*offset;
+    int mask = 4*w + 128*offset;
+    glColor(RGB15(31,30,22));
+    for (unsigned i = 0; i < count; i++) {
+        int angle = degrees[i]*32768/360 + turn;
+        int alpha = (rate*3)*(4096+cosLerp(12*angle+mask))>>19;
+        if (alpha < 1) continue;
+        int a = cosLerp(angle)*unit>>12, b = sinLerp(angle)*unit>>12;
+        int px = x+43*a/16, py = y-43*b/16;
+        int dx = 47*a/16, dy = 47*b/16;
+        glPolyFmt(POLY_ALPHA(alpha) | POLY_ID(45+i) | POLY_CULL_NONE);
+        glBegin(GL_QUADS);
+        glTexCoord2t16(96*16,64*16);  glVertex3v16(px-dx,py+dy,-w);
+        glTexCoord2t16(127*16,64*16); glVertex3v16(px+dy,py+dx,-w);
+        glTexCoord2t16(127*16,95*16); glVertex3v16(px+dx,py-dy,-w);
+        glTexCoord2t16(96*16,95*16);  glVertex3v16(px-dy,py-dx,-w);
+        glEnd();
+    }
+}
+
+// Project the animated torso attachment with the same matrix as Harry.
+// Let the W buffer hide the glow behind walls and the player's body.
+static void drawLamp(const Flashlight *lamp, const int *clip, int scaleX, int scaleY,
+                     int near, int projection, int power)
+{
+    int x = lamp->x*8, y = -lamp->y*8, z = -lamp->z*8;
+    int w = transform(clip+3,x,y,z);
+    if (w <= near || w >= 32768) return;
+    int cx = transform(clip,x,y,z), cy = transform(clip+1,x,y,z);
+    if (abs(cx) >= w || abs(cy) >= w) return;
+    // WorldEnvRender_LightScreenAngleGet uses the eye-to-lamp ray even
+    // when Harry is near the edge of the viewport.
+    int px = cx*scaleX>>12, py = cy*scaleY>>12;
+    int dx = (clip[0]*lamp->dx - clip[4]*lamp->dy - clip[8]*lamp->dz)>>12;
+    int dy = (clip[1]*lamp->dx - clip[5]*lamp->dy - clip[9]*lamp->dz)>>12;
+    int dw = (clip[3]*lamp->dx - clip[7]*lamp->dy - clip[11]*lamp->dz)>>12;
+    int distance = sqrt32((unsigned)w*w+(unsigned)px*px+(unsigned)py*py);
+    int facing = -(px*(dx*scaleX>>12) + py*(dy*scaleY>>12) + w*dw)/distance;
+    if (facing <= -1060) return;
+    // Fade the edge of the PS1 visibility cone without a framebuffer readback.
+    if (facing < 988) power = power*(facing+1060)>>11;
+    unsigned budget = particleBudget(21,4);
+    if (budget < 5) return;
+    int rate = flareTarget(facing,w/8)*power>>8;
+    int unit = w*16/projection;
+    // The nonzero steps of A3I5 alpha are much stronger than the dim
+    // additive tails of the PS1 sprites. Contract the bright core and
+    // streaks as the original angle and distance gain falls.
+    int gain = rate < 256 ? rate : 256;
+    int core = unit*(64+gain)/320;
+    int scale = (rate+768)*unit>>10;
+    GFX_TEX_FORMAT = ((EnemyTextureOffset+EffectTextureOffset)>>3) | (TEXTURE_SIZE_128<<20) |
+                     (TEXTURE_SIZE_256<<23) | (GL_RGB32_A3<<26);
+    GFX_PAL_FORMAT = 2*EffectFirstPalette;
+    glColor(RGB15(31,24,11));
+    flareQuad(px,py,w,42*scale/16,0,rate/60,40);
+    flareQuad(px,py,w,28*scale/16,0,power/58+rate/96,41);
+    glColor(RGB15(31,31,30));
+    flareQuad(px,py,w,11*core/16,0,power/16+rate/20,42);
+    flareQuad(px,py,w,5*core/16,0,power/8,43);
+    glColor(RGB15(29,22,10));
+    flareQuad(-3*px/10,-3*py/10,w,28*scale/16,1,rate/72,44);
+    if (rate >= 64 && w < 16384)
+        flareStreaks(px,py,w,(unit+core)*3/10,rate,facing,budget-5);
+}
+
+void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
+                   const Flashlight *lamp)
+{
+    int power = lamp ? lightingFlarePower() : 0;
+    if (!snow.anchored && !activeEffects && !power) return;
     RoomOrigin origin = roomOrigin();
     int scaleX = horizontal*4096/near, scaleY = vertical*4096/near;
     int scalePixel = 5120/projection;
     if (activeEffects) drawEffects(clip, origin, scaleX, scaleY, near);
     else glLoadIdentity();
+    if (power) drawLamp(lamp, clip, scaleX, scaleY, near, projection, power);
     if (!snow.anchored) return;
     unsigned available = particleBudget(snow.count, 3);
     if (!available) return;

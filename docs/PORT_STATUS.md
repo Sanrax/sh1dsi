@@ -5,7 +5,7 @@
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 7 notebooks store collected maps and markings, radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 34. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 35. Regenerate older packages locally.
 
 ## Engine work
 
@@ -18,7 +18,7 @@
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
 - The Midwich start includes the Pocket Radio. Both interference loops track nearby enemies and can be switched off from inventory.
-- All eight overlays use original environment presets. Normal Midwich now supports the flashlight. Point attenuation, 5-bit color and the W-buffer fog ramp are native approximations.
+- All eight overlays use original environment presets. The flashlight uses a separate scenery palette and a depth-tested shirt flare. Point attenuation, 5-bit color and the W-buffer fog ramp are native approximations.
 - Actor tint uses a single sample per actor. A stationary two-enemy courtyard probe measured 33.43 ms median draw interval in melonDS. Physical hardware and wider pacing checks remain open.
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
