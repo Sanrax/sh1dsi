@@ -25,6 +25,7 @@
 - START opens Status directly and pauses play during combat. SELECT opens Options from Status on the default layout. The in-game Options screen includes Return to Title. Auto Load and Continue use the most recent valid notebook.
 - Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
 - The lower screen swaps between Status and a paused map with floor selection, 2× zoom and drag controls. Optional Live mode tracks the current floor during play. The piano start assumes both Old Town and Midwich maps were collected.
+- A short Power press now requests a DSi restart from ARM7. The launcher return chord remains L + R + START + SELECT. Pico-Launcher on physical DSpico still needs a restart check.
 
 ## Next work
 
