@@ -42,21 +42,22 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
-       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack };
+       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
                                       606+ValveFrames, 619+ValveFrames,
                                       632+ValveFrames, 677+ValveFrames, 699+ValveFrames, 703+ValveFrames,
                                       723+ValveFrames, 748+ValveFrames, 773+ValveFrames,
-                                      785+ValveFrames, 793+ValveFrames, 811+ValveFrames, 829+ValveFrames, 847+ValveFrames};
+                                      785+ValveFrames, 793+ValveFrames, 811+ValveFrames, 829+ValveFrames, 847+ValveFrames,
+                                      // Arena push reactions reuse the courtyard grab buffer.
+                                      [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
-                                      20, 25, 25, 12, 8, 18, 18, 18, 18};
+                                      20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
-                                    [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
                                     [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
@@ -64,7 +65,8 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
-                                    [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8};
+                                    [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
+                                    [PushBack] = 10, [PushFront] = 10};
 static int8_t frames[865+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
@@ -675,10 +677,30 @@ void playerFireWeapon(const CombatFirearm *firearm)
 
 void playerStopMovement(void) { speed = hurtVelocity = 0; }
 
+enum { StaggerRates = 4, ArenaRates = StaggerRates+2 };
+static uint8_t reactionRates[ArenaRates];
+
+static unsigned clipRate(unsigned id)
+{
+    if (id >= HurtFront && id <= HurtLeft) return reactionRates[id-HurtFront];
+    if (id == PushBack || id == PushFront) return reactionRates[StaggerRates+id-PushBack];
+    return frameRate[id];
+}
+
+static bool readRates(FILE *file, uint8_t *rates, unsigned count)
+{
+    if (fread(rates, 1, count, file) != count) return false;
+    for (unsigned i = 0; i < count; i++) if (!rates[i] || rates[i] > 60) return false;
+    return true;
+}
+
 bool playerLoadArenaDamage(FILE *file)
 {
     unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
-    return fread(frames+firstFrame[ArenaDeath], sizeof frames[0], count, file) == count;
+    unsigned pushes = frameCount[PushBack]+frameCount[PushFront];
+    return readRates(file, reactionRates, ArenaRates) &&
+           fread(frames+firstFrame[ArenaDeath], sizeof frames[0], count, file) == count &&
+           fread(frames+firstFrame[PushBack], sizeof frames[0], pushes, file) == pushes;
 }
 
 static size_t enemyDamageBytes(void)
@@ -691,8 +713,9 @@ static size_t enemyDamageBytes(void)
 uint8_t *playerReadEnemyDamage(FILE *file)
 {
     size_t bytes = enemyDamageBytes();
-    uint8_t *motion = malloc(bytes);
-    if (motion && fread(motion, 1, bytes, file) == bytes) return motion;
+    uint8_t *motion = malloc(StaggerRates+bytes);
+    if (motion && readRates(file, motion, StaggerRates) &&
+        fread(motion+StaggerRates, 1, bytes, file) == bytes) return motion;
     free(motion);
     return NULL;
 }
@@ -700,6 +723,8 @@ uint8_t *playerReadEnemyDamage(FILE *file)
 void playerInstallEnemyDamage(const uint8_t *motion)
 {
     size_t damageBytes = (firstFrame[ChurchCall]-firstFrame[ArenaDeath])*sizeof frames[0];
+    memcpy(reactionRates, motion, StaggerRates);
+    motion += StaggerRates;
     memcpy(frames+firstFrame[ArenaDeath], motion, damageBytes);
     memcpy(frames+firstFrame[GrabFront], motion+damageBytes, enemyDamageBytes()-damageBytes);
 }
@@ -727,7 +752,7 @@ bool playerGameOverReady(void)
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
-static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
+static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scriptedControl)
 {
     if (!ready) return false;
     selfRequested = input.search && optionsCurrent()->selfView;
@@ -740,11 +765,19 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     tickFraction %= 1000000;
     playerHealthTick(dt);
     int health = playerHealth();
+    // Player_ReceiveDamage discards hits while a scene owns control. A
+    // staggering player still takes damage, but the reaction cannot restart.
+    bool targetable = health > 0 && !scriptedControl;
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
     bool hurt = clip != JumpBackward && playerCombatLocked() && frameQ12 < (frameCount[clip]-1)*4096;
-    if (hurt && hurtVelocity) {
+    bool pushed = clip == PushFront || clip == PushBack;
+    if (hurt && pushed) {
+        int target = hurtDirection + (clip == PushFront ? 2048 : 0);
+        int delta = ((target-yaw+2048)&4095)-2048;
+        if (abs(delta) <= 1024) yaw = (yaw+(delta < -64 ? -64 : delta > 64 ? 64 : delta))&4095;
+    } else if (hurt && hurtVelocity) {
         int step = (hurtVelocity*dt) >> 12;
         int direction = hurtDirection*8;
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
@@ -755,9 +788,9 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     CombatContact contact = {0};
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
         splitHeadTick(x, z, dt);
-        if (health > 0) contact = splitHeadContact(&x,&z);
+        if (targetable) contact = splitHeadContact(&x,&z);
     } else if (roomCurrent() != SplitHeadArena) {
-        contact = enemyTick(&x,&z,yaw,health,dt,input.struggle);
+        contact = enemyTick(&x,&z,yaw,dt,targetable,input.struggle);
         if (health > 0 && enemyGrabbed()) {
             next = enemyGrabFromBehind() ? GrabBack : GrabFront;
             yaw = enemyGrabFacing(yaw);
@@ -768,7 +801,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         }
     }
     if (health > 0) {
-        if (contact.damage > 0 && (contact.stagger || contact.fatal))
+        if (contact.damage > 0 && ((contact.stagger && !hurt) || contact.fatal))
             particlesBlood((CombatPoint){x, collisionFloor(x,z).height-4096, z}, 2);
         if (contact.damage || contact.fatal)
             playerTakeDamage(contact.damage, contact.fatal, roomOverlay(roomCurrent()), gameDifficulty());
@@ -777,7 +810,13 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
             hurtVelocity = speed = 0;
             firearmInterrupt();
             if (contact.fatal) arenaPlayDeath();
-        } else if (contact.stagger && !hurt && !enemyGrabbed() && !wasGrabbed) {
+        } else if (contact.knockdown && !pushed) {
+            unsigned direction = (contact.pushYaw-yaw)&4095;
+            next = direction >= 1024 && direction < 3072 ? PushFront : PushBack;
+            hurtDirection = contact.pushYaw;
+            hurtVelocity = speed = 0;
+            firearmInterrupt();
+        } else if (contact.stagger && !hurt && !pushed && !enemyGrabbed() && !wasGrabbed) {
             static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
             next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
             hurtDirection = contact.pushYaw;
@@ -802,7 +841,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
         unsigned advance = dt * blendRate[clip];
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
-        frameQ12 += dt * frameRate[clip] - (clip == LookAround ? dt/10 : 0);
+        frameQ12 += dt * clipRate(clip) - (clip == LookAround ? dt/10 : 0);
         if (clip < Kneel || (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
             frameQ12 %= frameCount[clip]*4096;
         else if (frameQ12 >= (frameCount[clip]-1)*4096)
@@ -814,12 +853,12 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
 bool playerTick(int turn, int walk, PlayerAction action)
 {
     quickTurnRequested = false;
-    return tickPlayer((PlayerMoveInput){.turn = turn, .walk = walk}, action);
+    return tickPlayer((PlayerMoveInput){.turn = turn, .walk = walk}, action, true);
 }
 
 bool playerFreeMove(PlayerMoveInput input)
 {
-    return tickPlayer(input, PlayerMove);
+    return tickPlayer(input, PlayerMove, false);
 }
 
 void playerScriptedPose(int worldX, int worldZ, int heading)

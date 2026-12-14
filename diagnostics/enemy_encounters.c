@@ -75,6 +75,7 @@ static CombatContact tickProbe(const EnemyEncounter *encounter, unsigned index,
 {
     unsigned id = encounter->species->type-ProbeA;
     if (steps < ProbeCount) order[steps++] = probes[id].slot;
+    if (!player->targetable) return (CombatContact){.damage=4096, .fatal=true};
     if (testGrab) {
         if (player->struggle) enemyReleaseGrab(encounter, index);
         else if (!grabInProgress) enemyClaimGrab(encounter, index);
@@ -193,7 +194,9 @@ int main(void)
     EnemyRadioSource sources[EnemyRadioLimit];
     assert(!enemyRadioSources(0, 0, false, sources));
     testGrab = true;
-    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    CombatContact protectedHit = enemyTick(&x, &z, 0, 136, false, false);
+    assert(!enemyGrabbed() && !protectedHit.damage && !protectedHit.fatal);
+    enemyTick(&x, &z, 0, 136, true, false);
     assert(steps == ProbeCount && order[0] == 4 && order[1] == 8 && order[2] == 12);
     assert(enemyGrabbed() && enemyGrabFromBehind() && enemyGrabFacing(200) == 201);
     assert(enemyRadioSources(0, 0, true, sources) == 3);
@@ -229,17 +232,17 @@ int main(void)
     gameEnemyDefeat(MapSchoolGround, 4);
     gameEnemyDefeat(MapSchoolGround, 8);
     x = 41*4096;
-    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    enemyTick(&x, &z, 0, 136, true, false);
     fixtureDrawMask = 0;
     enemyDraw(0, 0);
     assert(!fixtureDrawMask);
     testGrab = true;
     x = 0;
-    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    enemyTick(&x, &z, 0, 136, true, false);
     assert(enemyGrabbed() && !enemyGrabFromBehind() && enemyGrabFacing(200) == 200);
     assert(enemyRadioSources(0, 0, true, sources) == 1 && sources[0].slot == 12);
     x = 41*4096;
-    enemyTick(&x, &z, 0, 100*4096, 136, false);
+    enemyTick(&x, &z, 0, 136, true, false);
     assert(!enemyGrabbed());
     enemyUnload();
     assert(!enemyGrabbed() && !enemyCameraFocus(0, 0, &focus) && freed[2] == 1);

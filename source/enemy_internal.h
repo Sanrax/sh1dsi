@@ -40,8 +40,8 @@ typedef struct {
 
 typedef struct {
     int *x, *z;
-    int yaw, health, dt;
-    bool struggle;
+    int yaw, dt;
+    bool targetable, struggle;
 } EnemyPlayer;
 
 typedef struct {

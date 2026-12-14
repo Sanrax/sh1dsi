@@ -18,6 +18,20 @@ static bool blocked(CombatPoint from, CombatPoint to)
 
 int main(void)
 {
+    unsigned pressure = 0;
+    CombatContact push = combatPressure(160,0,&pressure);
+    assert(push.stagger && !push.knockdown && push.pushYaw == 1024 && push.damage == 4096);
+    for (unsigned i=1; i<112; i++) push = combatPressure(160,0,&pressure);
+    assert(pressure == 7168 && !push.knockdown);
+    push = combatPressure(0,-160,&pressure);
+    assert(push.pushYaw == 2048 && push.knockdown);
+    assert(!combatPressure(47,-47,&pressure).stagger && !pressure);
+    push = combatPressure(-176,0,&pressure);
+    assert(push.damage == 81*64 && push.pushYaw == 3072);
+    push = combatPressure(-192,0,&pressure);
+    assert(push.damage == 100*4 && !push.knockdown);
+    push = combatPressure(INT32_MIN,INT32_MAX,&pressure);
+    assert(push.knockdown && push.pushYaw == 3584);
     const CombatFirearm shotgun = {
         .range = 12*4096, .aimRange = 10*4096, .aimAngle = 569,
         .muzzleY = -5440, .muzzleAhead = 768,

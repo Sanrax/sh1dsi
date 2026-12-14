@@ -8,7 +8,7 @@ typedef struct { int x, y, z; } CombatPoint;
 typedef struct { int x, z, topY, bottomY, radius; } CombatCylinder;
 typedef struct {
     int damage, pushYaw;
-    bool stagger, fatal;
+    bool stagger, fatal, knockdown;
 } CombatContact;
 
 typedef struct {
@@ -37,6 +37,7 @@ static inline CombatPoint combatCylinderCenter(const CombatCylinder *target)
 }
 
 int combatDirection(int x, int z);
+CombatContact combatPressure(int x, int z, unsigned *accumulated);
 int combatRemainingHealth(int health, int damage);
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);

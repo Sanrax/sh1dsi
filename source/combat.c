@@ -16,6 +16,36 @@ int combatRemainingHealth(int health, int damage)
     return damage >= health ? 0 : health-damage;
 }
 
+// MAP1_S05 squares each signed correction before measuring the force.
+// Cap the input to the existing 96-unit limit for deep overlaps.
+static int pressureAxis(int delta)
+{
+    unsigned value = delta < 0 ? 0u-(unsigned)delta : (unsigned)delta;
+    if (value <= 32) return 0;
+    value = (value-32) >> 4;
+    int magnitude = value > 96 ? 96 : (int)value;
+    return delta < 0 ? -magnitude*magnitude : magnitude*magnitude;
+}
+
+CombatContact combatPressure(int x, int z, unsigned *accumulated)
+{
+    int dx = pressureAxis(x), dz = pressureAxis(z);
+    unsigned square = dx*dx+dz*dz;
+    if (!square) {
+        *accumulated = 0;
+        return (CombatContact){0};
+    }
+    unsigned force = sqrt32(square);
+    // Only the comparison with 1.75 Q12 matters after crossing it.
+    if (*accumulated <= 7168) *accumulated += force;
+    CombatContact hit = {.damage = force*(square > 7168 ? 4 : 64), .stagger = square > 3072};
+    if (hit.stagger) {
+        hit.pushYaw = combatDirection(dx,dz);
+        hit.knockdown = *accumulated > 7168;
+    }
+    return hit;
+}
+
 static unsigned randomQ12(uint32_t *state)
 {
     *state = *state*1664525u+1013904223u;
