@@ -242,6 +242,15 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
     }
 }
 
+static void damageEnemy(EnemySlotRef target, int amount, KillType type)
+{
+    const EnemySpecies *species = target.encounter->species;
+    if (!amount || !species->location(target.index).alive) return;
+    enemyReleaseGrab(target.encounter, target.index);
+    species->takeDamage(target.index, amount);
+    if (!species->location(target.index).alive) gameRecordKill(type);
+}
+
 bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
 {
     if (!actorCount) return false;
@@ -267,10 +276,7 @@ bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint 
     }
     if (!best.encounter) return false;
     int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
-    if (damage) {
-        enemyReleaseGrab(best.encounter, best.index);
-        best.encounter->species->takeDamage(best.index, damage*4096);
-    }
+    damageEnemy(best, damage*4096, ShootingKill);
     return damage != 0;
 }
 

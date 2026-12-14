@@ -39,7 +39,9 @@ enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareS
 enum { HandgunCapacity = 15, ShotgunCapacity = 6 };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
-// IDs from the USA 1.1 savegame and MAP1_S02.
+// IDs from the USA 1.1 savegame.
+enum { KatanaRoomUnlocked = 57, ChannelingStoneUnlocked = 58, ChainsawFueled = 61,
+       GasolineUnlocked = 62, RockDrillFueled = 183 };
 enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
@@ -47,6 +49,11 @@ enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 
 enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
 enum { RadioOn = 1, FlashlightOff = 2 };
 enum { EnemyMapCount = MapOverlayCount };
+enum { EndingGoodPlus = 1, EndingGood = 2, EndingBadPlus = 4, EndingBad = 8, EndingUfo = 16 };
+enum { KillLimit = 4000, ClearLimit = 99 };
+typedef enum { FightingKill, ShootingKill } KillType;
+typedef struct { uint16_t fighting, shooting; } KillCounts;
+typedef struct { uint8_t clears, endings, latest, beam; } Completion;
 
 typedef struct {
     int32_t x, z;
@@ -64,12 +71,20 @@ typedef struct {
     // Indexed by original overlay ID and authored spawn slot.
     uint32_t enemyAlive[EnemyMapCount];
     uint32_t paperMapFlags;
+    KillCounts kills;
+    Completion completion;
 } GameState;
 
 static inline void gameStateInit(GameState *state)
 {
     *state = (GameState){.playerHealth = MaxPlayerHealth, .difficulty = DifficultyNormal};
     for (unsigned i = 0; i < EnemyMapCount; i++) state->enemyAlive[i] = UINT32_MAX;
+}
+
+// A Next Fear entry starts a new run. Later saves in that run have a room.
+static inline bool gameIsClearSave(const GameState *state)
+{
+    return !state->room && state->completion.clears;
 }
 
 static inline bool gameEvent(const GameState *state, unsigned id)
@@ -87,6 +102,7 @@ static inline void gameSetEvent(GameState *state, unsigned id, bool enabled)
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags);
 void gameStateRestore(const GameState *state);
 int gameDifficulty(void);
+void gameRecordKill(KillType type);
 bool gameEnemyAlive(unsigned map, unsigned slot);
 void gameEnemyDefeat(unsigned map, unsigned slot);
 

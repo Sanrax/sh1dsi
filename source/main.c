@@ -235,7 +235,8 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
     *medal = (Medallion){0};
     FILE *roomFile = openRoom(MusicRoom);
     if (!roomFile) return false;
-    bool saved = launch == LaunchSaved;
+    bool saved = launch == LaunchSaved && !gameIsClearSave(point);
+    if (point->completion.clears) optionsUnlockEndings(assetDir, point->completion.endings);
     if (!saved) {
         // The current start is after the radio pickup in MAP0_S01.
         point->inventory.slots[0] = (ItemStack){ItemPocketRadio, 1};

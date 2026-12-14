@@ -3,6 +3,7 @@
 
 #include "settings.h"
 
+void optionsUnlockEndings(const char *dir, unsigned endings);
 void optionsLoad(const char *dir);
 typedef enum { OptionsFailed, OptionsDone, OptionsTitle } OptionsResult;
 OptionsResult optionsMenu(const char *dir, bool inGame);

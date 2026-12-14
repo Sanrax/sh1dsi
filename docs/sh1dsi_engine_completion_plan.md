@@ -72,7 +72,7 @@ Implement a persistent settings store (independent of campaign saves, applied im
 
 ## 9. Game Lifecycle, Save UI & Completion State
 - [x] **State controller:** Add Title Screen, New Game, Difficulty (Easy/Normal/Hard), Continue, Load Game, Options, pause via Status/Inventory and Map, Cinematics, Game Over, and Return to Title (retaining a dev quick-entry hook).
-- [ ] **Save/load:** Add SH1-themed DSi save-slot UI and extend `GameState` with flashlight/radio state, map annotations, elapsed time, kill stats, and completion/Next Fear/unlockable records.
+- [x] **Save/load:** Add SH1-themed DSi save-slot UI and extend `GameState` with flashlight/radio state, map annotations, elapsed time, kill stats, and completion/Next Fear/unlockable records.
 - [ ] **Cinematics:** Generalize actor/camera sequencing, timed dialogue, fades, and skip-to-final-state cleanup alongside existing `movie.c` FMV playback.
 
 ## 10. Budgets, Focused Tests & Stop Gate

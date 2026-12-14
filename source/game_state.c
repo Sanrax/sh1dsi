@@ -18,6 +18,15 @@
 
 static uint32_t enemyAlive[EnemyMapCount];
 static int difficulty;
+static KillCounts kills;
+
+// func_80037E78 counts the lethal hit, independently of later despawn
+// and Hard difficulty's chance of restoring the map spawn bit.
+void gameRecordKill(KillType type)
+{
+    uint16_t *total = type == ShootingKill ? &kills.shooting : &kills.fighting;
+    if (*total < KillLimit) (*total)++;
+}
 
 int gameDifficulty(void) { return difficulty; }
 
@@ -39,6 +48,7 @@ void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
     state->inventory = *inventoryCurrent();
     memcpy(state->enemyAlive, enemyAlive, sizeof enemyAlive);
     state->difficulty = difficulty;
+    state->kills = kills;
     state->flags = (state->flags & NotebookRead) | (pianoSolved ? PianoSolved : 0) |
                    pickupFlags() | statueFlags() | towerFlags() |
                    (latchUnlocked() ? LatchOpen : 0) | (boilerPowered() ? BoilerPowered : 0);
@@ -61,6 +71,7 @@ void gameStateRestore(const GameState *state)
 {
     memcpy(enemyAlive, state->enemyAlive, sizeof enemyAlive);
     difficulty = state->difficulty;
+    kills = state->kills;
     pickupRestore(state->flags);
     statueRestore(state->flags);
     towerRestore(state->flags);

@@ -3,7 +3,7 @@
 ## Playable route
 
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
-- Version 7 notebooks store collected maps and markings, radio and flashlight switches, player state, item quantities, equipped weapon, both magazines, story progression and enemy masks. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
+- Version 8 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–7 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
 - Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 35. Regenerate older packages locally.
 

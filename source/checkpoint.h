@@ -7,6 +7,8 @@ enum { SaveSlots = 11 };
 typedef enum { SlotEmpty, SlotReady, SlotObsolete, SlotDamaged, SlotUnavailable } SlotState;
 int checkpointLatest(const char *dir, GameState *out);
 SlotState checkpointRead(const char *dir, unsigned slot, GameState *out);
+// Prepare a fresh notebook entry only after an ending and ranking.
+bool checkpointNextFear(GameState *state, unsigned ending, unsigned score, unsigned optionsEndings);
 bool checkpointWrite(const char *dir, unsigned slot, const GameState *state);
 
 SlotState settingsRead(const char *dir, Settings *out);
