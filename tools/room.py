@@ -715,12 +715,21 @@ def collision_edges(ipd, room):
     return output + struct.pack("<H", floor_count) + floors
 
 
+def batch_order(flags):
+    # Group by projection and retain the separate translucent pass.
+    return flags & 1, (1, 2, 0)[flags >> 3]
+
+
 def model_directory(data):
     _, count, model_ptr = struct.unpack_from("<III", data, 4)
     models = {}
     for i in range(count):
-        name, meshes, base, _, _, ptr = struct.unpack_from("<8s4BI", data, model_ptr + 16*i)
-        models[name.rstrip(b"\0")] = data, meshes, base, ptr
+        name, meshes, base, _, flags, ptr = struct.unpack_from("<8s4BI", data, model_ptr + 16*i)
+        # s_ModelHeader.field_B_1 selects an ordering-table offset in
+        # func_800571D0. Near (0) and far (4) straddle the normal bucket (2).
+        order = (flags >> 1) & 7
+        layer = order << 3 if order in (1, 2) else 0
+        models[name.rstrip(b"\0")] = data, meshes, base, ptr, layer
     return models
 
 
@@ -759,56 +768,6 @@ def infirmary_items(disc):
             raise ValueError("unsupported common item rotation")
         poses.append((name, (x,y,z), ry))
     return pixels, colors, poses
-
-
-def vertical_bounds(points, depth_spread):
-    # Some music-room decorations are slanted or split into triangles.
-    for axis, across in ((0, 2), (2, 0)):
-        depths = [p[axis] for p in points]
-        if max(depths)-min(depths) > depth_spread:
-            continue
-        horizontal = [p[across] for p in points]
-        vertical = [p[1] for p in points]
-        winding = sum(a[across]*b[1]-a[1]*b[across] for a, b in zip(points, points[1:]+points[:1]))
-        if not winding:
-            continue
-        side = 1 if (winding > 0) == (axis == 0) else -1
-        depth = min(depths) if side == 1 else max(depths)
-        return (axis, depth, side), (min(horizontal), max(horizontal), min(vertical), max(vertical))
-    return None
-
-
-def vertical_rectangle(points):
-    for axis, across in ((0, 2), (2, 0)):
-        if any(p[axis] != points[0][axis] for p in points[1:]):
-            continue
-        horizontal = sorted({p[across] for p in points})
-        vertical = sorted({p[1] for p in points})
-        if len(horizontal) != 2 or len(vertical) != 2 or len(set(points)) != 4:
-            return None
-        a, b, c, _ = points
-        winding = (b[across]-a[across])*(c[1]-a[1]) - (b[1]-a[1])*(c[across]-a[across])
-        # The renderer keeps clockwise faces. Move toward their visible side.
-        side = 1 if (winding > 0) == (axis == 0) else -1
-        return (axis, points[0][axis], side), (*horizontal, *vertical)
-    return None
-
-
-def wall_decal(room, name, mesh, face, material, clut):
-    # These decorations share the backing geometry's depth, including
-    # cutouts whose texture has STP set. Keep joined pieces offset together.
-    if name == b"NULL_NEA":
-        if room == 39:
-            return material == 2 and (mesh == 0 and face >= 2 or mesh == 1 and 40 <= face <= 47)
-        if room == 9:
-            return mesh == 1 and face in (5, 6)
-        if room in (23, 24):
-            return mesh == 0 and face in (32, 33)
-        if room == 28:
-            return (material, clut) == (1, 3)
-    if room == 26:
-        return name == b"NULL2_NE" and (material, clut) == (0, 6)
-    return room == 22 and name == b"NULL1_NE"
 
 
 def smoke_atlas(disc):
@@ -1051,8 +1010,6 @@ def school_room(disc, room=39, *, boiler_return=False):
     # Group opaque polygons by texture and CLUT without duplicating any texture.
     groups = defaultdict(bytearray)
     normals = defaultdict(bytearray)
-    walls = defaultdict(list)
-    decorations = []
     layout = ROOM_LAYOUTS.get(room)
     if boiler_return:
         layout = ROOM_NORMALS
@@ -1070,7 +1027,7 @@ def school_room(disc, room=39, *, boiler_return=False):
             pivot = local_vertex(*position)
             if pivots.setdefault(state, pivot) != pivot:
                 raise ValueError("inconsistent pivot for shared room object")
-        model_data, meshes, base, ptr = models[name]
+        model_data, meshes, base, ptr, layer = models[name]
         for j in range(meshes):
             faces, nverts, normal_count, ref_count, prim, xy, z, normal_ptr, refs = struct.unpack_from(
                 "<4B5I", model_data, ptr + 24*j
@@ -1141,18 +1098,9 @@ def school_room(disc, room=39, *, boiler_return=False):
                 translucent = face[7] >> 7
                 if translucent and not untextured and item_page is None:
                     translucent = any(color & 0x8000 for color in scene_textures[mat][2][row])
-                flags = translucent | (color_keys[mat][row] << 1) | (untextured << 2)
+                flags = layer | translucent | (color_keys[mat][row] << 1) | (untextured << 2)
                 key = state, mat, row, flags
                 group = groups[key]
-                start = len(group)
-                points = []
-                decal = not state and item_page is None and wall_decal(room, name, j, k, mat, row)
-                if decal:
-                    source = [vertices[face[12+i]-base] for i in (0, 1, 3, 2)]
-                    surface = vertical_bounds(source, 4*vertex_scale)
-                    if surface is None:
-                        raise ValueError(f"wall decoration has no vertical plane: {name!r} {j}:{k}")
-                    (axis, _, side), _ = surface
                 for corner in (0, 1, 3, 2):  # PS1 quad strip to DS perimeter
                     idx = face[12+corner] - base
                     if not 0 <= idx < nverts:
@@ -1169,27 +1117,11 @@ def school_room(disc, room=39, *, boiler_return=False):
                         if not 0 <= u-u_offset < 64 or not valid_v:
                             raise ValueError("common item UV outside atlas")
                     point = vertices[idx]
-                    if decal:
-                        point = tuple(n + (side*16*vertex_scale if a == axis else 0)
-                                      for a, n in enumerate(point))
                     group.extend(struct.pack("<3hBB", *point, u-u_offset, v+v_offset))
                     index = face[16+corner]
                     if index >= ref_count or model_data[refs+index] != face[12+corner]:
                         raise ValueError("LM normal refers to a different lighting vertex")
                     normals[key].extend(corner_normals[index])
-                    points.append(point)
-                if not decal and not state and item_page is None and not flags & 1:
-                    # Stairwell wall panels can be trapezoids along the slope.
-                    if room == 12:
-                        surface = vertical_bounds(points, 0)
-                    else:
-                        surface = vertical_rectangle(points)
-                    if surface is not None:
-                        plane, bounds = surface
-                        if name == b"NULL_NEA":
-                            decorations.append((plane, bounds, group, start))
-                        else:
-                            walls[plane].append(bounds)
 
     infos, buffers = struct.unpack_from("<II", data, 20)
     for i in range(data[9]):
@@ -1201,27 +1133,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             if data[info]:
                 raise ValueError("music room references an external PLM")
             add_model(bytes(data[info+4:info+12]).rstrip(b"\0"), pose[:9], pose[9:])
-
-    # The PS1 ordering table layers wall decorations over their backing
-    # faces. Posters in these rooms need more clearance at shallow angles.
-    gap = (24 if room == 16 else 16 if room in (9, 10, 12, 13, 32) else 2) * vertex_scale
-    for (axis, depth, side), bounds, group, start in decorations:
-        left, right, bottom, top = bounds
-        # Some posters are authored one or two Q8 units off their wall.
-        if room == 12:
-            depths = (depth, depth-side*vertex_scale)
-        elif room in (13, 32):
-            depths = (depth + offset*vertex_scale for offset in (0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5))
-        elif room in (9, 10, 16):
-            depths = tuple(depth + offset*vertex_scale for offset in (0, -1, 1, -2, 2))
-        else:
-            depths = (depth,)
-        for wall in depths:
-            if any(bounds != b and b[0] <= left and b[1] >= right and b[2] <= bottom and b[3] >= top
-                   for b in walls[axis, wall, side]):
-                for offset in range(start+2*axis, start+32, 8):
-                    struct.pack_into("<h", group, offset, wall+side*gap)
-                break
 
     if room == 38:
         # MAP1_S03 animates both leaves of the former cat locker in unison.
@@ -1586,7 +1497,7 @@ def school_room(disc, room=39, *, boiler_return=False):
     result.extend(collision_edges(data, room))
     result.extend(extra)
     result.extend(prop_table(pivots))
-    batches = sorted(groups.items(), key=lambda group: (group[0][3] & 1, group[0]))
+    batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
     # Share points across texture seams within one object's local frame.
     # Keep each object's lighting contiguous even when translucent faces
     # are submitted in a later pass.

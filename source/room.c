@@ -35,6 +35,7 @@ typedef struct {
     uint8_t state, page, palette, flags;
     uint32_t quads;
 } Batch;
+enum { BatchLayerShift = 3, LayerNear = 1, LayerFar = 2 };
 
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
 
@@ -457,7 +458,7 @@ static bool loadStreetGeometry(RoomInput *input, long bytes, RoomId room)
         bool churchItem = room == BalkanChurch && (b->state == FlaurosBatch || b->state == DrawbridgeKeyBatch);
         bool bridge = (room == SchoolStreet || room == BridgeControl) && b->state == DrawbridgeSpanBatch;
         if ((b->state != StaticBatch && !churchItem && !bridge) || b->page >= header.pages ||
-            b->palette >= pages[b->page].palettes || b->flags > 7 ||
+            b->palette >= pages[b->page].palettes || (b->flags >> BatchLayerShift) > LayerFar ||
             !b->quads || b->quads > MaxStreetVertices/4-quads)
             return false;
         if (!parts[b->state].present) return false;
@@ -756,7 +757,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     for (unsigned i = 0; i < header.batches; i++) {
         Batch *b = &batches[i];
         if (roomRead(b, sizeof *b, 1, &input) != 1 || b->page >= header.pages ||
-            b->state > maxState || b->flags > (streamed ? 7 : 3) ||
+            b->state > maxState || (b->flags >> BatchLayerShift) > LayerFar || (!streamed && (b->flags & 4)) ||
             b->palette >= pages[b->page].palettes ||
             ((chemical || pour || phoneRoom || rubberBall || roof || classroomKey || locker) && b->page >= scenePages) ||
             (rubberBall && b->state != StaticBatch && b->state != RubberBallBatch) ||
@@ -934,6 +935,21 @@ static bool pushPose(const PropPose *pose)
     return true;
 }
 
+// Match the three LM ordering buckets without translating decals off
+// their backing surfaces. Uniform eye-space scaling changes W (depth)
+// while leaving X/W and Y/W unchanged. The projection stack has one slot.
+static void changeDepthLayer(unsigned previous, unsigned next)
+{
+    glMatrixMode(GL_PROJECTION);
+    if (previous) glPopMatrix(1);
+    if (next) {
+        int scale = next == LayerNear ? 4096-32 : 4096+32;
+        glPushMatrix();
+        glScalef32(scale, scale, scale);
+    }
+    glMatrixMode(GL_MODELVIEW);
+}
+
 void roomDraw(const Medallion *medal)
 {
     bool solved = medal->phase >= MedalLanded;
@@ -1038,6 +1054,7 @@ void roomDraw(const Medallion *medal)
         glPushMatrix();
         glScalef32(inttof32(geometryScale), inttof32(geometryScale), inttof32(geometryScale));
     }
+    unsigned depthLayer = 0;
     const RoomPart *boundPart = NULL;
     bool pushed = false;
     for (unsigned i = 0; i < header.batches; i++) {
@@ -1047,6 +1064,11 @@ void roomDraw(const Medallion *medal)
         unsigned chunkCount = (b->quads+block-1)/block;
         const RoomPart *part = &parts[b->state];
         if (count && part->visible) {
+            unsigned layer = b->flags >> BatchLayerShift;
+            if (layer != depthLayer) {
+                changeDepthLayer(depthLayer, layer);
+                depthLayer = layer;
+            }
             if (part != boundPart) {
                 if (pushed) glPopMatrix(1);
                 pushed = pushPose(&part->pose);
@@ -1080,6 +1102,7 @@ void roomDraw(const Medallion *medal)
         chunk += chunkCount;
         inView += chunkCount;
     }
+    if (depthLayer) changeDepthLayer(depthLayer, 0);
     if (pushed) glPopMatrix(1);
     if (arena) {
         const Page *fire = &pages[3];

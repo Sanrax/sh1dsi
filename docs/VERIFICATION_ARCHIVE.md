@@ -2055,3 +2055,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 30 adds 20 school IPDs and an SHTR v5 index into the 247 USA transitions. Host tests checked all 152 reciprocal endpoints, seven latch flags, 76 room descriptors and the existing 51 locked or jammed checks. The new scenes use the existing 3D pipeline. Textures past the 80 KiB scenery area in bank C use the existing bank D upload.
 - Focused melonDS DSi checks used the inspector and positioned Harry at the original door edges. All 20 new rooms loaded through gameplay doors in 44 transitions, including both first-floor classrooms, the locker room, the Otherworld entrance and infirmary. Verified the first-floor north latch from the landing and the return trip, the Otherworld south hall locked west response, and the courtyard unlock and return. These checks do not establish full walkability, enemy population or scripted content.
+
+### Model ordering and Midwich checks
+
+- Manifest 31 encodes the near and far buckets selected by the LM header in func_800571D0. Batches use a ±1/128 eye-space scale for W buffering. This replaces physical displacements of up to 24 Q8 units and leaves the model coordinates used for projection and lighting intact.
+- Rebuilt both ROMs and 121 assets. Compared melonDS DSi views of the courtyard and Otherworld table and checked the posters after leaving the north classroom. Verified the restored school still reports a jammed classroom door after the bell scene. Continuous camera motion and grazing-angle flicker need a hardware pass.

@@ -4,7 +4,7 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
-from room import ROOM_EDGE_HEIGHTS, RAISED_SPAN, controlled_edges, edge_stream, model_directory, prop_table
+from room import ROOM_EDGE_HEIGHTS, RAISED_SPAN, controlled_edges, edge_stream, batch_order, model_directory, prop_table
 
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
@@ -166,7 +166,7 @@ def tile_seam_walls(edges, seams, floors):
 
 
 def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
-    data, meshes, base, ptr = model
+    data, meshes, base, ptr, layer = model
     for j in range(meshes):
         faces, nverts, _, _, prim, xy, z, _, _ = struct.unpack_from("<4B5I", data, ptr+24*j)
         vertices = []
@@ -193,13 +193,13 @@ def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
                     raise ValueError("invalid Old Town vertex")
                 uv = (0, 4, 8, 10)[corner]
                 quad.append((*vertices[index], *face[uv:uv+2]))
-            groups[page, row, flags, state].append(quad)
+            groups[page, row, flags | layer, state].append(quad)
 
 
 def packed_geometry(groups, pages, rows):
     """Prepack the same DS vertex commands used by the indoor room loader."""
     batches, chunks, commands = bytearray(), bytearray(), bytearray()
-    for (page, row, flags, state), quads in sorted(groups.items(), key=lambda item: (item[0][2] & 1, item[0])):
+    for (page, row, flags, state), quads in sorted(groups.items(), key=lambda item: (batch_order(item[0][2]), item[0])):
         def tile(quad):
             x = sum(vertex[0] for vertex in quad)//8192
             z = sum(vertex[2] for vertex in quad)//8192
