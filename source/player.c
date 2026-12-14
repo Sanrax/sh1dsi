@@ -41,7 +41,7 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
-       ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn,
+       ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
        GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
@@ -49,23 +49,23 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       606+ValveFrames, 619+ValveFrames,
                                       632+ValveFrames, 677+ValveFrames, 699+ValveFrames, 703+ValveFrames,
                                       723+ValveFrames, 748+ValveFrames, 773+ValveFrames,
-                                      785+ValveFrames, 803+ValveFrames, 821+ValveFrames, 839+ValveFrames};
+                                      785+ValveFrames, 793+ValveFrames, 811+ValveFrames, 829+ValveFrames, 847+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
-                                      20, 25, 25, 12, 18, 18, 18, 18};
+                                      20, 25, 25, 12, 8, 18, 18, 18, 18};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [HurtFront] = 25, [HurtBack] = 25, [HurtRight] = 20, [HurtLeft] = 20,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
-                                    [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18};
+                                    [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
-                                    [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8};
-static int8_t frames[857+ValveFrames][156];
+                                    [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8};
+static int8_t frames[865+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -107,7 +107,8 @@ static const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516,
 static const CameraPose chancelCamera = {80158, -11919, 97935, 84746, 3768, 99205};
 static int harryHealth = MaxPlayerHealth, healthSaturation, hurtVelocity, hurtDirection;
 static int speed, moveHeading;
-static bool ready, halfFrame, runReady, extraMoves, quickTurnRequested;
+static bool ready, halfFrame, quickTurnRequested;
+static int jumpOffset, fallSpeed;
 static int quickTurnTarget;
 
 static CameraPose renderedView;
@@ -158,7 +159,7 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
 
 static CameraSubject roadSubject(int dt, int yawDelta)
 {
-    int ground = collisionFloor(x, z).height;
+    int ground = collisionFloor(x, z).height + jumpOffset;
     return (CameraSubject){{x, ground, z}, ground-6963, yaw, speed, dt ? yawDelta*4096/dt : 0, false};
 }
 
@@ -416,14 +417,10 @@ bool playerLoad(FILE *file)
 bool playerLoadMovement(FILE *file)
 {
     char magic[4];
-    if (fread(magic, 4, 1, file) != 1 || memcmp(magic, "SHM", 3) ||
-        (magic[3] != '1' && magic[3] != '2')) return false;
-    extraMoves = magic[3] == '2';
-    unsigned end = extraMoves ? QuickTurn : RunForward;
-    unsigned count = firstFrame[end]+frameCount[end]-firstFrame[RunForward];
-    runReady = fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
-               fgetc(file) == EOF && !ferror(file);
-    return runReady;
+    unsigned count = firstFrame[GrabFront] - firstFrame[RunForward];
+    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM3", 4) &&
+           fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
+           fgetc(file) == EOF && !ferror(file);
 }
 
 static int approachSpeed(int target, int amount)
@@ -463,6 +460,25 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
     int turn = input.turn, walk = input.walk;
     unsigned frame = frameQ12 >> 12;
     int acceleration = dt * 1638 / 136;
+    // PlayerLowerBodyState_JumpBackward, HB_BASE keyframes 240–247.
+    // Keep the horizontal sweep against the floor while the model rises.
+    if (clip == JumpBackward || (input.jump && (clip == Idle || clip == TurnLeft || clip == TurnRight ||
+        (clip == WalkBackward && (frame < 2 || frame == 20 || frame == 21))))) {
+        if (clip != JumpBackward) {
+            frame = 0;
+            fallSpeed = -2*4096;
+        }
+        if (frame >= 6 && jumpOffset == 0) {
+            speed = 0;
+            return Idle;
+        }
+        speed = frame < 5 ? 9216 : approachSpeed(0, 2*acceleration);
+        if (speed) stepPlayer(yaw+2048, dt);
+        fallSpeed += dt*98/10;
+        jumpOffset += (fallSpeed*dt) >> 12;
+        if (jumpOffset >= 0) jumpOffset = fallSpeed = 0;
+        return JumpBackward;
+    }
     if (clip == QuickTurn) {
         if (yaw != quickTurnTarget) {
             speed = approachSpeed(0, dt*2048/136);
@@ -477,7 +493,7 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
             if (speed) stepPlayer(yaw, dt);
             return QuickTurn;
         }
-    } else if (quickTurnRequested && extraMoves) {
+    } else if (quickTurnRequested) {
         quickTurnRequested = false;
         quickTurnTarget = (yaw+2048)&4095;
         return QuickTurn;
@@ -490,10 +506,10 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
             return clip;
         }
     }
-    if (extraMoves && input.sidestep)
+    if (input.sidestep)
         return input.sidestep < 0 ? StepLeft : StepRight;
     int direction = clip == WalkForward || clip == RunForward ? 1 : clip == WalkBackward ? -1 : 0;
-    bool run = runReady && input.run && walk > 0;
+    bool run = input.run && walk > 0;
     if (direction && walk == direction) {
         int limit = run ? mapRunSpeed(roomOverlay(roomCurrent()), x, z) : direction > 0 ? 5734 : 4710;
         if (run) {
@@ -702,7 +718,7 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 
 bool playerCombatLocked(void)
 {
-    return (clip >= ArenaDeath && clip <= HurtLeft) || clip >= GrabFront;
+    return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) || clip >= GrabFront;
 }
 
 bool playerGameOverReady(void)
@@ -716,7 +732,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     if (!ready) return false;
     selfRequested = input.search && optionsCurrent()->selfView;
     cameraSearch = input.search && !selfRequested;
-    if (input.quickTurn && extraMoves && clip != QuickTurn) quickTurnRequested = true;
+    if (input.quickTurn && clip != QuickTurn) quickTurnRequested = true;
     halfFrame = !halfFrame;
     if (halfFrame) return false;
     tickFraction += 33366 * 4096;
@@ -733,7 +749,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
-    bool hurt = playerCombatLocked() && frameQ12 < (frameCount[clip]-1)*4096;
+    bool hurt = clip != JumpBackward && playerCombatLocked() && frameQ12 < (frameCount[clip]-1)*4096;
     if (hurt && hurtVelocity) {
         int step = (hurtVelocity*dt) >> 12;
         int direction = hurtDirection*8;
@@ -776,6 +792,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action)
             firearmInterrupt();
         }
     }
+    if (next != JumpBackward) jumpOffset = fallSpeed = 0;
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
     enemySoundTick(x, z, &renderedView, dt);
@@ -828,6 +845,7 @@ static void warp(int worldX, int worldZ, int heading)
     cameraSearch = selfRequested = selfAim.active = false;
     cameraEventRate = 0;
     quickTurnRequested = false;
+    jumpOffset = fallSpeed = 0;
     speed = 0;
     chancelView = false;
     clip = Idle;
@@ -1534,7 +1552,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
 
     // PS1 bone coordinates are in Q8. Convert root pose to room-local DS units.
     RoomOrigin origin = roomOrigin();
-    int height = onLadder() ? ladderHeight : collisionFloor(x, z).height + arenaLiftDepth();
+    int height = onLadder() ? ladderHeight : collisionFloor(x, z).height + jumpOffset + arenaLiftDepth();
     if (lamp) {
         // Game_FlashlightAttribsSet attaches the light origin to the torso
         // and aims it from Harry's root heading, pitched down 15 degrees.
