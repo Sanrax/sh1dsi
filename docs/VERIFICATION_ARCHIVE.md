@@ -2060,3 +2060,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 31 encodes the near and far buckets selected by the LM header in func_800571D0. Batches use a ±1/128 eye-space scale for W buffering. This replaces physical displacements of up to 24 Q8 units and leaves the model coordinates used for projection and lighting intact.
 - Rebuilt both ROMs and 121 assets. Compared melonDS DSi views of the courtyard and Otherworld table and checked the posters after leaving the north classroom. Verified the restored school still reports a jammed classroom door after the bell scene. Continuous camera motion and grazing-angle flicker need a hardware pass.
+
+### Standing animation
+
+- Manifest 32 adds 98 HB_BASE samples (15,288 bytes) to movement.dat. The 40-frame idle was already correct. Player_UpperBodyUpdate also enters a 73-frame look-around after 300 inactive steps at 60 HP or more. The 25-frame exhausted loop uses the original health and exertion rates.
+- Production melonDS DSi reached the look-around at step 300, advanced the animation without movement, and returned to idle on a turn. A focused exertion fixture entered the exhausted loop and recovered as the timer decayed.

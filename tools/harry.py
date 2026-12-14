@@ -84,14 +84,15 @@ def mesh_geometry(model, classify, palette_count):
 
 
 def movement_data(disc):
-    # HB_BASE run, sidesteps, right quick-stop turn and backward jump, in player clip order.
+    # HB_BASE movement, followed by HarryAnim_LookAround and IdleExhausted.
+    # These are separate from the scripted courtyard clip in HB_M1S02.
     source = disc.read("ANIM/HB_BASE.ANM")
     offset, _, _, stride = struct.unpack_from("<HBBH", source)
-    clips = ((26, 46), (70, 95), (95, 120), (206, 218), (240, 248))
+    clips = ((26, 46), (70, 95), (95, 120), (206, 218), (240, 248), (248, 321), (543, 568))
     frames = b"".join(source[offset+start*stride:offset+end*stride] for start, end in clips)
-    if stride != 156 or len(frames) != 90*156:
+    if stride != 156 or len(frames) != (90+73+25)*156:
         raise ValueError("incomplete movement animations")
-    return b"SHM3" + frames
+    return b"SHM4" + frames
 
 
 def player_data(disc):
