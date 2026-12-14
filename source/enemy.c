@@ -209,9 +209,9 @@ static void updateActiveSlots(int x, int z)
     }
 }
 
-CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool struggle)
+CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool struggle)
 {
-    EnemyPlayer player = {x, z, yaw, health, dt, struggle};
+    EnemyPlayer player = {x, z, yaw, dt, targetable, struggle};
     CombatContact result = {0};
     updateActiveSlots(*x, *z);
     bool grabInProgress = enemyGrabbed();
@@ -222,6 +222,7 @@ CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool strugg
         if (!enemySlot(ref)->active) continue;
         CombatContact hit = ref.encounter->species->tick(ref.encounter, ref.index, &player, grabInProgress);
         grabInProgress = grabInProgress || enemyGrabbed() || grabPending(ref);
+        if (!targetable) continue;
         result.damage += hit.damage;
         result.fatal |= hit.fatal;
         if (hit.stagger) {

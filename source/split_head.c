@@ -38,6 +38,7 @@ static uint32_t pelletRng;
 static bool detouring, enraged, wounded;
 static ActorMatrix pose[Bones];
 static bool poseDirty, hurtSound;
+static unsigned pressure;
 
 bool splitHeadKilled(void) { return model.vertexCount && health == 0; }
 
@@ -101,6 +102,7 @@ bool splitHeadLoad(const char *directory)
         pelletRng = 0;
         detouring = enraged = wounded = false;
         poseDirty = true;
+        pressure = 0;
         hurtSound = false;
     } else {
         actorReleaseAsset(&loaded);
@@ -355,6 +357,7 @@ CombatContact splitHeadContact(int *x, int *z)
 {
     CombatContact hit = {0};
     if (!health || bossState == Seizing || abs(*x-bossX) >= 20480 || abs(*z-bossZ) >= 20480) {
+        pressure = 0;
         hurtSound = false;
         return hit;
     }
@@ -413,6 +416,7 @@ CombatContact splitHeadContact(int *x, int *z)
     }
     int depth = sqrt32(best)*16;
     if (!inside && depth >= HarryRadius) {
+        pressure = 0;
         hurtSound = false;
         return hit;
     }
@@ -430,18 +434,14 @@ CombatContact splitHeadContact(int *x, int *z)
     int pushX = dx*correction/depth, pushZ = dz*correction/depth;
     collisionMove(x,z,pushX,pushZ,0);
 
-    if (bossState == Biting && bossFrame < 34*4096 && (closest < 2 || closest > 6))
+    if (bossState == Biting && bossFrame < 34*4096 && (closest < 2 || closest > 6)) {
+        pressure = 0;
+        hurtSound = false;
         return hit;
-    int pressureX = abs(pushX) > 32 ? follow(0,(abs(pushX)-32)/16,96) : 0;
-    int pressureZ = abs(pushZ) > 32 ? follow(0,(abs(pushZ)-32)/16,96) : 0;
-    int force = sqrt32(pressureX*pressureX*pressureX*pressureX + pressureZ*pressureZ*pressureZ*pressureZ);
-    hit.damage = force*(force > 84 ? 4 : 64);
-    hit.stagger = force > 55;
-    if (hit.stagger) {
-        hit.pushYaw = combatDirection(pushX,pushZ);
-        if (!hurtSound) sound(HurtTone);
-        hurtSound = true;
-    } else hurtSound = false;
+    }
+    hit = combatPressure(pushX, pushZ, &pressure);
+    if (hit.stagger && !hurtSound) sound(HurtTone);
+    hurtSound = hit.stagger;
     return hit;
 }
 

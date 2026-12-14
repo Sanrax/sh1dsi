@@ -2019,3 +2019,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Player_ReceiveDamage scales ordinary hits by 3/4 on Easy and 6/4 on Hard. MAP0_S00 doubles hits and MAP1_S05 body pressure uses direct subtraction. Fatal contacts clear ampoule saturation. A sanitized host fixture checked all three difficulties, both exceptions, fractional damage, lethal hits, medicine, regeneration expiry and portrait thresholds.
 - Both builds verified. A production melonDS DSi notebook fixture healed from 25 to 65 to 100 HP, returned to the field and retained the expected ammunition. The inspector arena pause and version 7 notebook recovery tests passed.
+
+### Impact reactions and protected actions
+
+- Manifest 28 reads directional stagger rates from each overlay. Only the courtyard encounter, arena and manifest changed. MAP1_S05 uses 52 additional push keys from HB_BASE in the mutually exclusive 72-key grab buffer. Scripted control suppresses damage and grabs. Ordinary stagger locks the reaction while retaining damage, following Player_ReceiveDamage.
+- Sanitized probes covered pressure saturation, thresholds, directional angles, release and protected contacts. Both builds passed with 101 assets. The melonDS DSi inspector reported 15/15/10/10 in the courtyard and 25/25/20/20 with 20/20 pushes in the arena. Forced overlap from opposite headings exercised both falls, mid-reaction Status pauses and recovery to idle. This tests dispatch, not the frequency or framing of naturally occurring hits.
+- Production jump, arena equipment pause and courtyard movement passed. Exact overlap handling, ledges and physical DSi timing still require validation.

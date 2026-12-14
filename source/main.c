@@ -523,8 +523,8 @@ int main(void)
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
                 PlayerMoveInput move = {0};
                 bool wasActive = pickupActive() || statueActive();
-                bool playerFree = !wasActive && !playerCombatLocked() &&
-                                  (medal.phase == MedalHanging || medal.phase == MedalFinished);
+                bool fieldControl = !wasActive && (medal.phase == MedalHanging || medal.phase == MedalFinished);
+                bool playerFree = fieldControl && !playerCombatLocked();
                 ItemId weapon = firearmEquipped();
                 bool aim = firearmReadyInput(playerFree && weapon, controls->weaponSwitch,
                                              held & KEY_R, pressed & KEY_R);
@@ -556,9 +556,8 @@ int main(void)
                     roomChanged = true;
                 }
                 PlayerAction action = statueCamera() ? PlayerPour : pickupAction();
-                bool struggling = enemyGrabbed();
                 move.struggle = held & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B);
-                if (playerFree || struggling ? playerFreeMove(move) : playerTick(0, 0, action)) {
+                if (fieldControl ? playerFreeMove(move) : playerTick(0, 0, action)) {
                     roomTick();
                     roomChanged = true;
                 }

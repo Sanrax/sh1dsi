@@ -9,7 +9,7 @@
 bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map);
 void enemyUnload(void);
 void enemyDraw(unsigned fog, const Flashlight *lamp);
-CombatContact enemyTick(int *x, int *z, int yaw, int health, int dt, bool struggle);
+CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool struggle);
 void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt);
 bool enemyGrabbed(void);
 bool enemyGrabFromBehind(void);

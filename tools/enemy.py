@@ -89,4 +89,4 @@ def courtyard_enemies(disc):
     struggle = harry[(801-676)*156:(873-676)*156]
     if len(struggle) != 72*156:
         raise ValueError("incomplete Harry leg-grab animations")
-    return data + tim[20:148] + tim[160:8352] + damage_frames(harry) + struggle + tones + samples + keys + indices
+    return data + tim[20:148] + tim[160:8352] + damage_frames(overlay, harry) + struggle + tones + samples + keys + indices

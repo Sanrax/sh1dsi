@@ -489,18 +489,18 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
         int range = 30720 + 15*(2048-abs(enemyAngleDelta(heading, e->yaw)));
         bool noticed = visible && (distance <= range || distance < 4096);
         notice(e, noticed, dt);
-        bool canAttack = player->health > 0 && abs(playerY-e->y) <= 1228;
+        bool canAttack = player->targetable && abs(playerY-e->y) <= 1228;
         navigate(e, &encounter->slots[index].spawn, dx, dz, heading, distance, noticed, dt,
                  canAttack && visible, grabInProgress);
         advance(e, dt);
     } else {
         hit = attack(e, encounter, index, *x, *z, player->yaw, distance, heading,
-                     player->struggle, player->health > 0, dt);
+                     player->struggle, player->targetable, dt);
     }
     CombatCylinder body = move(e, (e->speed*dt)>>12);
     int swipeTime = e->frame-e->swipeOffset*4096;
     // The blade is only published on keys 60 through 65, even with a later attack clock.
-    if (e->action == Swipe && player->health > 0 && !e->blend && !e->swing.finished &&
+    if (e->action == Swipe && player->targetable && !e->blend && !e->swing.finished &&
         swipeTime >= swipe.first*4096 && e->frame < 66*4096) {
         CombatCylinder target = playerHitShape(*x,*z);
         hit = combatMelee(&swipe, &e->swing, swipeTime, swipeAim(e), &target,
