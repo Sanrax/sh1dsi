@@ -3,7 +3,7 @@
 #include "map_layout.h"
 
 static const RoomDescription roomDescriptions[] = {
-    [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys},
+    [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},
     [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4", .features = RoomFeatureBell,
@@ -28,7 +28,7 @@ static const RoomDescription roomDescriptions[] = {
     [EquipmentRoom] = {"equipment", MapSchoolUpper, .format = "SHQ2"},
     [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .format = "SHI3",
         .snow = {0,0,1370,0,6,10}},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}, .audio = FxMedals},
+    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}, .audio = FxMedals, .features = RoomFeatureTower},
     [ClockTower] = {"clockroom", MapSchoolGround, .paperPage = PaperUnavailable},
     [FarClockTower] = {"fartower", MapSchoolGround, .paperPage = PaperUnavailable},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround, .format = "SHM4",
@@ -70,7 +70,8 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .restoredEnvironment = {7,4}, .paperPage = PaperBasement, .features = RoomFeatureBell, .audio = FxBoiler},
+    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .restoredEnvironment = {7,4}, .paperPage = PaperBasement, .features = RoomFeatureBell, .audio = FxBoiler,
+        .sceneFrom = SplitHeadArena, .entryScene = RoomSceneBoilerReturn},
 };
 
 const unsigned roomIdLimit = sizeof roomDescriptions/sizeof roomDescriptions[0];

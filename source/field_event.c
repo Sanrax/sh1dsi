@@ -1,6 +1,8 @@
 #include <nds.h>
 #include <string.h>
 #include "field_event.h"
+#include "field_audio.h"
+#include "field_door.h"
 #include "map_discovery.h"
 #include "arena.h"
 #include "boiler_gate.h"
@@ -114,7 +116,7 @@ static FieldInteraction inspected(unsigned fade, const char *error)
     return result;
 }
 
-FieldInteraction fieldEventTrigger(void)
+static FieldInteraction trigger(void)
 {
     unsigned features = roomFeatures(roomCurrent());
     if ((features & RoomFeatureBoilerLift) && playerOnBoilerLift())
@@ -134,7 +136,7 @@ static FieldInteraction drain(const char *directory, DrainPoint point, bool plug
     return started(ok, "Missing or invalid roofdrain.dat.");
 }
 
-FieldInteraction fieldEventInspect(const char *directory, TowerPoint tower)
+static FieldInteraction inspect(const char *directory, TowerPoint tower)
 {
     FieldInteraction result = {.handled = true, .changed = true};
     for (unsigned i = 0; i < interactionCount; i++) {
@@ -193,8 +195,12 @@ FieldInteraction fieldEventInspect(const char *directory, TowerPoint tower)
     return (FieldInteraction){0};
 }
 
-FieldInteraction fieldEventUse(const char *directory, ItemId item, void (*towerSound)(bool),
-                               bool (*doorKey)(ItemId))
+static void towerSound(bool chime)
+{
+    fieldAudioPlay(chime ? TowerChime : InsertMedallion);
+}
+
+FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, ItemId item)
 {
     static const ItemId required[InteractionCount] = {
         [InspectHand] = ItemChemical, [InspectSlot] = ItemPictureCard,
@@ -205,7 +211,8 @@ FieldInteraction fieldEventUse(const char *directory, ItemId item, void (*towerS
     // The shortcut historically includes the Gordon key. Other keyed doors
     // accept the explicit inventory choice or the regular door action.
     ItemId key = item ? item : ItemGordonKey;
-    if (inventoryAmount(key) && doorKey(key)) return started(true, NULL);
+    if (inventoryAmount(key) && fieldDoorUseKey(open, key, &none)) return started(true, NULL);
+    if (none.error) return none;
     for (unsigned i = 0; i < interactionCount; i++) {
         const InteractionPoint *point = &interactionPoints[i];
         ItemId need = required[point->action];
@@ -228,6 +235,46 @@ FieldInteraction fieldEventUse(const char *directory, ItemId item, void (*towerS
     if (towerCanPlace(tower) && (!item || item == (tower == GoldenSun ? ItemGoldMedallion : ItemSilverMedallion)))
         return inspected(towerPlace(directory, tower, towerSound), "Missing or invalid tower.dat.");
     return none;
+}
+
+// A trigger owns its input tick. Stairs may fire without A, but a blocked
+// door must never fall through to a pickup or another facing interaction.
+FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open, GameState *state,
+                                    unsigned pressed, bool pianoSolved)
+{
+    FieldInteraction result = trigger();
+    if (result.handled) return result;
+    if (pressed & KEY_SELECT) {
+        result = fieldEventUse(directory, open, ItemNone);
+        if (result.handled || result.error) return result;
+    }
+
+    bool action = pressed & KEY_A;
+    RoomExit exit = playerDestination(action);
+    TowerPoint tower = action ? playerFacingTower() : NoTowerPoint;
+    if (tower == TowerDoor && boilerPowered() && !arenaCleared())
+        exit = (RoomExit){.room = ClockTower, .soundPair = RoomSoundTower};
+    if (tower != NoTowerPoint) gameSetEvent(state, MarkClockTower, true);
+    if (fieldDoorBlocks(open, exit, state, &result)) {
+        result.handled = true;
+        return result;
+    }
+    if (exit.room != roomCurrent()) {
+        if (roomEntryScene(roomCurrent(), exit.room) == RoomSceneOtherworldIntro)
+            gameSetEvent(state, MarkCourtyardQuestion, true);
+        return (FieldInteraction){.exit = exit, .handled = true, .changed = true, .resetClock = true};
+    }
+    if (!action) return result;
+    if (playerStartAscent()) return (FieldInteraction){.handled = true, .changed = true};
+    result = inspect(directory, tower);
+    if (result.handled) return result;
+    result.handled = true;
+    bool piano = roomFeatures(roomCurrent()) & RoomFeaturePiano;
+    if (piano && !pianoSolved && playerFacingPiano()) result.piano = true;
+    else if (playerFacingJammedDoor(state)) {
+        if (schoolDoorStart(DoorJammedMessage, 0)) fieldAudioPlay(DoorJammed);
+    } else if (!piano || pianoSolved) pickupStart();
+    return result;
 }
 
 unsigned fieldEventChurchFlags(void) { return churchFlags; }
@@ -309,19 +356,20 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
     return NULL;
 }
 
-const char *fieldEventStartBoilerReturn(FieldEventAsset open)
+static const char *startBoilerReturn(FieldEventAsset open)
 {
     if (!readAsset(open, "alessa", moviePlay)) return "Missing or invalid Alessa movie data.";
     if (!readAsset(open, "boilerreturn", boilerReturnStart)) return "Missing or invalid boiler room dialogue data.";
     return NULL;
 }
 
-const char *fieldEventStartRoom(RoomId room, bool arrival, FieldEventAsset open)
+const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
 {
+    if (roomEntryScene(from, room) == RoomSceneBoilerReturn) return startBoilerReturn(open);
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
         if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
-        if (arrival && !(churchFlags & ChurchFilmSeen)) {
+        if (from && !(churchFlags & ChurchFilmSeen)) {
             if (!readAsset(open, "churchfilm", moviePlay)) return "Missing or invalid Balkan Church movie data.";
             churchFlags |= ChurchFilmSeen;
         }
@@ -401,7 +449,7 @@ static void updateArenaLift(FieldEventUpdate *event)
 
 static bool inArenaIntro(void)
 {
-    return roomCurrent() == SplitHeadArena && arenaIntroActive();
+    return (roomFeatures(roomCurrent()) & RoomFeatureArena) && arenaIntroActive();
 }
 
 static void updateArenaIntro(FieldEventUpdate *event)
@@ -412,14 +460,17 @@ static void updateArenaIntro(FieldEventUpdate *event)
 
 static bool inArenaVictory(void)
 {
-    return roomCurrent() == SplitHeadArena && splitHeadKilled();
+    return (roomFeatures(roomCurrent()) & RoomFeatureArena) && splitHeadKilled();
 }
 
 static void updateArenaVictory(FieldEventUpdate *event)
 {
     firearmInterrupt();
     event->result->changed = playerTick(0, 0, PlayerMove);
-    event->result->arenaVictory = arenaTickVictory();
+    if (arenaTickVictory()) {
+        event->result->destination = BoilerRoom;
+        event->result->changed = event->result->resetClock = true;
+    }
 }
 
 static void updateBoilerReturn(FieldEventUpdate *event)
@@ -542,7 +593,7 @@ static bool hasFlag(unsigned flag)
 
 bool fieldEventLocksFlashlight(void)
 {
-    return roomCurrent() == SplitHeadArena || hasFlag(LockFlashlight);
+    return (roomFeatures(roomCurrent()) & RoomFeatureArena) || hasFlag(LockFlashlight);
 }
 
 bool fieldEventOwnsEntry(void)
@@ -553,7 +604,10 @@ bool fieldEventOwnsEntry(void)
 bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result)
 {
     const FieldEvent *event = activeEvent();
-    if (!event) return false;
+    if (!event) {
+        if (roomFeatures(roomCurrent()) & RoomFeatureArena) arenaTick(false);
+        return false;
+    }
     *result = (FieldEventResult){.destination = roomCurrent()};
     FieldEventUpdate update = {pressed, ticks, sounds, result};
     event->update(&update);
