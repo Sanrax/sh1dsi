@@ -239,6 +239,14 @@ def prepare(cue):
         data = (b"SHPL" + tables + piano_cursor(disc.read("TIM/BG_ETC.TIM"))
                 + background(disc.read("TIM/PIANO1.TIM"))
                 + background(disc.read("TIM/PIANO2.TIM")))
+        # MAP1_S01 callbacks 8-10. Keep the keyboard and its close-up
+        # resident, and stream message pages only during an inspection.
+        def music_text(number):
+            return prompt_data(disc, number, choices=number == 29, map_bearings=True)
+
+        piano_text = b"SHP1" + b"".join(map(music_text, (47, 27, 28, 29)))
+        score = (b"SHS1" + background(disc.read("TIM/SCORE.TIM"), uv_height=239)
+                 + b"".join(map(music_text, (31, 23, 24, 25))))
         sounds = field_banks(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                              disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"))
@@ -432,6 +440,8 @@ def prepare(cue):
         "classroomnorth.dat": classroom_north,
         "classroomsouth.dat": classroom_south,
         "piano.dat": data,
+        "pianotext.dat": piano_text,
+        "score.dat": score,
     }
     manifest = manifest_bytes(assets)
     for name, content in assets.items():

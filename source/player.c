@@ -1295,11 +1295,6 @@ bool playerStartAscent(void)
     return true;
 }
 
-bool playerFacingPiano(void)
-{
-    return facingEdge(-408371, 81510, 3072, 1, 0);
-}
-
 bool playerOnBoilerLift(void)
 {
     // MAP1_S02 point 41 spans six quarter-metres on each side.

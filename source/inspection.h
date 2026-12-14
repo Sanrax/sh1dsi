@@ -1,6 +1,15 @@
 #ifndef SH1_INSPECTION_H
 #define SH1_INSPECTION_H
 #include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+    uint16_t palette[256];
+    uint8_t pixels[256*192];
+} Background;
+
+unsigned scoreInspect(const char *dir);
+unsigned pianoInspect(const char *dir, const Background *image, bool solved, bool *check);
 
 struct CameraPose;
 

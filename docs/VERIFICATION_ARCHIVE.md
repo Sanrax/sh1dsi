@@ -2070,3 +2070,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 33 adds the 30 original HB_BASE frames 150–179. Player_LowerBodyUpdate gates the planted-foot stops on five running footfalls and speed of at least 3.125 m/s. Two rising traces test obstacles after ten metres of running. The port approximates the heading check from the two hit depths and uses the IPD edge height when available.
 - In a focused DSi music corridor test the two release timings selected different stops and travelled about 1.5 m before returning to rest. A short run and a transition to walking skipped the planted stops. The east end triggered the forward stumble. Sanitized host tests checked high and low edges, openings and glancing hits. Stop timing still needs a physical DSi comparison.
+
+### Music room inspections
+
+- Manifest 34 exports MAP1_S01 points 15 and 16, the SCORE scene, inscription and poem, and the unsolved and solved piano messages. The inspector streams a single page of up to 160 glyphs and shares the existing piano backgrounds.
+- Host checks verified 24 interaction records against the disc. In production melonDS DSi the blackboard displayed the inscription and three centred pages. Both choices, keyboard cancellation and the five-key solution worked. The solution returned Harry to the medallion pose at yaw 3840.
