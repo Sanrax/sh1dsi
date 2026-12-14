@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "inventory.h"
+#include "map_overlay.h"
 
 enum { PianoSolved = 1, SilverHeld = 2, LatchOpen = 4, NotebookRead = 8 };
 enum { DrinkHeld = 16, KitHeld = 32, ChemicalTaken = 64 };
@@ -45,7 +46,7 @@ enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
 enum { RadioOn = 1, FlashlightOff = 2 };
-enum { EnemyMapCount = 45 };
+enum { EnemyMapCount = MapOverlayCount };
 
 typedef struct {
     int32_t x, z;

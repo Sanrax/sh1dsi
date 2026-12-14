@@ -23,8 +23,7 @@ static void enter(RoomId id)
 {
     const RoomDescription *info = roomDescription(id);
     MapOverlay map = roomOverlay(id);
-    assert(lightingEnter(map, map == info->restoredOverlay ? info->restoredEnvironment :
-                         info->environment, info->lightOrigin));
+    assert(lightingEnter(map, roomEnvironmentPair(info), info->lightOrigin));
 }
 
 // Compare the inverse source transform with forward-rotated, translated
@@ -81,7 +80,7 @@ int main(void)
         if (!room) continue;
         restored = false;
         enter(i);
-        if (room->restoredOverlay) {
+        if (room->restored) {
             restored = true;
             enter(i);
         }

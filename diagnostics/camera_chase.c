@@ -259,9 +259,9 @@ int main(int argc, char **argv)
         {"--arena-intro-skip", 8, 2, WarpFromScene},
         {"--boiler-wake", 9, 2, BlendFromScene},
         {"--boiler-gate", 5, 2, BoilerGateArrival},
-        {"--equipment", CameraNormalSchoolUpper, 35, SeedFromTrace},
-        {"--equipment-entry", CameraNormalSchoolUpper, 35, WarpOnArrival},
-        {"--music", CameraNormalSchoolUpper, 39, SeedFromTrace},
+        {"--equipment", MapSchoolUpper, 35, SeedFromTrace},
+        {"--equipment-entry", MapSchoolUpper, 35, WarpOnArrival},
+        {"--music", MapSchoolUpper, 39, SeedFromTrace},
         {"--courtyard-intro-end", 5, 23, ResumeCourtyardScene},
         {"--courtyard-intro-skip", 5, 23, WarpOnSceneSkip},
         {"--school-basement-return", 3, 12, WarpOnStair},
@@ -272,7 +272,7 @@ int main(int argc, char **argv)
         {"--otherworld-east-stair", 5, 12, WarpOnStair},
         {"--otherworld-upper-east-stair", 6, 31, WarpOnStair},
         {"--otherworld-upper-west-stair", 6, 30, WarpOnStair},
-        {"", CameraNormalSchoolUpper, 33, SeedFromTrace},
+        {"", MapSchoolUpper, 33, SeedFromTrace},
     };
     unsigned route = sizeof routes/sizeof routes[0]-1;
     int first = 1;

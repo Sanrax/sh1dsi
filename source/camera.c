@@ -33,13 +33,14 @@ bool cameraLoadRoads(FILE *file, unsigned map, CameraRoads *out)
     char magic[4];
     uint16_t version, count;
     out->count = 0;
-    if (fread(magic, 1, 4, file) != 4 || memcmp(magic, "SHCR", 4) ||
+    if (map >= MapOverlayCount || fread(magic, 1, 4, file) != 4 || memcmp(magic, "SHCR", 4) ||
         fread(&version, 2, 1, file) != 1 || version != 1 ||
-        fread(&count, 2, 1, file) != 1 || !count || count > 256)
+        fread(&count, 2, 1, file) != 1 || !count || count > MapOverlayCount)
         return false;
     for (unsigned i = 0; i < count; i++) {
         uint16_t entry[2];
-        if (fread(entry, 2, 2, file) != 2 || entry[1] > CameraMaxRoads) return false;
+        if (fread(entry, 2, 2, file) != 2 || entry[0] >= MapOverlayCount ||
+            entry[1] > CameraMaxRoads) return false;
         if (entry[0] == map && entry[1]) {
             if (fread(out->roads, sizeof out->roads[0], entry[1], file) != entry[1]) return false;
             out->count = entry[1];

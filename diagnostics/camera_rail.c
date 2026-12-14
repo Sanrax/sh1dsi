@@ -178,8 +178,8 @@ int main(int argc, char **argv)
         unsigned overlay, room;
         bool needsHandoff;
     } routes[] = {
-        {"--east", CameraNormalSchoolUpper, 31, true},
-        {"--school-corridor", CameraNormalSchoolUpper, 32, true},
+        {"--east", MapSchoolUpper, 31, true},
+        {"--school-corridor", MapSchoolUpper, 32, true},
         {"--north", 3, 16, true},
         {"--south", 3, 13, true},
         {"--school-landing", 3, 12, true},
@@ -198,7 +198,7 @@ int main(int argc, char **argv)
         {"--otherworld-upper-east", 6, 31, false},
         {"--otherworld-upper-south", 6, 32, false},
         {"--otherworld-upper-north", 6, 33, false},
-        {"", CameraNormalSchoolUpper, 33, false},
+        {"", MapSchoolUpper, 33, false},
     };
     unsigned route = sizeof routes/sizeof routes[0]-1;
     int first = 1;

@@ -56,7 +56,7 @@ int main(int argc, char **argv)
                             last.expected, actual, row.expected);
                 sampled++;
                 // The first trace is the stationary-road walk scenario.
-                if (arg == 2 && row.map == CameraNormalSchoolUpper && row.room == 39 &&
+                if (arg == 2 && row.map == MapSchoolUpper && row.room == 39 &&
                     actual == 37 && actual == last.expected) {
                     const CameraRoad *road = &maps[row.map].roads[actual];
                     double angle = row.eyeHeading * (6.283185307179586 / 4096);

@@ -35,7 +35,7 @@ static bool compare(const char *path)
         unsigned match;
         if (sscanf(line, "vca %u %d %d %d %d %d %d", &match, &expected.pitch, &expected.yaw,
                    &expected.pitchSpeed, &expected.yawSpeed, &horizontal, &vertical) != 7 ||
-            rail || overlay != CameraNormalSchoolUpper || (room != 33 && room != 39))
+            rail || overlay != MapSchoolUpper || (room != 33 && room != 39))
             continue;
         if (match != frame || horizontal != 313 || vertical != 256) {
             valid = false;
