@@ -10,7 +10,7 @@
 #include "glyph.h"
 #include "statue.h"
 #include "shotgun_stall.h"
-#include "firearm.h"
+#include "weapon.h"
 #include "options.h"
 #include "dahlia.h"
 
@@ -601,9 +601,10 @@ PickupSound pickupTick(unsigned pressed)
                     else if (activeItem == Flauros || activeItem == DrawbridgeKey) churchItems |= pickups[activeItem].flag;
                     else if (activeItem >= BasementAmpoule) {
                         supplies |= pickups[activeItem].flag;
-                        if (activeItem == RestroomShotgun) firearmCollect(ItemShotgun);
                     }
                     else collected |= pickups[activeItem].flag;
+                    ItemId item = rewards[activeItem].id;
+                    if (inventoryItemKind(item) == ItemWeapon) weaponCollect(item);
                 }
                 phase = kneelingPickup(activeItem) ? Rising : Inactive;
                 return accept ? PickupConfirm : PickupCancel;

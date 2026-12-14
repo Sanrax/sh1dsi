@@ -93,6 +93,11 @@ static void stop(const char *message)
     for (;;) swiWaitForVBlank();
 }
 
+static void prepareWeapon(void)
+{
+    if (!weaponPrepare(assetDir)) stop("Missing or invalid equipment data.\nRun the asset converter.");
+}
+
 static void loadRoomEnemies(RoomId room)
 {
     enemyUnload();
@@ -249,8 +254,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
         gameSetEvent(point, MarkSchoolCheck, true);
     }
     gameStateRestore(point);
-    if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
-        stop("Missing or invalid handgun.dat.\nRun the asset converter.");
+    prepareWeapon();
     bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, 0, 0);
     if (saved) fclose(roomFile);
     if (!ok) stop("Invalid music room data");
@@ -424,7 +428,7 @@ int main(void)
         InventoryView inventoryView = {
             .dir = assetDir, .flashlightOn = lightingEnabled(), .flashlightAllowed = lightingAllowsFlashlight(),
             .items = inventoryCurrent(), .condition = playerCondition(),
-            .equippedWeapon = firearmEquipped(), .radioOn = radioEnabled(),
+            .equippedWeapon = weaponEquipped(), .radioOn = radioEnabled(),
         };
         bool resumeMap = followMap && !paperMapActive() && inventoryAvailable;
         InventoryIntent intent = {0};
@@ -464,7 +468,7 @@ int main(void)
             } else if (intent.action == InventoryUse && inventoryItemKind(intent.item) == ItemKey) {
                 inventoryUiHide();
                 FieldInteraction use = {0};
-                if (!playerCombatLocked() && !firearmActive())
+                if (!playerCombatLocked() && !weaponActive())
                     use = fieldEventUse(assetDir, openAsset, intent.item);
                 if (use.error) stop(use.error);
                 if (use.handled) {
@@ -473,10 +477,9 @@ int main(void)
                 } else inventoryUiResult("Can't use it here.", true);
             } else if (intent.action == InventoryUse && playerUseMedicine(intent.item)) {
                 inventoryUiResult("Used.", false);
-            } else if (intent.action == InventoryEquip && firearmToggleEquip(intent.item)) {
-                if (firearmEquipped() == ItemHandgun && !firearmLoad(assetDir, ItemHandgun))
-                    stop("Missing or invalid handgun.dat.\nRun the asset converter.");
-                inventoryUiResult(firearmEquipped() ? "Equipped." : "Unequipped.", false);
+            } else if (intent.action == InventoryEquip && weaponToggleEquip(intent.item)) {
+                prepareWeapon();
+                inventoryUiResult(weaponEquipped() ? "Equipped." : "Unequipped.", false);
             } else if (intent.action == InventoryReload && firearmReload(firearmForItem(intent.item))) {
                 inventoryUiResult("Reloaded.", false);
             }
@@ -520,14 +523,11 @@ int main(void)
                 bool wasActive = pickupActive() || statueActive();
                 bool fieldControl = !wasActive && (medal.phase == MedalHanging || medal.phase == MedalFinished);
                 bool playerFree = fieldControl && !playerCombatLocked();
-                ItemId weapon = firearmEquipped();
-                bool aim = firearmReadyInput(playerFree && weapon, controls->weaponSwitch,
-                                             held & KEY_R, pressed & KEY_R);
-                bool combat = aim || firearmActive();
+                bool aim = weaponReadyInput(playerFree && weaponEquipped(), controls->weaponSwitch,
+                                            held & KEY_R, pressed & KEY_R);
+                bool combat = aim || weaponActive();
                 if (combat) {
-                    if (aim && !firearmActive() && !firearmLoad(assetDir, weapon))
-                        stop("Invalid firearm data.\nRun the asset converter.");
-                    const CombatFirearm *shot = firearmTick(aim, (pressed | held) & KEY_A);
+                    const CombatFirearm *shot = weaponTick(aim, (pressed | held) & KEY_A);
                     if (shot) playerFireWeapon(shot);
                 }
                 if (playerFree) {
@@ -559,6 +559,7 @@ int main(void)
                 playerSavePose(&point);
                 mapDiscover(&point);
                 PickupSound pickupSound = pickupTick(pressed);
+                if (pickupSound == PickupConfirm) prepareWeapon();
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
                     sound = 9;

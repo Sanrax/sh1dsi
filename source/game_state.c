@@ -11,7 +11,7 @@
 #include "phone.h"
 #include "pickup.h"
 #include "player.h"
-#include "firearm.h"
+#include "weapon.h"
 #include "shotgun_stall.h"
 #include "statue.h"
 #include <string.h>
@@ -43,7 +43,7 @@ void gameEnemyDefeat(unsigned map, unsigned slot)
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags)
 {
     playerSavePose(state);
-    firearmSave(state);
+    weaponSave(state);
     state->itemToggles = (radioEnabled() ? RadioOn : 0) | (lightingEnabled() ? 0 : FlashlightOff);
     state->inventory = *inventoryCurrent();
     memcpy(state->enemyAlive, enemyAlive, sizeof enemyAlive);
@@ -85,7 +85,7 @@ void gameStateRestore(const GameState *state)
     pickupRestoreSupplies(state->schoolFlags);
     inventoryRestore(&state->inventory);
     radioSetEnabled(state->itemToggles & RadioOn);
-    firearmRestore(state);
+    weaponRestore(state);
     arenaRestore(state->campaignFlags & SplitHeadCleared);
     pickupRestoreGordonKey(state->campaignFlags & GordonKeyTaken);
     churchBellRestore(state->campaignFlags & ChurchMarked);

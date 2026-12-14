@@ -2093,3 +2093,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - In the shared cylinder test, an elevated trajectory kept the full horizontal velocity and missed a target three metres forward and three metres above the actor. The PS1 character evaluator resolves both components of pitch. The DSi now uses the same path distance to test the horizontal disc, top, bottom and range.
 - Sanitized fixtures passed above and below the actor, straight up and down, out of range, behind obstructions, and at the existing level target with unchanged random state. The room inspector reached the arena and applied a hit with contact effects in melonDS DSi. A moving airborne species remains unverified.
+
+### Equipped assets
+
+- The two SHWG files previously retained 135,180 heap bytes together. The larger now needs 83,744 heap bytes, excluding allocator overhead. The three tone records are static. Changing equipment stops the old PCM owner before freeing memory.
+- Sanitized host comparisons matched 51,200 ticks of the previous shotgun controller and all 20 shots of the USA 1.1 handgun trace. Checks covered interruption, missing assets, audio release and notebook restore.
+- Both builds verified 123 assets. In melonDS DSi, production loaded a synthetic infirmary save and switched during a shot through START. The two counts went from 12 and 4 to 11 and 4, then 11 and 3. The inspector froze the boss and fire through unequip and re-equip and registered arena damage in a separate test. Card latency on physical DSi remains unmeasured.
