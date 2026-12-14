@@ -57,5 +57,22 @@ int main(void)
     assert(combatFire(&manual, actor, 0, &target, NULL, &seed, NULL) > 0);
     assert(combatRemainingHealth(601, 32) == 569);
     assert(combatRemainingHealth(50, 601) == 0);
-    puts("Verified firearm hit, obstruction, miss, damage and RNG order.");
+    // A 45 degree crossing used to stop below the target because the
+    // horizontal component stayed at full speed when elevation changed.
+    CombatFirearm probe = {.range=6*4096, .aimRange=6*4096, .aimAngle=512,
+                           .pelletDamage=10, .pellets=1};
+    for (int side=-1; side<=1; side+=2) {
+        CombatCylinder high = {0,3*4096,side*3*4096-512,side*3*4096+512,512};
+        assert(combatFire(&probe, actor, 0, &high, NULL, &seed, &impact)>0);
+        assert(impact.y>=high.topY && impact.y<=high.bottomY);
+        assert(impact.z>=high.z-high.radius && impact.z<=high.z+high.radius);
+        assert(!combatFire(&probe, actor, 0, &high, blocked, &seed, NULL));
+        probe.range = 3*4096;
+        assert(!combatFire(&probe, actor, 0, &high, NULL, &seed, NULL));
+        probe.range = 6*4096;
+        high.z=0;
+        assert(combatFire(&probe, actor, 0, &high, NULL, &seed, &impact)>0);
+        assert(impact.z==0 && impact.y==side*(3*4096-512));
+    }
+    puts("Verified level and vertical contacts, obstruction, range, misses, damage and RNG order.");
 }

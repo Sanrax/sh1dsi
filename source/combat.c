@@ -52,22 +52,31 @@ static unsigned randomQ12(uint32_t *state)
     return *state >> 20;
 }
 
-static int rayContact(CombatPoint muzzle, const CombatCylinder *target, int sine, int cosine, int rise)
+// Intersect the horizontal disc and the vertical interval using the
+// same distance along the 3D ray. In particular, a vertical ray never
+// leaves the disc when its origin lies inside it.
+static int rayContact(CombatPoint muzzle, const CombatCylinder *target, int sine, int cosine,
+                      int horizontal, int rise, int range)
 {
     int dx = (target->x-muzzle.x)/16, dz = (target->z-muzzle.z)/16;
     int center = (dx*sine+dz*cosine) >> 8;
     int lateral = abs((dx*cosine-dz*sine) >> 8);
     int radius = target->radius;
-    if (center <= 0 || lateral >= radius) return -1;
+    if (lateral >= radius) return -1;
+    if (horizontal < 0) {
+        horizontal = -horizontal;
+        center = -center;
+    }
     int halfWidth = sqrt32(radius*radius-lateral*lateral);
     int near = center-halfWidth, far = center+halfWidth;
-    int along = near < 0 ? 0 : near;
+    if (far < 0 || near > (range*horizontal >> 12)) return -1;
+    int along = near > 0 ? (near*4096+horizontal-1)/horizontal : 0;
     int y = muzzle.y+((along*rise) >> 12);
     if (y < target->topY || y > target->bottomY) {
-        if (!rise) return -1;
+        if (y < target->topY ? rise <= 0 : rise >= 0) return -1;
         int cap = y < target->topY ? target->topY : target->bottomY;
-        along = (cap-muzzle.y)*4096/rise;
-        if (along < near || along > far || along < 0) return -1;
+        along = (abs(cap-muzzle.y)*4096+abs(rise)-1)/abs(rise);
+        if (along > range || (along*horizontal >> 12) > far) return -1;
     }
     return along;
 }
@@ -99,11 +108,13 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
         int ring = pellet*firearm->ringAdvance+((firearm->ringStep*((int)randomQ12(random)-2048)) >> 12);
         int heading = yaw+((offset*sinLerp(ring*8)) >> 12);
         int elevation = pitch+((offset*cosLerp(ring*8)) >> 12);
-        int sine = sinLerp(heading*8), cosine = cosLerp(heading*8), rise = sinLerp(elevation*8);
-        int along = rayContact(muzzle, target, sine, cosine, rise);
-        if (along < 0 || along > firearm->range) continue;
-        CombatPoint hit = {muzzle.x+((along*sine) >> 12), muzzle.y+((along*rise) >> 12),
-                           muzzle.z+((along*cosine) >> 12)};
+        int sine = sinLerp(heading*8), cosine = cosLerp(heading*8);
+        int horizontal = cosLerp(elevation*8), rise = sinLerp(elevation*8);
+        int along = rayContact(muzzle, target, sine, cosine, horizontal, rise, firearm->range);
+        if (along < 0) continue;
+        int planar = along*horizontal >> 12;
+        CombatPoint hit = {muzzle.x+((planar*sine) >> 12), muzzle.y+((along*rise) >> 12),
+                           muzzle.z+((planar*cosine) >> 12)};
         if (blocked && blocked(muzzle, hit)) continue;
         if (!damageQ12 && impact) *impact = hit;
         // Each hit varies between 87.5 and 112.5 percent of the base damage.
