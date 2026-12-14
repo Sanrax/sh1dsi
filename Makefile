@@ -5,11 +5,14 @@ GAME_SUBTITLE := Room inspector
 GAME_AUTHOR := sh1dsi
 GAME_ICON := assets/launcher-icon.png
 SPECS := $(BLOCKSDS)/sys/crts/dsi_arm9.specs
-ARM7ELF := $(BLOCKSDS)/sys/arm7/main_core/arm7_minimal.elf
+ARM7ELF := build/arm7.elf
 NDSTOOL_ARGS := -uc 3
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile
 
-$(ROM): Makefile $(GAME_ICON)
+$(ROM): Makefile $(GAME_ICON) $(ARM7ELF)
+
+$(ARM7ELF): arm7/source/main.c Makefile
+	$(MAKE) --no-print-directory -f $(BLOCKSDS)/sys/default_makefiles/rom_arm9arm7/Makefile.arm7
 
 .PHONY: sdcard
 sdcard: $(ROM)
