@@ -1355,10 +1355,9 @@ bool playerLoadCameraRoads(FILE *file)
     for (unsigned i = 0; i < roomIdLimit; i++) {
         const RoomDescription *info = roomDescription(i);
         if (!info) continue;
-        const MapOverlay maps[] = {info->overlay, info->restoredOverlay};
-        unsigned variants = info->restoredOverlay ? 2 : 1;
+        unsigned variants = info->restored ? 2 : 1;
         for (unsigned j = 0; j < variants; j++) {
-            MapOverlay map = maps[j];
+            MapOverlay map = j ? info->restored->overlay : info->overlay;
             if (map >= MapOverlayCount) return false;
             if (roadsByMap[map]) continue;
             if (count == CameraMapCapacity || fseek(file, 0, SEEK_SET) ||

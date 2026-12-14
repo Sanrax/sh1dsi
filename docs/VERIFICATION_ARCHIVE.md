@@ -2004,3 +2004,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - BlocksDS production and inspector builds passed with 101 assets. The host checks matched 247 transitions and 22 interactions. The sanitized door fixture covered notice retry, wrong and correct keys, both latch directions, closure after Gordon and traversal markings.
 - In melonDS 1.1 DSi mode the inspector showed distinct locked and jammed notices. The bridge rejected the key away from the panel and set the power flag at the panel. Production crossed into the school corridor and displayed the map. A separate piano fixture solved the puzzle and verified that START skipped the medallion sequence, then opened and closed Status.
 - The arena pause test again froze the boss, player, geometry and flame clock during keypad equipment changes. No route replay.
+
+### Map and room catalog
+
+- The C and Python overlay IDs match all 45 pinned e_MapIdx entries. The eight packaged overlays reproduced camera, environment, transition and interaction data byte for byte from the disc. The host catalog test checked 56 rooms and six restored variants, including assets, audio, entry scenes and rejection of absent camera data. The ARM9 descriptor tables shrank from 3,480 to 3,264 bytes.
+- Production and inspector builds passed. The host checks covered environment selection, save recovery and sector seams. In melonDS DSi mode the inspector crossed outdoor sector 0 to 1, production crossed the first music-room door, and the keypad-only Status test returned to title from a loaded notebook. Later areas remain unpackaged.

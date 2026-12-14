@@ -836,8 +836,7 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
     roomStreamRelease();
     const RoomDescription *info = roomDescription(room);
     MapOverlay map = roomOverlay(room);
-    if (!info || !lightingEnter(map, map == info->restoredOverlay ? info->restoredEnvironment :
-                                info->environment, info->lightOrigin)) {
+    if (!info || !lightingEnter(map, roomEnvironmentPair(info), info->lightOrigin)) {
         fclose(file);
         return false;
     }

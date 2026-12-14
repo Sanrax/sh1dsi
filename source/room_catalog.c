@@ -2,16 +2,21 @@
 #include "arena.h"
 #include "map_layout.h"
 
+static const RoomVariant restoredSchool = {.overlay = MapSchoolRestored};
+static const RoomVariant restoredBoiler = {
+    .overlay = MapSchoolRestored, .asset = "restoredboiler", .environment = {7,4}
+};
+
 static const RoomDescription roomDescriptions[] = {
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},
-    [FirstFloor] = {"firstfloor", MapSchoolGround, MapSchoolRestored, .format = "SHF4", .features = RoomFeatureBell,
+    [FirstFloor] = {"firstfloor", MapSchoolGround, &restoredSchool, .format = "SHF4", .features = RoomFeatureBell,
         .sceneFrom = BasementStair, .entryScene = RoomSceneChurchBell,
         .snow = {1055,0,0,0,6,10}},
-    [SouthHall] = {"south", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell,
+    [SouthHall] = {"south", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell,
         .snow = {0,0,0,240,6,10}},
-    [SchoolLobby] = {"schoollobby", MapSchoolGround, MapSchoolRestored, .afterSplitHead = true, .features = RoomFeatureBell,
+    [SchoolLobby] = {"schoollobby", MapSchoolGround, &restoredSchool, .afterSplitHead = true, .features = RoomFeatureBell,
         .snow = {0,0,150,0,6,10}},
     [SchoolStreet] = {"schoolstreet", MapOldTown, .afterSplitHead = true, .features = RoomFeatureBell, .storage = RoomStreamed,
         .snow = {0,-2855,-1825,-1775,5,6}},
@@ -26,7 +31,7 @@ static const RoomDescription roomDescriptions[] = {
     [UpperNorthHall] = {"uppernorth", MapSchoolUpper, .format = "SHH1"},
     [ChemistryLab] = {"laboratory", MapSchoolUpper, .format = "SHL3"},
     [EquipmentRoom] = {"equipment", MapSchoolUpper, .format = "SHQ2"},
-    [Infirmary] = {"infirmary", MapSchoolGround, MapSchoolRestored, .format = "SHI3",
+    [Infirmary] = {"infirmary", MapSchoolGround, &restoredSchool, .format = "SHI3",
         .snow = {0,0,1370,0,6,10}},
     [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}, .audio = FxMedals, .features = RoomFeatureTower},
     [ClockTower] = {"clockroom", MapSchoolGround, .paperPage = PaperUnavailable},
@@ -60,7 +65,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldWestClassroomNorth] = {"westclassroomnorth", MapOtherworldUpper},
     [OtherworldWestClassroomSouth] = {"westclassroomsouth", MapOtherworldUpper},
     [TowerPassage] = {"passage", MapSchoolGround, .paperPage = PaperUnavailable},
-    [BasementStair] = {"basement", MapSchoolGround, MapSchoolRestored, .features = RoomFeatureBell | RoomFeatureFlashlightOff, .audio = FxBoiler, .paperPage = PaperBasement},
+    [BasementStair] = {"basement", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell | RoomFeatureFlashlightOff, .audio = FxBoiler, .paperPage = PaperBasement},
     [OtherworldBasementStair] = {"otherworldbasement", MapOtherworldGround, .paperPage = PaperAltBasement},
     [OtherworldBasementStorage] = {"basementstorage", MapOtherworldGround, .format = "SHM6", .paperPage = PaperAltBasement},
     [OtherworldBoilerRoom] = {"otherworldboiler", MapOtherworldGround, .format = "SHM8", .features = RoomFeatureBoilerLift, .paperPage = PaperAltBasement},
@@ -70,7 +75,7 @@ static const RoomDescription roomDescriptions[] = {
     [OtherworldMensRestroom] = {"mensrestroom", MapOtherworldGround, .format = "SHM7"},
     [OtherworldEastHall] = {"otherworldeast", MapOtherworldGround},
     [OtherworldRestroom] = {"restroom", MapOtherworldGround},
-    [BoilerRoom] = {"boiler", MapSchoolGround, MapSchoolRestored, "restoredboiler", .restoredEnvironment = {7,4}, .paperPage = PaperBasement, .features = RoomFeatureBell, .audio = FxBoiler,
+    [BoilerRoom] = {"boiler", MapSchoolGround, &restoredBoiler, .paperPage = PaperBasement, .features = RoomFeatureBell, .audio = FxBoiler,
         .sceneFrom = SplitHeadArena, .entryScene = RoomSceneBoilerReturn},
 };
 
@@ -82,11 +87,23 @@ const RoomDescription *roomDescription(RoomId room)
            &roomDescriptions[room] : NULL;
 }
 
+static const RoomVariant *variant(const RoomDescription *info)
+{
+    return info->restored && arenaCleared() ? info->restored : NULL;
+}
+
+EnvironmentPair roomEnvironmentPair(const RoomDescription *info)
+{
+    const RoomVariant *active = variant(info);
+    return active ? active->environment : info->environment;
+}
+
 const char *roomAssetName(RoomId room)
 {
     const RoomDescription *info = roomDescription(room);
     if (!info) return NULL;
-    return info->restoredAsset && arenaCleared() ? info->restoredAsset : info->asset;
+    const RoomVariant *active = variant(info);
+    return active && active->asset ? active->asset : info->asset;
 }
 
 const char *roomEnemyAsset(RoomId room, unsigned slot)
@@ -99,7 +116,8 @@ MapOverlay roomOverlay(RoomId room)
 {
     const RoomDescription *info = roomDescription(room);
     if (!info) return MapNoOverlay;
-    return info->restoredOverlay && arenaCleared() ? info->restoredOverlay : info->overlay;
+    const RoomVariant *active = variant(info);
+    return active ? active->overlay : info->overlay;
 }
 
 unsigned roomFeatures(RoomId room)
@@ -129,6 +147,7 @@ bool roomKeepsOverlay(RoomId from, RoomId next)
 FieldBank roomAudioBank(RoomId room)
 {
     const RoomDescription *info = roomDescription(room);
-    if (!info || (info->restoredOverlay && arenaCleared())) return FxNone;
-    return info->audio;
+    if (!info) return FxNone;
+    const RoomVariant *active = variant(info);
+    return active ? active->audio : info->audio;
 }

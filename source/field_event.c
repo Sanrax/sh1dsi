@@ -499,7 +499,7 @@ static void updateDrawbridge(FieldEventUpdate *event)
 
 static bool phoneOverlayVisible(void)
 {
-    return roomCurrent() == TeachersNorth;
+    return roomFeatures(roomCurrent()) & RoomFeaturePhone;
 }
 
 static void updatePhone(FieldEventUpdate *event)

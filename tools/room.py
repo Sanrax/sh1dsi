@@ -24,11 +24,12 @@ ROOM_DOOR_NOTICE = 32
 ROOM_LADDER_ASCENT = 64
 ROOM_NORMALS = 128
 
-# USA 1.1 e_MapIdx values for the overlays used by the current route.
-ROUTE_OVERLAYS = (
-    (3, "MAP1_S00"), (4, "MAP1_S01"), (5, "MAP1_S02"), (6, "MAP1_S03"),
-    (8, "MAP1_S05"), (9, "MAP1_S06"), (10, "MAP2_S00"), (11, "MAP2_S01"),
-)
+# USA 1.1 e_MapIdx, matching source/map_overlay.h. Only read the overlays
+# referenced by the packaged room catalog, excluding unbuilt and test maps.
+MAP_NAMES = tuple(f"MAP{area}_S{scene:02d}"
+                  for area, count in enumerate((3, 7, 5, 7, 7, 4, 6, 4))
+                  for scene in range(count)) + ("MAPT_S00", "MAPX_S00")
+ROUTE_OVERLAYS = tuple((index, MAP_NAMES[index]) for index in (3, 4, 5, 6, 8, 9, 10, 11))
 
 
 def camera_roads(disc):

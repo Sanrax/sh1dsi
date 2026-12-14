@@ -6,6 +6,7 @@
 #include <string.h>
 #include "inventory.h"
 #include "medallion.h"
+#include "map_overlay.h"
 
 typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
@@ -21,10 +22,6 @@ typedef enum { BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYa
                OtherworldRestroom = 14, OtherworldUpperRestroom = 15, OtherworldUpperWestHall = 17, RoofStairs = 18, OtherworldStorage = 19,
                TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } RoomId;
 
-// USA 1.1 overlay IDs. A room may use a different overlay after Split Head.
-typedef enum { MapSchoolGround = 3, MapSchoolUpper, MapOtherworldGround,
-               MapOtherworldUpper, MapSchoolBoss = 8, MapSchoolRestored, MapOldTown,
-               MapChurch, MapOverlayCount = 45, MapNoOverlay = 255 } MapOverlay;
 const char *roomAssetName(RoomId room);
 const char *roomEnemyAsset(RoomId room, unsigned slot);
 MapOverlay roomOverlay(RoomId room);

@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "map_overlay.h"
 
 typedef struct CameraPose {
     int x, y, z, watchX, watchY, watchZ;
@@ -20,7 +21,7 @@ typedef struct {
 typedef enum { CameraChase, CameraSettle, CameraFixedAngle } CameraRoadMode;
 static inline CameraRoadMode cameraRoadMode(const CameraRoad *road) { return road->mode >> 4; }
 
-enum { CameraMaxRoads = 99, CameraNoRoad = -1, CameraNormalSchoolUpper = 4 };
+enum { CameraMaxRoads = 99, CameraNoRoad = -1 };
 typedef struct { unsigned count; CameraRoad roads[CameraMaxRoads]; } CameraRoads;
 typedef struct { int x, y, z; } CameraVector;
 typedef struct { int accelXZ, accelY, maxXZ, maxY; } CameraMoveParams;
