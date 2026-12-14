@@ -2065,3 +2065,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Manifest 32 adds 98 HB_BASE samples (15,288 bytes) to movement.dat. The 40-frame idle was already correct. Player_UpperBodyUpdate also enters a 73-frame look-around after 300 inactive steps at 60 HP or more. The 25-frame exhausted loop uses the original health and exertion rates.
 - Production melonDS DSi reached the look-around at step 300, advanced the animation without movement, and returned to idle on a turn. A focused exertion fixture entered the exhausted loop and recovered as the timer decayed.
+
+### Running stops
+
+- Manifest 33 adds the 30 original HB_BASE frames 150–179. Player_LowerBodyUpdate gates the planted-foot stops on five running footfalls and speed of at least 3.125 m/s. Two rising traces test obstacles after ten metres of running. The port approximates the heading check from the two hit depths and uses the IPD edge height when available.
+- In a focused DSi music corridor test the two release timings selected different stops and travelled about 1.5 m before returning to rest. A short run and a transition to walking skipped the planted stops. The east end triggered the forward stumble. Sanitized host tests checked high and low edges, openings and glancing hits. Stop timing still needs a physical DSi comparison.
