@@ -1,7 +1,7 @@
 #ifndef SH1_INVENTORY_UI_H
 #define SH1_INVENTORY_UI_H
 
-#include "inventory.h"
+#include "player_health.h"
 
 typedef enum {
     InventoryIdle, InventoryUse, InventoryEquip, InventoryReload, InventoryTurnOn, InventoryTurnOff,
@@ -13,7 +13,7 @@ typedef struct {
 } InventoryIntent;
 typedef struct {
     const Inventory *items;
-    unsigned healthPercent;
+    HealthCondition condition;
     ItemId equippedWeapon;
     bool radioOn, flashlightOn, flashlightAllowed;
     const char *dir;

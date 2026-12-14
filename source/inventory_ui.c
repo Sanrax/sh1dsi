@@ -168,12 +168,12 @@ static void portrait(void)
     }
 }
 
-static void animateStatus(unsigned hp)
+static void animateStatus(unsigned step)
 {
     // Inventory is paused. Advance the original 164-step sweep at half
     // the display rate without feeding time back to the field simulation.
     if (++divider & 1) return;
-    scan = (scan+(hp < 10 ? 3 : hp < 50 ? 2 : 1))%164;
+    scan = (scan+step)%164;
     portrait();
     unsigned offset = FaceTop*256, bytes = FaceHeight*256;
     DC_FlushRange(screen->pixels+offset, bytes);
@@ -185,9 +185,7 @@ static void status(const InventoryView *view)
     button(43, 8, "Status");
     button(128, 8, "Equipment");
     button(213, 8, "Command");
-    unsigned hp = view->healthPercent;
-    int red = hp < 65 ? 31 : hp < 85 ? 20 : 0;
-    int green = hp < 39 ? 0 : hp < 65 ? 20 : 31;
+    int red = view->condition.red, green = view->condition.green;
     for (int i = 0; i < 12; i++)
         screen->palette[Condition+i] = RGB15(red*(i+1)/12, green*(i+1)/12, 0);
     portrait();
@@ -337,7 +335,7 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
         if (visible || active) inventoryUiHide();
         return intent;
     }
-    if (active && !examining && visible && !dirty) animateStatus(view->healthPercent);
+    if (active && !examining && visible && !dirty) animateStatus(view->condition.scanStep);
     if (visible && !dirty && (!pressed || (!active && !(pressed & (KEY_TOUCH|KEY_X))))) return intent;
     int x = -1, y = -1;
     if (pressed & KEY_TOUCH) {
