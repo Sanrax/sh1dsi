@@ -627,10 +627,10 @@ void pickupDrawItem(void)
     bool altarItem = activeItem == Flauros || activeItem == DrawbridgeKey;
     if (phase != Inspecting || ticks < (silver ? 4u : 3u)) return;
     const Model *m = pickupModel(activeItem);
-    // Keep the room's perspective distance for the pickup in its own view.
-    // Close inspection cameras place scenery in front of the model in W.
-    // Scale the model and its frustum together to keep the original framing.
-    int divisor = altarItem || activeItem == RubberBall ? 16 : 1;
+    // The field and pickup share the W buffer. Keep the inspection view
+    // in front of the field's near plane even with a close follow camera.
+    // Scale the frustum and model together to preserve the PS1 framing.
+    const int divisor = 16;
     int depth = 1872*4/divisor, near = 1450*4/divisor;
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
