@@ -2045,3 +2045,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - The stock ARM7 routes both a tap and the exit chord through the [libnds exit handler](https://github.com/blocksds/libnds/blob/d67b4dc0630c60ee202537114ecddd0eaf092f31/source/common/libc/exit.c#L46-L115). [Pico-Loader](https://github.com/LNH-team/pico-loader/blob/b9f923e59ddced0528e3bd4e2c4f7e00f69b4d60/arm9/source/main.cpp#L263-L292) can install a launcher return stub. The port now invokes systemReboot from the ARM7 loop on a Power request, keeping ordinary exit for the chord. The ARM7 text increased by 48 bytes. Data and BSS sizes were unchanged.
 - Forced both BlocksDS builds. The production ROM restarted to Unlaunch on the melonDS DSi Power hotkey before and after the change. In an isolated TWL sample with a synthetic return stub, the chord entered the stub and explicitly invoking the new callback restarted to Unlaunch. Lid sleep and resume passed in production field and Status. The packaged inspector opened the courtyard, paused and switched to the infirmary. The reported physical DSpico freeze remains to be retested.
+
+### Game Over readability
+
+- The host converter shares FONT16 with the notebook and removes blank TIM margins at native scale. All 15 tip cards retained every ink pixel and palette entry. The widest used 255 columns. Only gameover.dat and the host checksum in manifest.dat changed, with no increase in runtime memory.
+- Both builds verified 101 assets. In the isolated melonDS DSi arena, the fatal sequence showed the new lettering and tip, returned to title and restarted with 100 HP.
