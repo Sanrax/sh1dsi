@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "camera.h"
-#include "firearm.h"
+#include "weapon.h"
 enum { KEY_X = 1024, KEY_SELECT = 4, KEY_L = 512, KEY_R = 256 };
 #include "field_controls.h"
 
@@ -14,17 +14,17 @@ int main(void)
         assert(fieldKeys(KEY_X, &settings) == (i == 2 ? KEY_SELECT : KEY_X));
         assert(fieldKeys(KEY_R, &settings) == (i == 1 ? KEY_L : KEY_R));
     }
-    assert(firearmReadyInput(true, false, true, true));
-    assert(!firearmReadyInput(true, false, false, false));
-    assert(firearmReadyInput(true, true, true, true));
-    assert(firearmReadyInput(true, true, false, false));
-    assert(!firearmReadyInput(true, true, true, true));
-    assert(firearmReadyInput(true, true, true, true));
-    firearmInterrupt();
-    assert(!firearmReadyInput(true, true, true, false));
-    assert(firearmReadyInput(true, true, true, true));
-    assert(!firearmReadyInput(false, true, true, false));
-    assert(!firearmReadyInput(true, true, false, false));
+    assert(weaponReadyInput(true, false, true, true));
+    assert(!weaponReadyInput(true, false, false, false));
+    assert(weaponReadyInput(true, true, true, true));
+    assert(weaponReadyInput(true, true, false, false));
+    assert(!weaponReadyInput(true, true, true, true));
+    assert(weaponReadyInput(true, true, true, true));
+    weaponInterrupt();
+    assert(!weaponReadyInput(true, true, true, false));
+    assert(weaponReadyInput(true, true, true, true));
+    assert(!weaponReadyInput(false, true, true, false));
+    assert(!weaponReadyInput(true, true, false, false));
     CameraRoad road = {0};
     CameraSubject subject = {0};
     CameraAim aim = {0};

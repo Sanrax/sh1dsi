@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Weapon animation and attack data from the USA 1.1 decompilation.
 // Copyright (C) 2026 shdecompilations
-#include <nds.h>
-#include <stdlib.h>
-#include <string.h>
-#include "audio.h"
+#include <stddef.h>
 #include "firearm.h"
-#include "lighting.h"
 
 enum { Handgun, Shotgun, FirearmCount };
-enum { Shot, ReloadSound, EmptyClick, EffectCount };
-enum { FirstFrame = 570, FrameBytes = 156, MeshCount = 4 };
+enum { Shot, ReloadSound, EmptyClick };
 typedef enum { Lowered, Raising, Aiming, Firing, Recovering, Reloading, Lowering, Repeating } FirearmPhase;
 typedef struct {
     ItemId weapon, ammo;
-    const char *asset;
-    unsigned capacity, lastFrame, modelPalette;
+    WeaponModel model;
+    unsigned capacity;
     unsigned raiseAge, fireAge, holdAge, releaseAge, dryAge;
     unsigned repeatAge, dryRepeatAge, recoverAge, reloadSoundAge, reloadAge, lowerAge;
     int raiseRate, shotRate, reloadRate;
@@ -24,8 +19,8 @@ typedef struct {
 
 static const FirearmSpec specs[FirearmCount] = {
     [Handgun] = {
-        .weapon = ItemHandgun, .ammo = ItemHandgunBullets, .asset = "handgun", .capacity = HandgunCapacity,
-        .lastFrame = 658, .modelPalette = 6,
+        .weapon = ItemHandgun, .ammo = ItemHandgunBullets, .capacity = HandgunCapacity,
+        .model = {"handgun", 658, 6, true},
         .raiseAge = 20, .fireAge = 34, .holdAge = 62, .releaseAge = 62, .dryAge = 46,
         .repeatAge = 32, .dryRepeatAge = 14, .recoverAge = 22, .reloadSoundAge = 76,
         .reloadAge = 110, .lowerAge = 30, .raiseRate = 35, .shotRate = 25, .reloadRate = 30,
@@ -33,8 +28,8 @@ static const FirearmSpec specs[FirearmCount] = {
                        .muzzleY = -5440, .muzzleAhead = 768, .pellets = 1, .spread = 68, .pelletDamage = 100}
     },
     [Shotgun] = {
-        .weapon = ItemShotgun, .ammo = ItemShotgunShells, .asset = "shotgun", .capacity = ShotgunCapacity,
-        .lastFrame = 641, .modelPalette = 10,
+        .weapon = ItemShotgun, .ammo = ItemShotgunShells, .capacity = ShotgunCapacity,
+        .model = {"shotgun", 641, 10, false},
         .raiseAge = 18, .fireAge = 36, .holdAge = 68, .releaseAge = 66, .dryAge = 48,
         .repeatAge = 34, .recoverAge = 18, .reloadSoundAge = 85, .reloadAge = 130, .lowerAge = 24,
         .raiseRate = 40, .shotRate = 22, .reloadRate = 17,
@@ -44,24 +39,7 @@ static const FirearmSpec specs[FirearmCount] = {
     }
 };
 
-typedef struct {
-    uint32_t offset, bytes;
-    uint16_t rate;
-    uint8_t volume, pan;
-} Tone;
-_Static_assert(sizeof(RoomVertex) == 8 && sizeof(Tone) == 12, "firearm asset layout");
-
-typedef struct {
-    uint8_t *data;
-    const RoomVertex *vertices;
-    const Tone *effects;
-    const uint8_t *samples;
-    uint16_t counts[MeshCount];
-} FirearmAsset;
-
-static FirearmAsset assets[FirearmCount];
 static unsigned magazines[FirearmCount];
-static ItemId equipped;
 static unsigned firearmAge;
 static FirearmPhase firearmPhase;
 static bool emptyShot;
@@ -72,69 +50,16 @@ static int firearmIndex(ItemId weapon)
     return -1;
 }
 
-bool firearmLoad(const char *dir, ItemId weapon)
+const WeaponModel *firearmModel(ItemId weapon)
 {
     int index = firearmIndex(weapon);
-    if (index < 0) return false;
-    FirearmAsset *asset = &assets[index];
-    if (asset->data) return true;
-    const FirearmSpec *spec = &specs[index];
-    char path[64];
-    int length = snprintf(path, sizeof path, "%s/%s.dat", dir, spec->asset);
-    if (length < 0 || (size_t)length >= sizeof path) return false;
-    FILE *file = fopen(path, "rb");
-    if (!file) return false;
-
-    struct { char magic[4]; uint32_t bytes; uint16_t counts[MeshCount]; } header;
-    bool valid = fread(&header, sizeof header, 1, file) == 1 && !memcmp(header.magic, "SHWG", 4) &&
-                 header.bytes && header.bytes <= 128*1024 && !(header.bytes & 3);
-    unsigned vertices = 0;
-    for (unsigned i = 0; valid && i < MeshCount; i++) {
-        unsigned count = header.counts[i];
-        valid = count <= 128 && count % (i%2 ? 4 : 3) == 0;
-        vertices += count;
-    }
-    size_t motionBytes = (spec->lastFrame-FirstFrame+1)*FrameBytes;
-    size_t meshBytes = vertices*sizeof(RoomVertex);
-    size_t sampleStart = motionBytes+meshBytes+EffectCount*sizeof(Tone);
-    size_t bytes = valid ? sampleStart+header.bytes : 0;
-    uint8_t *data = bytes ? malloc(bytes) : NULL;
-    valid = data && fread(data, bytes, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
-    const Tone *tones = data ? (const Tone *)(data+motionBytes+meshBytes) : NULL;
-    for (unsigned i = 0; valid && i < EffectCount; i++) {
-        const Tone *tone = &tones[i];
-        valid = tone->bytes && tone->rate && tone->volume <= 127 && tone->pan <= 127 &&
-                !((tone->offset | tone->bytes) & 3) && tone->offset <= header.bytes &&
-                tone->bytes <= header.bytes-tone->offset;
-    }
-    if (fclose(file)) valid = false;
-    if (!valid) {
-        free(data);
-        return false;
-    }
-    *asset = (FirearmAsset){data, (const RoomVertex *)(data+motionBytes), tones, data+sampleStart, {0}};
-    memcpy(asset->counts, header.counts, sizeof asset->counts);
-    DC_FlushRange(asset->samples, header.bytes);
-    return true;
+    return index < 0 ? NULL : &specs[index].model;
 }
 
 void firearmCollect(ItemId weapon)
 {
     int index = firearmIndex(weapon);
-    if (index < 0) return;
-    magazines[index] = specs[index].capacity;
-    equipped = weapon;
-    firearmInterrupt();
-}
-
-ItemId firearmEquipped(void) { return equipped; }
-
-bool firearmToggleEquip(ItemId weapon)
-{
-    if (firearmIndex(weapon) < 0 || !inventoryAmount(weapon)) return false;
-    equipped = equipped == weapon ? ItemNone : weapon;
-    firearmInterrupt();
-    return true;
+    if (index >= 0) magazines[index] = specs[index].capacity;
 }
 
 ItemId firearmForItem(ItemId item)
@@ -179,21 +104,12 @@ void firearmSave(GameState *point)
 {
     point->handgunLoaded = magazines[Handgun];
     point->shotgunLoaded = magazines[Shotgun];
-    point->equippedWeapon = equipped;
 }
 
 void firearmRestore(const GameState *point)
 {
     magazines[Handgun] = point->handgunLoaded;
     magazines[Shotgun] = point->shotgunLoaded;
-    equipped = point->equippedWeapon;
-    firearmInterrupt();
-}
-
-static void playEffect(const FirearmAsset *asset, unsigned id)
-{
-    const Tone *tone = &asset->effects[id];
-    audioPlay(asset->samples+tone->offset, tone->bytes, tone->rate, tone->volume, tone->pan, false, 0);
 }
 
 static void setPhase(FirearmPhase next)
@@ -215,32 +131,14 @@ static void continueFire(unsigned index, bool held)
 }
 
 bool firearmActive(void) { return firearmPhase != Lowered; }
-static bool readyLatched;
-
-void firearmInterrupt(void)
-{
-    readyLatched = false;
-    setPhase(Lowered);
-}
-
-bool firearmReadyInput(bool available, bool toggle, bool held, bool pressed)
-{
-    if (!available || !toggle) readyLatched = false;
-    else if (pressed) readyLatched = !readyLatched;
-    return available && (toggle ? readyLatched : held);
-}
-
-bool firearmVisible(void)
-{
-    return firearmActive() || (equipped == ItemHandgun && assets[Handgun].data);
-}
+void firearmInterrupt(void) { setPhase(Lowered); }
 
 const CombatFirearm *firearmTick(bool aim, bool trigger)
 {
+    ItemId equipped = weaponEquipped();
     int index = firearmIndex(equipped);
-    if (index < 0 || !assets[index].data) return NULL;
+    if (index < 0) return NULL;
     const FirearmSpec *spec = &specs[index];
-    const FirearmAsset *asset = &assets[index];
     unsigned *magazine = &magazines[index];
     bool fired = false;
     bool held = aim && trigger;
@@ -270,7 +168,7 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
                 --*magazine;
                 fired = true;
             }
-            playEffect(asset, emptyShot ? EmptyClick : Shot);
+            weaponPlayEffect(emptyShot ? EmptyClick : Shot);
         }
         if (firearmAge >= (emptyShot ? spec->dryAge : held ? spec->holdAge : spec->releaseAge))
             continueFire(index, held && (!emptyShot || spec->dryRepeatAge));
@@ -282,7 +180,7 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
                 --*magazine;
                 fired = true;
             }
-            playEffect(asset, emptyShot ? EmptyClick : Shot);
+            weaponPlayEffect(emptyShot ? EmptyClick : Shot);
         }
         if (firearmAge >= (emptyShot ? spec->dryRepeatAge : spec->repeatAge)) continueFire(index, held);
         break;
@@ -290,7 +188,7 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
         if (firearmAge >= spec->recoverAge) setPhase(aim ? Aiming : Lowering);
         break;
     case Reloading:
-        if (firearmAge == spec->reloadSoundAge) playEffect(asset, ReloadSound);
+        if (firearmAge == spec->reloadSoundAge) weaponPlayEffect(ReloadSound);
         if (firearmAge >= spec->reloadAge) {
             firearmReload(equipped);
             setPhase(aim ? Aiming : Lowering);
@@ -303,10 +201,10 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
     return fired ? &spec->ballistics : NULL;
 }
 
-FirearmPose firearmPose(void)
+WeaponPose firearmPose(void)
 {
-    if (!firearmActive()) return (FirearmPose){0};
-    unsigned index = firearmIndex(equipped);
+    if (!firearmActive()) return (WeaponPose){0};
+    unsigned index = firearmIndex(weaponEquipped());
     const FirearmSpec *spec = &specs[index];
     int frame = 579*4096, weight = 4096;
     switch (firearmPhase) {
@@ -329,7 +227,7 @@ FirearmPose firearmPose(void)
         break;
     case Reloading:
         frame = 605*4096 + (int)firearmAge*spec->reloadRate*4096/60;
-        if (frame > (int)spec->lastFrame*4096) frame = spec->lastFrame*4096;
+        if (frame > (int)spec->model.lastFrame*4096) frame = spec->model.lastFrame*4096;
         break;
     case Lowering:
         frame = 579*4096 - (int)firearmAge*spec->raiseRate*4096/60;
@@ -339,33 +237,5 @@ FirearmPose firearmPose(void)
     default:
         break;
     }
-    unsigned first = frame >> 12;
-    unsigned next = first < spec->lastFrame ? first+1 : first;
-    const int8_t *motion = (const int8_t *)assets[index].data;
-    return (FirearmPose){motion+(first-FirstFrame)*FrameBytes, motion+(next-FirstFrame)*FrameBytes, frame & 4095, weight};
-}
-
-static void drawMesh(const RoomVertex *vertices, unsigned count, GL_GLBEGIN_ENUM primitive)
-{
-    glBegin(primitive);
-    for (unsigned i = 0; i < count; i++) {
-        const RoomVertex *v = &vertices[i];
-        glTexCoord2t16(v->u << 4, v->v << 4);
-        glVertex3v16(v->x*8, -v->y*8, -v->z*8);
-    }
-    glEnd();
-}
-
-void firearmDraw(unsigned firstPalette, unsigned fog)
-{
-    unsigned index = firearmIndex(equipped);
-    const FirearmAsset *asset = &assets[index];
-    const RoomVertex *vertices = asset->vertices;
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
-    for (unsigned i = 0; i < MeshCount; i++) {
-        if (!asset->counts[i]) continue;
-        GFX_PAL_FORMAT = 2*(firstPalette+(i < 2 ? 8 : specs[index].modelPalette));
-        drawMesh(vertices, asset->counts[i], i%2 ? GL_QUADS : GL_TRIANGLES);
-        vertices += asset->counts[i];
-    }
+    return weaponSample(frame, weight);
 }

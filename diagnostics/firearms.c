@@ -8,11 +8,31 @@
 
 unsigned GFX_PAL_FORMAT;
 static unsigned sounds;
-int audioPlay(const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
+static unsigned kills, barriers;
+static const char *directory;
+
+void soundSetVolume(int channel, uint8_t volume) { (void)channel; (void)volume; }
+void soundSetPan(int channel, uint8_t pan) { (void)channel; (void)pan; }
+
+void soundKill(int channel)
+{
+    assert(channel == 0);
+    kills++;
+}
+
+uint32_t getBatteryLevel(void)
+{
+    assert(kills == ++barriers);
+    return 0;
+}
+
+int soundPlaySample(const void *pcm, int format, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
               bool loop, uint16_t repeat)
 {
     assert(pcm && bytes && rate && volume <= 127 && pan <= 127 && !loop && !repeat);
-    return ++sounds;
+    assert(format == 1);
+    sounds++;
+    return 0;
 }
 
 static void compareShotgun(void)
@@ -21,7 +41,8 @@ static void compareShotgun(void)
                              .inventory = {.slots = {{ItemShotgun, 1}, {ItemShotgunShells, 12}}}};
     for (unsigned trial = 0; trial < 128; trial++) {
         shotgunRestore(&state);
-        firearmRestore(&state);
+        weaponRestore(&state);
+        assert(weaponPrepare(directory));
         inventoryRestore(&state.inventory);
         unsigned seed = trial+1;
         bool aim = true, shoot = true;
@@ -36,14 +57,14 @@ static void compareShotgun(void)
             Inventory after = *inventoryCurrent();
             inventoryRestore(&before);
             soundsBefore = sounds;
-            const CombatFirearm *shot = firearmTick(aim, shoot);
+            const CombatFirearm *shot = weaponTick(aim, shoot);
             assert(old == !!shot && sounds-soundsBefore == expectedSounds);
             if (shot) assert(!memcmp(shot, &shotgunFirearm, sizeof *shot));
-            assert(shotgunActive() == firearmActive());
+            assert(shotgunActive() == weaponActive());
             assert(firearmLoaded(ItemShotgun)==shotgunLoaded());
             assert(!memcmp(&after, inventoryCurrent(), sizeof after));
             ShotgunPose was = shotgunPose();
-            FirearmPose now = firearmPose();
+            WeaponPose now = weaponPose();
             assert(was.weight==now.weight && was.fraction==now.fraction);
             if (was.first) assert(!memcmp(was.first, now.first, 156) && !memcmp(was.next, now.next, 156));
         }
@@ -71,7 +92,8 @@ static void compareHandgun(const char *trace)
     assert(referenceCount == 20 && referenceShot && referenceReload);
     const GameState state = {.handgunLoaded = 2, .shotgunLoaded = 4, .equippedWeapon = ItemHandgun,
                              .inventory = {.slots = {{ItemHandgun, 1}, {ItemHandgunBullets, 18}, {ItemShotgun, 1}}}};
-    firearmRestore(&state);
+    weaponRestore(&state);
+    assert(weaponPrepare(directory));
     inventoryRestore(&state.inventory);
     unsigned shots = 0, previous = 0;
     unsigned first = 0, reload = 0, emptySounds = 0;
@@ -79,7 +101,7 @@ static void compareHandgun(const char *trace)
         unsigned before = sounds;
         bool aim = frame >= 120 && frame < 1090;
         bool trigger = frame >= 180 && frame < 1040;
-        const CombatFirearm *shot = firearmTick(aim, trigger);
+        const CombatFirearm *shot = weaponTick(aim, trigger);
         if (frame == 121) assert(firearmLoaded(ItemHandgun)==15 && inventoryAmount(ItemHandgunBullets)==5);
         if (shot) {
             assert(shot->pellets==1 && shot->pelletDamage==100);
@@ -93,8 +115,33 @@ static void compareHandgun(const char *trace)
     }
     assert(shots == referenceCount && emptySounds >= 3);
     assert(abs((int)first-(int)referenceShot) <= 2 && abs((int)reload-(int)referenceReload) <= 2);
-    assert(firearmLoaded(ItemShotgun)==4 && !inventoryAmount(ItemHandgunBullets) && !firearmActive());
+    assert(firearmLoaded(ItemShotgun)==4 && !inventoryAmount(ItemHandgunBullets) && !weaponActive());
     printf("Handgun fired %u times, first at %u, reload completed at %u, %u empty clicks\n", shots, first, reload, emptySounds);
+}
+
+static void switchEquipment(void)
+{
+    unsigned stops = kills;
+    assert(weaponEquipped() == ItemHandgun && weaponVisible());
+    assert(!weaponToggleEquip(ItemHandgunBullets));
+    assert(weaponToggleEquip(ItemShotgun));
+    assert(kills == stops+1 && kills == barriers && !weaponVisible());
+    assert(!weaponPrepare("missing") && !weaponTick(true, true));
+    assert(weaponPrepare(directory) && !weaponVisible());
+    for (int i = 0; i < 60; i++) weaponTick(true, true);
+    assert(weaponActive() && weaponVisible() && firearmLoaded(ItemShotgun) == 3);
+    assert(weaponToggleEquip(ItemShotgun));
+    assert(!weaponActive() && !weaponVisible() && !weaponEquipped());
+    assert(kills == stops+2 && kills == barriers);
+    assert(weaponToggleEquip(ItemHandgun) && weaponPrepare(directory));
+    GameState saved = {0};
+    weaponSave(&saved);
+    assert(saved.equippedWeapon == ItemHandgun && !saved.handgunLoaded && saved.shotgunLoaded == 3);
+    weaponCollect(ItemShotgun);
+    assert(firearmLoaded(ItemShotgun) == 6);
+    weaponRestore(&saved);
+    assert(weaponPrepare(directory) && weaponVisible() && firearmLoaded(ItemShotgun) == 3);
+    puts("Equipment swaps stopped owned samples, cleared actions and retained ammunition");
 }
 
 int main(int argc, char **argv)
@@ -104,8 +151,8 @@ int main(int argc, char **argv)
         return 2;
     }
     assert(shotgunLoad(argv[1]));
-    assert(firearmLoad(argv[1], ItemShotgun));
-    assert(firearmLoad(argv[1], ItemHandgun));
+    directory = argv[1];
     compareShotgun();
     compareHandgun(argv[2]);
+    switchEquipment();
 }

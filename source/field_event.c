@@ -17,7 +17,7 @@
 #include "otherworld.h"
 #include "phone.h"
 #include "pickup.h"
-#include "firearm.h"
+#include "weapon.h"
 #include "shotgun_stall.h"
 #include "split_head.h"
 #include "statue.h"
@@ -476,7 +476,7 @@ static bool inArenaVictory(void)
 
 static void updateArenaVictory(FieldEventUpdate *event)
 {
-    firearmInterrupt();
+    weaponInterrupt();
     event->result->changed = playerTick(0, 0, PlayerMove);
     if (arenaTickVictory()) {
         event->result->destination = BoilerRoom;
@@ -579,7 +579,7 @@ void fieldEventAbandon(int bg)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
     statueUnload();
-    firearmInterrupt();
+    weaponInterrupt();
     bgHide(bg);
 }
 

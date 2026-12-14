@@ -867,7 +867,7 @@ private Continue slot. It holds the original R2 and Cross inputs.
 git show 38bd41b:source/shotgun.c > "$scratch/shotgun.c"
 git show 38bd41b:source/shotgun.h > "$scratch/shotgun.h"
 cc -std=c11 -O2 -Wall -Wextra -Werror -Isource -Idiagnostics/stubs -I"$scratch" \
-  diagnostics/firearms.c "$scratch/shotgun.c" source/firearm.c source/inventory.c -o "$scratch/firearms"
+  diagnostics/firearms.c "$scratch/shotgun.c" source/firearm.c source/weapon.c source/audio.c source/inventory.c -o "$scratch/firearms"
 "$scratch/firearms" dist/sh1dsi "$scratch/handgun.log"
 ```
 

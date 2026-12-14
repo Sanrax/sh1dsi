@@ -17,7 +17,7 @@
 #include "locker_camera.h"
 #include "boiler_gate.h"
 #include "shotgun_stall.h"
-#include "firearm.h"
+#include "weapon.h"
 #include "options.h"
 #include "fixed_angle.h"
 #include "arena.h"
@@ -706,7 +706,7 @@ void playerFireWeapon(const CombatFirearm *firearm)
     lightingFlash();
     // Original effect anchors on HarryBone_RightHand (func_8006342C).
     static const int16_t offsets[][3] = {{2,-15,71}, {3,-18,109}};
-    bool shotgun = firearmEquipped() == ItemShotgun;
+    bool shotgun = weaponEquipped() == ItemShotgun;
     const int16_t *offset = offsets[shotgun];
     int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
     int floor = collisionFloor(x,z).height;
@@ -882,7 +882,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             next = enemyGrabFromBehind() ? GrabBack : GrabFront;
             yaw = enemyGrabFacing(yaw);
             hurtVelocity = speed = 0;
-            if (!wasGrabbed) firearmInterrupt();
+            if (!wasGrabbed) weaponInterrupt();
         } else if (health > 0 && wasGrabbed) {
             next = clip == GrabBack ? GrabReleaseBack : GrabReleaseFront;
         }
@@ -895,24 +895,24 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         if (playerHealth() <= 0) {
             next = contact.fatal ? ArenaBiteDeath : ArenaDeath;
             hurtVelocity = speed = 0;
-            firearmInterrupt();
+            weaponInterrupt();
             if (contact.fatal) arenaPlayDeath();
         } else if (contact.knockdown && !pushed) {
             unsigned direction = (contact.pushYaw-yaw)&4095;
             next = direction >= 1024 && direction < 3072 ? PushFront : PushBack;
             hurtDirection = contact.pushYaw;
             hurtVelocity = speed = 0;
-            firearmInterrupt();
+            weaponInterrupt();
         } else if (contact.stagger && !hurt && !pushed && !enemyGrabbed() && !wasGrabbed) {
             static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
             next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
             hurtDirection = contact.pushYaw;
             hurtVelocity = 4096;
             speed = 0;
-            firearmInterrupt();
+            weaponInterrupt();
         }
     }
-    next = restAnimation(next, dt, scriptedControl || input.struggle || firearmActive());
+    next = restAnimation(next, dt, scriptedControl || input.struggle || weaponActive());
     if (next != RunForward) {
         runDistance = 0;
         runSteps = 0;
@@ -1573,7 +1573,7 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
         b = frames[firstFrame[clip]+(clip == ValveClip ? index : 0)];
         alpha = 4096-blendQ12;
     }
-    FirearmPose weapon = firearmPose();
+    WeaponPose weapon = weaponPose();
     const ActorRig rig = {bones, count, 3, 2, 255};
     ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
     actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
@@ -1653,7 +1653,7 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
     glRotateYi(-yaw*8);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     const ActorCorner *c = corners;
-    bool armed = !receiverTexture && firearmVisible();
+    bool armed = !receiverTexture && weaponVisible();
     for (unsigned i = 0; i < batchCount; i++) {
         const ActorBatch *b = &batches[i];
         if (armed && (b->palette & RightHandBatch)) {
@@ -1695,7 +1695,7 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
         phoneDrawReceiver(receiverTexture, receiverPalette, fog);
     } else if (armed) {
         attachToHand(&world[10]);
-        firearmDraw(firstPalette, fog);
+        weaponDraw(firstPalette, fog);
     }
     glPopMatrix(1);
     return true;
