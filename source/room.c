@@ -369,7 +369,7 @@ static uint16_t lightCount;
 typedef struct {
     PropPose pose;
     uint16_t first, count;
-    bool present, visible;
+    bool present, visible, itemPalette;
 } RoomPart;
 static RoomPart parts[RoomPartCount];
 static bool roofWater, courtyardGutter;
@@ -628,6 +628,12 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         for (unsigned i = scenePages; i < header.pages; i++) pages[i].offset += itemOffset-sceneBytes;
     }
     if (!upload(&input, VRAM_E, header.paletteBytes)) return false;
+    if (scenery && !street) {
+        // Item close-ups, effects and Harry use their original palettes.
+        unsigned bytes = scenePages < header.pages ?
+                         pages[scenePages].firstPalette*TexturePaletteBytes : header.paletteBytes;
+        lightingScenePalette((uint16_t *)VRAM_E, bytes/2);
+    }
     if (music) {
         // Keep actor CLUTs above the largest streamed scenery palette.
         // The music room file also has item data directly after its skin.
@@ -770,6 +776,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
             return false;
         if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, b->state, &chunk)) return false;
         if (!parts[b->state].present) return false;
+        if (b->page >= scenePages) parts[b->state].itemPalette = true;
         batchWords[i] = 4*b->quads;
         pos += 4*b->quads;
     }
@@ -916,7 +923,7 @@ static void prepareParts(const Medallion *medal, int scale, const Flashlight *la
             lightingShade(lightPoints, lightColors, part->count, lamp, shift);
         else
             lightingShadeProp(lightPoints+part->first, lightColors+part->first, part->count,
-                              lamp, shift, &part->pose);
+                              lamp, shift, &part->pose, part->itemPalette);
     }
 }
 
@@ -1013,6 +1020,7 @@ void roomDraw(const Medallion *medal)
     uint16_t color = lightingAmbientColor();
     glColor(color);
     Flashlight lamp = {0};
+    bool showLamp = false;
     const LitCorner *lit = litGeometry;
     const uint32_t *commands = geometry;
     const GeometryChunk *chunk = chunks;
@@ -1031,8 +1039,8 @@ void roomDraw(const Medallion *medal)
                               (TEXTURE_SIZE_64 << 23) | (GL_RGB16 << 26);
             receiverPalette = receiver->firstPalette;
         }
-        playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture, receiverPalette,
-                   !lockerBodyActive() && !stall);
+        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture,
+                              receiverPalette, !lockerBodyActive() && !stall);
     }
     if (arena) splitHeadDraw();
     enemyDraw(fog, &lamp);
@@ -1122,7 +1130,8 @@ void roomDraw(const Medallion *medal)
     if (current == OtherworldLockerRoom) lockerBodyDraw(fog, &lamp);
     statueDrawSmoke();
     if (geometryScale != 1) glPopMatrix(1);
-    particlesDraw(visibilityMatrix, horizontal, vertical, near, distance);
+    particlesDraw(visibilityMatrix, horizontal, vertical, near, distance,
+                  showLamp && lit ? &lamp : NULL);
     pickupDrawItem();
     uint32_t submitted = systemCounterGetTicks();
     while (GFX_BUSY) {}

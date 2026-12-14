@@ -61,6 +61,29 @@ def particle_atlas(disc):
             start = v*stride + u//2
             for byte in pixels[start:start+width//2]:
                 result.extend((alpha[byte & 15], alpha[byte >> 4]))
+    # GameFs_BgEtcGfxLoad supplies the flare sprites. Fit the glow and
+    # reflection into unused rows of the existing A3I5 atlas at U=96.
+    tim = disc.read("TIM/BG_ETC.TIM")
+    _, pixels, stride, height = indexed_tim(tim, 0)
+    if (stride, height) != (64, 256) or struct.unpack_from("<H", tim, 18)[0] < 8:
+        raise ValueError("unexpected BG_ETC flare layout")
+    for tile, row in enumerate((6, 7)):
+        clut = struct.unpack_from("<16H", tim, 20 + row*32)
+        levels = [max((c >> shift) & 31 for shift in (0, 5, 10)) for c in clut]
+        peak = max(levels)
+        for y in range(32):
+            for x in range(32):
+                offset = 2*y*stride + 32*tile + x
+                pair = (pixels[offset], pixels[offset+stride])
+                total = sum(levels[b & 15] + levels[b >> 4] for b in pair)
+                result[4 + (32*tile+y)*128 + 96+x] = ((7*total+2*peak)//(4*peak)) << 5
+    # The streak is already a 32-pixel tile. Preserve dim diagonal strokes.
+    clut = struct.unpack_from("<16H", tim, 20 + 5*32)
+    for y in range(64, 96):
+        for x in range(32):
+            byte = pixels[y*stride+16+x//2]
+            red = clut[byte >> (4*(x & 1)) & 15] & 31
+            result[4+y*128+96+x] = min(7, (red+1)//2) << 5
     return result
 
 

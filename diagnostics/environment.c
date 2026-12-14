@@ -43,8 +43,8 @@ static void verifyPropLighting(void)
         for (unsigned i = 0; i < 4; i++) {
             PropPose pose = {.axis=i%3,.angle=i==3 ? 0 : 8192,.pivot={0,0,-1024},.shift={512,256,0}};
             uint16_t actual, expected;
-            lightingShadeProp(&vertex,&actual,1,&lamp,shift,&pose);
-            lightingShadeProp(&transformed[i],&expected,1,&lamp,shift,&(PropPose){0});
+            lightingShadeProp(&vertex,&actual,1,&lamp,shift,&pose,false);
+            lightingShadeProp(&transformed[i],&expected,1,&lamp,shift,&(PropPose){0},false);
             assert(actual == expected);
         }
     }
@@ -90,6 +90,13 @@ int main(void)
     lightingReset(true);
     assert(lightingAllowsFlashlight() && lightingBrightness());
     assert(!lightingPrepare(-1,false,0) && !fogged);
+    assert(lightingFlarePower()==256);
+    uint16_t colorscale[32];
+    for (unsigned i=0;i<32;i++) colorscale[i]=RGB15(i,i,i);
+    lightingScenePalette(colorscale,32);
+    assert(!colorscale[0] && colorscale[31]==0x7fff && colorscale[8]==RGB15(15,15,15));
+    for (unsigned i=1;i<32;i++) assert(colorscale[i]>=colorscale[i-1]);
+    lightingPrepare(-1,false,0);
     const Flashlight lamp = {.dz = 4096};
     const LitPoint points[] = {{0,0,-2048,0,0,127,0}, {0,0,2048,0,0,-127,0}};
     uint16_t colors[2];
@@ -109,6 +116,7 @@ int main(void)
         assert(lightingPrepare(-1,false,0) && fogged);
         for (int k=1; k<32; k++) assert(ramp[k-1]<=ramp[k]);
     }
+    assert(!lightingFlarePower());
     assert(!lightingTick(false) && !lightingEnabled() && !clear && shift==8 && ramp[9]==127);
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]==colors[1] && colors[0]!=0);

@@ -98,7 +98,7 @@ unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);
 int playerSetCamera(void);
-void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
+bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);
 
 #endif

@@ -28,6 +28,7 @@ typedef struct {
 
 bool lightingEnter(MapOverlay map, EnvironmentPair override, const int16_t origin[3]);
 void lightingReset(bool on);
+void lightingScenePalette(uint16_t *palette, unsigned count);
 bool lightingInterior(void);
 bool lightingBrightness(void);
 bool lightingAllowsFlashlight(void);
@@ -35,6 +36,7 @@ void lightingOverride(EnvironmentPair pair);
 void lightingFlash(void);
 bool lightingTick(bool toggle);
 bool lightingEnabled(void);
+unsigned lightingFlarePower(void);
 void lightingEnableFlashlight(void);
 void lightingExtinguishFlashlight(void);
 void lightingSetBrightness(unsigned level);
@@ -47,6 +49,7 @@ uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw
 void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                    const Flashlight *lamp, unsigned positionShift);
 void lightingShadeProp(const LitPoint *points, uint16_t *colors, unsigned count,
-                       const Flashlight *lamp, unsigned positionShift, const PropPose *pose);
+                       const Flashlight *lamp, unsigned positionShift, const PropPose *pose,
+                       bool itemPalette);
 
 #endif

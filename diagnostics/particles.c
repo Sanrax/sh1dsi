@@ -13,7 +13,7 @@ enum { TEXTURE_SIZE_32=2, TEXTURE_SIZE_128=4, TEXTURE_SIZE_256=5, GL_RGB32_A3=1 
 unsigned GFX_PAL_FORMAT;
 int sinLerp(int a) { return round(4096*sin(a*3.14159265/16384)); }
 int cosLerp(int a) { return sinLerp(a+8192); }
-static unsigned vertices;
+static unsigned vertices, coreRadius, streakReach;
 static void glLoadIdentity(void) {}
 static int depth;
 static void glPushMatrix(void) { depth++; }
@@ -27,9 +27,16 @@ static void glColor(unsigned color) { assert(color < 32768); }
 static void countVertex(int x, int y, int z)
 {
     assert(abs(x) < 32768 && abs(y) < 32768 && abs(z) < 32768);
+    if (vertices==12 && z < 0) coreRadius = abs(x)*4096/(-z);
+    if (vertices>=20 && z < 0) {
+        unsigned reach = sqrt((double)x*x+(double)y*y)*4096/(-z);
+        if (reach>streakReach) streakReach=reach;
+    }
     vertices++;
 }
 unsigned sqrt32(unsigned n) { return sqrt(n); }
+static unsigned power;
+unsigned lightingFlarePower(void) { return power; }
 uint16_t lightingSnowColor(void) { return 0x7fff; }
 RoomOrigin roomOrigin(void) { return (RoomOrigin){0}; }
 bool arenaCleared(void) { return true; }
@@ -42,7 +49,7 @@ static void draw(unsigned usedVertices, unsigned usedPolys, unsigned max)
     vertices = 0;
     GFX_VERTEX_RAM_USAGE = usedVertices;
     GFX_POLYGON_RAM_USAGE = usedPolys;
-    particlesDraw(clip,731,548,1024,224);
+    particlesDraw(clip,731,548,1024,224,NULL);
     assert(depth==0);
     assert(vertices <= max && vertices%(activeEffects ? 4 : 3) == 0);
 }
@@ -52,6 +59,33 @@ int main(void)
     const RoomEnvironment heavy = {.weather=2}, clear = {0}, light = {.weather=1};
     const SnowRegion *outdoors = &roomDescription(GordonYard)->snow;
     CameraPose view = {.watchZ=4096};
+    particlesEnter(&clear, outdoors);
+    int clip[16] = {[0]=5734,[5]=7645,[11]=-4096};
+    Flashlight lamp = {.z=512, .dz=-4096};
+    particlesDraw(clip,731,548,1024,224,&lamp);
+    assert(!vertices);
+    power = 256;
+    particlesDraw(clip,731,548,1024,224,&lamp);
+    assert(vertices > 20 && vertices <= 84);
+    unsigned closeCore=coreRadius, closeReach=streakReach;
+    vertices = streakReach = coreRadius = 0;
+    lamp.z = 2048;
+    particlesDraw(clip,731,548,1024,224,&lamp);
+    assert(coreRadius && coreRadius < closeCore && streakReach < closeReach);
+    lamp.z = 512;
+    vertices = 0;
+    lamp.dz = 4096;
+    particlesDraw(clip,731,548,1024,224,&lamp);
+    assert(!vertices);
+    lamp.dz = -4096;
+    GFX_VERTEX_RAM_USAGE = 6144-384-4*5;
+    particlesDraw(clip,731,548,1024,224,&lamp);
+    assert(vertices == 20);
+    vertices = 0;
+    GFX_VERTEX_RAM_USAGE++;
+    particlesDraw(clip,731,548,1024,224,&lamp);
+    assert(!vertices);
+    GFX_VERTEX_RAM_USAGE = 0;
     particlesEnter(&heavy, outdoors);
     draw(0,0,0);
     particlesCamera(&view);

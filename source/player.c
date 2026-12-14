@@ -1608,7 +1608,7 @@ static void attachToHand(const ActorMatrix *hand)
     glMultMatrix4x3(&transform);
 }
 
-ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
+ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
                          unsigned receiverTexture, unsigned receiverPalette, bool visible)
 {
     ActorMatrix world[18];
@@ -1644,7 +1644,7 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
             .dx = (s*pitch) >> 12, .dy = sinLerp(170*8), .dz = (c*pitch) >> 12
         };
     }
-    if (!visible || selfAim.active) return;
+    if (!visible || selfAim.active) return false;
     glColor(lightingActorColor(lamp, (x-origin.x)>>4, (height>>4)+world[1].t[1],
                                (z-origin.z)>>4, yaw));
     glPushMatrix();
@@ -1698,4 +1698,5 @@ ARM_CODE void playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
         firearmDraw(firstPalette, fog);
     }
     glPopMatrix(1);
+    return true;
 }
