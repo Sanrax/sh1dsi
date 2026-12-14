@@ -1237,7 +1237,7 @@ bool playerFacingScatteredCards(void)
 
 TowerPoint playerFacingTower(void)
 {
-    if (roomCurrent() != Courtyard) return NoTowerPoint;
+    if (!(roomFeatures(roomCurrent()) & RoomFeatureTower)) return NoTowerPoint;
     // MAP1_S00 points 13–15. A half-metre ray intersects the oriented
     // segment, from the same side as Event_CollideObbFacingCheck.
     static const struct { int x, z, nx, nz, halfWidth; } points[] = {

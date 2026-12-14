@@ -1998,3 +1998,9 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Checked all 40 nonstatic object IDs, batches, point ownership and table offsets across 50 flat assets and 25 indexed sectors. Sanitized host comparisons checked inverse light transforms against translated and rotated vertices around all three axes in both interior scales for spot, directional and point sources. Geometry uses the DSi matrix stack.
 - In the melonDS 1.1 DSi inspector, the two lobby fans each had 52 lighting points and independent angles. START froze the poses and B resumed them. For a 100-draw lobby sample discarding ten warm-up draws, median interval held at 33.430 ms and p95 at 33.433 ms. Median submission rose from 4.127 to 4.285 ms. Peak geometry stayed at 1,985 vertices and 499 polygons. These are emulator measurements.
 - Production and inspector builds passed with 101 local assets. Focused checks covered the boiler gate, restroom, storage, bridge panel, active arena combat pause, and production notebook continuation through Status, Map, Live, Options and title return. Physical hardware and matched PS1 pacing remain open.
+
+### Door and interaction dispatch
+
+- BlocksDS production and inspector builds passed with 101 assets. The host checks matched 247 transitions and 22 interactions. The sanitized door fixture covered notice retry, wrong and correct keys, both latch directions, closure after Gordon and traversal markings.
+- In melonDS 1.1 DSi mode the inspector showed distinct locked and jammed notices. The bridge rejected the key away from the panel and set the power flag at the panel. Production crossed into the school corridor and displayed the map. A separate piano fixture solved the puzzle and verified that START skipped the medallion sequence, then opened and closed Status.
+- The arena pause test again froze the boss, player, geometry and flame clock during keypad equipment changes. No route replay.

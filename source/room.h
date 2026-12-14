@@ -33,9 +33,10 @@ int mapRunSpeed(MapOverlay map, int x, int z);
 enum {
     RoomFeatureWestLatch = 1, RoomFeaturePhone = 2, RoomFeatureLocker = 4,
     RoomFeatureBoilerLift = 8, RoomFeatureArena = 16, RoomFeatureBell = 32,
-    RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256
+    RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256,
+    RoomFeaturePiano = 512, RoomFeatureTower = 1024
 };
-typedef enum { RoomSceneNone, RoomSceneOtherworldIntro, RoomSceneChurchBell } RoomEntryScene;
+typedef enum { RoomSceneNone, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn } RoomEntryScene;
 unsigned roomFeatures(RoomId room);
 RoomEntryScene roomEntryScene(RoomId from, RoomId room);
 

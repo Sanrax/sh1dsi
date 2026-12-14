@@ -122,11 +122,6 @@ static void playChurchDoor(bool closing)
     fieldAudioPlay(closing ? HallClose : HallOpen);
 }
 
-static void playTowerSound(bool chime)
-{
-    fieldAudioPlay(chime ? TowerChime : InsertMedallion);
-}
-
 static void playDrainSound(void)
 {
     fieldAudioPlay(DrainBallSound);
@@ -187,93 +182,6 @@ static void updateBoilerHum(void)
     previousVolume = volume;
 }
 
-static void loadSchoolDoor(bool classroom)
-{
-    static bool loaded[2];
-    if (loaded[classroom]) return;
-    FILE *file = openAsset(classroom ? "eastdoor" : "librarylock");
-    if (!file) stop("Missing school door data.\nRun the asset converter.");
-    loaded[classroom] = schoolDoorLoad(file, classroom) && fgetc(file) == EOF && !ferror(file);
-    fclose(file);
-    if (!loaded[classroom]) stop("Invalid school door data.");
-}
-
-static void loadGordonDoor(void)
-{
-    static bool loaded;
-    if (loaded) return;
-    FILE *file = openAsset("gordondoor");
-    if (!file) stop("Missing Gordon door data.\nRun the asset converter.");
-    loaded = gordonDoorLoad(file) && fgetc(file) == EOF && !ferror(file);
-    fclose(file);
-    if (!loaded) stop("Invalid Gordon door data.");
-}
-
-static bool doorKeyMessage(const DoorLock *lock)
-{
-    switch (lock->key) {
-    case ItemLibraryReserveKey:
-        loadSchoolDoor(false);
-        return schoolDoorStart(LibraryKeyMessage, 0);
-    case ItemClassroomKey:
-        loadSchoolDoor(true);
-        return schoolDoorStart(ClassroomKeyMessage, lock->flag);
-    case ItemGordonKey:
-        loadGordonDoor();
-        return schoolDoorStart(GordonKeyMessage, lock->flag);
-    default:
-        return false;
-    }
-}
-
-static bool useDoorKey(ItemId item)
-{
-    RoomExit exit = playerDestination(true);
-    if (!exit.source || exit.source->lock.key != item || roomDoorUnlocked(&exit.source->lock) ||
-        !doorKeyMessage(&exit.source->lock)) return false;
-    fieldAudioPlay(UseKeySound);
-    return true;
-}
-
-static bool doorBlocksExit(RoomExit exit, GameState *state, int *sound)
-{
-    const Door *door = exit.source;
-    if (!door) return false;
-    const DoorLock *lock = &door->lock;
-    if ((lock->options & DoorClosesAfterGordon) && (schoolDoorFlags() & GordonDoorUnlocked)) {
-        loadGordonDoor();
-        schoolDoorStart(SchoolFinishedMessage, 0);
-        return true;
-    }
-    bool unlocked = roomDoorUnlocked(lock);
-    bool unlatch = lock->options & DoorUnlatchFromHere;
-    bool hasKey = lock->key != ItemNone && inventoryAmount(lock->key);
-    unsigned mark = roomDoorMark(door, exit.arrival, !unlocked && !unlatch && !hasKey);
-    if (mark) gameSetEvent(state, mark, true);
-    if (unlocked) return false;
-    if ((lock->options & DoorOriginalLatch) && !arenaCleared()) {
-        if (latchStart()) *sound = DoorUnlock;
-    } else if (lock->kind == DoorLockWestHall) {
-        if (westLatchStart(unlatch)) *sound = unlatch ? DoorUnlock : DoorLocked;
-    } else if (hasKey) {
-        if (doorKeyMessage(lock)) *sound = UseKeySound;
-    } else if (!(lock->options & DoorSilentWhenLocked)) {
-        loadSchoolDoor(lock->kind != DoorLockReserve);
-        if (unlatch) {
-            if (schoolDoorStart(DoorUnlatchedMessage, lock->flag)) *sound = DoorUnlock;
-        } else if (schoolDoorStart(DoorLockedMessage, 0)) *sound = DoorLocked;
-    }
-    return true;
-}
-
-static bool useFieldItem(ItemId item, unsigned *fade)
-{
-    FieldInteraction interaction = fieldEventUse(assetDir, item, playTowerSound, useDoorKey);
-    if (interaction.error) stop(interaction.error);
-    *fade = interaction.fade;
-    return interaction.handled;
-}
-
 static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundDoor] = {DoorOpen, DoorClose},
     [RoomSoundHall] = {HallOpen, HallClose},
@@ -319,14 +227,7 @@ static void changeRoom(RoomExit exit)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
-    error = fieldEventStartRoom(next, true, openAsset);
-    if (error) stop(error);
-}
-
-static void finishArena(void)
-{
-    changeRoom((RoomExit){.room = BoilerRoom});
-    const char *error = fieldEventStartBoilerReturn(openAsset);
+    error = fieldEventStartRoom(next, from, openAsset);
     if (error) stop(error);
 }
 
@@ -369,7 +270,7 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     lightingReset(!(point->itemToggles & FlashlightOff));
     if (saved) {
-        const char *error = fieldEventStartRoom(point->room, false, openAsset);
+        const char *error = fieldEventStartRoom(point->room, 0, openAsset);
         if (error) stop(error);
     }
     return true;
@@ -567,10 +468,13 @@ int main(void)
                     inventoryUiResult(on ? "Radio on." : "Radio off.", false);
                 }
             } else if (intent.action == InventoryUse && inventoryItemKind(intent.item) == ItemKey) {
-                unsigned fade;
                 inventoryUiHide();
-                if (!playerCombatLocked() && !firearmActive() && useFieldItem(intent.item, &fade)) {
-                    inspectionFadeLength = inspectionFade = fade;
+                FieldInteraction use = {0};
+                if (!playerCombatLocked() && !firearmActive())
+                    use = fieldEventUse(assetDir, openAsset, intent.item);
+                if (use.error) stop(use.error);
+                if (use.handled) {
+                    inspectionFadeLength = inspectionFade = use.fade;
                     previousImage = -1;
                 } else inventoryUiResult("Can't use it here.", true);
             } else if (intent.action == InventoryUse && playerUseMedicine(intent.item)) {
@@ -607,10 +511,6 @@ int main(void)
                     changeRoom((RoomExit){.room = event.destination});
                     enteringRoom = event.revealRoom;
                 }
-                if (event.arenaVictory) {
-                    finishArena();
-                    event.changed = event.resetClock = true;
-                }
                 if (event.fade) inspectionFadeLength = inspectionFade = event.fade;
                 if (event.blackout) setBrightness(1, -16);
                 if (event.clearOverlay) bgHide(bg);
@@ -620,7 +520,6 @@ int main(void)
                 }
                 roomChanged |= event.changed;
             } else if (inRoom) {
-                if (roomCurrent() == SplitHeadArena) arenaTick(false);
                 MedalPhase phase = medal.phase;
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
                 PlayerMoveInput move = {0};
@@ -670,60 +569,26 @@ int main(void)
                     sound = 9;
                 bool canInteract = !wasActive && !combat && !playerCombatLocked() && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
-                unsigned useFade;
-                FieldInteraction interaction;
-                if (canInteract && (interaction = fieldEventTrigger()).handled) {
+                if (canInteract) {
+                    FieldInteraction interaction = fieldEventInteract(assetDir, openAsset, &point, pressed, piano.solved);
                     if (interaction.error) stop(interaction.error);
-                    roomChanged |= interaction.changed;
-                } else if (canInteract && (pressed & KEY_SELECT) && useFieldItem(ItemNone, &useFade)) {
-                    inspectionFadeLength = inspectionFade = useFade;
-                    roomChanged = true;
-                    previousTime = systemCounterGetTicks();
-                    debt = step;
-                } else if (canInteract) {
-                    RoomExit exit = playerDestination(pressed & KEY_A);
-                    TowerPoint tower = pressed & KEY_A ? playerFacingTower() : NoTowerPoint;
-                    if ((pressed & KEY_A) && tower == TowerDoor && boilerPowered() && !arenaCleared())
-                        exit = (RoomExit){.room = ClockTower, .soundPair = RoomSoundTower};
-                    if (tower != NoTowerPoint) gameSetEvent(&point, MarkClockTower, true);
-                    if (doorBlocksExit(exit, &point, &sound)) {
-                        // The lock or its notice consumes the action.
-                    } else if (exit.room != roomCurrent()) {
-                        inspectionFade = 0;
-                        if (roomEntryScene(roomCurrent(), exit.room) == RoomSceneOtherworldIntro)
-                            gameSetEvent(&point, MarkCourtyardQuestion, true);
-                        changeRoom(exit);
+                    schoolDirectoryFlags |= interaction.townFlags;
+                    if (interaction.exit.room) {
+                        changeRoom(interaction.exit);
                         enteringRoom = !fieldEventOwnsEntry();
-                        roomChanged = true;
+                    } else if (interaction.notebook) {
+                        radioSilence();
+                        gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
+                        paperMapClose();
+                        inventoryUiHide();
+                        if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
+                            stop("Missing notebook.dat");
+                    } else if (interaction.piano) inRoom = false;
+                    roomChanged |= interaction.changed;
+                    if (interaction.resetClock) {
+                        inspectionFadeLength = inspectionFade = interaction.fade;
                         previousTime = systemCounterGetTicks();
                         debt = step;
-                    } else if ((pressed & KEY_A) && playerStartAscent()) {
-                        inspectionFade = 0;
-                        roomChanged = true;
-                    } else if ((pressed & KEY_A) && (interaction = fieldEventInspect(assetDir, tower)).handled) {
-                        if (interaction.error) stop(interaction.error);
-                        schoolDirectoryFlags |= interaction.townFlags;
-                        if (interaction.notebook) {
-                            radioSilence();
-                            gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
-                            paperMapClose();
-                            inventoryUiHide();
-                            if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
-                                stop("Missing notebook.dat");
-                        }
-                        roomChanged |= interaction.changed;
-                        if (interaction.resetClock) {
-                            inspectionFadeLength = inspectionFade = interaction.fade;
-                            previousTime = systemCounterGetTicks();
-                            debt = step;
-                        }
-                    } else if (pressed & KEY_A) {
-                        if (roomCurrent() == MusicRoom && !piano.solved && playerFacingPiano())
-                            inRoom = false;
-                        else if (playerFacingJammedDoor(&point)) {
-                            if (schoolDoorStart(DoorJammedMessage, 0)) sound = DoorJammed;
-                        } else if (roomCurrent() != MusicRoom || phase == MedalFinished)
-                            pickupStart();
                     }
                 }
             } else if (!piano.checking && (pressed & KEY_B) && hasRoom) {
