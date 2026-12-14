@@ -41,7 +41,7 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
-       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront };
+       GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
@@ -50,23 +50,26 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       723+ValveFrames, 748+ValveFrames, 773+ValveFrames,
                                       785+ValveFrames, 793+ValveFrames, 811+ValveFrames, 829+ValveFrames, 847+ValveFrames,
                                       // Arena push reactions reuse the courtyard grab buffer.
-                                      [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames};
+                                      [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames,
+                                      [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
-                                      20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29};
+                                      20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29,
+                                      [RestLook] = 73, [Exhausted] = 25};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
-                                    [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18};
+                                    [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18,
+                                    [RestLook] = 7, [Exhausted] = 0};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
                                     [HurtFront] = 10, [HurtBack] = 10, [HurtRight] = 10, [HurtLeft] = 10,
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
                                     [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
-                                    [PushBack] = 10, [PushFront] = 10};
-static int8_t frames[865+ValveFrames][156];
+                                    [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5};
+static int8_t frames[963+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -87,6 +90,8 @@ static ActorCorner corners[1500];
 static ActorBatch batches[30];
 static VertexPair *pairs;
 static uint16_t vertexCount, batchCount;
+static unsigned idleTicks;
+static int exhaustion;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
 // Reserve roads only for the packaged overlays, independent of their PS1 IDs.
@@ -186,7 +191,8 @@ static CameraHead playerCameraHead(const CameraSubject *subject)
                      16*(head->t[1]+actorDot(head->r[1],offset))-1228,
                      16*(head->t[2]+actorDot(head->r[2],offset))},
         .heading = yaw,
-        .motion = clip <= RunForward ? animations[clip] : CameraHeadOther
+        .motion = clip == RestLook ? CameraHeadLook : clip == Exhausted ? CameraHeadIdle :
+                  clip <= RunForward ? animations[clip] : CameraHeadOther
     };
     memcpy(result.rotation, head->r, sizeof result.rotation);
     return result;
@@ -419,8 +425,10 @@ bool playerLoadMovement(FILE *file)
 {
     char magic[4];
     unsigned count = firstFrame[GrabFront] - firstFrame[RunForward];
-    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM3", 4) &&
+    unsigned rest = frameCount[RestLook] + frameCount[Exhausted];
+    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM4", 4) &&
            fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
+           fread(frames+firstFrame[RestLook], sizeof frames[0], rest, file) == rest &&
            fgetc(file) == EOF && !ferror(file);
 }
 
@@ -463,7 +471,8 @@ static unsigned locomotion(PlayerMoveInput input, int dt)
     int acceleration = dt * 1638 / 136;
     // PlayerLowerBodyState_JumpBackward, HB_BASE keyframes 240–247.
     // Keep the horizontal sweep against the floor while the model rises.
-    if (clip == JumpBackward || (input.jump && (clip == Idle || clip == TurnLeft || clip == TurnRight ||
+    if (clip == JumpBackward || (input.jump && (clip == Idle || clip == RestLook || clip == Exhausted ||
+        clip == TurnLeft || clip == TurnRight ||
         (clip == WalkBackward && (frame < 2 || frame == 20 || frame == 21))))) {
         if (clip != JumpBackward) {
             frame = 0;
@@ -742,13 +751,36 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 
 bool playerCombatLocked(void)
 {
-    return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) || clip >= GrabFront;
+    return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) ||
+           (clip >= GrabFront && clip <= PushFront);
 }
 
 bool playerGameOverReady(void)
 {
     return (clip == ArenaDeath || clip == ArenaBiteDeath) && playerHealth() <= 0 &&
            frameQ12 == (frameCount[clip]-1)*4096;
+}
+
+// Player_UpperBodyUpdate counts logic updates, independent of drawing.
+// The base idle loop gives way to a sustained look-around until input.
+static unsigned restAnimation(unsigned next, int dt, bool controlled)
+{
+    if (next == RunForward && clip == RunForward && !blendQ12)
+        exhaustion += dt;
+    else
+        exhaustion -= next == Idle ? dt*2 : dt;
+    if (exhaustion < 0) exhaustion = 0;
+    if (exhaustion > 35*4096) exhaustion = 35*4096;
+    if (controlled || next != Idle) {
+        idleTicks = 0;
+        return next;
+    }
+    if (exhaustion >= 10*4096 || playerHealth() < 30*4096) {
+        idleTicks = 0;
+        return Exhausted;
+    }
+    if (idleTicks < 300) idleTicks++;
+    return idleTicks >= 300 && playerHealth() >= 60*4096 ? RestLook : Idle;
 }
 
 static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scriptedControl)
@@ -824,6 +856,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             firearmInterrupt();
         }
     }
+    next = restAnimation(next, dt, scriptedControl || input.struggle || firearmActive());
     if (next != JumpBackward) jumpOffset = fallSpeed = 0;
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
@@ -840,8 +873,15 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         unsigned advance = dt * blendRate[clip];
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
-        frameQ12 += dt * clipRate(clip) - (clip == LookAround ? dt/10 : 0);
-        if (clip < Kneel || (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
+        if (clip == Exhausted) {
+            // Player_VariableAnimDurationGet preserves fractional health.
+            int rate = health < 30*4096 ? 40*4096-health : exhaustion & ~4095;
+            frameQ12 += (dt*rate) >> 12;
+        } else {
+            frameQ12 += dt * clipRate(clip) - (clip == LookAround ? dt/10 : 0);
+        }
+        if (clip < Kneel || clip == RestLook || clip == Exhausted ||
+            (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
             frameQ12 %= frameCount[clip]*4096;
         else if (frameQ12 >= (frameCount[clip]-1)*4096)
             frameQ12 = (frameCount[clip]-1)*4096;
@@ -881,6 +921,7 @@ static void warp(int worldX, int worldZ, int heading)
     speed = 0;
     chancelView = false;
     clip = Idle;
+    idleTicks = 0;
     frameQ12 = blendQ12 = 0;
 }
 
@@ -1331,6 +1372,7 @@ void playerRestorePose(const GameState *point)
 void playerStartSchool(const GameState *point)
 {
     playerHealthRestore(point);
+    exhaustion = 0;
     hurtVelocity = 0;
     if (point) playerRestorePose(point);
     else {
