@@ -280,9 +280,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
     result.handled = true;
     bool piano = roomFeatures(roomCurrent()) & RoomFeaturePiano;
     if (piano && !pianoSolved && playerFacingPiano()) result.piano = true;
-    else if (playerFacingJammedDoor(state)) {
-        if (schoolDoorStart(DoorJammedMessage, 0)) fieldAudioPlay(DoorJammed);
-    } else if (!piano || pianoSolved) pickupStart();
+    else if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) pickupStart();
     return result;
 }
 

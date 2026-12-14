@@ -2035,3 +2035,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 
 - Production melonDS DSi mode reproduced the corrupted notebook introduction and the persistent overlay after cancel. The 96 KiB save page overlapped the brightness mask in bank A. Hiding and invalidating the mask before switching formats restored a clean introduction and field view.
 - With and without opening the notebook, the close follow camera obscured the pickup meshes. Using the smaller inspection frustum throughout kept both the drink and kit visible at different angles. Accepting both set both collection flags. Save recovery checks and both BlocksDS builds passed with the existing 101 assets.
+
+### School door notices
+
+- The music corridor west door previously gave no response and the paper map stayed unchanged. Manifest 29 packages 15 locked and 36 jammed edges from the original five school overlays. Route handling takes priority. Only jammeddoors.dat and manifest.dat changed. The Otherworld north-west latch now uses the original 1181 arrows flag. The ordinary south hall checks both sides of its east latch.
+- Host checks covered all 51 edges, their sounds and marks, 193 map stamps, 27 discovery triggers, 247 transitions, 22 interactions, six puzzle uses and notebook round-trips. Production melonDS DSi mode showed the locked message and mark west of the piano. The inspector exercised locked and jammed doors in the Otherworld upper north hall. No rooms were added.

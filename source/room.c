@@ -60,7 +60,7 @@ static const Door schoolDoors[] = {
     {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584,
         .lock = {.flag = RestoredEastLatch, .options = DoorUnlatchFromHere | DoorOriginalLatch}},
     {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584,
-        .lock = {.flag = RestoredEastLatch, .options = DoorSilentWhenLocked}},
+        .lock = {.flag = RestoredEastLatch, .options = DoorSilentWhenLocked | DoorOriginalLatch}},
     // MAP1_S06 points 14 and 19. Unlock from the south hall.
     {SouthHall, SchoolLobby, 573440, 75366, 0, 1, 4864,
         .lock = {.flag = RestoredLobbyLatch, .options = DoorUnlatchFromHere}},

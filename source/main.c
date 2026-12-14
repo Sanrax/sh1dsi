@@ -22,6 +22,7 @@
 #include "game_menu.h"
 #include "church_bell.h"
 #include "field_event.h"
+#include "field_door.h"
 #include "inventory_ui.h"
 #include "paper_map.h"
 #include "map_layout.h"
@@ -345,12 +346,9 @@ int main(void)
     GameState point = {0};
     LaunchAction launch = titleMenu(assetDir, bg, true, &point);
     bool hasRoom = startSchool(&piano, &medal, &point, launch);
-    FILE *jammed = openAsset("jammeddoors");
-    if (jammed) {
-        bool valid = playerLoadJammedDoors(jammed) && jammedDoorMessageLoad(jammed);
-        fclose(jammed);
-        if (!valid) stop("Invalid jammed door data.");
-    }
+    FILE *notices = openAsset("jammeddoors");
+    if (!notices || !fieldDoorLoadNotices(notices)) stop("Missing or invalid door notices.");
+    fclose(notices);
     bool inRoom = hasRoom;
     int previousImage = -1;
     bool enteringRoom = false;

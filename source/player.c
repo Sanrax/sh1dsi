@@ -3,7 +3,6 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include "player.h"
-#include "map_discovery.h"
 #include "actor.h"
 #include "collision.h"
 #include "room_catalog.h"
@@ -1168,50 +1167,6 @@ bool playerFacingMapEdge(int edgeX, int edgeZ, unsigned axis, unsigned width)
     if (abs(edgeX-x) > halfWidth+2048 || abs(edgeZ-z) > halfWidth+2048)
         return false;
     return facingEdge(edgeX, edgeZ, halfWidth, nx[axis], nz[axis]);
-}
-
-static struct {
-    unsigned count;
-    struct { int x, z; uint8_t axis, width; uint16_t mark; } points[24];
-} jammedDoors[5];
-
-bool playerLoadJammedDoors(FILE *file)
-{
-    char magic[4];
-    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHJ2", 4)) return false;
-    for (unsigned i = 0; i < sizeof jammedDoors/sizeof jammedDoors[0]; i++) {
-        unsigned count;
-        if (fread(&count, sizeof count, 1, file) != 1 ||
-            count > sizeof jammedDoors[i].points/sizeof jammedDoors[i].points[0] ||
-            fread(jammedDoors[i].points, sizeof jammedDoors[i].points[0], count, file) != count)
-            return false;
-        for (unsigned j = 0; j < count; j++)
-            if (jammedDoors[i].points[j].axis > 3 || !jammedDoors[i].points[j].width ||
-                (jammedDoors[i].points[j].mark && !mapMarkValid(jammedDoors[i].points[j].mark)))
-                return false;
-        jammedDoors[i].count = count;
-    }
-    return true;
-}
-
-bool playerFacingJammedDoor(GameState *state)
-{
-    static const MapOverlay overlays[] = {
-        MapSchoolGround, MapSchoolUpper, MapOtherworldGround, MapOtherworldUpper, MapSchoolRestored
-    };
-    MapOverlay overlay = roomOverlay(roomCurrent());
-    unsigned scene = 0;
-    while (scene < sizeof overlays/sizeof *overlays && overlays[scene] != overlay) scene++;
-    if (scene == sizeof overlays/sizeof *overlays) return false;
-    for (unsigned i = 0; i < jammedDoors[scene].count; i++) {
-        if (playerFacingMapEdge(jammedDoors[scene].points[i].x, jammedDoors[scene].points[i].z,
-                                jammedDoors[scene].points[i].axis, jammedDoors[scene].points[i].width)) {
-            unsigned mark = jammedDoors[scene].points[i].mark;
-            if (mark) gameSetEvent(state, mark, true);
-            return true;
-        }
-    }
-    return false;
 }
 
 bool playerStartAscent(void)
