@@ -16,14 +16,14 @@ typedef struct {
     uint16_t version, bytes;
 } Format;
 
-static const Format gameFormat = {{'S','H','G','S'}, 7, sizeof(GameState)};
+static const Format gameFormat = {{'S','H','G','S'}, 8, sizeof(GameState)};
 static const Format optionsFormat = {{'S','H','O','P'}, 1, sizeof(Settings)};
 typedef struct {
     Format format;
     uint32_t generation;
     union { GameState game; Settings settings; };
 } Record;
-_Static_assert(sizeof(GameState) == 512 && offsetof(GameState, enemyAlive) == 328 &&
+_Static_assert(sizeof(GameState) == 520 && offsetof(GameState, enemyAlive) == 328 &&
                sizeof(Settings) == 16 && offsetof(Record, game) == 12, "save record layout");
 
 typedef struct {
@@ -61,8 +61,62 @@ static unsigned shellSupply(unsigned flags)
     return boxes*ShotgunCapacity*settingsBulletLimit(EndingMask);
 }
 
+static bool validCompletion(Completion c)
+{
+    if (!c.clears) return !c.endings && !c.latest && !c.beam;
+    return c.clears <= ClearLimit && !(c.endings & ~EndingMask) &&
+           __builtin_popcount(c.endings) <= c.clears && (c.latest & c.endings) &&
+           !(c.latest & (c.latest-1)) && c.beam <= 2;
+}
+
+// MAP7_S03 and MAP6_S02 record the ending. Ranking_PrepareSavegame
+// retains the special items and uses all unlocked endings for the room keys.
+bool checkpointNextFear(GameState *state, unsigned ending, unsigned score, unsigned optionsEndings)
+{
+    Completion c = state->completion;
+    if (!validCompletion(c) || !ending || (ending & (ending-1)) || (ending & ~EndingMask) ||
+        score > 100 || (optionsEndings & ~EndingMask)) return false;
+    if (c.clears < ClearLimit) c.clears++;
+    c.endings |= ending;
+    c.latest = ending;
+    c.beam = score == 100 ? 2 : score >= 80;
+    optionsEndings |= c.endings;
+    bool chainsaw = gameEvent(state, ChainsawFueled);
+    bool drill = gameEvent(state, RockDrillFueled);
+    int difficulty = state->difficulty;
+    gameStateInit(state);
+    state->difficulty = difficulty;
+    state->completion = c;
+    gameSetEvent(state, ChainsawFueled, chainsaw);
+    gameSetEvent(state, RockDrillFueled, drill);
+    gameSetEvent(state, GasolineUnlocked, true);
+    gameSetEvent(state, KatanaRoomUnlocked, (optionsEndings & (EndingGoodPlus | EndingGood)) &&
+                                          (optionsEndings & (EndingBadPlus | EndingBad)));
+    gameSetEvent(state, ChannelingStoneUnlocked, optionsEndings & EndingGoodPlus);
+    return true;
+}
+
 static bool validGame(const GameState *p)
 {
+    if (!validCompletion(p->completion) || p->kills.fighting > KillLimit || p->kills.shooting > KillLimit ||
+        p->difficulty < DifficultyEasy || p->difficulty > DifficultyHard) return false;
+    if (gameIsClearSave(p)) {
+        if (p->saves || p->ticks || p->kills.shooting || p->kills.fighting ||
+            !gameEvent(p, GasolineUnlocked) || p->playerHealth != MaxPlayerHealth ||
+            p->healthSaturation || p->flags || p->schoolFlags || p->campaignFlags || p->lockerFlags ||
+            p->itemToggles || p->equippedWeapon || p->handgunLoaded || p->shotgunLoaded ||
+            p->paperMapFlags || p->x || p->z || p->yaw) return false;
+        for (unsigned i = 0; i < EnemyMapCount; i++)
+            if (p->enemyAlive[i] != UINT32_MAX) return false;
+        // Only the five carried unlock flags can cross the campaign boundary.
+        for (unsigned i = 0; i < GameEventWords; i++) {
+            unsigned mask = i == 1 ? (1u << (KatanaRoomUnlocked%32)) | (1u << (ChannelingStoneUnlocked%32)) |
+                                     (1u << (ChainsawFueled%32)) | (1u << (GasolineUnlocked%32)) :
+                            i == RockDrillFueled/32 ? 1u << (RockDrillFueled%32) : 0;
+            if (p->eventFlags[i] & ~mask) return false;
+        }
+        return !memcmp(&p->inventory, &(Inventory){0}, sizeof p->inventory);
+    }
     unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
     unsigned handguns = inventoryStoredAmount(&p->inventory, ItemHandgun);
     bool atInfirmary = p->room == Infirmary &&
@@ -80,7 +134,6 @@ static bool validGame(const GameState *p)
     return (atInfirmary || atGordon || atChurch || atBridge) && p->yaw < 4096 && p->saves &&
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
            p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
-           p->difficulty >= DifficultyEasy && p->difficulty <= DifficultyHard &&
            (p->equippedWeapon == ItemNone ||
             (p->equippedWeapon == ItemHandgun && handguns) ||
             (p->equippedWeapon == ItemShotgun && inventoryStoredAmount(&p->inventory, ItemShotgun))) &&

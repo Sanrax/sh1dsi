@@ -545,7 +545,7 @@ class Replay:
     def verify_record(self, state, slot=1):
         record = self.mtools("mtype", f"::/sh1dsi/note{slot:02d}a.sav", capture_output=True).stdout
         magic, version, size, generation = struct.unpack_from("<4sHHI", record)
-        assert (magic, version, size, generation, len(record)) == (b"SHGS", 7, 512, slot, 528)
+        assert (magic, version, size, generation, len(record)) == (b"SHGS", 8, 520, slot, 536)
         x, z, ticks, saves, health = struct.unpack_from("<iiIIi", record, 12)
         yaw, flags, room = struct.unpack_from("<HHB", record, 244)
         assert (x, z, yaw, room, health) == (state.x, state.z, state.yaw, state.room, state.health)

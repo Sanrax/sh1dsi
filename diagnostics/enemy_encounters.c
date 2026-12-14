@@ -120,6 +120,8 @@ const EnemySpecies *enemySpeciesForType(uint8_t type)
 
 #ifndef ARM9
 static int obstructedZ;
+static unsigned credited;
+void gameRecordKill(KillType type) { assert(type==ShootingKill); credited++; }
 static uint32_t aliveSlots = UINT32_MAX;
 int gameDifficulty(void) { return DifficultyNormal; }
 bool gameEnemyAlive(unsigned map, unsigned slot) { return map == MapSchoolGround && (aliveSlots & (1u << slot)); }
@@ -228,6 +230,7 @@ int main(void)
     obstructedZ = 3*4096;
     assert(enemyShot(&gun, x, z, 0, NULL));
     assert(fixtureHitMask == 6 && !enemyGrabbed());
+    assert(credited == 2);
     assert(enemyRadioSources(0, 0, true, sources) == 1 && sources[0].slot == 12);
     gameEnemyDefeat(MapSchoolGround, 4);
     gameEnemyDefeat(MapSchoolGround, 8);

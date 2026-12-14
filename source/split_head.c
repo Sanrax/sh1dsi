@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "arena.h"
+#include "game_state.h"
 #include "lighting.h"
 #include "actor_asset.h"
 #include "collision.h"
@@ -501,6 +502,7 @@ bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPo
     health = combatRemainingHealth(health, damage);
     wounded |= vulnerable;
     if (health == 0) {
+        gameRecordKill(ShootingKill);
         bool mouthOpen = bossState == Biting;
         bossState = Falling;
         heading = bossYaw;

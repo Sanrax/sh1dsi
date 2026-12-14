@@ -24,6 +24,14 @@ static void apply(void)
     particlesBloodColor(preferences.blood);
 }
 
+void optionsUnlockEndings(const char *dir, unsigned endings)
+{
+    if (!(endings & ~preferences.endings)) return;
+    preferences.endings |= endings & EndingMask;
+    // The notebook retains the flags even if the card becomes read-only.
+    settingsWrite(dir, &preferences);
+}
+
 void optionsLoad(const char *dir)
 {
     settingsRead(dir, &preferences);

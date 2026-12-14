@@ -51,8 +51,8 @@ static void writeLegacy(const GameState *point)
 
 static void writePrevious(const char *name, unsigned version)
 {
-    unsigned char record[524];
-    size_t size = version == 6 ? 508 : 328;
+    unsigned char record[528];
+    size_t size = version == 7 ? 512 : version == 6 ? 508 : 328;
     FILE *file = fopen(name, "rb");
     assert(file && fread(record, size+16, 1, file) == 1 && fclose(file) == 0);
     record[4] = version;
@@ -68,6 +68,8 @@ static void writePrevious(const char *name, unsigned version)
 static bool same(const GameState *a, const GameState *b)
 {
     return a->x == b->x && a->z == b->z && a->yaw == b->yaw && a->room == b->room &&
+           !memcmp(&a->kills, &b->kills, sizeof a->kills) &&
+           !memcmp(&a->completion, &b->completion, sizeof a->completion) &&
            a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks &&
            a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
            a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
@@ -94,6 +96,7 @@ int main(void)
     first.ticks = 3600;
     GameState second = first, loaded;
     second.saves++;
+    second.kills = (KillCounts){13,32};
     second.paperMapFlags = 0x1fe2;
     second.ticks += 600;
     second.flags |= DrinkHeld | KitHeld | ChemicalTaken | HandOpened | GoldHeld | TowerFlags | PictureCardHeld;
@@ -131,7 +134,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
-    assert(recordSize == 528);
+    assert(recordSize == 536);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -212,6 +215,9 @@ int main(void)
     assert(checkpointWrite(".", 1, &first));
     writePrevious("note02b.sav", 6);
     assert(checkpointRead(".", 1, &loaded) == SlotObsolete);
+    assert(checkpointWrite(".", 2, &first));
+    writePrevious("note03b.sav", 7);
+    assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
     GameState withHandgun = second;
     withHandgun.inventory.slots[6] = (ItemStack){ItemHandgun, 1};
     withHandgun.inventory.slots[7] = (ItemStack){ItemHandgunBullets, 3};
@@ -239,9 +245,35 @@ int main(void)
             assert(inventoryAmount(ItemHealthDrink) == 1);
         }
     }
+    GameState cleared = second;
+    gameSetEvent(&cleared, RockDrillFueled, true);
+    assert(!checkpointNextFear(&cleared, 3, 0, 0));
+    assert(!checkpointNextFear(&cleared, EndingGood, 101, 0));
+    assert(checkpointNextFear(&cleared, EndingBad, 79, 0));
+    assert(gameIsClearSave(&cleared) && cleared.completion.clears == 1 && !cleared.completion.beam);
+    assert(gameEvent(&cleared, GasolineUnlocked) && gameEvent(&cleared, RockDrillFueled));
+    assert(!gameEvent(&cleared, ChannelingStoneUnlocked) && !gameEvent(&cleared, KatanaRoomUnlocked));
+    assert(!cleared.ticks && !cleared.saves && !cleared.kills.fighting && !cleared.kills.shooting);
+    assert(checkpointNextFear(&cleared, EndingGoodPlus, 80, 0));
+    assert(cleared.completion.beam == 1 && cleared.completion.latest == EndingGoodPlus);
+    assert(gameEvent(&cleared, ChannelingStoneUnlocked) && gameEvent(&cleared, KatanaRoomUnlocked));
+    assert(checkpointWrite(".", 4, &cleared));
+    assert(checkpointRead(".", 4, &loaded) == SlotReady && same(&cleared, &loaded));
+    gameSetEvent(&loaded, PhoneCallCompleted, true);
+    assert(!checkpointWrite(".", 4, &loaded));
+    for (unsigned i=0; i<120; i++) assert(checkpointNextFear(&cleared, EndingUfo, 100, 0));
+    assert(cleared.completion.clears == 99 && cleared.completion.beam == 2);
+    assert(cleared.completion.endings == (EndingGoodPlus|EndingBad|EndingUfo));
+    GameState next = second;
+    next.completion = cleared.completion;
+    next.kills.shooting = next.kills.fighting = KillLimit;
+    assert(checkpointWrite(".", 6, &next));
+    assert(checkpointRead(".", 6, &loaded) == SlotReady && same(&next, &loaded));
+    next.kills.shooting++;
+    assert(!checkpointWrite(".", 6, &next));
     assert(checkpointWrite(".", 5, &first));
     assert(checkpointLatest(".", &loaded) == 5 && same(&loaded, &first));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
-    puts("Verified independent magazines and enemy masks and paper maps and radio/light switches in version 7. Versions 3 through 6 are obsolete.");
+    puts("Verified independent magazines and enemy masks and paper maps and radio/light switches and Next Fear in version 8. Versions 3 through 7 are obsolete.");
     return 0;
 }

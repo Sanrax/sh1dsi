@@ -57,7 +57,9 @@ static unsigned advance(const Art *a, unsigned c)
 
 // Coordinates are in the original 320x240 image. Sample each LCD pixel's
 // center so moving a glyph by one PS1 pixel preserves the correct bearing.
-static void glyph(const Art *a, uint16_t *screen, unsigned c, int x, int y, bool selected)
+typedef enum { NormalInk, SelectedInk, GoldInk } NotebookInk;
+
+static void glyph(const Art *a, uint16_t *screen, unsigned c, int x, int y, NotebookInk style)
 {
     if (c < 39 || c > 122 || x < 0 || y < 0 || x+12 > 320 || y+16 > 240) return;
     for (int v = 4*y/5; v < (4*(y+16)+4)/5; v++) {
@@ -67,15 +69,19 @@ static void glyph(const Art *a, uint16_t *screen, unsigned c, int x, int y, bool
             int sx = (2*u+1)*5/8-x;
             if ((unsigned)sx >= 12) continue;
             unsigned ink = (a->type.glyphs[c-39][sy][sx/2] >> (4*(sx&1))) & 15;
-            if (ink) screen[v*256+u] = BIT(15) | (selected ? a->type.ink[ink] & 31 : a->type.ink[ink]);
+            if (!ink) continue;
+            unsigned color = a->type.ink[ink], level = color & 31;
+            if (style == SelectedInk) color = level;
+            if (style == GoldInk) color = RGB15(level, 3*level/4, level/4);
+            screen[v*256+u] = BIT(15) | color;
         }
     }
 }
 
-static void text(const Art *a, uint16_t *screen, const char *s, int x, int y, bool selected)
+static void text(const Art *a, uint16_t *screen, const char *s, int x, int y, NotebookInk style)
 {
     for (; *s; s++) {
-        glyph(a, screen, (unsigned char)*s, x, y, selected);
+        glyph(a, screen, (unsigned char)*s, x, y, style);
         x += advance(a, (unsigned char)*s);
     }
 }
@@ -109,7 +115,7 @@ static void showIntro(const Art *a, uint16_t *screen)
         while (*s) {
             unsigned c = (unsigned char)*s++;
             if (c == '\n') { y += 16; x = left; continue; }
-            glyph(a, screen, c, x, y, false);
+            glyph(a, screen, c, x, y, NormalInk);
             x += advance(a, c);
             if (!reveal && c != ' ') break;
         }
@@ -169,38 +175,49 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
         unsigned slot = entries[cursor];
         if (draw) {
             page(a, screen);
-            text(a, screen, loading ? "Load" : "Save", 24, 16, false);
+            text(a, screen, loading ? "Load" : "Save", 24, 16, NormalInk);
             unsigned top = cursor > 4 ? cursor-4 : 0;
             for (unsigned i = top; i < n && i < top+5; i++) {
                 unsigned id = entries[i];
                 char line[32];
                 if (states[id] == SlotReady)
                     snprintf(line, sizeof line, "%u  %s", id+1,
+                             gameIsClearSave(&slots[id]) ? "Next Fear" :
                              slots[id].room == BridgeControl ? "Orridge Bridge" :
                              slots[id].room == BalkanChurch ? "Balkan Church" :
                              slots[id].room == GordonHouse ? "Gordon house" : "Infirmary");
                 else snprintf(line, sizeof line, "%s", states[id] == SlotEmpty ? "New save" :
                               states[id] == SlotObsolete ? "Old save version" :
                               states[id] == SlotDamaged ? "Damaged data" : "Card unavailable");
-                text(a, screen, line, 26, 53+20*(i-top), i == cursor);
+                bool unlocked = states[id] == SlotReady && slots[id].completion.clears;
+                text(a, screen, line, 26, 53+20*(i-top),
+                     i == cursor ? SelectedInk : unlocked ? GoldInk : NormalInk);
             }
             if (states[slot] == SlotReady) {
                 char info[40];
                 snprintf(info, sizeof info, "Save %lu", (unsigned long)slots[slot].saves);
-                text(a, screen, info, 200, 54, false);
+                text(a, screen, info, 200, 54, NormalInk);
                 unsigned seconds = (uint64_t)slots[slot].ticks*16683/1000000;
                 snprintf(info, sizeof info, "%u:%02u:%02u", seconds/3600, seconds/60%60, seconds%60);
-                text(a, screen, info, 200, 76, false);
+                text(a, screen, info, 200, 76, NormalInk);
+                snprintf(info, sizeof info, "Shoot %u", slots[slot].kills.shooting);
+                text(a, screen, info, 200, 98, NormalInk);
+                snprintf(info, sizeof info, "Fight %u", slots[slot].kills.fighting);
+                text(a, screen, info, 200, 120, NormalInk);
+                if (slots[slot].completion.clears) {
+                    snprintf(info, sizeof info, "Clear %u", slots[slot].completion.clears);
+                    text(a, screen, info, 200, 142, NormalInk);
+                }
             }
             if (state == Confirm) {
                 text(a, screen, states[slot] == SlotEmpty ? "Create new save?" : "Overwrite this save?",
-                     20, 174, false);
-                text(a, screen, "Yes", 72, 197, yes);
-                text(a, screen, "No", 166, 197, !yes);
+                     20, 174, NormalInk);
+                text(a, screen, "Yes", 72, 197, yes ? SelectedInk : NormalInk);
+                text(a, screen, "No", 166, 197, yes ? NormalInk : SelectedInk);
             } else {
                 const char *hint = state == WriteError ? "Unable to save" : state == Saved ? "Saved" :
                                    loading ? "A Load   B Return" : "A Save   B Return";
-                text(a, screen, hint, 20, 195, false);
+                text(a, screen, hint, 20, 195, NormalInk);
             }
             bgShow(bg);
             draw = false;
@@ -233,7 +250,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
             continue;
         }
         GameState next = *point;
-        if (next.saves != UINT32_MAX) next.saves++;
+        if (!gameIsClearSave(&next) && next.saves != UINT32_MAX) next.saves++;
         if (!checkpointWrite(dir, slot, &next)) { state = WriteError; continue; }
         *point = slots[slot] = next;
         states[slot] = SlotReady;

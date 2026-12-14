@@ -11,9 +11,11 @@ int cosLerp(int a) { return sinLerp(a+8192); }
 static void verifyVisits(void)
 {
     FILE *f = fopen("interactions.dat","rb");
+    uint16_t points;
     uint32_t count;
-    assert(f && !fseek(f, 8, SEEK_SET) && fread(&count, 4, 1, f) == 1 && count == 27);
-    long start = 12+22*12;
+    assert(f && !fseek(f, 6, SEEK_SET) && fread(&points, 2, 1, f) == 1);
+    assert(fread(&count, 4, 1, f) == 1 && count == 27);
+    long start = 12+points*12;
     assert(!fseek(f, start, SEEK_SET) && mapLoadVisits(f, count) && fgetc(f) == EOF);
     for (unsigned i=0; i<count; i++) {
         struct {int x,z; uint16_t required,flag; uint8_t map,trigger,w,h;} v;
