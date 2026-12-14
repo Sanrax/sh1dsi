@@ -2088,3 +2088,8 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 - Save version 8 adds two kill totals and a four-byte completion record. Lethal player hits count independently of Hard respawn rolls. The current route has shooting kills. Fighting totals have a storage and credit path pending the melee controller. The original limits are 4,000 per category and 99 clears.
 - MAP6_S02, MAP7_S03 and Ranking_PrepareSavegame supply ending bits, carry flags and score thresholds. A synthetic Next Fear entry started at the existing Midwich entry, reset both totals and enabled the extra option bits. No completion is awarded at the bridge and there is no playable ending yet.
 - In melonDS DSi a second fixture restored five fighting kills, 17 shooting kills and two clears in the infirmary. Saving from the notebook retained all six fields in a 536-byte record. Host checks covered all 11 slots, every truncated length, invalid values, versions 3–7 and recovery. The map fixture now reads the interaction count from the asset header. All 193 stamps and 27 discovery triggers passed again.
+
+### Vertical contact checks
+
+- In the shared cylinder test, an elevated trajectory kept the full horizontal velocity and missed a target three metres forward and three metres above the actor. The PS1 character evaluator resolves both components of pitch. The DSi now uses the same path distance to test the horizontal disc, top, bottom and range.
+- Sanitized fixtures passed above and below the actor, straight up and down, out of range, behind obstructions, and at the existing level target with unchanged random state. The room inspector reached the arena and applied a hit with contact effects in melonDS DSi. A moving airborne species remains unverified.
