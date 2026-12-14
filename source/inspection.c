@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include "audio.h"
+#include "field_audio.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,12 +14,11 @@
 #include "player.h"
 
 typedef struct {
-    uint16_t palette[256];
-    uint8_t pixels[256*192];
-} Background;
+    uint16_t count, length, palette[16];
+} PageHeader;
 
 typedef struct {
-    uint16_t count, length, palette[16];
+    PageHeader header;
     Glyph glyphs[64];
 } Message;
 _Static_assert(offsetof(Message, glyphs) == 36, "inspection message layout");
@@ -40,12 +40,17 @@ bool towerCanPlace(TowerPoint point)
     return false;
 }
 
+static bool readPage(FILE *file, PageHeader *header, Glyph *glyphs, unsigned capacity)
+{
+    return fread(header, sizeof *header, 1, file) == 1 &&
+           header->length && header->length <= header->count && header->count <= capacity &&
+           glyphsRead(file, glyphs, header->count);
+}
+
 static bool readMessage(FILE *file, Message *text)
 {
-    if (fread(text, offsetof(Message, glyphs), 1, file) != 1 ||
-        !text->count || text->count > sizeof text->glyphs/sizeof text->glyphs[0] || text->count != text->length)
-        return false;
-    return glyphsRead(file, text->glyphs, text->count);
+    return readPage(file, &text->header, text->glyphs, sizeof text->glyphs/sizeof text->glyphs[0]) &&
+           text->header.count == text->header.length;
 }
 
 static bool readMessageAt(FILE *file, uint32_t offset, unsigned first, Message *text)
@@ -117,16 +122,16 @@ typedef struct {
     uint16_t *pixels;
 } InspectionOverlay;
 
-static void drawMessageGlyph(uint16_t *screen, const Message *text, unsigned index)
+static void drawMessageGlyph(uint16_t *screen, const PageHeader *text, const Glyph *g, bool highlight)
 {
-    const Glyph *g = &text->glyphs[index];
     for (unsigned y = 0; y < 14; y++) {
         uint16_t *row = screen+(g->y+y)*256+g->x;
         for (unsigned x = 0; x < 11; x++) {
             unsigned ink = g->mask[y][x];
             if (!ink) continue;
             uint16_t color = text->palette[ink];
-            if (g->ink == 2) {
+            if (highlight) color = RGB15(color & 31, 0, 0);
+            else if (g->ink == 2 && text->length == text->count) {
                 // MAP_MSG_CODE_COLOR 3 uses RGB modulation 8,184,96.
                 unsigned level = color & 31, green = level*184/128;
                 color = RGB15(level*8/128, green > 31 ? 31 : green, level*96/128);
@@ -141,23 +146,30 @@ static void blendInspection(unsigned step)
     REG_BLDALPHA = step | ((16-step) << 8);
 }
 
-static void showMessageAcrossViews(uint16_t *screen, const Message *text, unsigned interval,
-                                  const InspectionOverlay *overlay)
+static void rollText(uint16_t *screen, const PageHeader *text, const Glyph *glyphs,
+                     unsigned interval, const InspectionOverlay *overlay)
 {
     unsigned shown = 0, age = 0, elapsed = 0;
     for (;;) {
         unsigned keys = input() & (KEY_A | KEY_B);
         if (overlay && elapsed < 32) blendInspection(++elapsed/2);
-        if (shown == text->count && keys) return;
+        if (shown == text->length && keys) return;
         if (++age < interval && !keys) continue;
         age = 0;
-        unsigned goal = keys || shown+2 > text->count ? text->count : shown+2;
+        unsigned goal = keys || shown+2 > text->length ? text->length : shown+2;
         while (shown < goal) {
-            drawMessageGlyph(screen, text, shown);
-            if (overlay) drawMessageGlyph(overlay->pixels, text, shown);
+            drawMessageGlyph(screen, text, &glyphs[shown], false);
+            if (overlay) drawMessageGlyph(overlay->pixels, text, &glyphs[shown], false);
             shown++;
         }
+        if (shown == text->length && text->length < text->count) return;
     }
+}
+
+static void showMessageAcrossViews(uint16_t *screen, const Message *text, unsigned interval,
+                                   const InspectionOverlay *overlay)
+{
+    rollText(screen, &text->header, text->glyphs, interval, overlay);
 }
 
 static void showMessage(uint16_t *screen, const Message *text, unsigned interval)
@@ -242,6 +254,104 @@ static void closeScreen(void)
     int bg = bgInitHidden(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
     bgSetPriority(bg, 0);
     bgShow(0);
+}
+
+static bool chooseAnswer(uint16_t *screen, const PageHeader *page, const Glyph *glyphs)
+{
+    unsigned selected = 0, age = 0;
+    for (;;) {
+        if (!(age % 15)) {
+            for (unsigned i = page->length; i < page->count; i++) {
+                bool bright = !(age % 30) && glyphs[i].ink == 2+selected;
+                drawMessageGlyph(screen, page, &glyphs[i], bright);
+            }
+        }
+        unsigned keys = input();
+        if (keys & (KEY_A | KEY_B)) {
+            bool yes = !selected && !(keys & KEY_B);
+            fieldAudioPlay(yes ? PromptConfirm : PromptCancel);
+            return yes;
+        }
+        age++;
+        if (keys & (selected ? KEY_UP : KEY_DOWN)) {
+            selected ^= 1;
+            age = 0;
+            fieldAudioPlay(PromptMove);
+        }
+    }
+}
+
+// Keep only the current page in RAM. A trailing choice list belongs to
+// the last page, and takes control only after the question has appeared.
+static unsigned inspectPages(FILE *file, const Background *scene, unsigned first, unsigned end,
+                             bool dim, bool *answer)
+{
+    enum { MaxGlyphs = 160 };
+    PageHeader page;
+    Glyph *glyphs = malloc(MaxGlyphs*sizeof *glyphs);
+    if (!glyphs) return 0;
+    uint16_t *screen = NULL;
+    unsigned duration = 0;
+    for (unsigned i = 0; i < end; i++) {
+        if (!readPage(file, &page, glyphs, MaxGlyphs)) break;
+        if (i < first) continue;
+        bool question = answer && i+1 == end;
+        if ((page.count > page.length) != question) break;
+        if (!screen) {
+            screen = openScreen();
+            fade(18, true);
+            bgHide(0);
+        }
+        drawBackground(screen, scene);
+        if (dim && i > first) {
+            for (unsigned k = 0; k < 256*192; k++)
+                screen[k] = BIT(15) | ((screen[k] >> 1) & RGB15(15,15,15));
+        }
+        if (i == first) {
+            bgShow(3);
+            fade(18, false);
+        }
+        rollText(screen, &page, glyphs, 1, NULL);
+        if (question) *answer = chooseAnswer(screen, &page, glyphs);
+        if (i+1 == end) duration = 18;
+    }
+    if (screen) {
+        fade(18, true);
+        closeScreen();
+    }
+    free(glyphs);
+    return duration;
+}
+
+unsigned scoreInspect(const char *dir)
+{
+    char path[64], magic[4];
+    snprintf(path, sizeof path, "%s/score.dat", dir);
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    Background *image = malloc(sizeof *image);
+    unsigned fade = 0;
+    if (image && fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHS1", 4) &&
+        fread(image, sizeof *image, 1, file) == 1)
+        fade = inspectPages(file, image, 0, 4, true, NULL);
+    free(image);
+    fclose(file);
+    return fade;
+}
+
+unsigned pianoInspect(const char *dir, const Background *image, bool solved, bool *check)
+{
+    char path[64], magic[4];
+    snprintf(path, sizeof path, "%s/pianotext.dat", dir);
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    *check = false;
+    unsigned fade = 0;
+    if (fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHP1", 4))
+        fade = solved ? inspectPages(file, image, 0, 1, false, NULL) :
+                        inspectPages(file, image, 1, 4, false, check);
+    fclose(file);
+    return fade;
 }
 
 static void inspect(const Art *art, bool locked, unsigned roomFade, unsigned imageFade)
@@ -585,13 +695,13 @@ bool slotTick(unsigned pressed, void (*playSound)(bool unlocked))
         return true;
     case SlotMessage:
         if (pressed & (KEY_A | KEY_B)) {
-            if (slotShown == insertMessage.count) {
+            if (slotShown == insertMessage.header.count) {
                 slotShown = 0;
                 slotPhase = SlotRecover;
                 slotAge = 0;
                 playSound(true);
-            } else slotShown = insertMessage.count;
-        } else if (slotShown < insertMessage.count) {
+            } else slotShown = insertMessage.header.count;
+        } else if (slotShown < insertMessage.header.count) {
             slotShown++;
         }
         break;
@@ -637,7 +747,7 @@ void slotDrawPrompt(int bg)
     if (!drawn) {
         dmaFillHalfWords(0, screen, 256*192);
         for (unsigned i = 1; i < 16; i++) {
-            uint16_t white = insertMessage.palette[i] & 0x7fff;
+            uint16_t white = insertMessage.header.palette[i] & 0x7fff;
             unsigned level = white & 31;
             BG_PALETTE[i] = white;
             BG_PALETTE[16+i] = RGB15(level*24/128, level, level*40/128);

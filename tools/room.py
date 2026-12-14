@@ -235,6 +235,7 @@ def map_interactions(disc):
     key_drain, ball_drain, roof_valve, north_valve, south_valve = range(5)
     boiler_switch, tower_inside, lobby_fan = range(5, 8)
     hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
+    score, piano = 16, 17
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -268,6 +269,10 @@ def map_interactions(disc):
         ("MAP2_S00", 57, ((111, notebook, ((button, 0, save, 18),)),)),
         ("MAP2_S01", 56, ((10, notebook, ((button, 0, save, 7),)),)),
         ("MAP1_S02", 7, ((91, phone, ((0x13, 0, callback, 14),)),)),
+        ("MAP1_S01", 39, (
+            (15, score, ((button, 0, callback, 8),)),
+            (16, piano, ((button, 0, callback, 9), (button, 0, callback, 10))),
+        )),
     )
     records = []
     for name, room, points_to_export in scenes:

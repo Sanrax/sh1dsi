@@ -55,6 +55,7 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
     widths = []
     x = row = color = 0
     text = message(number)
+    middle = page = False
     if subtitle:
         text = re.sub(r"~D|~J[012]\([0-9.]+\)", "", text)
     for token in re.findall(r"~[A-Z][0-9]?|[^\s]", text):
@@ -62,6 +63,10 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
             widths.append(x)
             x = 0
             row += 1
+        elif token == "~M":
+            middle = True
+        elif token == "~L4":
+            page = True
         elif token == "~C2":
             color = 1
         elif token == "~C3" and not choices:
@@ -79,8 +84,10 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
             commands.append((x, row, color, mask))
             x += advance(token, mask)
     widths.append(x)
-    start_x = 160-max(widths)//2
-    commands = [(start_x+x, 196-16*row+16*r, ink, mask) for x,r,ink,mask in commands]
+    # MAP_MSG_CODE_LINE_POSITION 4 centres up to nine lines vertically.
+    top = 44 + 8*(9-len(widths)) if page else 196-16*row
+    commands = [(160-(widths[r] if middle else max(widths))//2+x, top+16*r, ink, mask)
+                for x,r,ink,mask in commands]
     prompt_length = len(commands)
     for option in ((0, 1) if choices else ()):
         x = 32

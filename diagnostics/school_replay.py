@@ -309,8 +309,14 @@ class Replay:
         self.press(ACTION)
         start = self.wait(lambda s: s.room == MUSIC and s.drive == drive and s.items.get(POCKET_RADIO))
         assert start.items == {POCKET_RADIO: 1, FLASHLIGHT: 1} and not start.collected and not start.latch, start
+        time.sleep(.8)
         self.press(ACTION)
-        self.press(ACTION)
+        time.sleep(1.6)
+        for _ in range(2):  # Inspect the blood and advance to the question.
+            self.press(ACTION)
+            time.sleep(.75)
+        self.press(ACTION)  # Yes
+        time.sleep(.85)
         with (self.args.data / "piano.dat").open("rb") as file:
             magic, *keys = struct.unpack("<4s11b5B", file.read(20))
         assert magic == b"SHPL"

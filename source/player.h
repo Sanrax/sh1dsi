@@ -49,7 +49,6 @@ bool playerLadderActive(void);
 void playerLadderCancel(void);
 bool playerLadderTick(bool skip, RoomId *arrival);
 enum { LadderRevealVBlanks = 46 };
-bool playerFacingPiano(void);
 bool playerFacingChurchItems(void);
 bool playerOnBoilerLift(void);
 bool playerLoadBoilerDescent(FILE *file);

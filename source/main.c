@@ -30,11 +30,7 @@
 #include "map_layout.h"
 #include "map_discovery.h"
 #include "valve.h"
-
-typedef struct {
-    uint16_t palette[256];
-    uint8_t pixels[256 * 192];
-} Background;
+#include "inspection.h"
 
 static struct {
     char magic[4];
@@ -705,7 +701,15 @@ int main(void)
                         inventoryUiHide();
                         if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
                             stop("Missing notebook.dat");
-                    } else if (interaction.piano) inRoom = false;
+                    } else if (interaction.piano) {
+                        bool check;
+                        interaction.fade = pianoInspect(assetDir, &assets.images[0], piano.solved, &check);
+                        if (!interaction.fade) stop("Missing or invalid pianotext.dat.");
+                        if (check) {
+                            piano = (Piano){.checking = true};
+                            inRoom = false;
+                        }
+                    }
                     roomChanged |= interaction.changed;
                     if (interaction.resetClock) {
                         inspectionFadeLength = inspectionFade = interaction.fade;
@@ -720,10 +724,12 @@ int main(void)
                         !!(held & KEY_RIGHT) - !!(held & KEY_LEFT),
                         !!(held & KEY_DOWN) - !!(held & KEY_UP),
                         pressed & KEY_A, pressed & KEY_B, stepUs);
-                if (piano.solved && hasRoom) {
+                if (!piano.checking && hasRoom) {
                     inRoom = true;
-                    playerWarpForMedal();
-                    medallionStart(&medal);
+                    if (piano.solved) {
+                        playerWarpForMedal();
+                        medallionStart(&medal);
+                    }
                 }
             }
             fieldAudioPlay(sound);

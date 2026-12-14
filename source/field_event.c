@@ -48,7 +48,7 @@ typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
     PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
-    InspectNotebook, AnswerPhone, InteractionCount
+    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InteractionCount
 } Interaction;
 
 typedef struct {
@@ -186,6 +186,11 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
         case InspectBridge:
             drawbridgeStart(false);
             return result;
+        case InspectScore:
+            return inspected(scoreInspect(directory), "Missing or invalid score.dat.");
+        case InspectPiano:
+            result.piano = result.resetClock = true;
+            return result;
         case InspectNotebook:
             result.notebook = result.resetClock = true;
             return result;
@@ -279,8 +284,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
     if (result.handled) return result;
     result.handled = true;
     bool piano = roomFeatures(roomCurrent()) & RoomFeaturePiano;
-    if (piano && !pianoSolved && playerFacingPiano()) result.piano = true;
-    else if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) pickupStart();
+    if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) pickupStart();
     return result;
 }
 
