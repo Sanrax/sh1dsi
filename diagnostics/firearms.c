@@ -8,28 +8,52 @@
 
 unsigned GFX_PAL_FORMAT;
 static unsigned sounds;
+static bool testingLoops;
+static unsigned loops, levels[3], loopStarts;
 static unsigned kills, barriers;
 static const char *directory;
 
-void soundSetVolume(int channel, uint8_t volume) { (void)channel; (void)volume; }
+void soundSetVolume(int channel, uint8_t volume)
+{
+    if (testingLoops) {
+        assert(channel >= 0 && channel < 3 && (loops & (1u<<channel)));
+        levels[channel] = volume;
+    }
+}
 void soundSetPan(int channel, uint8_t pan) { (void)channel; (void)pan; }
 
 void soundKill(int channel)
 {
+    if (testingLoops) {
+        assert(channel >= 0 && channel < 3 && (loops & (1u<<channel)));
+        loops &= ~(1u<<channel);
+        return;
+    }
     assert(channel == 0);
     kills++;
 }
 
 uint32_t getBatteryLevel(void)
 {
-    assert(kills == ++barriers);
+    if (!testingLoops) assert(kills == ++barriers);
     return 0;
 }
 
 int soundPlaySample(const void *pcm, int format, uint32_t bytes, uint16_t rate, uint8_t volume, uint8_t pan,
               bool loop, uint16_t repeat)
 {
-    assert(pcm && bytes && rate && volume <= 127 && pan <= 127 && !loop && !repeat);
+    assert(pcm && bytes && rate && volume <= 127 && pan <= 127);
+    if (testingLoops) {
+        assert(loop && repeat);
+        int channel = repeat == 28 ? 0 : repeat == 14 ? 2 : 1;
+        if (channel == 1) assert(repeat == (weaponEquipped()==ItemChainsaw ? 6482 : 7098));
+        assert(!(loops & (1u<<channel)));
+        loops |= 1u<<channel;
+        levels[channel] = volume;
+        loopStarts++;
+        return channel;
+    }
+    assert(!loop && !repeat);
     assert(format == 1);
     sounds++;
     return 0;
@@ -57,7 +81,7 @@ static void compareShotgun(void)
             Inventory after = *inventoryCurrent();
             inventoryRestore(&before);
             soundsBefore = sounds;
-            const CombatFirearm *shot = weaponTick(aim, shoot, false).shot;
+            const CombatFirearm *shot = weaponTick(aim, shoot, false, 0).shot;
             assert(old == !!shot && sounds-soundsBefore == expectedSounds);
             if (shot) {
                 CombatFirearm expected = shotgunFirearm;
@@ -105,7 +129,7 @@ static void compareHandgun(const char *trace)
         unsigned before = sounds;
         bool aim = frame >= 120 && frame < 1090;
         bool trigger = frame >= 180 && frame < 1040;
-        const CombatFirearm *shot = weaponTick(aim, trigger, false).shot;
+        const CombatFirearm *shot = weaponTick(aim, trigger, false, 0).shot;
         if (frame == 121) assert(firearmLoaded(ItemHandgun)==15 && inventoryAmount(ItemHandgunBullets)==5);
         if (shot) {
             assert(shot->pellets==1 && shot->pelletDamage==100);
@@ -166,7 +190,7 @@ static void compareRifle(void)
     int reload = 0;
     for (int tick = 1; tick <= 1170; tick++) {
         unsigned before = sounds;
-        const CombatFirearm *shot = weaponTick(tick>=120 && tick<1090, tick>=180 && tick<1040, false).shot;
+        const CombatFirearm *shot = weaponTick(tick>=120 && tick<1090, tick>=180 && tick<1040, false, 0).shot;
         WeaponPose pose = weaponPose();
         if (pose.first) {
             volatile int end = pose.first[0]+pose.next[155];
@@ -193,7 +217,7 @@ static void compareRifle(void)
     GameState saved = {0};
     weaponSave(&saved);
     assert(saved.handgunLoaded==9 && saved.shotgunLoaded==4 && saved.rifleLoaded==3);
-    assert(weaponTick(true, false, false).shot==NULL && weaponActive());
+    assert(weaponTick(true, false, false, 0).shot==NULL && weaponActive());
     assert(weaponToggleEquip(ItemHandgun) && weaponPrepare(directory) && !weaponActive());
     assert(weaponToggleEquip(ItemHuntingRifle) && weaponPrepare(directory));
     assert(weaponStock(ItemHuntingRifle).loaded==3);
@@ -207,9 +231,9 @@ static void switchEquipment(void)
     assert(!weaponToggleEquip(ItemHandgunBullets));
     assert(weaponToggleEquip(ItemShotgun));
     assert(kills == stops+1 && kills == barriers && !weaponVisible());
-    assert(!weaponPrepare("missing") && !weaponTick(true, true, false).shot);
+    assert(!weaponPrepare("missing") && !weaponTick(true, true, false, 0).shot);
     assert(weaponPrepare(directory) && !weaponVisible());
-    for (int i = 0; i < 60; i++) weaponTick(true, true, false);
+    for (int i = 0; i < 60; i++) weaponTick(true, true, false, 0);
     assert(weaponActive() && weaponVisible() && firearmLoaded(ItemShotgun) == 3);
     assert(!weaponCanFinish(true) && !weaponCanFinish(false));
     assert(weaponToggleEquip(ItemShotgun));
@@ -238,7 +262,7 @@ static void traceMelee(ItemId item, unsigned index)
     for (unsigned tick = 120; tick < 590; tick++) {
         bool action = (tick >= 180 && tick < 184) || (tick >= 195 && tick < 214) ||
                       (tick >= 320 && tick < 480);
-        const MeleeStrike *hit = weaponTick(tick < 530, action, false).strike;
+        const MeleeStrike *hit = weaponTick(tick < 530, action, false, 0).strike;
         if (!hit || !hit->start) continue;
         assert(!weaponCanFinish(true) && !hit->finisher);
         printf(" %u", tick);
@@ -266,7 +290,7 @@ static void checkMelee(void)
         traceMelee(item, i);
         for (int mode = 0; mode < 4; mode++) {
             bool moving = mode == 3;
-            for (int tick = 0; tick < 40; tick++) weaponTick(true, false, moving);
+            for (int tick = 0; tick < 40; tick++) weaponTick(true, false, moving, 0);
             assert(weaponActive() && weaponLocksWalking() == (item == ItemHammer || item == ItemKatana));
             assert(weaponCanFinish(true));
             unsigned effects = sounds, starts = 0;
@@ -274,7 +298,7 @@ static void checkMelee(void)
             for (int tick = 0; tick < 170; tick++) {
                 bool hold = mode == 1 && tick < 12;
                 bool combo = mode == 2 && tick >= 6 && starts < 2;
-                WeaponAttack event = weaponTick(tick < 120, tick == 0 || hold || combo, moving);
+                WeaponAttack event = weaponTick(tick < 120, tick == 0 || hold || combo, moving, 0);
                 assert(!event.shot);
                 WeaponPose pose = weaponPose();
                 if (pose.weight) {
@@ -296,7 +320,7 @@ static void checkMelee(void)
             assert(starts == (mode == 2 ? 2u : 1u) && sounds == effects+starts);
             assert(!weaponActive() && !weaponLocksMovement());
         }
-        for (int tick = 0; tick < 36; tick++) weaponTick(true, true, false);
+        for (int tick = 0; tick < 36; tick++) weaponTick(true, true, false, 0);
         assert(weaponLocksMovement());
         weaponInterrupt();
         assert(!weaponActive() && !weaponPose().weight);
@@ -331,7 +355,7 @@ static void checkBlaster(void)
         unsigned before = sounds, pulses = 0;
         for (int tick=1; tick<=490; tick++) {
             bool trigger = (tick>=180 && tick<186) || (tick>=260 && tick<400);
-            WeaponAttack event = weaponTick(tick>=120 && tick<440, trigger, false);
+            WeaponAttack event = weaponTick(tick>=120 && tick<440, trigger, false, 0);
             const CombatFirearm *beam = weaponBeam();
             assert(!!beam == (tick>=141 && tick<440));
             if (beam) assert(beam->beam == (BeamColor)(BeamRed+tier));
@@ -349,6 +373,78 @@ static void checkBlaster(void)
     puts("Hyper Blaster unlock, 3 tiers, 24 pulses and beam timing passed");
 }
 
+static void checkMotor(ItemId item)
+{
+    GameState state = {.equippedWeapon=item, .inventory={.slots={{item,1}}}};
+    inventoryRestore(&state.inventory);
+    weaponRestore(&state);
+    assert(weaponPrepare(directory));
+    testingLoops = true;
+    bool drill = item == ItemRockDrill;
+    unsigned engine = drill ? 6 : 2;
+    // First active samples in the USA 1.1 tap, hold and warm raise fixture.
+    const int drillKeys[] = {268,373,417,462,692,737};
+    const int sawKeys[] = {268,373,452,691};
+    unsigned attacks = 0;
+    int active = 0;
+    for (int tick=1; tick<=840; tick++) {
+        bool aim = (tick>=120 && tick<530) || (tick>=620 && tick<780);
+        bool action = (tick>=260 && tick<264) || (tick>=360 && tick<480) || (tick>=680 && tick<735);
+        WeaponAttack event = weaponTick(aim,action,false,0);
+        if (!active && weaponPowered()) {
+            active = tick;
+            assert(abs(active-(drill ? 158 : 149)) <= 1);
+        }
+        if (event.strike && event.strike->start) {
+            int first = event.strike->attack.first;
+            if (first < 637) {
+                assert(attacks < (drill ? 6u : 4u));
+                assert(abs(tick-(drill ? drillKeys : sawKeys)[attacks]) <= 2);
+                attacks++;
+            }
+            assert(event.strike->attack.damage==200 && event.strike->attack.slash);
+        }
+        if (tick == 230) {
+            assert(loops == engine && weaponLocksWalking()==drill);
+            weaponMotorContact();
+            assert(loops == (engine|1) && levels[0]);
+            weaponSilence();
+            assert(!levels[0] && !levels[1] && (!drill || !levels[2]));
+        }
+        if (tick == 231) assert(levels[0] && levels[1] && (!drill || levels[2]));
+        if (tick == 250) assert(loops == engine);
+        if (tick == 600) assert(loops == engine && !weaponActive());
+    }
+    assert(attacks == (drill ? 6u : 4u));
+    assert(active && !weaponActive() && weaponPowered());
+    unsigned starts = loopStarts;
+    for (int tick=841; tick<active+3600; tick++) {
+        weaponTick(false,false,false,0);
+        assert(weaponPowered());
+    }
+    weaponTick(false,false,false,0);
+    assert(!weaponPowered() && loops==(drill ? 4u : 0));
+    for (int i=0; i<32; i++) weaponTick(false,false,false,0);
+    assert(!loops && starts == loopStarts);
+    for (int walk=-1; walk<=1; walk++) {
+        for (int i=0; i<90; i++) weaponTick(true,false,false,walk);
+        const MeleeStrike *hit = NULL;
+        for (int i=0; i<18; i++) {
+            const MeleeStrike *s = weaponTick(true,true,false,walk).strike;
+            if (s) hit = s;
+        }
+        assert(hit && hit->attack.first == (!drill || !walk ? 584 : walk>0 ? 598 : 612));
+        weaponMotorContact();
+        weaponInterrupt();
+        assert(!loops && !weaponActive() && !weaponPowered());
+    }
+    for (int i=0; i<90; i++) weaponTick(true,false,false,0);
+    weaponMotorContact();
+    assert(weaponToggleEquip(item) && !loops && !weaponPowered());
+    testingLoops = false;
+    printf("Powered %d matched %u attacks, directions, expiry, interruption and loop cleanup\n",item,attacks);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 4) {
@@ -364,4 +460,6 @@ int main(int argc, char **argv)
     compareRifle();
     checkMelee();
     checkBlaster();
+    checkMotor(ItemRockDrill);
+    checkMotor(ItemChainsaw);
 }

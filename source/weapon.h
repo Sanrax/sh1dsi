@@ -26,6 +26,8 @@ bool weaponPrepare(const char *dir);
 void weaponSave(GameState *point);
 void weaponRestore(const GameState *point);
 bool weaponActive(void);
+void weaponSilence(void);
+void weaponMotorContact(void);
 bool weaponCanFinish(bool aim);
 bool weaponVisible(void);
 void weaponInterrupt(void);
@@ -36,7 +38,7 @@ typedef struct {
     const MeleeStrike *strike;
 } WeaponAttack;
 
-WeaponAttack weaponTick(bool aim, bool trigger, bool moving);
+WeaponAttack weaponTick(bool aim, bool trigger, bool moving, int walk);
 bool weaponSwinging(void);
 bool weaponLocksMovement(void);
 bool weaponLocksWalking(void);
@@ -53,6 +55,8 @@ typedef struct {
 
 typedef struct { uint16_t start, end; int16_t rate; } WeaponClip;
 void weaponPlayEffect(unsigned id);
+void weaponStartMotor(void);
+bool weaponPowered(void);
 WeaponPose weaponSample(int frame, int weight);
 
 #endif

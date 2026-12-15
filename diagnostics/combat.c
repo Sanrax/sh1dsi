@@ -42,8 +42,29 @@ static void checkBeam(void)
     assert(!empty.hit && empty.to.z==shot.range);
 }
 
+static void checkPoweredSweep(void)
+{
+    CombatPoint hand = {0,-4096,0};
+    CombatAim aim = combatAimAt(hand,(CombatPoint){0,-4096,4096});
+    CombatCylinder target = {0,3200,-8192,0,512};
+    uint32_t seed = 19;
+    for (int drill=0; drill<2; drill++) {
+        CombatMelee attack = {drill ? 2457 : 409,4096,200,584,drill ? 597 : 599,
+                              {2048,2048,drill ? 1228 : 1638},true};
+        CombatSwing swing = {0}, occluded = {0};
+        int total = 0;
+        for (int t=attack.first*4096; t<=attack.last*4096; t+=1024) {
+            total += combatMelee(&attack,&swing,t,aim,&target,NULL,&seed).damage;
+            assert(!combatMelee(&attack,&occluded,t,aim,&target,blocked,&seed).damage);
+        }
+        assert(total > 170*4096 && total <= 225*4096);
+        assert(!combatMelee(&attack,&swing,attack.last*4096,aim,&target,NULL,&seed).damage);
+    }
+}
+
 int main(void)
 {
+    checkPoweredSweep();
     checkBeam();
     unsigned pressure = 0;
     CombatContact push = combatPressure(160,0,&pressure);

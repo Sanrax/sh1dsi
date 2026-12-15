@@ -2,12 +2,13 @@
 
 import struct
 
-from vab import convert_tones
+from vab import convert_tones, decode_vag, sample_data, tone_rate, tone_row
 
 
 # Extra 64x32 tiles fit in the unused bottom quarter of the HERO texture.
 # The adjacent CLUT rows follow the original 15 actor palettes.
-EXTRA_TILES = {"PIPE": (0, 15, 1), "KATANA": (64, 16, 3), "HPRGUN": (128, 19, 1)}
+EXTRA_TILES = {"PIPE": (0, 15, 1), "KATANA": (64, 16, 3), "HPRGUN": (128, 19, 1),
+               "CSAW": (192, 20, 3), "DRILL": (256, 23, 3)}
 
 
 def equipped_tiles(disc, pixels, cluts):
@@ -21,7 +22,7 @@ def equipped_tiles(disc, pixels, cluts):
             raise ValueError(f"unexpected {name} texture")
         cluts.extend(tim[20:image])
         for y in range(32):
-            start = (192+y)*128+u//2
+            start = (192+32*(u//256)+y)*128+(u%256)//2
             pixels[start:start+32] = tim[image+12+y*32:image+44+y*32]
     return pixels, cluts
 
@@ -54,7 +55,7 @@ def hand_mesh(model, name):
                 raise ValueError(f"unexpected {name!r} vertex")
             output.extend(model[xy+4*vertex:xy+4*(vertex+1)])
             output.extend(model[z+2*vertex:z+2*(vertex+1)])
-            output.extend((u+tile[0], v+192) if tile else (u, v))
+            output.extend((u+tile[0]%256, v+192+32*(tile[0]//256)) if tile else (u, v))
     return list(batches.items())
 
 
@@ -70,7 +71,26 @@ def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile, m
         raise ValueError(f"oversized {name} model")
     batches = b"".join(struct.pack("<HBB", len(m)//8, row, primitive) for (row, primitive), m in meshes)
     samples = bytearray()
-    tones = convert_tones(disc.read(f"SND/{bank}.VAB"), notes, samples)
+    vab = disc.read(f"SND/{bank}.VAB")
+    if magic == b"SHP1":
+        tones = bytearray()
+        repeats = [0, 0, 0]
+        for i, note in enumerate(notes):
+            row = tone_row(vab, 0, note)
+            data = sample_data(vab, struct.unpack_from("<H", vab, row+22)[0])
+            pcm = decode_vag(data, looping=True)
+            # libnds expects the repeat offset in 32-bit words.
+            starts = [j//16*14 for j in range(0, len(data), 16) if data[j+1] & 4]
+            if len(starts) != 1 or not 0 < starts[0]*4 < len(pcm):
+                raise ValueError(f"unexpected {bank} loop")
+            repeats[i] = starts[0]
+            volume = vab[row+2]*vab[33]//127
+            tones.extend(struct.pack("<IIHBB", len(samples), len(pcm), tone_rate(vab, row, note),
+                                     volume, vab[row+3]))
+            samples.extend(pcm)
+        profile.extend(struct.pack("<3H2x", *repeats))
+    else:
+        tones = convert_tones(vab, notes, samples)
     return (struct.pack("<4sIHBB", magic, len(samples), last_frame, len(meshes), len(notes)) +
             batches.ljust(20, b"\0") + profile + motion + b"".join(m for _, m in meshes) + tones + samples)
 
@@ -118,7 +138,8 @@ def melee_data(disc, body):
     # Player_WeaponUpdate selects HB_WEP and a block of HARRY_WEAPON_ANIM_INFOS.
     # g_Player_EquippedWeaponInfos uses FUEL.VAB for SFX 1293-1295 and 1298.
     models = (("KNIFE", 3, 30, 0, 48), ("PIPE", 2, 20, 1, 49), ("HAMMER", 2, 10, 4, 49),
-              ("KATANA", 9, 40, 6, 53), ("AXE", 1, 0, 7, 50))
+              ("KATANA", 9, 40, 6, 53), ("AXE", 1, 0, 7, 50),
+              ("CSAW", 6, 50, 5, None), ("DRILL", 8, 64, 2, None))
     result = {}
     for name, animation, info, attack, note in models:
         profile, last = motion_clips(body, info, range(5))
@@ -128,6 +149,15 @@ def melee_data(disc, body):
             profile.extend(body[address:address+12])
             profile.extend(body[address+14:address+17])
             profile.append(body[address+18])
-        result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, "FUEL",
-                                                   [(0, note, 64)], b"10RHAND2", profile+bytes(2))
+        profile.extend(bytes(2))
+        bank, notes, magic = "FUEL", [(0, note, 64)], b"SHW2"
+        if note is None:
+            # Two more clips for warm raises and the powered ready loop.
+            extra, last = motion_clips(body, info, (5, 6))
+            profile.extend(extra)
+            bank = "SAW" if name == "CSAW" else "DRILL"
+            notes = (48, 49) if bank == "SAW" else (48, 49, 50)
+            magic = b"SHP1"
+        result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, notes,
+                                                   b"10RHAND2", profile, magic)
     return result

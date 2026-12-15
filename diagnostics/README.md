@@ -870,6 +870,11 @@ For the Hyper Blaster use the same pose with only `SH_HYPER_FIXTURE=1`.
 The `beam` rows report age, item, equipment, animation status and key.
 The `voice` rows identify sound 1299 for each tap or held pulse.
 
+Use `SH_MELEE_ITEM=130` or `133` with the same pose to sample startup,
+tap, hold and a second raise before power expires. The `power` rows give
+age and Q12 timer. The `voice` rows track SFX 1300–1303. Add
+`SH_DRILL_DIRECTION=1` for the drill's upper and lower clips.
+
 For melee use the same camera pose with `SH_MELEE_ITEM` set to 128,
 129, 132, 134 or 135 and omit the handgun flag. The `mg` rows report
 age, item and equipment IDs, animation status, lower key, attack clip,

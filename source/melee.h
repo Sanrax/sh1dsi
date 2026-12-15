@@ -11,7 +11,7 @@ bool meleeActive(void);
 bool meleeAttacking(void);
 bool meleeFullBody(void);
 int meleeAttackSpeed(int speed, int dt);
-const MeleeStrike *meleeTick(bool ready, bool action, bool moving);
+const MeleeStrike *meleeTick(bool ready, bool action, bool moving, int walk);
 WeaponPose meleePose(void);
 
 #endif

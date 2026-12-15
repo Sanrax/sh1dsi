@@ -782,13 +782,15 @@ static bool cameraWallInput(const uint8_t *ram)
     if (save[0xa5] == cameraPose.endRoom) return true;
     if (save[0xa5] != cameraPose.room) exit(1);
     ++age;
-    if ((cameraPose.schoolEnemy && cameraPose.enemyAudio) || cameraPose.hyper) {
+    bool powered = cameraPose.meleeItem == 130 || cameraPose.meleeItem == 133;
+    if ((cameraPose.schoolEnemy && cameraPose.enemyAudio) || cameraPose.hyper || powered) {
         // USA 1.1 g_AudioPlayingIdxList and g_Sd_VabPlayingInfo.
         static uint16_t previous[24];
         const unsigned playing = 0xc1698;
         for (unsigned channel = 0; channel < 24; channel++) {
             uint16_t id = word(ram, 0xc15f8+2*channel);
-            bool selected = cameraPose.hyper ? id == 1299 : id >= 1363 && id <= 1366;
+            bool selected = cameraPose.hyper ? id == 1299 :
+                            powered ? id >= 1300 && id <= 1303 : id >= 1363 && id <= 1366;
             if (selected && id != previous[channel]) {
                 bool last = ram[playing] == channel;
                 fprintf(stderr, "voice %u %u %u %u %d %d %d\n", age, channel, id,
@@ -842,6 +844,20 @@ static bool cameraWallInput(const uint8_t *ram)
         fprintf(stderr, "mg %u %u %u %u %d %u %u %d %d %u %u %u\n", age, save[4], save[0xaa],
                 ram[player+4], (int16_t)word(ram, player+12), ram[0xafbe8], ram[0xafbec],
                 word(ram,0xc44d0), word(ram,0xc44d4), ram[0xc45bc], ram[0xc45be], ram[0xc45c0]);
+        if (powered) {
+            fprintf(stderr, "power %u %d\n", age, word(ram, player+0x114));
+            if ((age >= 120 && age < 530) || (age >= 620 && age < 780))
+                buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
+            if ((age >= 260 && age < 264) || (age >= 360 && age < 480) || (age >= 680 && age < 735))
+                buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
+            if (cameraPose.meleeItem == 130 && getenv("SH_DRILL_DIRECTION")) {
+                if (age >= 340 && age < 480) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+                if (age >= 660 && age < 735) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+            }
+            if (age == 240) captureName = "ready.ppm";
+            if (age == 415) captureName = "action.ppm";
+            return age > 840;
+        }
         if (age >= 120 && age < 530) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
         if ((age >= 180 && age < 184) || (age >= 195 && age < 214) || (age >= 320 && age < 480))
             buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
@@ -3177,7 +3193,7 @@ int main(int argc, char **argv)
         const char *melee = getenv("SH_MELEE_ITEM");
         if (melee) {
             int id = atoi(melee);
-            if (id != 128 && id != 129 && id != 132 && id != 134 && id != 135) return 2;
+            if (id < 128 || id > 135 || id == 131) return 2;
             cameraPose.meleeItem = id;
         }
         cameraPose.hyper = getenv("SH_HYPER_FIXTURE") != NULL;

@@ -252,7 +252,7 @@ int main(void)
         assert(checkpointWrite(".", 1, &special));
         assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &special));
     }
-    const ItemId melee[] = {ItemSteelPipe, ItemKitchenKnife, ItemHammer, ItemKatana, ItemAxe};
+    const ItemId melee[] = {ItemSteelPipe, ItemKitchenKnife, ItemHammer, ItemKatana, ItemAxe, ItemChainsaw, ItemRockDrill};
     for (unsigned i = 0; i < sizeof melee/sizeof *melee; i++) {
         GameState equipped = second;
         equipped.equippedWeapon = melee[i];
