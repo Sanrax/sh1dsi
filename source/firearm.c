@@ -20,7 +20,7 @@ typedef struct {
 static const FirearmSpec specs[FirearmCount] = {
     [Handgun] = {
         .weapon = ItemHandgun, .ammo = ItemHandgunBullets, .capacity = HandgunCapacity,
-        .model = {"handgun", 658, 6, true},
+        .model = {"handgun", 658, true},
         .raiseAge = 20, .fireAge = 34, .holdAge = 62, .releaseAge = 62, .dryAge = 46,
         .repeatAge = 32, .dryRepeatAge = 14, .recoverAge = 22, .reloadSoundAge = 76,
         .reloadAge = 110, .lowerAge = 30, .raiseRate = 35, .shotRate = 25, .reloadRate = 30,
@@ -29,7 +29,7 @@ static const FirearmSpec specs[FirearmCount] = {
     },
     [Shotgun] = {
         .weapon = ItemShotgun, .ammo = ItemShotgunShells, .capacity = ShotgunCapacity,
-        .model = {"shotgun", 641, 10, false},
+        .model = {"shotgun", 641, false},
         .raiseAge = 18, .fireAge = 36, .holdAge = 68, .releaseAge = 66, .dryAge = 48,
         .repeatAge = 34, .recoverAge = 18, .reloadSoundAge = 85, .reloadAge = 130, .lowerAge = 24,
         .raiseRate = 40, .shotRate = 22, .reloadRate = 17,

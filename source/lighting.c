@@ -64,6 +64,7 @@ void lightingReset(bool value)
 }
 
 bool lightingInterior(void) { return environmentInterior(environment); }
+bool lightingDark(void) { return (beam*2 < FullBeam ? off : on)->flags & EnvDark; }
 bool lightingBrightness(void) { return (beam*2 < FullBeam ? off : on)->flags & EnvBrightness; }
 bool lightingAllowsFlashlight(void) { return (off->flags | on->flags) & EnvFlashlight; }
 void lightingFlash(void) { flash = lightingAllowsFlashlight(); }
@@ -183,7 +184,7 @@ static void updateEnvironment(unsigned roadLight)
 {
     const EnvironmentPreset *a = off, *b = on;
     // WorldEnv_Update uses preset 8 for one frame in darkness.
-    bool dark = (beam*2 < FullBeam ? off : on)->flags & EnvDark;
+    bool dark = lightingDark();
     if (flash && dark) a = b = environmentPreset(PresetFlash);
     lightMode = beam ? b->light : a->light;
     intensity = interpolate(a->spot, b->spot, beam);

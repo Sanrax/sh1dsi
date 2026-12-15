@@ -57,7 +57,7 @@ static void compareShotgun(void)
             Inventory after = *inventoryCurrent();
             inventoryRestore(&before);
             soundsBefore = sounds;
-            const CombatFirearm *shot = weaponTick(aim, shoot);
+            const CombatFirearm *shot = weaponTick(aim, shoot, false).shot;
             assert(old == !!shot && sounds-soundsBefore == expectedSounds);
             if (shot) assert(!memcmp(shot, &shotgunFirearm, sizeof *shot));
             assert(shotgunActive() == weaponActive());
@@ -101,7 +101,7 @@ static void compareHandgun(const char *trace)
         unsigned before = sounds;
         bool aim = frame >= 120 && frame < 1090;
         bool trigger = frame >= 180 && frame < 1040;
-        const CombatFirearm *shot = weaponTick(aim, trigger);
+        const CombatFirearm *shot = weaponTick(aim, trigger, false).shot;
         if (frame == 121) assert(firearmLoaded(ItemHandgun)==15 && inventoryAmount(ItemHandgunBullets)==5);
         if (shot) {
             assert(shot->pellets==1 && shot->pelletDamage==100);
@@ -126,9 +126,9 @@ static void switchEquipment(void)
     assert(!weaponToggleEquip(ItemHandgunBullets));
     assert(weaponToggleEquip(ItemShotgun));
     assert(kills == stops+1 && kills == barriers && !weaponVisible());
-    assert(!weaponPrepare("missing") && !weaponTick(true, true));
+    assert(!weaponPrepare("missing") && !weaponTick(true, true, false).shot);
     assert(weaponPrepare(directory) && !weaponVisible());
-    for (int i = 0; i < 60; i++) weaponTick(true, true);
+    for (int i = 0; i < 60; i++) weaponTick(true, true, false);
     assert(weaponActive() && weaponVisible() && firearmLoaded(ItemShotgun) == 3);
     assert(weaponToggleEquip(ItemShotgun));
     assert(!weaponActive() && !weaponVisible() && !weaponEquipped());
@@ -144,15 +144,95 @@ static void switchEquipment(void)
     puts("Equipment swaps stopped owned samples, cleared actions and retained ammunition");
 }
 
+// First active key in the private USA 1.1 tap, follow-up and held-input traces.
+static void traceMelee(ItemId item, unsigned index)
+{
+    static const unsigned expected[][6] = {
+        {199,217,329,379,429,479}, {209,243,359,435,511},
+        {211,243,363,449}, {187,213,347,395,443,491}, {207,225,349,413,477}
+    };
+    unsigned attacks = 0;
+    printf("Melee %u", item);
+    for (unsigned tick = 120; tick < 590; tick++) {
+        bool action = (tick >= 180 && tick < 184) || (tick >= 195 && tick < 214) ||
+                      (tick >= 320 && tick < 480);
+        const MeleeStrike *hit = weaponTick(tick < 530, action, false).strike;
+        if (!hit || !hit->start) continue;
+        printf(" %u", tick);
+        fflush(stdout);
+        assert(attacks < 6 && abs((int)tick-(int)expected[index][attacks]) <= 2);
+        attacks++;
+    }
+    assert((attacks == 6 || !expected[index][attacks]) && !weaponActive());
+    puts("");
+}
+
+static void checkMelee(void)
+{
+    static const struct { ItemId item; unsigned tap, hold, follow; } cases[] = {
+        {ItemKitchenKnife, 616, 581, 597}, {ItemSteelPipe, 644, 596, 619},
+        {ItemHammer, 644, 596, 618}, {ItemKatana, 615, 587, 600}, {ItemAxe, 622, 585, 601}
+    };
+    for (unsigned i = 0; i < sizeof cases/sizeof *cases; i++) {
+        ItemId item = cases[i].item;
+        GameState save = {.equippedWeapon = item, .inventory = {.slots = {{item, 1}}}};
+        inventoryRestore(&save.inventory);
+        weaponRestore(&save);
+        assert(weaponPrepare(directory) && weaponVisible() && !weaponActive());
+        assert(!weaponStock(item).ammo && !weaponStock(item).canReload && !weaponReload(item));
+        traceMelee(item, i);
+        for (int mode = 0; mode < 4; mode++) {
+            bool moving = mode == 3;
+            for (int tick = 0; tick < 40; tick++) weaponTick(true, false, moving);
+            assert(weaponActive() && weaponLocksWalking() == (item == ItemHammer || item == ItemKatana));
+            unsigned effects = sounds, starts = 0;
+            int last = 0;
+            for (int tick = 0; tick < 170; tick++) {
+                bool hold = mode == 1 && tick < 12;
+                bool combo = mode == 2 && tick >= 6 && starts < 2;
+                WeaponAttack event = weaponTick(tick < 120, tick == 0 || hold || combo, moving);
+                assert(!event.shot);
+                WeaponPose pose = weaponPose();
+                if (pose.weight) {
+                    assert(pose.weight > 0 && pose.weight <= 4096);
+                    volatile int sample = pose.first[0]+pose.next[155];
+                    (void)sample;
+                }
+                if (!event.strike) continue;
+                const MeleeStrike *hit = event.strike;
+                assert(weaponLocksMovement() == (!moving || (item != ItemAxe && item != ItemKitchenKnife)));
+                assert(hit->frame/4096 >= hit->attack.first && hit->frame/4096 <= hit->attack.last);
+                if (hit->start) {
+                    int first = starts ? cases[i].follow : mode == 1 ? cases[i].hold : cases[i].tap;
+                    assert(first == hit->attack.first);
+                    starts++;
+                } else assert(hit->frame > last);
+                last = hit->frame;
+            }
+            assert(starts == (mode == 2 ? 2u : 1u) && sounds == effects+starts);
+            assert(!weaponActive() && !weaponLocksMovement());
+        }
+        for (int tick = 0; tick < 36; tick++) weaponTick(true, true, false);
+        assert(weaponLocksMovement());
+        weaponInterrupt();
+        assert(!weaponActive() && !weaponPose().weight);
+        GameState restored = {0};
+        weaponSave(&restored);
+        assert(restored.equippedWeapon == item);
+    }
+    puts("Five melee profiles passed tap, hold, follow-up, movement, interruption and restore checks");
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s asset-directory handgun-trace.log\n", argv[0]);
+    if (argc != 4) {
+        fprintf(stderr, "Usage: %s asset-directory handgun-trace.log old-asset-directory\n", argv[0]);
         return 2;
     }
-    assert(shotgunLoad(argv[1]));
+    assert(shotgunLoad(argv[3]));
     directory = argv[1];
     compareShotgun();
     compareHandgun(argv[2]);
     switchEquipment();
+    checkMelee();
 }

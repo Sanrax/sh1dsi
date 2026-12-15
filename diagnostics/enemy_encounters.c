@@ -120,8 +120,13 @@ const EnemySpecies *enemySpeciesForType(uint8_t type)
 
 #ifndef ARM9
 static int obstructedZ;
-static unsigned credited;
-void gameRecordKill(KillType type) { assert(type==ShootingKill); credited++; }
+static unsigned credited, fighting;
+void gameRecordKill(KillType type)
+{
+    if (type == ShootingKill) credited++;
+    else if (type == FightingKill) fighting++;
+    else assert(false);
+}
 static uint32_t aliveSlots = UINT32_MAX;
 int gameDifficulty(void) { return DifficultyNormal; }
 bool gameEnemyAlive(unsigned map, unsigned slot) { return map == MapSchoolGround && (aliveSlots & (1u << slot)); }
@@ -244,6 +249,27 @@ int main(void)
     enemyTick(&x, &z, 0, 136, true, false);
     assert(enemyGrabbed() && !enemyGrabFromBehind() && enemyGrabFacing(200) == 200);
     assert(enemyRadioSources(0, 0, true, sources) == 1 && sources[0].slot == 12);
+    CombatPoint hand = {-2048,-3072,0};
+    assert(!enemyMeleeFacing(hand, -2048, 0, 0, 136, true));
+    assert(!enemyMeleeFacing(hand, -2048, 0, 0, 136, false)); // occluded
+    obstructedZ = 0;
+    int toward = enemyMeleeFacing(hand, -2048, 0, 0, 136, false);
+    assert(toward > 0 && toward < 128);
+    assert(enemyMeleeFacing(hand, -2048, 0, 2048, 136, false) == 2048);
+    MeleeStrike strike = {.attack={0,4096,10,1,4,{1024,1024,1024},false}, .start=true, .frame=4096};
+    CombatPoint impact;
+    CombatAim aim = combatAimAt((CombatPoint){0,-3072,2*4096}, (CombatPoint){0,-3072,3*4096});
+    obstructedZ = probes[0].z-700;
+    assert(!enemyMelee(&strike, aim, &impact));
+    obstructedZ = 0;
+    strike.start = false;
+    strike.frame += 4096;
+    assert(enemyMelee(&strike, aim, &impact) && !enemyGrabbed() && impact.z == probes[0].z);
+    assert(!enemyMelee(&strike, aim, &impact) && !fighting);
+    strike.start = true;
+    strike.attack.damage = 40;
+    assert(enemyMelee(&strike, aim, &impact));
+    assert(!enemyMelee(&strike, aim, &impact) && fighting == 1 && credited == 2);
     x = 41*4096;
     enemyTick(&x, &z, 0, 136, true, false);
     assert(!enemyGrabbed());

@@ -31,6 +31,7 @@ void lightingReset(bool on);
 void lightingScenePalette(uint16_t *palette, unsigned count);
 bool lightingInterior(void);
 bool lightingBrightness(void);
+bool lightingDark(void);
 bool lightingAllowsFlashlight(void);
 void lightingOverride(EnvironmentPair pair);
 void lightingFlash(void);

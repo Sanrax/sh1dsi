@@ -9,6 +9,14 @@ typedef struct {
     int fraction, weight;
 } WeaponPose;
 
+typedef struct {
+    ItemId ammo;
+    unsigned loaded;
+    bool canReload;
+} WeaponStock;
+
+WeaponStock weaponStock(ItemId item);
+bool weaponReload(ItemId item);
 void weaponCollect(ItemId weapon);
 ItemId weaponEquipped(void);
 bool weaponToggleEquip(ItemId weapon);
@@ -19,7 +27,17 @@ bool weaponActive(void);
 bool weaponVisible(void);
 void weaponInterrupt(void);
 bool weaponReadyInput(bool available, bool toggle, bool held, bool pressed);
-const CombatFirearm *weaponTick(bool aim, bool trigger);
+
+typedef struct {
+    const CombatFirearm *shot;
+    const MeleeStrike *strike;
+} WeaponAttack;
+
+WeaponAttack weaponTick(bool aim, bool trigger, bool moving);
+bool weaponSwinging(void);
+bool weaponLocksMovement(void);
+bool weaponLocksWalking(void);
+int weaponAttackSpeed(int speed, int dt);
 WeaponPose weaponPose(void);
 void weaponDraw(unsigned firstPalette, unsigned fog);
 
@@ -27,7 +45,6 @@ void weaponDraw(unsigned firstPalette, unsigned fog);
 typedef struct {
     const char *asset;
     uint16_t lastFrame;
-    uint8_t palette;
     bool visibleAtRest;
 } WeaponModel;
 

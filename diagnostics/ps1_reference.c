@@ -299,7 +299,7 @@ static struct {
     int map, room, endRoom, x, z, yaw, turn;
     unsigned last;
     bool trace, forward, running, handgun, schoolEnemy, enemyAudio, enemyShapes, enemyMelee;
-    int enemyDifficulty;
+    int enemyDifficulty, meleeItem;
     uint32_t enemyMask;
     unsigned padOverride;
 } cameraPose = {.map = 3, .room = 13, .endRoom = -1, .x = 586000, .z = 78800, .last = 300};
@@ -348,7 +348,11 @@ static void seedCameraWall(uint8_t *ram)
     }
     if (doorArrival.unlockFlag)
         slot[0x168+doorArrival.unlockFlag/8] |= 1u << (doorArrival.unlockFlag%8);
-    if (cameraPose.handgun) {
+    if (cameraPose.meleeItem) {
+        slot[4] = slot[0xaa] = cameraPose.meleeItem;
+        slot[5] = 1;
+        slot[0xab] = 2;
+    } else if (cameraPose.handgun) {
         slot[4] = 160;
         slot[5] = 2;
         slot[8] = 192;
@@ -824,6 +828,16 @@ static bool cameraWallInput(const uint8_t *ram)
         } else if (age >= 150 && age < 360) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
         if (age == 380) captureName = "enemy-scene.ppm";
         return age > 500;
+    }
+    if (cameraPose.meleeItem) {
+        const unsigned player = SysWork + 0x4c;
+        fprintf(stderr, "mg %u %u %u %u %d %u %u %d %d %u %u %u\n", age, save[4], save[0xaa],
+                ram[player+4], (int16_t)word(ram, player+12), ram[0xafbe8], ram[0xafbec],
+                word(ram,0xc44d0), word(ram,0xc44d4), ram[0xc45bc], ram[0xc45be], ram[0xc45c0]);
+        if (age >= 120 && age < 530) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
+        if ((age >= 180 && age < 184) || (age >= 195 && age < 214) || (age >= 320 && age < 480))
+            buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        return age > 580;
     }
     if (cameraPose.handgun) {
         const unsigned player = SysWork + 0x4c;
@@ -3142,6 +3156,12 @@ int main(int argc, char **argv)
             return 2;
         }
         cameraPose.trace = true;
+        const char *melee = getenv("SH_MELEE_ITEM");
+        if (melee) {
+            int id = atoi(melee);
+            if (id != 128 && id != 129 && id != 132 && id != 134 && id != 135) return 2;
+            cameraPose.meleeItem = id;
+        }
         cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
         cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;
         cameraPose.enemyAudio = getenv("SH_ENEMY_AUDIO") != NULL;

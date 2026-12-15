@@ -451,22 +451,19 @@ static bool wheelBlocksShot(CombatPoint from, CombatPoint to)
     return wheelBlocks(from.x, from.z, to.x, to.z, WheelRadius/16);
 }
 
-bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
+static CombatCylinder hitShape(int x, int z, bool *vulnerable)
 {
-    if (!model.vertexCount || !health || arenaIntroActive() ||
-        abs(x-bossX) > firearm->range+BossRadius || abs(z-bossZ) > firearm->range+BossRadius) return false;
-
     const ActorMatrix *pose = skeleton();
     int c = cosLerp(bossYaw*8), s = sinLerp(bossYaw*8);
     // The throat and jaw tips define the opening seen from Harry's position.
     Point throat = landmark(&pose[2],c,s,0,-69,251);
     Point left = landmark(&pose[19],c,s,-36,5,113);
     Point right = landmark(&pose[23],c,s,36,5,113);
-    bool vulnerable = mouthExposed(throat,left,right,x,z);
+    *vulnerable = mouthExposed(throat,left,right,x,z);
     Point top = throat;
     Point bottom = landmark(&pose[2],c,s,0,237,166);
     int radius = 2458;
-    if (vulnerable) {
+    if (*vulnerable) {
         top = between((Point){bossX,throat.y,bossZ},throat,3072);
         bottom.x = top.x;
         bottom.z = top.z;
@@ -495,14 +492,17 @@ bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPo
         }
     }
 
-    const CombatCylinder target = {top.x, top.z, top.y, bottom.y, radius};
-    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng, impact);
+    return (CombatCylinder){top.x, top.z, top.y, bottom.y, radius};
+}
+
+static bool applyHit(int damage, bool vulnerable, KillType type)
+{
     if (!damage) return false;
     if (vulnerable) damage *= 32;
     health = combatRemainingHealth(health, damage);
     wounded |= vulnerable;
     if (health == 0) {
-        gameRecordKill(ShootingKill);
+        gameRecordKill(type);
         bool mouthOpen = bossState == Biting;
         bossState = Falling;
         heading = bossYaw;
@@ -510,6 +510,38 @@ bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPo
         sound(DefeatTone);
     }
     return true;
+}
+
+bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
+{
+    if (!model.vertexCount || !health || arenaIntroActive() ||
+        abs(x-bossX) > firearm->range+BossRadius || abs(z-bossZ) > firearm->range+BossRadius) return false;
+
+    bool vulnerable;
+    CombatCylinder target = hitShape(x, z, &vulnerable);
+    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng, impact);
+    return applyHit(damage, vulnerable, ShootingKill);
+}
+
+bool splitHeadMelee(const MeleeStrike *strike, CombatAim aim, int x, int z, CombatPoint *impact)
+{
+    static CombatSwing swing;
+    static int remainder;
+    if (strike->start) {
+        swing = (CombatSwing){0};
+        remainder = 0;
+    }
+    if (!model.vertexCount || !health || arenaIntroActive()) return false;
+    bool vulnerable;
+    CombatCylinder target = hitShape(x, z, &vulnerable);
+    CombatContact hit = combatMelee(&strike->attack, &swing, strike->frame, aim, &target,
+                                    wheelBlocksShot, &pelletRng);
+    if (!hit.damage) return false;
+    *impact = combatCylinderCenter(&target);
+    // The boss stores whole HP. Retain fractional slash damage during a swing.
+    int total = hit.damage+remainder;
+    remainder = total & 4095;
+    return applyHit(total >> 12, vulnerable, FightingKill);
 }
 
 ARM_CODE void splitHeadDraw(void)

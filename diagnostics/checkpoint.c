@@ -227,6 +227,17 @@ int main(void)
     withHandgun.handgunLoaded = 9;
     assert(checkpointWrite(".", 1, &withHandgun));
     assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &withHandgun));
+    const ItemId melee[] = {ItemSteelPipe, ItemKitchenKnife, ItemHammer, ItemKatana, ItemAxe};
+    for (unsigned i = 0; i < sizeof melee/sizeof *melee; i++) {
+        GameState equipped = second;
+        equipped.equippedWeapon = melee[i];
+        assert(!checkpointWrite(".", 1, &equipped));
+        equipped.inventory.slots[6] = (ItemStack){melee[i], 1};
+        assert(checkpointWrite(".", 1, &equipped));
+        assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &equipped));
+        equipped.equippedWeapon = ItemShotgunShells;
+        assert(!checkpointWrite(".", 1, &equipped));
+    }
     GameState adjusted = second;
     adjusted.inventory.slots[2].count = 36;
     assert(checkpointWrite(".", 2, &adjusted));

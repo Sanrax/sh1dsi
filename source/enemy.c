@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 shdecompilations
 #include <stdlib.h>
+#include <string.h>
 #include "collision.h"
 #include "enemy_internal.h"
 #include "game_state.h"
@@ -249,6 +250,53 @@ static void damageEnemy(EnemySlotRef target, int amount, KillType type)
     enemyReleaseGrab(target.encounter, target.index);
     species->takeDamage(target.index, amount);
     if (!species->location(target.index).alive) gameRecordKill(type);
+}
+
+// func_8005CD38 mode 5 searches a circle in front of the hand, sorting
+// visible targets by distance. Turn the actor, never redirect a contact.
+int enemyMeleeFacing(CombatPoint hand, int x, int z, int yaw, int dt, bool dark)
+{
+    int radius = (dark ? 1 : 3)*4096;
+    int cx = hand.x+((radius*sinLerp(yaw*8))>>12);
+    int cz = hand.z+((radius*cosLerp(yaw*8))>>12);
+    int closest = 2*radius+1, delta = 0;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (!enemySlot(ref)->active) continue;
+        CombatCylinder target = ref.encounter->species->hitShape(ref.index);
+        int dx = target.x-cx, dz = target.z-cz;
+        if (!target.radius || abs(dx) > radius || abs(dz) > radius || dx*dx+dz*dz > radius*radius)
+            continue;
+        int distance = enemyDistance(target.x-hand.x, target.z-hand.z);
+        if (distance >= closest || collisionBlocksLine(hand, combatCylinderCenter(&target))) continue;
+        closest = distance;
+        delta = enemyAngleDelta(combatDirection(target.x-x, target.z-z), yaw);
+    }
+    int step = dt*15 >> 4;
+    if (abs(delta) >= 128 && abs(delta) > step) delta = delta < 0 ? -step : step;
+    return (yaw+delta)&4095;
+}
+
+bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
+{
+    // Each target owns its hit window. A hit on one actor must not consume
+    // the swing for another, or repeat a blunt impact on the next tick.
+    static CombatSwing swings[EnemySlotLimit];
+    if (strike->start) memset(swings, 0, sizeof swings);
+    bool contact = false;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (!enemySlot(ref)->active) continue;
+        CombatCylinder target = ref.encounter->species->hitShape(ref.index);
+        if (!target.radius) continue;
+        CombatContact hit = combatMelee(&strike->attack, &swings[i], strike->frame, aim, &target,
+                                        collisionBlocksLine, &enemyRandomState);
+        if (!hit.damage) continue;
+        damageEnemy(ref, hit.damage, FightingKill);
+        *impact = combatCylinderCenter(&target);
+        contact = true;
+    }
+    return contact;
 }
 
 bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)

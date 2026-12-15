@@ -8,7 +8,7 @@
 // C, D and B map to texture slots 0, 1 and 2. E holds 16-color CLUT rows.
 enum {
     TextureBankBytes = 128*1024, TexturePaletteBankBytes = 64*1024,
-    TexturePaletteBytes = 32, HarryFirstPalette = 64, HarryPaletteRows = 15,
+    TexturePaletteBytes = 32, HarryFirstPalette = 64, HarryPaletteRows = 19,
     ActorFirstPalette = HarryFirstPalette + HarryPaletteRows,
     ChurchActorPaletteRows = 11, ChurchFirstItemPalette = ActorFirstPalette + ChurchActorPaletteRows,
     ChurchItemOffset = 108*1024, ChurchItemTileBytes = 2048, ChurchItemCount = 2, ChurchSkinOffset = 112*1024,

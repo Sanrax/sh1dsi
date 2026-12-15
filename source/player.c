@@ -175,6 +175,7 @@ static CameraSubject roadSubject(int dt, int yawDelta)
 }
 
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root);
+static const ActorMatrix *rightHand(ActorMatrix pose[11], int sine, int cosine, int floor);
 
 static CameraHead playerCameraHead(const CameraSubject *subject)
 {
@@ -482,6 +483,21 @@ static bool stopping(void)
 // Digital Player_LowerBodyUpdate with the native collision query.
 static unsigned locomotion(PlayerMoveInput input, int dt)
 {
+    if (weaponSwinging() && optionsCurrent()->autoAim && roomCurrent() != SplitHeadArena) {
+        ActorMatrix pose[11];
+        const ActorMatrix *hand = rightHand(pose, sinLerp(yaw*8), cosLerp(yaw*8), collisionFloor(x,z).height);
+        CombatPoint origin = {16*hand->t[0], 16*hand->t[1], 16*hand->t[2]};
+        yaw = enemyMeleeFacing(origin, x, z, yaw, dt, lightingDark());
+    }
+    if (weaponLocksMovement()) {
+        speed = weaponAttackSpeed(speed, dt);
+        if (speed) stepPlayer(yaw, dt);
+        return Idle;
+    }
+    if (weaponLocksWalking()) {
+        input.walk = input.sidestep = 0;
+        speed = 0;
+    }
     int turn = input.turn, walk = input.walk;
     unsigned frame = frameQ12 >> 12;
     int acceleration = dt * 1638 / 136;
@@ -701,6 +717,34 @@ bool playerActionDone(PlayerAction action)
            frameQ12 == (frameCount[clip]-1)*4096;
 }
 
+static const ActorMatrix *rightHand(ActorMatrix pose[11], int sine, int cosine, int floor)
+{
+    ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
+                        .t = {x>>4,floor>>4,z>>4}};
+    buildPlayerPose(pose, 11, &root);
+    return &pose[10];
+}
+
+void playerMelee(const MeleeStrike *strike)
+{
+    static bool blood;
+    if (strike->start) blood = false;
+    ActorMatrix pose[11];
+    const ActorMatrix *hand = rightHand(pose, sinLerp(yaw*8), cosLerp(yaw*8), collisionFloor(x,z).height);
+    CombatPoint origin = {16*hand->t[0], 16*hand->t[1], 16*hand->t[2]};
+    CombatPoint tip = {origin.x+16*actorDot(hand->r[0],strike->tip),
+                       origin.y+16*actorDot(hand->r[1],strike->tip),
+                       origin.z+16*actorDot(hand->r[2],strike->tip)};
+    CombatAim aim = combatAimAt(origin, tip);
+    CombatPoint impact;
+    bool hit = roomCurrent() == SplitHeadArena ? splitHeadMelee(strike, aim, x, z, &impact) :
+                                               enemyMelee(strike, aim, &impact);
+    if (hit && !blood) {
+        particlesBlood(impact, strike->blood);
+        blood = true;
+    }
+}
+
 void playerFireWeapon(const CombatFirearm *firearm)
 {
     lightingFlash();
@@ -710,11 +754,8 @@ void playerFireWeapon(const CombatFirearm *firearm)
     const int16_t *offset = offsets[shotgun];
     int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
     int floor = collisionFloor(x,z).height;
-    ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
-                        .t = {x>>4,floor>>4,z>>4}};
     ActorMatrix pose[11];
-    buildPlayerPose(pose, 11, &root);
-    const ActorMatrix *hand = &pose[10];
+    const ActorMatrix *hand = rightHand(pose, sine, cosine, floor);
     CombatPoint flash = {16*(hand->t[0]+actorDot(hand->r[0],offset)),
                          16*(hand->t[1]+actorDot(hand->r[1],offset)),
                          16*(hand->t[2]+actorDot(hand->r[2],offset))};
@@ -1575,6 +1616,10 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
     }
     WeaponPose weapon = weaponPose();
     const ActorRig rig = {bones, count, 3, 2, 255};
+    if (weaponLocksMovement()) {
+        actorBuildPoseFrom(pose, &rig, (ActorFrame){weapon.first, weapon.next, weapon.fraction}, NULL, root);
+        return;
+    }
     ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
     actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
 }
