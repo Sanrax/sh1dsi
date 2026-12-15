@@ -28,7 +28,7 @@ typedef struct {
     int frame;
     int16_t tip[3];
     unsigned blood;
-    bool start;
+    bool start, finisher;
 } MeleeStrike;
 
 typedef struct { CombatPoint origin; int yaw, pitch; } CombatAim;

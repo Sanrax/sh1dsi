@@ -18,6 +18,7 @@ uint16_t lightingActorColor(const Flashlight *lamp, int x, int y, int z, int yaw
 #endif
 static unsigned published[ProbeCount], freed[ProbeCount];
 static bool testGrab, silent[ProbeCount];
+static int16_t finishRadius[ProbeCount];
 static unsigned order[ProbeCount], steps;
 volatile unsigned fixtureDrawMask, fixtureHitMask;
 volatile unsigned fixtureTextureOffsets[ProbeCount];
@@ -91,10 +92,10 @@ static CombatContact tickProbe(const EnemyEncounter *encounter, unsigned index,
     { (void)index; probes[N] = (Probe){s->x, s->z, 32*4096, s->slot}; } \
     static CombatCylinder hit##N(unsigned index) \
     { (void)index; return (CombatCylinder){probes[N].x, probes[N].z, -6144, 0, probes[N].health ? 700 : 0}; } \
-    static void damage##N(unsigned index, int damage) \
-    { (void)index; probes[N].health = combatRemainingHealth(probes[N].health, damage); fixtureHitMask |= 1u << N; } \
+    static void damage##N(unsigned index, int damage, CombatPoint source) \
+    { (void)index; (void)source; probes[N].health = combatRemainingHealth(probes[N].health, damage); fixtureHitMask |= 1u << N; } \
     static EnemyLocation location##N(unsigned index) \
-    { (void)index; return (EnemyLocation){{probes[N].x, 0, probes[N].z}, -2048-N, probes[N].health != 0, silent[N], 0}; } \
+    { (void)index; return (EnemyLocation){{probes[N].x, 0, probes[N].z}, -2048-N, probes[N].health != 0, silent[N], 0, finishRadius[N]}; } \
     static void draw##N(unsigned index, RoomOrigin origin, unsigned fog, unsigned color) \
     { (void)index; drawProbe(N, origin, fog, color); } \
     static bool behind##N(unsigned index) { (void)index; return N == 1; } \
@@ -267,8 +268,24 @@ int main(void)
     assert(enemyMelee(&strike, aim, &impact) && !enemyGrabbed() && impact.z == probes[0].z);
     assert(!enemyMelee(&strike, aim, &impact) && !fighting);
     strike.start = true;
-    strike.attack.damage = 40;
+    CombatPoint feet = {0,0,probes[0].z-3000}, position;
+    assert(enemyFinishTarget(feet,0) == -1);
+    finishRadius[0] = 2662;
+    assert(enemyFinishTarget(feet,0) == -1);
+    finishRadius[0] = 3481;
+    assert(enemyFinishTarget(feet,2048) == -1);
+    feet.y = 1228;
+    assert(enemyFinishTarget(feet,0) == -1);
+    feet.y--;
+    obstructedZ = probes[0].z;
+    assert(enemyFinishTarget(feet,0) == -1);
+    obstructedZ = 0;
+    int target = enemyFinishTarget(feet,0);
+    assert(target >= 0 && enemyFinishPosition(target,&position) && position.z == probes[0].z);
+    assert(!enemyFinishPosition(99,&position));
+    strike.finisher = true;
     assert(enemyMelee(&strike, aim, &impact));
+    assert(!enemyFinishPosition(target,&position));
     assert(!enemyMelee(&strike, aim, &impact) && fighting == 1 && credited == 2);
     x = 41*4096;
     enemyTick(&x, &z, 0, 136, true, false);

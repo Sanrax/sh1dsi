@@ -14,7 +14,7 @@
 #include "player.h"
 #include "vram_layout.h"
 
-enum { StalkerType = 8, Bones = 16, TextureBytes = 8192, Frames = 507, MaxShapeKeys = 128 };
+enum { StalkerType = 8, Bones = 16, TextureBytes = 8192, Frames = 507, MaxShapeKeys = 208 };
 enum { PlayerRadius = 1228, PlayerHitRadius = 942, PlayerHitTop = -6553, SwipeHand = 6 };
 typedef enum { AlertVoice, SwipeVoice, PainVoice, GrabVoice, EnemyVoiceCount } VoiceCue;
 typedef struct {
@@ -31,12 +31,14 @@ static const VoiceTiming voiceTimings[EnemyVoiceCount] = {
     [GrabVoice] = {819, 12288, 1228, 2}
 };
 typedef enum { Patrol, Pursuit, Swipe, GrabStart, HoldFront, HoldBack, Release, Recoil, Fall, Dead,
-               SwipeApproach } EnemyAction;
+               SwipeApproach, RearRecoil, Trip, FallForward, Down, Prone, DownHit, ProneHit,
+               GetUp, GetUpProne, Dying, DyingProne, DeadProne } EnemyAction;
 typedef struct {
-    int x, y, z, yaw, speed, health;
+    int x, y, z, yaw, speed, health, healthLimit, shock;
     int frame, from, blend, alert, lost, heading, drain, escape;
     EnemyAction action;
     uint8_t swipeOffset;
+    bool vulnerable;
     CombatSwing swing;
 } Enemy;
 typedef struct { unsigned first, last, rate, blend; bool loop; } Clip;
@@ -45,7 +47,13 @@ static const Clip clips[] = {
     [Swipe] = {50,69,24,16,false}, [GrabStart] = {461,476,48,48,false},
     [HoldFront] = {83,95,13,32,true}, [HoldBack] = {70,82,13,32,true},
     [Release] = {96,106,8,16,false}, [Recoil] = {362,377,12,16,false}, [SwipeApproach] = {477,506,0,0,false},
-    [Fall] = {395,406,15,16,false}, [Dead] = {360,361,0,16,false}
+    [RearRecoil] = {378,393,12,16,false}, [Trip] = {378,383,6,16,false},
+    [Fall] = {395,406,15,16,false}, [FallForward] = {408,417,10,4,false},
+    [Down] = {418,426,8,16,true}, [Prone] = {323,332,4,16,true},
+    [DownHit] = {353,361,12,12,false}, [ProneHit] = {339,345,12,12,false},
+    [GetUp] = {107,128,8,4,false}, [GetUpProne] = {129,157,8,4,false},
+    [Dying] = {353,360,1,8,false}, [DyingProne] = {339,344,1,8,false},
+    [Dead] = {360,361,0,16,false}, [DeadProne] = {344,345,0,16,false}
 };
 // AttackType_Stalker and AttackType_StalkerLegGrab in the USA 1.1 attack table.
 static const CombatMelee swipe = {.rangeMin=2867, .rangeMax=3686, .damage=15,
@@ -288,6 +296,7 @@ static bool advance(Enemy *e, int dt)
     }
     int speed = abs(e->speed) > 409 ? abs(e->speed) : 409;
     int rate = clip->rate*4096;
+    if (e->action == Dying || e->action == DyingProne) rate += 2048; // 1.5 keys/s.
     if (e->action == Patrol || e->action == Pursuit || (e->action == Swipe && e->frame >= 66*4096))
         rate = (speed*125624LL)>>12;
     if (e->action == SwipeApproach) rate = ((speed > 6144 ? speed : 6144)*125624LL)>>12;
@@ -356,13 +365,76 @@ static void navigate(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading,
 
 static void finishFall(Enemy *e, const EnemyEncounter *encounter, unsigned index)
 {
-    start(e, Dead);
+    start(e, e->action == Prone ? DyingProne : Dying);
     // Original Hard saves keep a defeated enemy alive about 30% of the time.
     if (gameDifficulty() == DifficultyHard) {
         unsigned r = roll();
         if ((((r*2)^r)>>3 & 4095) < 1228) return;
     }
     enemyRecordDefeat(encounter, index);
+}
+
+// Stalker_Update uses a regenerating health pool with a permanent loss
+// of one quarter of each hit, and a separate, rapidly decaying stagger sum.
+static int downThreshold(void)
+{
+    return (gameDifficulty() == DifficultyHard ? 180 : 100)*4096;
+}
+
+static void recoverHealth(Enemy *e, int dt)
+{
+    e->shock = approach(e->shock, 0, 20*dt);
+    if (!e->health) return;
+    int rate = 3*(gameDifficulty()-DifficultyEasy);
+    e->health += dt*rate;
+    if (e->health > e->healthLimit) e->health = e->healthLimit;
+}
+
+// Stalker_Control_8/9 move the actor root as well as the animated body.
+static int floorMotion(const Enemy *e, int dt)
+{
+    int key = e->frame >> 12;
+    if (e->blend) return e->action == Fall ? -(614*16*dt >> 12) : 0;
+    if (e->action == Fall && key <= 402) return -(15*dt/8);
+    if (e->action == FallForward && key <= 412) return dt;
+    if (e->action == GetUp && key >= 110 && key < 124) {
+        int amount = key < 121 ? 1228 : 409;
+        return amount*8*dt / ((key < 117 ? 7 : 4)*4096);
+    }
+    return 0;
+}
+
+static void tickDown(Enemy *e, const EnemyEncounter *encounter, unsigned index, int dt)
+{
+    bool ended = advance(e, dt);
+    switch (e->action) {
+    case Trip:
+        if (ended) start(e, FallForward);
+        break;
+    case Fall:
+    case DownHit:
+    case FallForward:
+    case ProneHit:
+        if (ended) start(e, e->action == Fall || e->action == DownHit ? Down : Prone);
+        break;
+    case Down:
+    case Prone:
+        if (!e->health) finishFall(e, encounter, index);
+        else if (e->health > downThreshold() && !e->blend && !(roll() & 7)) {
+            e->vulnerable = false;
+            start(e, e->action == Down ? GetUp : GetUpProne);
+        }
+        break;
+    case GetUp:
+    case GetUpProne:
+        if (ended) start(e, Patrol);
+        break;
+    case Dying:
+    case DyingProne:
+        if (ended) start(e, e->action == Dying ? Dead : DeadProne);
+        break;
+    default: break;
+    }
 }
 
 static CombatCylinder playerHitShape(int x, int z)
@@ -443,9 +515,10 @@ static CombatContact attack(Enemy *e, const EnemyEncounter *encounter, unsigned 
             }
         }
         advance(e, dt);
-    } else if (advance(e, dt)) {
-        if (e->action == Fall) finishFall(e, encounter, index);
-        else if (e->action != Dead) start(e, Patrol);
+    } else if (e->action == Release || e->action == Recoil || e->action == RearRecoil) {
+        if (advance(e, dt)) start(e, Patrol);
+    } else {
+        tickDown(e, encounter, index, dt);
     }
     return hit;
 }
@@ -461,9 +534,10 @@ static int stalkerGrabFacing(unsigned index, int playerYaw)
 
 static void stalkerSpawn(unsigned index, const EnemySpawn *s)
 {
+    int health = (gameDifficulty() == DifficultyHard ? 600 : 350)*4096;
     enemies[index] = (Enemy){.x=s->x, .z=s->z, .yaw=s->yaw, .heading=s->yaw,
                             .y=collisionFloor(s->x,s->z).height, .alert=10240, .frame=477*4096,
-                            .health=(gameDifficulty() == DifficultyHard ? 600 : 350)*4096};
+                            .health=health, .healthLimit=health};
 }
 
 static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index,
@@ -471,12 +545,14 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
 {
     Enemy *e = &enemies[index];
     CombatContact hit = {0};
-    if (e->action == Dead) {
+    if (e->action == Dead || e->action == DeadProne) {
         advance(e, player->dt);
         return hit;
     }
     int *x = player->x, *z = player->z;
     int dt = player->dt;
+    recoverHealth(e, dt);
+    int offset = floorMotion(e, dt);
     int dx = *x-e->x, dz = *z-e->z;
     int distance = enemyDistance(dx, dz);
     int heading = distance ? combatDirection(dx, dz) : e->yaw;
@@ -497,7 +573,10 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
         hit = attack(e, encounter, index, *x, *z, player->yaw, distance, heading,
                      player->struggle, player->targetable, dt);
     }
-    CombatCylinder body = move(e, (e->speed*dt)>>12);
+    // A body on the ground no longer participates in separation after
+    // the lethal hit. Finish any fall already in progress at its own speed.
+    if (!e->health && !offset) return hit;
+    CombatCylinder body = move(e, offset+((e->speed*dt)>>12));
     int swipeTime = e->frame-e->swipeOffset*4096;
     // The blade is only published on keys 60 through 65, even with a later attack clock.
     if (e->action == Swipe && player->targetable && !e->blend && !e->swing.finished &&
@@ -532,19 +611,42 @@ static CombatCylinder stalkerHitShape(unsigned index)
     return e->health ? enemyShape(e).hit : (CombatCylinder){0};
 }
 
-static void stalkerTakeDamage(unsigned index, int damage)
+static void stalkerTakeDamage(unsigned index, int damage, CombatPoint source)
 {
     Enemy *e = &enemies[index];
+    if (!e->health) return;
     queueVoice(e, PainVoice);
     e->health = combatRemainingHealth(e->health, damage);
-    e->speed = 0;
-    start(e, e->health ? Recoil : Fall);
+    e->healthLimit = combatRemainingHealth(e->healthLimit, damage/4);
+    e->shock += damage;
+    static const int stagger[] = {35,50,100};
+    int limit = stagger[gameDifficulty()-DifficultyEasy]*4096;
+    bool low = e->health <= downThreshold();
+    if (e->shock < limit && !low) {
+        // damageEnemy releases the shared grab even on a light hit.
+        if (e->action == HoldFront || e->action == HoldBack) start(e, Release);
+        return;
+    }
+    e->shock = e->speed = 0;
+    if (e->action == Down || e->action == Prone) {
+        start(e, e->action == Down ? DownHit : ProneHit);
+    } else if (e->action != Fall && e->action != Trip && e->action != FallForward &&
+               e->action != DownHit && e->action != ProneHit) {
+        int heading = combatDirection(source.x-e->x, source.z-e->z);
+        bool rear = abs(enemyAngleDelta(heading, e->yaw)) >= 682;
+        if (e->action == GetUp || e->action == GetUpProne)
+            start(e, e->action == GetUp ? DownHit : ProneHit);
+        else if (low) start(e, rear ? Trip : Fall);
+        else start(e, rear ? RearRecoil : Recoil);
+    }
+    if (e->health < downThreshold()) e->vulnerable = true;
 }
 
 static EnemyLocation stalkerLocation(unsigned index)
 {
     const Enemy *e = &enemies[index];
-    return (EnemyLocation){.position = {e->x, e->y, e->z}, .watchY = e->y-2867, .alive = e->health > 0, .yaw = e->yaw};
+    return (EnemyLocation){.position = {e->x, e->y, e->z}, .watchY = e->y-2867,
+                           .alive = e->health > 0, .yaw = e->yaw, .finishRadius = e->health && e->vulnerable ? 3481 : 0};
 }
 
 static void stalkerDeactivate(unsigned index)

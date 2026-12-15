@@ -15,6 +15,8 @@ bool enemyGrabbed(void);
 bool enemyGrabFromBehind(void);
 int enemyGrabFacing(int playerYaw);
 int enemyMeleeFacing(CombatPoint hand, int x, int z, int yaw, int dt, bool dark);
+int enemyFinishTarget(CombatPoint feet, int yaw);
+bool enemyFinishPosition(unsigned target, CombatPoint *position);
 bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact);
 bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact);
 bool enemyCameraFocus(int x, int z, CameraFocus *focus);

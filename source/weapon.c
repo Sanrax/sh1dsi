@@ -145,6 +145,11 @@ void weaponPlayEffect(unsigned id)
 }
 
 bool weaponActive(void) { return asset.melee ? meleeActive() : firearmActive(); }
+bool weaponCanFinish(bool aim)
+{
+    return asset.melee ? !meleeAttacking() : !aim && !firearmActive();
+}
+
 bool weaponSwinging(void) { return asset.melee && meleeAttacking(); }
 bool weaponLocksMovement(void) { return asset.melee && meleeFullBody(); }
 

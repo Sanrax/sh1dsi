@@ -130,6 +130,7 @@ static void switchEquipment(void)
     assert(weaponPrepare(directory) && !weaponVisible());
     for (int i = 0; i < 60; i++) weaponTick(true, true, false);
     assert(weaponActive() && weaponVisible() && firearmLoaded(ItemShotgun) == 3);
+    assert(!weaponCanFinish(true) && !weaponCanFinish(false));
     assert(weaponToggleEquip(ItemShotgun));
     assert(!weaponActive() && !weaponVisible() && !weaponEquipped());
     assert(kills == stops+2 && kills == barriers);
@@ -158,6 +159,7 @@ static void traceMelee(ItemId item, unsigned index)
                       (tick >= 320 && tick < 480);
         const MeleeStrike *hit = weaponTick(tick < 530, action, false).strike;
         if (!hit || !hit->start) continue;
+        assert(!weaponCanFinish(true) && !hit->finisher);
         printf(" %u", tick);
         fflush(stdout);
         assert(attacks < 6 && abs((int)tick-(int)expected[index][attacks]) <= 2);
@@ -185,6 +187,7 @@ static void checkMelee(void)
             bool moving = mode == 3;
             for (int tick = 0; tick < 40; tick++) weaponTick(true, false, moving);
             assert(weaponActive() && weaponLocksWalking() == (item == ItemHammer || item == ItemKatana));
+            assert(weaponCanFinish(true));
             unsigned effects = sounds, starts = 0;
             int last = 0;
             for (int tick = 0; tick < 170; tick++) {
