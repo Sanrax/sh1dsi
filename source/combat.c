@@ -81,6 +81,31 @@ static int rayContact(CombatPoint muzzle, const CombatCylinder *target, int sine
     return along;
 }
 
+// A visual trace must not consume combat RNG or apply a hit on render frames.
+CombatBeam combatTraceBeam(const CombatFirearm *shot, CombatPoint from, int yaw,
+                           const CombatCylinder *target)
+{
+    int pitch = 0;
+    if (target && shot->aimRange) {
+        CombatPoint center = combatCylinderCenter(target);
+        int dx = (center.x-from.x)/16, dz = (center.z-from.z)/16;
+        int distance = sqrt32(dx*dx+dz*dz)*16;
+        int heading = combatDirection(dx,dz);
+        if (distance < shot->aimRange && abs(((heading-yaw+2048)&4095)-2048) <= shot->aimAngle) {
+            yaw = heading;
+            pitch = combatDirection(center.y-from.y, distance);
+        }
+    }
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    int horizontal = cosLerp(pitch*8), rise = sinLerp(pitch*8);
+    int contact = target ? rayContact(from,target,sine,cosine,horizontal,rise,shot->range) : -1;
+    int along = contact < 0 ? shot->range : contact;
+    int planar = along*horizontal >> 12;
+    CombatPoint to = {from.x+((planar*sine)>>12), from.y+((along*rise)>>12),
+                      from.z+((planar*cosine)>>12)};
+    return (CombatBeam){from,to,shot->beam,contact>=0};
+}
+
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
 {
@@ -136,7 +161,13 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
         if (blocked && blocked(muzzle, hit)) continue;
         if (!damageQ12 && impact) *impact = hit;
         // Each hit varies between 87.5 and 112.5 percent of the base damage.
-        damageQ12 += firearm->pelletDamage*(18432-randomQ12(random))/4;
+        // Combat_HitApply scales Hyper Blaster damage before normal variation.
+        unsigned damage = firearm->pelletDamage;
+        if (firearm->beam == BeamYellow) damage *= 3;
+        if (firearm->beam == BeamGreen) {
+            unsigned base = (damage*4096+50*randomQ12(random))*5;
+            damageQ12 += (uint64_t)base*(18432-randomQ12(random)) >> 14;
+        } else damageQ12 += damage*(18432-randomQ12(random))/4;
     }
     return damageQ12 >> 12;
 }

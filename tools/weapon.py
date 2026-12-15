@@ -5,9 +5,9 @@ import struct
 from vab import convert_tones
 
 
-# Two 64x32 tiles fit in the unused bottom quarter of the HERO texture.
+# Extra 64x32 tiles fit in the unused bottom quarter of the HERO texture.
 # The adjacent CLUT rows follow the original 15 actor palettes.
-EXTRA_TILES = {"PIPE": (0, 15, 1), "KATANA": (64, 16, 3)}
+EXTRA_TILES = {"PIPE": (0, 15, 1), "KATANA": (64, 16, 3), "HPRGUN": (128, 19, 1)}
 
 
 def equipped_tiles(disc, pixels, cluts):
@@ -92,7 +92,7 @@ def motion_clips(body, info, indices):
 def firearm_data(disc, body):
     # Player_WeaponUpdate, g_Items_WeaponAttackInfos and the original VAB names.
     models = (("HANDGUN", 4, 78, 32, "PISTOL"), ("RIFLE", 51, 96, 33, "RIFEL"),
-              ("SHOTGUN", 52, 114, 34, "SHOTGUN"))
+              ("SHOTGUN", 52, 114, 34, "SHOTGUN"), ("HPRGUN", 53, 132, 35, "HYPER"))
     notes = ((0, 48, 64), (0, 49, 64), (0, 50, 64))
     result = {}
     for name, animation, info, attack, bank in models:
@@ -107,7 +107,9 @@ def firearm_data(disc, body):
             raise ValueError(f"unexpected {name} attack record")
         profile.extend(struct.pack("<HH4B", distance, damage, rays, error, ring, body[address+18]))
         grip = b"10RHAND4" if rifle else b"10RHAND3"
-        result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, notes,
+        # SFX 1299 uses program 0 note 48 at 0.19 volume and has no reload or dry cues.
+        sounds = ((0, 48, 24),) if name == "HPRGUN" else notes
+        result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, sounds,
                                                    grip, profile, b"SHF1")
     return result
 

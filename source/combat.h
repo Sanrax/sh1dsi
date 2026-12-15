@@ -5,6 +5,12 @@
 #include <stdint.h>
 
 typedef struct { int x, y, z; } CombatPoint;
+typedef enum { BeamNone, BeamRed, BeamYellow, BeamGreen } BeamColor;
+typedef struct {
+    CombatPoint from, to;
+    BeamColor color;
+    bool hit;
+} CombatBeam;
 typedef struct { int x, z, topY, bottomY, radius; } CombatCylinder;
 typedef struct {
     int damage, pushYaw;
@@ -16,6 +22,7 @@ typedef struct {
     int muzzleY, muzzleAhead;
     int pellets, spread, ringStep, ringAdvance, pelletDamage, blood;
     unsigned aimTicks;
+    BeamColor beam;
     bool dark;
 } CombatFirearm;
 
@@ -49,6 +56,8 @@ static inline CombatPoint combatCylinderCenter(const CombatCylinder *target)
 int combatDirection(int x, int z);
 CombatContact combatPressure(int x, int z, unsigned *accumulated);
 int combatRemainingHealth(int health, int damage);
+CombatBeam combatTraceBeam(const CombatFirearm *shot, CombatPoint from, int yaw,
+                           const CombatCylinder *target);
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);
 CombatAim combatAimAt(CombatPoint origin, CombatPoint tip);

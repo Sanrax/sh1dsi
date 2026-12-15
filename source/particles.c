@@ -561,12 +561,76 @@ static void drawGlow(const PropGlow *glow, RoomOrigin origin, const int *clip,
     flareQuad(px,py,depth,radius/4,0,31,62);
 }
 
+static unsigned beamTint(BeamColor color, int value)
+{
+    return RGB15(color == BeamGreen ? 0 : value, color == BeamRed ? 0 : value, 0);
+}
+
+// Particle_HyperBlasterBeamDraw fades over sixteen strips. Offset their
+// edges in eye space for a one-pixel line, retaining W depth at both ends.
+static void drawBeam(const CombatBeam *beam, RoomOrigin origin, const int *clip,
+                     int scaleX, int scaleY, int scalePixel, int near)
+{
+    int dx = beam->to.x-beam->from.x, dy = beam->to.y-beam->from.y, dz = beam->to.z-beam->from.z;
+    int length = sqrt32((dx/16)*(dx/16)+(dy/16)*(dy/16)+(dz/16)*(dz/16));
+    int steps = 1+length/256;
+    if (steps > 16) steps = 16;
+    unsigned available = particleBudget(steps+1,4);
+    if (!available) return;
+    int x = (beam->from.x-origin.x)/2, y = -beam->from.y/2, z = (origin.z-beam->from.z)/2;
+    int px = 0, py = 0, depth = 0;
+    bool previous = false;
+    GFX_TEX_FORMAT = 0;
+    glPolyFmt(POLY_ALPHA(16) | POLY_ID(42) | POLY_CULL_NONE);
+    int stride = 4096/steps;
+    for (int i=0; i<=steps && available; i++) {
+        int t = i == steps ? 4096 : i*stride;
+        int bx = x+((dx*t)>>13), by = y-((dy*t)>>13), bz = z-((dz*t)>>13);
+        int w = transform(clip+3,bx,by,bz);
+        int sx = transform(clip,bx,by,bz)*scaleX>>12;
+        int sy = transform(clip+1,bx,by,bz)*scaleY>>12;
+        if (w <= near || w >= 32768 || abs(sx) >= 32256 || abs(sy) >= 32256) {
+            previous = false;
+            continue;
+        }
+        if (previous) {
+            int side = ((sx > px) == (sy > py)) ? -1 : 1;
+            int a = depth*scalePixel>>12, b = w*scalePixel>>12;
+            int value = 31-2*(i-1);
+            glBegin(GL_QUADS);
+            glColor(beamTint(beam->color,value));
+            glVertex3v16(px,py,-depth);
+            glVertex3v16(px+side*a,py+a,-depth);
+            glColor(beamTint(beam->color,value > 2 ? value-2 : 0));
+            glVertex3v16(sx+side*b,sy+b,-w);
+            glVertex3v16(sx,sy,-w);
+            glEnd();
+            available--;
+        }
+        px = sx;
+        py = sy;
+        depth = w;
+        previous = true;
+    }
+    if (previous && beam->hit && available) {
+        int radius = depth*scalePixel>>11;
+        int w = depth > near+32 ? depth-32 : near+1;
+        glColor(beamTint(beam->color,24));
+        glPolyFmt(POLY_ALPHA(27) | POLY_ID(43) | POLY_CULL_NONE);
+        glBegin(GL_TRIANGLES);
+        glVertex3v16(px-radius,py+radius,-w);
+        glVertex3v16(px+radius,py+radius,-w);
+        glVertex3v16(px,py-radius,-w);
+        glEnd();
+    }
+}
+
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
-                   const Flashlight *lamp, const PropGlow *glow)
+                   const Flashlight *lamp, const PropGlow *glow, const CombatBeam *beam)
 {
     int power = lamp ? lightingFlarePower() : 0;
     bool textured = activeEffects || power || glow;
-    if (!snow.anchored && !textured) return;
+    if (!snow.anchored && !textured && !beam) return;
     RoomOrigin origin = roomOrigin();
     int scaleX = horizontal*4096/near, scaleY = vertical*4096/near;
     int scalePixel = 5120/projection;
@@ -579,6 +643,7 @@ void particlesDraw(const int clip[16], int horizontal, int vertical, int near, i
     else glLoadIdentity();
     if (glow) drawGlow(glow, origin, clip, scaleX, scaleY, near);
     if (power) drawLamp(lamp, clip, scaleX, scaleY, near, projection, power);
+    if (beam) drawBeam(beam, origin, clip, scaleX, scaleY, 3277/projection, near);
     if (!snow.anchored) return;
     unsigned available = particleBudget(snow.count, 3);
     if (!available) return;

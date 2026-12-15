@@ -337,12 +337,11 @@ bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
     return contact;
 }
 
-bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
+static EnemySlotRef shotTarget(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+                               CombatCylinder *cylinder)
 {
-    if (!actorCount) return false;
     EnemySlotRef best = {0};
-    CombatCylinder cylinder = {0};
-    CombatPoint actor = {x, collisionFloor(x, z).height, z};
+    int x = actor.x, z = actor.z;
     CombatPoint muzzle = {x, actor.y+firearm->muzzleY, z};
     int closest = firearm->range+4096;
     for (unsigned i = 0; i < actorCount; i++) {
@@ -356,10 +355,24 @@ bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint 
             abs(enemyAngleDelta(combatDirection(dx, dz), yaw)) <= firearm->aimAngle &&
             !collisionBlocksLine(muzzle, combatCylinderCenter(&target))) {
             best = ref;
-            cylinder = target;
+            *cylinder = target;
             closest = distance;
         }
     }
+    return best;
+}
+
+bool enemyShotTarget(const CombatFirearm *firearm, CombatPoint actor, int yaw, CombatCylinder *target)
+{
+    return shotTarget(firearm,actor,yaw,target).encounter != NULL;
+}
+
+bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
+{
+    if (!actorCount) return false;
+    CombatPoint actor = {x, collisionFloor(x, z).height, z};
+    CombatCylinder cylinder;
+    EnemySlotRef best = shotTarget(firearm,actor,yaw,&cylinder);
     if (!best.encounter) return false;
     int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
     damageEnemy(best, damage*4096, ShootingKill, actor);

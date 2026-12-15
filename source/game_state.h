@@ -82,6 +82,11 @@ static inline void gameStateInit(GameState *state)
     for (unsigned i = 0; i < EnemyMapCount; i++) state->enemyAlive[i] = UINT32_MAX;
 }
 
+static inline bool gameBlasterUnlocked(const GameState *state)
+{
+    return state->completion.clears && (state->completion.endings & EndingUfo);
+}
+
 // A Next Fear entry starts a new run. Later saves in that run have a room.
 static inline bool gameIsClearSave(const GameState *state)
 {

@@ -18,6 +18,8 @@ typedef struct {
 WeaponStock weaponStock(ItemId item);
 bool weaponReload(ItemId item);
 void weaponCollect(ItemId weapon);
+void weaponCheckUnlocks(void);
+const CombatFirearm *weaponBeam(void);
 ItemId weaponEquipped(void);
 bool weaponToggleEquip(ItemId weapon);
 bool weaponPrepare(const char *dir);

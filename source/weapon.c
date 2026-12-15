@@ -66,7 +66,7 @@ bool weaponPrepare(const char *dir)
     bool valid = fread(&header, sizeof header, 1, file) == 1 &&
                  !memcmp(header.magic, asset.melee ? "SHW2" : "SHF1", 4) &&
                  header.lastFrame == model->lastFrame && header.meshes && header.meshes <= MeshCount &&
-                 header.sounds == (asset.melee ? 1 : EffectCount) &&
+                 header.sounds == (firearmAmmunition(equipped) ? EffectCount : 1) &&
                  header.bytes && header.bytes <= 128*1024 && !(header.bytes & 3);
     unsigned vertices = 0;
     for (unsigned i = 0; valid && i < header.meshes; i++) {
@@ -110,8 +110,21 @@ bool weaponReload(ItemId item)
     return firearmReload(firearmForItem(item));
 }
 
+// The PS1 checks special items on entering Status. A full inventory
+// can try again on its next visit without losing the ending unlock.
+void weaponCheckUnlocks(void)
+{
+    if (firearmBlasterUnlocked() && !inventoryAmount(ItemHyperBlaster)) inventoryAdd(ItemHyperBlaster, 1);
+}
+
+const CombatFirearm *weaponBeam(void)
+{
+    return equipped == ItemHyperBlaster && asset.data ? firearmBeam() : NULL;
+}
+
 void weaponCollect(ItemId item)
 {
+    if (item == ItemHyperBlaster && !firearmBlasterUnlocked()) return;
     if (!firearmModel(item) && !meleeModel(item)) return;
     firearmCollect(item);
     selectWeapon(item);
@@ -121,6 +134,7 @@ ItemId weaponEquipped(void) { return equipped; }
 
 bool weaponToggleEquip(ItemId item)
 {
+    if (item == ItemHyperBlaster && !firearmBlasterUnlocked()) return false;
     if ((!firearmModel(item) && !meleeModel(item)) || !inventoryAmount(item)) return false;
     selectWeapon(equipped == item ? ItemNone : item);
     return true;
