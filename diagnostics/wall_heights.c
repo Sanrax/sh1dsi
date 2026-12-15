@@ -27,8 +27,48 @@ static bool crosses(int startY, int endY, int z)
     return collisionBlocksLine((CombatPoint){-1024, startY, z}, (CombatPoint){1024, endY, z});
 }
 
+static void checkFloors(void)
+{
+    // A landing above a lower floor, a shallow ramp and implicit ground at +X.
+    const int16_t header[] = {1, -1024,128,-1024,-128,0,4096, 3};
+    const int16_t lower[] = {-512,-512,512,-512,512,512,-512,512, 0,192,0,0,0};
+    const int16_t ramp[] = {-512,-512,0,-512,0,512,-512,512, 0,32,0,-1024,0};
+    const int16_t upper[] = {-256,-512,0,-512,0,512,-256,512, 0,-128,0,0,0};
+    uint8_t buffer[sizeof header + 3*(1+sizeof lower)];
+    for (int reverse = 0; reverse < 2; reverse++) {
+        const int16_t *planes[] = {lower, ramp, upper};
+        memcpy(buffer, header, sizeof header);
+        uint8_t *p = buffer+sizeof header;
+        for (int i = 0; i < 3; i++) {
+            *p++ = 4;
+            memcpy(p, planes[reverse ? 2-i : i], sizeof lower);
+            p += sizeof lower;
+        }
+        RoomInput data = {.next=buffer, .end=p};
+        assert(collisionLoad(&data, SchoolCorridor, CountedEdges, CountedGroundPlanes, (RoomOrigin){0}));
+        assert(collisionFloor(128,0).height == 192*16);
+        assert(collisionFloor(0,0).height == -128*16);
+        Floor slope = collisionFloor(-384*16,0);
+        assert(slope.height == 128*16 && slope.slopeX == -1024);
+        int x = -384*16, z = 0;
+        collisionMove(&x,&z,256,0,slope.height);
+        assert(x == -368*16 && collisionFloor(x,z).height == 124*16);
+        x = -128;
+        collisionMove(&x,&z,256,0,-128*16);
+        assert(x == -128);
+        x = 128;
+        collisionMoveActor(&x,&z,-256,96,192*16,512);
+        assert(x == 128 && z == 96);
+        x = 512*16;
+        assert(collisionFloor(x+128,z).height == 0);
+        collisionMove(&x,&z,128,0,192*16);
+        assert(x == 512*16);
+    }
+}
+
 int main(void)
 {
+    checkFloors();
     loadEdge(HeightEdges);
     assert(!crosses(-1536, -1536, 0));
     assert(crosses(-1024, -1024, 0));
@@ -64,5 +104,5 @@ int main(void)
     assert(collisionLoad(&data, SchoolCorridor, HeightEdges, NoFloorData, (RoomOrigin){0}));
     assert(collisionRunObstacle((CombatPoint){-1700,0,0},4096,0,16384,&close)==RunLowObstacle);
     assert(collisionRunObstacle((CombatPoint){-4900,0,0},4096,0,16384,&close)==RunClear);
-    puts("Verified low, sloping and heightless walls, paired run probes and glancing contacts.");
+    puts("Verified overlapping floors, ledges, diagonal sliding, low, sloping and heightless walls, paired run probes and glancing contacts.");
 }

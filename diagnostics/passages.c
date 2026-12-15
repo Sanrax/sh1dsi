@@ -73,6 +73,43 @@ int main(void)
     check(1,75152,245736,1,-516*16);
     load("schoolstreet.dat",SchoolStreet);
     check(3,826320,-353176,1,-3226*16);
+    // Walk down the Orridge ramp, back up to the landing, and across
+    // the seam between both chunks of the last streamed sector.
+    int x = 792986, z = -385024;
+    for (int i = 0; i < 32; i++)
+        collisionMove(&x,&z,0,256,collisionFloor(x,z).height);
+    assert(x == 792986 && z == -376832 && collisionFloor(x,z).height == -11232);
+    for (int i = 0; i < 96; i++)
+        collisionMove(&x,&z,256,0,collisionFloor(x,z).height);
+    assert(x > 817000 && collisionFloor(x,z).height == -608);
+    for (int i = 0; i < 96; i++)
+        collisionMove(&x,&z,-256,0,collisionFloor(x,z).height);
+    assert(x < 793000 && collisionFloor(x,z).height == -11232);
+    x = 816128;
+    z = -353176;
+    for (int i = 0; i < 64; i++)
+        collisionMove(&x,&z,256,0,collisionFloor(x,z).height);
+    assert(x > 819200 && x <= 826320-1228 && z == -353176);
+    opened = 3;
+    for (int i = 0; i < 32; i++)
+        collisionMove(&x,&z,256,0,collisionFloor(x,z).height);
+    assert(x > 826320+1228 && z == -353176);
+    // A missing cell next to y=0 used to look like ordinary ground.
+    const int16_t grid[] = {1, -1024,128,-1024,-128,0,4096,-128,-128,
+                            0, 1, 0,0,1, 0,0,0,0,0};
+    static uint8_t bytes[sizeof grid + 160*160];
+    memcpy(bytes, grid, sizeof grid);
+    bytes[sizeof grid+1] = 255;
+    origin = (RoomOrigin){0};
+    RoomInput input = {.next=bytes, .end=bytes+sizeof bytes};
+    assert(collisionLoad(&input,SchoolStreet,HeightEdgesAndCylinders,NoFloorData,origin));
+    x = 960;
+    z = 512;
+    collisionMove(&x,&z,128,128,0);
+    assert(x == 960 && z == 640);
+    collisionMove(&x,&z,0,512,0);
+    collisionMove(&x,&z,128,0,0);
+    assert(x == 1088 && z == 1152);
     uint8_t header[] = {5,128,1,4};
     for (unsigned n = 0; n <= sizeof header; n++) {
         RoomInput input = {.next=header, .end=header+n};
@@ -88,5 +125,5 @@ int main(void)
         RoomInput input = {.next=malformed, .end=malformed+sizeof malformed};
         assert(!collisionLoad(&input,SchoolCorridor,HeightEdges,NoFloorData,origin));
     }
-    puts("Verified both door faces and the raised span for movement, sight, height and nearest hits.");
+    puts("Verified door faces, Orridge ramp, seam, span, missing floor cells and nearest hits.");
 }
