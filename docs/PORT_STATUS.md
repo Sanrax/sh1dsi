@@ -13,7 +13,8 @@
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
 - The production build verified 136 assets. A previous build loaded an infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
-- Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
+- Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
+- Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
 - Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 24 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
 - Six original field scores cover the eight packaged overlays. One buffered sequence and PCM bank uses at most 462,240 heap bytes. Room changes adjust layers, and Status lowers the music while the game is paused. Hardware audio balance and timing need review.
@@ -35,7 +36,7 @@
 ## Next work
 
 1. Complete the remaining equipment profiles and downed-enemy actions.
-2. Verify multi-level collision and moving surfaces.
-3. Validate quadruped, flying and small ground enemies in isolated fixtures.
+2. Validate quadruped, flying and small ground enemies in isolated fixtures.
+3. Measure peak memory, geometry, audio and streaming budgets for the acceptance pass.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

@@ -118,6 +118,7 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
                    RoomOrigin origin)
 {
     cylinderCount = 0;
+    streetFloorCount = 0;
     floorPlaneCount = 0;
     Passage passage = {0};
     uint16_t count;
@@ -234,10 +235,12 @@ static bool floorContains(const FloorPlane *plane, int x, int z)
     return true;
 }
 
-Floor collisionFloor(int x, int z)
+// A missing grid cell is distinct from a valid floor at y=0. Indoor
+// polygons can describe just the stairs, with level ground outside.
+static Floor supportAt(int x, int z)
 {
     RoomId room = roomCurrent();
-    if (roomStorage(room) != RoomFlat) {
+    if (streetFloorCount) {
         RoomOrigin origin = roomOrigin();
         int sectorX = (x-origin.x) >> 4, sectorZ = (z-origin.z) >> 4;
         for (unsigned i = 0; i < streetFloorCount; i++) {
@@ -250,7 +253,7 @@ Floor collisionFloor(int x, int z)
                     ((eq->slopeZ*(localZ-eq->refZ)) >> 12);
             return (Floor){16*y, eq->slopeX, eq->slopeZ};
         }
-        return (Floor){0};
+        return (Floor){.height = INT_MAX};
     }
     if (floorPlaneCount && room == floorPlaneRoom) {
         RoomOrigin origin = roomOrigin();
@@ -298,6 +301,12 @@ Floor collisionFloor(int x, int z)
         return (Floor){.height = y > 0 ? y*16 : 0, .slopeX = 2731};
     }
     return (Floor){0};
+}
+
+Floor collisionFloor(int x, int z)
+{
+    Floor floor = supportAt(x, z);
+    return floor.height == INT_MAX ? (Floor){0} : floor;
 }
 
 static int edgeHeight(const Edge *e, int alongA, int alongB)
@@ -363,7 +372,7 @@ static bool pushFromCylinder(const ObstacleCylinder *c, int *x, int *z, int heig
     return true;
 }
 
-void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius)
+static bool tryStep(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius, int support)
 {
     int x = *worldX + dx, z = *worldZ + dz;
     int feet = floorHeight >> 4;
@@ -382,8 +391,28 @@ void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeigh
         if (body) contact |= pushFromCylinder(&lockerBody, &x, &z, floorHeight, radius);
         if (!contact) break;
     }
+    // Collision_WallResponse uses a half-metre wall threshold. Apply it
+    // after contact resolution so a corner or actor push cannot skip a lip.
+    // A spawn beyond the mesh must still be able to move back onto it.
+    if (support != INT_MAX) {
+        int next = supportAt(x, z).height;
+        if (next == INT_MAX || abs(next-support) > 2048) return false;
+    }
     *worldX = x;
     *worldZ = z;
+    return true;
+}
+
+void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius)
+{
+    // An animated cylinder's bottom can differ from the supporting floor.
+    int support = INT_MAX;
+    if (streetFloorCount || floorPlaneCount || floorPlaneRoom == FirstFloor || floorPlaneRoom == EastCorridor)
+        support = supportAt(*worldX, *worldZ).height;
+    if (tryStep(worldX, worldZ, dx, dz, floorHeight, radius, support) || !dx || !dz) return;
+    // Slide along a ledge without bypassing the ordinary wall tests.
+    if (!tryStep(worldX, worldZ, dx, 0, floorHeight, radius, support))
+        tryStep(worldX, worldZ, 0, dz, floorHeight, radius, support);
 }
 
 void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight)

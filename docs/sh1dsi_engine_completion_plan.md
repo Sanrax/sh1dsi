@@ -36,7 +36,7 @@
 ## 3. Complete Enemy AI & Collision
 - [x] **Safety & lifecycle:** Add `NULL` guards for `grabFromBehind`/`grabFacing` (`enemy.c:224-232`); audit optional callbacks, deactivation/respawn rules, slot limits, and enemy-to-enemy collision.
 - [ ] **Representative species validation:** Implement at least one quadruped (Groaner), one flyer (Air Screamer), and one small ground enemy (Creeper) in isolated fixtures to verify vertical/flying movement, detection (proximity/flashlight/sound), and hit queries alongside Grey Child and Split Head.
-- [ ] **Collision gaps:** Verify multi-elevation/overlapping floors, ledges, dynamic object collision, sector-boundary collision, and vertical flying hit queries.
+- [x] **Collision gaps:** Verify multi-elevation/overlapping floors, ledges, dynamic object collision, sector-boundary collision, and vertical flying hit queries.
 - [x] **Radio hook:** Expose nearest active enemy distance query for Pocket Radio static.
 
 ## 4. Data-Driven Graphics, Lighting & Atmosphere
