@@ -23,6 +23,14 @@ typedef struct {
     CombatPoint size;
     bool slash;
 } CombatMelee;
+typedef struct {
+    CombatMelee attack;
+    int frame;
+    int16_t tip[3];
+    unsigned blood;
+    bool start;
+} MeleeStrike;
+
 typedef struct { CombatPoint origin; int yaw, pitch; } CombatAim;
 typedef struct {
     CombatAim previous;

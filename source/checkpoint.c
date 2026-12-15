@@ -135,8 +135,8 @@ static bool validGame(const GameState *p)
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
            p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
            (p->equippedWeapon == ItemNone ||
-            (p->equippedWeapon == ItemHandgun && handguns) ||
-            (p->equippedWeapon == ItemShotgun && inventoryStoredAmount(&p->inventory, ItemShotgun))) &&
+            (inventoryItemKind(p->equippedWeapon) == ItemWeapon &&
+             inventoryStoredAmount(&p->inventory, p->equippedWeapon))) &&
            handguns <= 1 && p->handgunLoaded <= (handguns ? HandgunCapacity : 0) &&
            !(p->paperMapFlags & ~0x00fffffeu) && inventoryValid(&p->inventory) &&
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&

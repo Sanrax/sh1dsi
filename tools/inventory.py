@@ -105,8 +105,8 @@ def raster(vertices, pixels, palette):
 
 
 def item_icon(disc, body, item):
-    # GameFs_UniqueItemModelLoad swaps the first two medicine IDs.
-    model = {32: 33, 33: 32}.get(item, item)
+    # GameFs_UniqueItemModelLoad orders the medicine and melee models differently.
+    model = {32: 33, 33: 32, 130: 133, 132: 130, 133: 131, 135: 132}.get(item, item)
     tmd = disc.read(f"ITEM/UNQ{model:02X}.TMD")
     _, nv, _, nn, offset, faces = struct.unpack_from("<6I", tmd, 12)
     material, page = struct.unpack_from("<H2xH", tmd, 18+offset)
@@ -114,6 +114,16 @@ def item_icon(disc, body, item):
     col, row = clut//4*64, clut%4*64
     if page == 15:
         pixels, colors = tim00_tile(disc, col, row, clut)
+    elif page == 13:
+        # The shared TIM07 page is 128 pixels wide and starts at U=128.
+        tim = disc.read("ITEM/TIM07.TIM")
+        image = 8 + struct.unpack_from("<I", tim, 8)[0]
+        if struct.unpack_from("<I4H", tim, image) != (16396, 832, 0, 32, 256) or clut >= 8:
+            raise ValueError("unexpected extra equipment atlas")
+        col += 128
+        start = image+12+(col-128)//2
+        pixels = b"".join(tim[start+y*64:start+y*64+32] for y in range(row, row+64))
+        colors = tim[20+clut*32:20+(clut+1)*32]
     elif page == 14:
         pixels, colors = key_item_tile(disc, row, clut, column=col, town=item in (71, 72, 100))
     else:

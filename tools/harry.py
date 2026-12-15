@@ -1,6 +1,7 @@
 """Convert Harry's unarmed HERO.ILM meshes and the original idle animation."""
 from collections import defaultdict
 import struct
+from weapon import equipped_tiles
 
 
 def pour_frames(disc):
@@ -136,4 +137,4 @@ def player_data(disc):
     if (magic, flags, colors, rows, width, height, length) != (16, 8, 16, 15, 64, 192, 24588):
         raise ValueError("unexpected HERO texture")
     pixels = tim[image+12:image+length] + bytes(128*64)
-    return data, pixels, tim[20:image]
+    return data, *equipped_tiles(disc, pixels, tim[20:image])

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "field_audio.h"
-#include "firearm.h"
+#include "weapon.h"
 #include "inventory_ui.h"
 #include "menu_screen.h"
 
@@ -108,7 +108,7 @@ static unsigned commands(const InventoryView *view, ItemId item, InventoryAction
     case ItemWeapon: list[n++] = InventoryEquip; break;
     default: break;
     }
-    if (firearmCanReload(firearmForItem(item))) list[n++] = InventoryReload;
+    if (weaponStock(item).canReload) list[n++] = InventoryReload;
     list[n++] = InventoryLook;
     return n;
 }
@@ -194,9 +194,11 @@ static void status(const InventoryView *view)
         const Tile *entry = tile(weapon);
         icon(entry, 128, 29, 40, 30, false);
         menuCenter(screen, 128, 43, MenuWhite, entry->name);
+        WeaponStock stock = weaponStock(weapon);
+        if (!stock.ammo) return;
         char ammo[20];
-        snprintf(ammo, sizeof ammo, "%u / %u", firearmLoaded(weapon),
-                 inventoryStoredAmount(view->items, firearmAmmunition(weapon)));
+        snprintf(ammo, sizeof ammo, "%u / %u", stock.loaded,
+                 inventoryStoredAmount(view->items, stock.ammo));
         menuCenter(screen, 128, 55, MenuWhite, ammo);
     }
 }
@@ -280,8 +282,8 @@ static void draw(const InventoryView *view, unsigned count, ItemId item,
         if (kind == ItemSwitch) {
             bool on = item == ItemPocketRadio ? view->radioOn : view->flashlightOn;
             menuCompact(screen, 202, 134, on ? "==On==" : "==Off==");
-        } else if (kind == ItemAmmo || kind == ItemMedicine || kind == ItemWeapon) {
-            unsigned amount = kind == ItemWeapon ? firearmLoaded(item) : view->items->slots[selection].count;
+        } else if (kind == ItemAmmo || kind == ItemMedicine || weaponStock(item).ammo) {
+            unsigned amount = kind == ItemWeapon ? weaponStock(item).loaded : view->items->slots[selection].count;
             char stock[12];
             snprintf(stock, sizeof stock, "%u", amount);
             menuCompact(screen, 185, 134, "Stock:");

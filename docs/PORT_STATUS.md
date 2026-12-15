@@ -5,13 +5,13 @@
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 8 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–7 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 35. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 36. Regenerate older packages locally.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The production build verified 123 assets and booted to the piano in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 128 assets and loaded an infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 22 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
@@ -23,7 +23,7 @@
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. Blood Color selects one of four tints.
-- Equipment shares one resident animation, mesh and sound bank. Switching in Status releases the old bank and preserves both magazines. Melee and additional equipment remain open.
+- The shared equipment controller keeps one model, animation and sound bank resident. The knife, pipe, hammer, axe and katana support taps, holds and follow-ups in isolated fixtures. The campaign item placements are unchanged.
 - B + Down jumps backward with the weapon lowered. Difficulty scales ordinary hits. Scripted actions suppress damage, and arena pressure can knock the player down.
 - START opens Status directly and pauses play during combat. SELECT opens Options from Status on the default layout. The in-game Options screen includes Return to Title. Auto Load and Continue use the most recent valid notebook.
 - Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
@@ -33,7 +33,7 @@
 ## Next work
 
 1. Audit blending, shadows, animated textures and fades.
-2. Connect the original melee animations to the shared equipment and contact code.
+2. Complete the remaining equipment profiles and downed-enemy actions.
 3. Verify multi-level collision and moving surfaces.
 
 Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

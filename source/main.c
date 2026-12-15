@@ -14,7 +14,7 @@
 #include "options.h"
 #include "field_controls.h"
 #include "statue.h"
-#include "firearm.h"
+#include "weapon.h"
 #include "arena.h"
 #include "enemy.h"
 #include "vram_layout.h"
@@ -480,7 +480,7 @@ int main(void)
             } else if (intent.action == InventoryEquip && weaponToggleEquip(intent.item)) {
                 prepareWeapon();
                 inventoryUiResult(weaponEquipped() ? "Equipped." : "Unequipped.", false);
-            } else if (intent.action == InventoryReload && firearmReload(firearmForItem(intent.item))) {
+            } else if (intent.action == InventoryReload && weaponReload(intent.item)) {
                 inventoryUiResult("Reloaded.", false);
             }
             previousTime = systemCounterGetTicks();
@@ -527,8 +527,9 @@ int main(void)
                                             held & KEY_R, pressed & KEY_R);
                 bool combat = aim || weaponActive();
                 if (combat) {
-                    const CombatFirearm *shot = weaponTick(aim, (pressed | held) & KEY_A);
-                    if (shot) playerFireWeapon(shot);
+                    WeaponAttack attack = weaponTick(aim, (pressed | held) & KEY_A, !playerStopped());
+                    if (attack.shot) playerFireWeapon(attack.shot);
+                    if (attack.strike) playerMelee(attack.strike);
                 }
                 if (playerFree) {
                     int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);

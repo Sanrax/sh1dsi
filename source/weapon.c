@@ -7,9 +7,21 @@
 #include "audio.h"
 #include "firearm.h"
 #include "lighting.h"
+#include "melee.h"
+#include "vram_layout.h"
 
-enum { FirstFrame = 570, FrameBytes = 156, MeshCount = 4, EffectCount = 3 };
+enum { FirstFrame = 568, FrameBytes = 156, MeshCount = 5, EffectCount = 3 };
 _Static_assert(sizeof(RoomVertex) == 8, "equipped mesh layout");
+
+typedef struct { uint16_t count; uint8_t palette, sides; } Mesh;
+typedef struct {
+    char magic[4];
+    uint32_t bytes;
+    uint16_t lastFrame;
+    uint8_t meshes, sounds;
+    Mesh batches[MeshCount];
+} Header;
+_Static_assert(sizeof(Header) == 32, "equipped asset header");
 
 // Only the equipped model is resident. Its PCM may still be playing on ARM7
 // when a paused player changes equipment or loads a different notebook.
@@ -18,7 +30,9 @@ static struct {
     uint8_t *data, *samples;
     const RoomVertex *vertices;
     AudioTone effects[EffectCount];
-    uint16_t counts[MeshCount];
+    Mesh batches[MeshCount];
+    unsigned meshes;
+    bool melee;
 } asset;
 
 static ItemId equipped;
@@ -32,7 +46,9 @@ static void selectWeapon(ItemId item)
     free(asset.data);
     memset(&asset, 0, sizeof asset);
     equipped = item;
-    asset.model = firearmModel(item);
+    asset.model = meleeModel(item);
+    asset.melee = asset.model != NULL;
+    if (!asset.melee) asset.model = firearmModel(item);
 }
 
 bool weaponPrepare(const char *dir)
@@ -46,22 +62,26 @@ bool weaponPrepare(const char *dir)
     FILE *file = fopen(path, "rb");
     if (!file) return false;
 
-    struct { char magic[4]; uint32_t bytes; uint16_t counts[MeshCount]; } header;
-    bool valid = fread(&header, sizeof header, 1, file) == 1 && !memcmp(header.magic, "SHWG", 4) &&
+    Header header;
+    bool valid = fread(&header, sizeof header, 1, file) == 1 && !memcmp(header.magic, "SHW2", 4) &&
+                 header.lastFrame == model->lastFrame && header.meshes && header.meshes <= MeshCount &&
+                 header.sounds == (asset.melee ? 1 : EffectCount) &&
                  header.bytes && header.bytes <= 128*1024 && !(header.bytes & 3);
     unsigned vertices = 0;
-    for (unsigned i = 0; valid && i < MeshCount; i++) {
-        unsigned count = header.counts[i];
-        valid = count <= 128 && count % (i%2 ? 4 : 3) == 0;
-        vertices += count;
+    for (unsigned i = 0; valid && i < header.meshes; i++) {
+        Mesh batch = header.batches[i];
+        vertices += batch.count;
+        valid = batch.count && vertices <= 384 && batch.palette < HarryPaletteRows &&
+                (batch.sides == 3 || batch.sides == 4) && !(batch.count % batch.sides);
     }
+    if (valid && asset.melee) valid = meleeLoad(file, model->lastFrame);
     size_t motionBytes = (model->lastFrame-FirstFrame+1)*FrameBytes;
     size_t meshBytes = vertices*sizeof(RoomVertex);
     size_t bytes = motionBytes+meshBytes;
     uint8_t *data = valid ? malloc(bytes) : NULL;
     uint8_t *pcm = NULL;
     if (data && fread(data, bytes, 1, file) == 1)
-        pcm = audioReadBank(file, asset.effects, EffectCount, header.bytes);
+        pcm = audioReadBank(file, asset.effects, header.sounds, header.bytes);
     valid = pcm && fgetc(file) == EOF && !ferror(file);
     if (fclose(file)) valid = false;
     if (!valid) {
@@ -72,13 +92,26 @@ bool weaponPrepare(const char *dir)
     asset.data = data;
     asset.samples = pcm;
     asset.vertices = (const RoomVertex *)(data+motionBytes);
-    memcpy(asset.counts, header.counts, sizeof asset.counts);
+    asset.meshes = header.meshes;
+    memcpy(asset.batches, header.batches, sizeof asset.batches);
     return true;
+}
+
+WeaponStock weaponStock(ItemId item)
+{
+    ItemId weapon = firearmForItem(item);
+    if (!weapon) return (WeaponStock){0};
+    return (WeaponStock){firearmAmmunition(weapon), firearmLoaded(weapon), firearmCanReload(weapon)};
+}
+
+bool weaponReload(ItemId item)
+{
+    return firearmReload(firearmForItem(item));
 }
 
 void weaponCollect(ItemId item)
 {
-    if (!firearmModel(item)) return;
+    if (!firearmModel(item) && !meleeModel(item)) return;
     firearmCollect(item);
     selectWeapon(item);
 }
@@ -87,7 +120,7 @@ ItemId weaponEquipped(void) { return equipped; }
 
 bool weaponToggleEquip(ItemId item)
 {
-    if (!firearmModel(item) || !inventoryAmount(item)) return false;
+    if ((!firearmModel(item) && !meleeModel(item)) || !inventoryAmount(item)) return false;
     selectWeapon(equipped == item ? ItemNone : item);
     return true;
 }
@@ -111,12 +144,25 @@ void weaponPlayEffect(unsigned id)
                    tone->volume, tone->pan, false, 0);
 }
 
-bool weaponActive(void) { return firearmActive(); }
+bool weaponActive(void) { return asset.melee ? meleeActive() : firearmActive(); }
+bool weaponSwinging(void) { return asset.melee && meleeAttacking(); }
+bool weaponLocksMovement(void) { return asset.melee && meleeFullBody(); }
+
+bool weaponLocksWalking(void)
+{
+    return weaponActive() && (equipped == ItemHammer || equipped == ItemKatana);
+}
+
+int weaponAttackSpeed(int speed, int dt)
+{
+    return asset.melee ? meleeAttackSpeed(speed, dt) : 0;
+}
 
 void weaponInterrupt(void)
 {
     readyLatched = false;
     firearmInterrupt();
+    meleeInterrupt();
 }
 
 bool weaponReadyInput(bool available, bool toggle, bool held, bool pressed)
@@ -131,14 +177,16 @@ bool weaponVisible(void)
     return asset.data && (weaponActive() || asset.model->visibleAtRest);
 }
 
-const CombatFirearm *weaponTick(bool aim, bool trigger)
+WeaponAttack weaponTick(bool aim, bool trigger, bool moving)
 {
-    return asset.data ? firearmTick(aim, trigger) : NULL;
+    if (!asset.data) return (WeaponAttack){0};
+    if (asset.melee) return (WeaponAttack){.strike=meleeTick(aim, trigger, moving)};
+    return (WeaponAttack){.shot=firearmTick(aim, trigger)};
 }
 
 WeaponPose weaponPose(void)
 {
-    return firearmPose();
+    return asset.melee ? meleePose() : firearmPose();
 }
 
 WeaponPose weaponSample(int frame, int weight)
@@ -164,10 +212,10 @@ void weaponDraw(unsigned firstPalette, unsigned fog)
 {
     const RoomVertex *vertices = asset.vertices;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
-    for (unsigned i = 0; i < MeshCount; i++) {
-        if (!asset.counts[i]) continue;
-        GFX_PAL_FORMAT = 2*(firstPalette+(i < 2 ? 8 : asset.model->palette));
-        drawMesh(vertices, asset.counts[i], i%2 ? GL_QUADS : GL_TRIANGLES);
-        vertices += asset.counts[i];
+    for (unsigned i = 0; i < asset.meshes; i++) {
+        Mesh batch = asset.batches[i];
+        GFX_PAL_FORMAT = 2*(firstPalette+batch.palette);
+        drawMesh(vertices, batch.count, batch.sides == 4 ? GL_QUADS : GL_TRIANGLES);
+        vertices += batch.count;
     }
 }
