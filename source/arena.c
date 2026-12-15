@@ -139,8 +139,6 @@ int arenaLiftProjection(void)
     return distance < 376 ? distance : 376;
 }
 
-int arenaLiftBorder(void) { return 6 + (arenaLiftProjection()-224)*13/152; }
-
 void arenaEnter(bool skip)
 {
     arenaIntroAge = skip ? IntroEnd : 0;

@@ -9,7 +9,7 @@ bool roofValveActive(void);
 void roofValveCancel(void);
 bool roofValveTick(unsigned pressed, void (*sound)(ValveSound));
 bool roofValveView(CameraPose *camera);
-int roofValveBorder(void);
+bool roofValveCloseCamera(void);
 bool roofValveHidePlayer(void);
 int roofValveAngle(void);
 unsigned roofValveVolume(void);

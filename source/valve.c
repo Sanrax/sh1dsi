@@ -71,12 +71,10 @@ bool roofValveHidePlayer(void) { return phase == ValveFlow || phase == ValveWron
 int roofValveAngle(void) { return angle; }
 unsigned roofValveVolume(void) { return volume; }
 
-int roofValveBorder(void)
+bool roofValveCloseCamera(void)
 {
-    if (phase < ValveLeadIn) return 6;
-    if (phase == ValveLeadIn && age < 16) return 6 + (int)(13*age/16);
-    if (phase == ValveRestore) return 19 - (int)(13*age/16);
-    return 19;
+    // Switch to the close shot on the second tick and hold it through recovery.
+    return phase > ValveLeadIn || (phase == ValveLeadIn && age >= 2);
 }
 
 void roofValveCancel(void)
@@ -165,7 +163,7 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
             movedLast = false;
             soundCount = 0;
         }
-        return playerTick(0, 0, PlayerMove) || age < 17;
+        return playerTick(0, 0, PlayerMove) || age == 2;
     case ValveOpening:
         if (++age & 1) return false;
         valveMotion(false, 358, sound);

@@ -967,30 +967,25 @@ void roomDraw(const Medallion *medal)
 {
     bool solved = medal->phase >= MedalLanded;
     bool gameplay = playerReady() && (medal->phase == MedalHanging || medal->phase == MedalFinished);
-    // MAP1_S01 medallion cameras. Local origin (-100, 0, 20), 2 metres/unit.
-    // Screen_CutsceneCameraStateUpdate masks the 320x240 picture at y=±96.
-    // Shrink the frustum with the viewport to keep the original pixel scale.
-    bool slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
+    bool slot = slotActive(), phone = phoneActive();
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
     bool street = roomStorage(current) != RoomFlat;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
     bool schoolEvent = churchBellActive();
     bool dahlia = dahliaActive();
-    int border = cinematicActive() ? 19 : street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
-                 valve ? roofValveBorder() : descent ? arenaLiftBorder() :
-                 gameplay && !slot && !stall && !arenaIntro && !schoolEvent ? 6 : 19;
-    glViewport(0, border, 255, 191-border);
+    // Open the PS1 framing vertically without changing the camera's focal length.
+    glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     const int distance = cinematicActive() ? cinematicProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
-                         statueCamera() || slot || stall || arenaIntro || schoolEvent || (valve && border > 6) ? 376 :
+                         statueCamera() || slot || stall || arenaIntro || schoolEvent || roofValveCloseCamera() ? 376 :
                          arena ? playerCameraEventProjection() : gameplay ? 224 :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = playerDoorCameraActive() ? 512 : 1024; // Q12 scene units.
     int horizontal = 160 * near / distance;
-    int vertical = (120-(5*border+2)/4)*near/distance;
+    int vertical = 120 * near / distance;
     glFrustumf32(-horizontal, horizontal, -vertical, vertical, near, inttof32(street ? 9 : 16));
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();

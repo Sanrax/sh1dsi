@@ -5,7 +5,7 @@
 #include "lighting.h"
 #include "movie.h"
 
-enum { Width = 256, Rows = 166, Top = 13, FrameBytes = Width*Rows*2,
+enum { Width = 256, Rows = 192, FrameBytes = Width*Rows*2,
        PacketBytes = FrameBytes+FrameBytes/255+16, MovieRate = 15 };
 
 static size_t runLength(const uint8_t **data, const uint8_t *end, unsigned size)
@@ -64,7 +64,7 @@ static bool waitFrame(uint32_t time)
 bool moviePlay(FILE *file)
 {
     struct { char magic[4]; uint32_t frames, audioBytes; } info;
-    if (fread(&info,sizeof info,1,file) != 1 || memcmp(info.magic,"SHMV",4) ||
+    if (fread(&info,sizeof info,1,file) != 1 || memcmp(info.magic,"SMV2",4) ||
         !info.frames || info.frames > 3600 || !info.audioBytes ||
         (info.audioBytes & 3) || info.audioBytes > 4*1024*1024) return false;
     uint8_t *audio = malloc(2*info.audioBytes);
@@ -73,12 +73,11 @@ bool moviePlay(FILE *file)
     bool ok = audio && pack && pixels && fread(audio,info.audioBytes,2,file) == 2;
     if (ok) {
         DC_FlushRange(audio,2*info.audioBytes);
-        lightingScreen(false,0);
+        lightingScreen(false);
         bgHide(0);
         int bg = bgInitHidden(3,BgType_Bmp16,BgSize_B16_256x256,0,0);
         bgSetPriority(bg,0);
         uint16_t *screen = bgGetGfxPtr(bg);
-        dmaFillHalfWords(0x8000,screen,Width*192*2);
         uint32_t start = 0;
         const uint32_t frameTicks = systemCounterUsecsToTicks(1000000/MovieRate);
         for (uint32_t index = 0; index < info.frames; index++) {
@@ -100,7 +99,7 @@ bool moviePlay(FILE *file)
             }
             DC_FlushRange(pixels,FrameBytes);
             if (!waitFrame(index ? due : systemCounterGetTicks())) break;
-            dmaCopyWords(3,pixels,screen+Top*Width,FrameBytes);
+            dmaCopyWords(3,pixels,screen,FrameBytes);
             if (!index) {
                 start = systemCounterGetTicks();
                 bgShow(bg);

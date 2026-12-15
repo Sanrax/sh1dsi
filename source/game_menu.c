@@ -41,7 +41,7 @@ static int navigate(int cursor, int count, unsigned keys)
 
 LaunchAction titleMenu(const char *dir, int bg, bool coldBoot, GameState *point)
 {
-    lightingScreen(false, 0);
+    lightingScreen(false);
     bgHide(0);
     bgHide(bg);
     int newest = checkpointLatest(dir, point);

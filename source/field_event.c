@@ -37,7 +37,6 @@ typedef struct {
     void (*update)(FieldEventUpdate *event);
     void (*draw)(int bg);
     unsigned flags;
-    int (*border)(void);
     bool (*overlayVisible)(void);
     void (*cancel)(void);
 } FieldEvent;
@@ -169,7 +168,7 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
             return inspected(handInspect(directory), "Missing or invalid hand.dat.");
         case InspectSlot:
             if (slotUnlocked()) continue;
-            lightingScreen(false, 0);
+            lightingScreen(false);
             return inspected(slotInspect(directory), "Missing or invalid cardslot.dat.");
         case InspectStall:
             if (shotgunStallOpened()) continue;
@@ -524,35 +523,29 @@ static void updateLadder(FieldEventUpdate *event)
     if (!playerLadderActive()) event->result->fade = LadderRevealVBlanks;
 }
 
-static int letterbox(void)
-{
-    return 19;
-}
-
 enum {
     Dialogue, ChurchBell, LockerBody, Locker, RoofDrain, RoofValve,
     BoilerGate, ShotgunStall, ArenaLift, ArenaIntro, ArenaVictory,
     DrawbridgePanel, PhoneCall, CardSlot, Ladder
 };
 
-// Update order follows the existing route. Overlay and border can belong to
-// a different event, such as the held phone shot after its update completes.
+// An overlay can outlast its update, as in the held phone shot.
 static const FieldEvent events[] = {
-    [Dialogue] = {cinematicActive, updateCinematic, cinematicDraw, LockFlashlight | OwnEntry, letterbox, NULL, cinematicCancel},
-    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, letterbox, NULL, churchBellCancel},
-    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, NULL, lockerBodyUnload},
-    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, NULL, lockerCancel},
-    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, NULL, NULL, roofDrainCancel},
-    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, roofValveBorder, NULL, roofValveCancel},
-    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, NULL, NULL, boilerGateUnload},
-    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, letterbox, NULL, shotgunStallCancel},
-    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, arenaLiftBorder, NULL, arenaUnloadLift},
-    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, letterbox, NULL, arenaUnload},
-    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL, NULL},
-    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, NULL, drawbridgeUnload},
-    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneBorder, phoneOverlayVisible, phoneUnload},
-    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, letterbox, NULL, slotCancel},
-    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, NULL, NULL, playerLadderCancel},
+    [Dialogue] = {cinematicActive, updateCinematic, cinematicDraw, LockFlashlight | OwnEntry, NULL, cinematicCancel},
+    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, NULL, churchBellCancel},
+    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, lockerBodyUnload},
+    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, lockerCancel},
+    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, NULL, roofDrainCancel},
+    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, NULL, roofValveCancel},
+    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, NULL, boilerGateUnload},
+    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, NULL, shotgunStallCancel},
+    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, NULL, arenaUnloadLift},
+    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, NULL, arenaUnload},
+    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL},
+    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, drawbridgeUnload},
+    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneOverlayVisible, phoneUnload},
+    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, NULL, slotCancel},
+    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, NULL, playerLadderCancel},
 };
 
 void fieldEventAbandon(int bg)
@@ -622,17 +615,4 @@ bool fieldEventDraw(int bg)
         }
     }
     return false;
-}
-
-int fieldEventBorder(void)
-{
-    static const unsigned borderOrder[] = {
-        ArenaLift, Dialogue, ChurchBell, CardSlot, ShotgunStall,
-        ArenaIntro, RoofValve, PhoneCall
-    };
-    for (unsigned i = 0; i < sizeof borderOrder/sizeof borderOrder[0]; i++) {
-        const FieldEvent *event = &events[borderOrder[i]];
-        if (event->active()) return event->border();
-    }
-    return 6;
 }
