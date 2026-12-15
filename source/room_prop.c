@@ -13,6 +13,13 @@
 
 static unsigned fanAngle[2];
 
+const PropGlow *roomPropGlow(unsigned state)
+{
+    // MAP1_S00 Map_WorldObjectsUpdate, effect 31 at (20.58, -1.14, -17.41).
+    static const PropGlow indicator = {5268, -292, -4457, 901};
+    return state == BoilerReadyBatch ? &indicator : NULL;
+}
+
 void roomPropTick(void)
 {
     // The two MAP1_S02 fans vary their angular speeds independently.

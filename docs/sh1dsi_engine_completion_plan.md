@@ -43,7 +43,7 @@
 - [x] **Unified `RoomEnvironment`:** Replace hardcoded `lightingFog()`, `lightingEntranceFog()`, and `lightingStreetFog()` (`lighting.c`, `room.c:1239`) and Split Head's hardcoded arena light with per-overlay/room presets extracted from PS1 `WorldEnv` (backdrop/clear color, fog color/shift/offset/curve, ambient RGB, flashlight tint/attenuation, fog-with-flashlight behavior, event-driven light overrides).
 - [x] **Actor lighting:** Upgrade `lightingActorColor()` (`lighting.c:160`) for position/flashlight-distance/facing modulation (or synced DSi directional light) so actors emerge naturally from darkness.
 - [x] **Bounded particle system:** Add a reusable fixed-pool particle system for outdoor snowfall/ash, blood (respecting Blood Color option), fire/smoke, dust, and muzzle flashes/impacts.
-- [ ] **Rendering audit:** Verify PS1-style transparency/blending, animated textures, actor shadows, independent object transforms, and screen fades/flashes without altering original aesthetics.
+- [x] **Rendering audit:** Verify PS1-style transparency/blending, animated textures, actor shadows, independent object transforms, and screen fades/flashes without altering original aesthetics.
 
 ## 5. Audio Banks, BGM & Pocket Radio
 - [x] **Area-scoped PCM:** Replace permanent static buffers (`main.c:59` 612 KiB `samples[]`, `drawbridge.c:36` 64 KiB, `statue.c:19` 40 KiB) with a compact resident core bank (footsteps, UI, gunshots, common doors) + overlay-scoped banks loaded/released on map transitions via `audioReadBank()`.

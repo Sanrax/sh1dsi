@@ -734,7 +734,7 @@ def model_directory(data):
         # func_800571D0. Near (0) and far (4) straddle the normal bucket (2).
         order = (flags >> 1) & 7
         layer = order << 3 if order in (1, 2) else 0
-        models[name.rstrip(b"\0")] = data, meshes, base, ptr, layer
+        models[name.rstrip(b"\0")] = data, meshes, base, ptr, layer, flags
     return models
 
 
@@ -813,10 +813,11 @@ def water_atlas(disc, *, gutter=False):
     return pixels, palette
 
 
-def prop_table(pivots):
+def prop_table(pivots, modes=None):
     """Store the baked model origins in the same V16 basis as their vertices."""
     return struct.pack("<H", len(pivots)) + b"".join(
-        struct.pack("<H3h", state, *pivot) for state, pivot in sorted(pivots.items()))
+        struct.pack("<BB3h", state, modes[state] if modes else 0, *pivot)
+        for state, pivot in sorted(pivots.items()))
 
 
 def rekey_tiles(page, page_info, cluts, groups, pages, palettes):
@@ -1023,16 +1024,22 @@ def school_room(disc, room=39, *, boiler_return=False):
     wide = room in (12, 16) if layout is None else (layout & ROOM_WIDE_VERTICES) != 0
     vertex_scale = 4 if wide else 8
     pivots = {}
+    modes = {}
 
     def local_vertex(x, y, z):
         return (x-5120)*vertex_scale, -y*vertex_scale, -(z-5120)*vertex_scale
 
     def add_model(name, matrix, position, state=0, *, item_page=None):
+        model_data, meshes, base, ptr, layer, model_flags = models[name]
+        # func_80057090 selects the fixed-color FT4 path with field_B_4.
+        # Mode 2 uses additive blending and neutral texture modulation.
+        mode = (model_flags >> 4) & 3
+        if mode not in (0, 2) or (mode and not state) or modes.setdefault(state, mode) != mode:
+            raise ValueError(f"unsupported model lighting mode for {name!r}")
         if state:
             pivot = local_vertex(*position)
             if pivots.setdefault(state, pivot) != pivot:
                 raise ValueError("inconsistent pivot for shared room object")
-        model_data, meshes, base, ptr, layer = models[name]
         for j in range(meshes):
             faces, nverts, normal_count, ref_count, prim, xy, z, normal_ptr, refs = struct.unpack_from(
                 "<4B5I", model_data, ptr + 24*j
@@ -1100,7 +1107,9 @@ def school_room(disc, room=39, *, boiler_return=False):
                             raise ValueError("texture region overlaps a different palette")
                 # The PS1 blends textured pixels only when the CLUT entry
                 # also has STP set. A blend-enabled cutout can be opaque.
-                translucent = face[7] >> 7
+                # The ordinary lit mesh path emits opaque GT4s even when
+                # bit 15 is set. Only the alternate path copies the bit.
+                translucent = mode == 2 or (model_flags & 1 and face[7] >> 7)
                 if translucent and not untextured and item_page is None:
                     translucent = any(color & 0x8000 for color in scene_textures[mat][2][row])
                 flags = layer | translucent | (color_keys[mat][row] << 1) | (untextured << 2)
@@ -1501,7 +1510,7 @@ def school_room(disc, room=39, *, boiler_return=False):
     result.extend(palettes)
     result.extend(collision_edges(data, room))
     result.extend(extra)
-    result.extend(prop_table(pivots))
+    result.extend(prop_table(pivots, modes))
     batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
     # Share points across texture seams within one object's local frame.
     # Keep each object's lighting contiguous even when translucent faces

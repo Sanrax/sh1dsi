@@ -383,9 +383,6 @@ static void drawEffects(const int *clip, RoomOrigin origin, int scaleX, int scal
 {
     unsigned flash = combatEffects[0].life ? 6 : 0;
     unsigned available = particleBudget(activeEffects+(flash ? 5 : 0), 4);
-    GFX_TEX_FORMAT = ((EnemyTextureOffset+EffectTextureOffset)>>3) | (TEXTURE_SIZE_128<<20) |
-                     (TEXTURE_SIZE_256<<23) | (GL_RGB32_A3<<26);
-    GFX_PAL_FORMAT = 2*EffectFirstPalette;
     if (flash) {
         if (flash > available) flash = available;
         drawFlash(&combatEffects[0],origin,flash);
@@ -526,9 +523,6 @@ static void drawLamp(const Flashlight *lamp, const int *clip, int scaleX, int sc
     int gain = rate < 256 ? rate : 256;
     int core = unit*(64+gain)/320;
     int scale = (rate+768)*unit>>10;
-    GFX_TEX_FORMAT = ((EnemyTextureOffset+EffectTextureOffset)>>3) | (TEXTURE_SIZE_128<<20) |
-                     (TEXTURE_SIZE_256<<23) | (GL_RGB32_A3<<26);
-    GFX_PAL_FORMAT = 2*EffectFirstPalette;
     glColor(RGB15(31,24,11));
     flareQuad(px,py,w,42*scale/16,0,rate/60,40);
     flareQuad(px,py,w,28*scale/16,0,power/58+rate/96,41);
@@ -541,16 +535,49 @@ static void drawLamp(const Flashlight *lamp, const int *clip, int scaleX, int sc
         flareStreaks(px,py,w,(unit+core)*3/10,rate,facing,budget-5);
 }
 
+// func_80064FC0 projects a BG_ETC glow and biases its ordering by 32 Q8
+// units. Move the quad along the eye ray to keep its screen footprint.
+static void drawGlow(const PropGlow *glow, RoomOrigin origin, const int *clip,
+                     int scaleX, int scaleY, int near)
+{
+    int x = glow->x*8-origin.x/2, y = -glow->y*8, z = origin.z/2-glow->z*8;
+    int w = transform(clip+3,x,y,z);
+    if (w <= near || w >= 32768) return;
+    int cx = transform(clip,x,y,z), cy = transform(clip+1,x,y,z);
+    if (abs(cx) > w*5/4 || abs(cy) > w*5/4) return;
+    unsigned budget = particleBudget(2,4);
+    if (!budget) return;
+    int depth = w-256 > near ? w-256 : near;
+    int bias = depth*4096/w;
+    int px = (cx*scaleX>>12)*bias>>12, py = (cy*scaleY>>12)*bias>>12;
+    int radius = glow->radius*bias>>13;
+    // Separate the bright center from the dim additive fringe to keep
+    // the coarse A3I5 alpha steps from covering the illuminated face.
+    if (budget > 1) {
+        glColor(RGB15(31,12,12));
+        flareQuad(px,py,depth,3*radius/4,0,4,61);
+    }
+    glColor(RGB15(31,3,3));
+    flareQuad(px,py,depth,radius/4,0,31,62);
+}
+
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
-                   const Flashlight *lamp)
+                   const Flashlight *lamp, const PropGlow *glow)
 {
     int power = lamp ? lightingFlarePower() : 0;
-    if (!snow.anchored && !activeEffects && !power) return;
+    bool textured = activeEffects || power || glow;
+    if (!snow.anchored && !textured) return;
     RoomOrigin origin = roomOrigin();
     int scaleX = horizontal*4096/near, scaleY = vertical*4096/near;
     int scalePixel = 5120/projection;
+    if (textured) {
+        GFX_TEX_FORMAT = ((EnemyTextureOffset+EffectTextureOffset)>>3) | (TEXTURE_SIZE_128<<20) |
+                         (TEXTURE_SIZE_256<<23) | (GL_RGB32_A3<<26);
+        GFX_PAL_FORMAT = 2*EffectFirstPalette;
+    }
     if (activeEffects) drawEffects(clip, origin, scaleX, scaleY, near);
     else glLoadIdentity();
+    if (glow) drawGlow(glow, origin, clip, scaleX, scaleY, near);
     if (power) drawLamp(lamp, clip, scaleX, scaleY, near, projection, power);
     if (!snow.anchored) return;
     unsigned available = particleBudget(snow.count, 3);

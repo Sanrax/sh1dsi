@@ -21,6 +21,12 @@ typedef struct {
     unsigned axis;
 } PropPose;
 
+typedef struct {
+    int x, y, z; // World Q8, as stored by func_80064F04.
+    uint16_t radius; // Q12 metres
+} PropGlow;
+
+const PropGlow *roomPropGlow(unsigned state);
 void roomPropTick(void);
 bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int scale, PropPose *pose);
 

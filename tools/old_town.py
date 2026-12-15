@@ -166,7 +166,9 @@ def tile_seam_walls(edges, seams, floors):
 
 
 def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
-    data, meshes, base, ptr, layer = model
+    data, meshes, base, ptr, layer, model_flags = model
+    if model_flags & 0x30:
+        raise ValueError("unsupported fixed-color sector model")
     for j in range(meshes):
         faces, nverts, _, _, prim, xy, z, _, _ = struct.unpack_from("<4B5I", data, ptr+24*j)
         vertices = []
