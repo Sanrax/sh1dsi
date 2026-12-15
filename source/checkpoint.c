@@ -16,14 +16,14 @@ typedef struct {
     uint16_t version, bytes;
 } Format;
 
-static const Format gameFormat = {{'S','H','G','S'}, 8, sizeof(GameState)};
+static const Format gameFormat = {{'S','H','G','S'}, 9, sizeof(GameState)};
 static const Format optionsFormat = {{'S','H','O','P'}, 1, sizeof(Settings)};
 typedef struct {
     Format format;
     uint32_t generation;
     union { GameState game; Settings settings; };
 } Record;
-_Static_assert(sizeof(GameState) == 520 && offsetof(GameState, enemyAlive) == 328 &&
+_Static_assert(sizeof(GameState) == 524 && offsetof(GameState, enemyAlive) == 332 &&
                sizeof(Settings) == 16 && offsetof(Record, game) == 12, "save record layout");
 
 typedef struct {
@@ -104,7 +104,7 @@ static bool validGame(const GameState *p)
         if (p->saves || p->ticks || p->kills.shooting || p->kills.fighting ||
             !gameEvent(p, GasolineUnlocked) || p->playerHealth != MaxPlayerHealth ||
             p->healthSaturation || p->flags || p->schoolFlags || p->campaignFlags || p->lockerFlags ||
-            p->itemToggles || p->equippedWeapon || p->handgunLoaded || p->shotgunLoaded ||
+            p->itemToggles || p->equippedWeapon || p->handgunLoaded || p->rifleLoaded || p->shotgunLoaded ||
             p->paperMapFlags || p->x || p->z || p->yaw) return false;
         for (unsigned i = 0; i < EnemyMapCount; i++)
             if (p->enemyAlive[i] != UINT32_MAX) return false;
@@ -118,7 +118,6 @@ static bool validGame(const GameState *p)
         return !memcmp(&p->inventory, &(Inventory){0}, sizeof p->inventory);
     }
     unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
-    unsigned handguns = inventoryStoredAmount(&p->inventory, ItemHandgun);
     bool atInfirmary = p->room == Infirmary &&
                        p->x >= 52*4096 && p->x <= 66*4096 &&
                        p->z >= 133*4096 && p->z <= 147*4096;
@@ -137,7 +136,8 @@ static bool validGame(const GameState *p)
            (p->equippedWeapon == ItemNone ||
             (inventoryItemKind(p->equippedWeapon) == ItemWeapon &&
              inventoryStoredAmount(&p->inventory, p->equippedWeapon))) &&
-           handguns <= 1 && p->handgunLoaded <= (handguns ? HandgunCapacity : 0) &&
+           p->handgunLoaded <= (inventoryStoredAmount(&p->inventory, ItemHandgun) ? HandgunCapacity : 0) &&
+           p->rifleLoaded <= (inventoryStoredAmount(&p->inventory, ItemHuntingRifle) ? RifleCapacity : 0) &&
            !(p->paperMapFlags & ~0x00fffffeu) && inventoryValid(&p->inventory) &&
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&

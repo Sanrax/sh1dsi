@@ -102,9 +102,27 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
     int pitch = locked ? combatDirection(center.y-muzzle.y,
                                           distance-firearm->muzzleAhead) : 0;
 
+    int spread = firearm->spread;
+    if (firearm->pellets == 1) {
+        // The single-ray branch uses the time spent in Harry's current
+        // aim/attack, then the environment and the locked target distance.
+        unsigned ticks = firearm->aimTicks;
+        if (ticks < 30) ticks = 30;
+        if (ticks > 120) ticks = 120;
+        spread = spread*(135-ticks)/60;
+        if (spread > 170) spread = 170;
+        if (firearm->dark) spread = (spread+170)/2;
+        else if (locked) {
+            int dy = (target->bottomY-actor.y)/16;
+            int dist = sqrt32(dx*dx+dy*dy+dz*dz)*16;
+            if (dist <= 2*4096) spread = 0;
+            else if (dist <= firearm->range/3) spread -= spread/2;
+        }
+        spread = (spread*randomQ12(random)) >> 12;
+    }
     unsigned damageQ12 = 0;
     for (int pellet = 0; pellet < firearm->pellets; pellet++) {
-        int offset = (firearm->spread*randomQ12(random)) >> 12;
+        int offset = (spread*randomQ12(random)) >> 12;
         int ring = pellet*firearm->ringAdvance+((firearm->ringStep*((int)randomQ12(random)-2048)) >> 12);
         int heading = yaw+((offset*sinLerp(ring*8)) >> 12);
         int elevation = pitch+((offset*cosLerp(ring*8)) >> 12);

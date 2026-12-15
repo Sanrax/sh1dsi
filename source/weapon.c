@@ -63,7 +63,8 @@ bool weaponPrepare(const char *dir)
     if (!file) return false;
 
     Header header;
-    bool valid = fread(&header, sizeof header, 1, file) == 1 && !memcmp(header.magic, "SHW2", 4) &&
+    bool valid = fread(&header, sizeof header, 1, file) == 1 &&
+                 !memcmp(header.magic, asset.melee ? "SHW2" : "SHF1", 4) &&
                  header.lastFrame == model->lastFrame && header.meshes && header.meshes <= MeshCount &&
                  header.sounds == (asset.melee ? 1 : EffectCount) &&
                  header.bytes && header.bytes <= 128*1024 && !(header.bytes & 3);
@@ -74,7 +75,7 @@ bool weaponPrepare(const char *dir)
         valid = batch.count && vertices <= 384 && batch.palette < HarryPaletteRows &&
                 (batch.sides == 3 || batch.sides == 4) && !(batch.count % batch.sides);
     }
-    if (valid && asset.melee) valid = meleeLoad(file, model->lastFrame);
+    if (valid) valid = asset.melee ? meleeLoad(file, model->lastFrame) : firearmLoad(file, model->lastFrame);
     size_t motionBytes = (model->lastFrame-FirstFrame+1)*FrameBytes;
     size_t meshBytes = vertices*sizeof(RoomVertex);
     size_t bytes = motionBytes+meshBytes;
@@ -155,7 +156,7 @@ bool weaponLocksMovement(void) { return asset.melee && meleeFullBody(); }
 
 bool weaponLocksWalking(void)
 {
-    return weaponActive() && (equipped == ItemHammer || equipped == ItemKatana);
+    return weaponActive() && (equipped == ItemHammer || equipped == ItemKatana || equipped == ItemHuntingRifle);
 }
 
 int weaponAttackSpeed(int speed, int dt)

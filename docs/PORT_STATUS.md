@@ -3,15 +3,15 @@
 ## Playable route
 
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
-- Version 8 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–7 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
+- Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. Wider movies use a centered crop. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 41. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 42. Regenerate older packages locally.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The production build verified 136 assets. A previous build loaded an infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 137 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
@@ -26,7 +26,7 @@
 - Original overlay weather drives up to 300 snow particles. Native triangles approximate PS1 sprites and rest at the ground datum. The Old Town school exit held a 33.43 ms median draw interval with snow in melonDS.
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. Blood Color selects one of four tints.
-- The shared equipment controller keeps one model, animation and sound bank resident. The knife, pipe, hammer, axe and katana support taps, holds and follow-ups in isolated fixtures. The campaign item placements are unchanged.
+- The shared equipment controller keeps one model, animation and sound bank resident. Three firearm profiles use disc motion and attack records. The knife, pipe, hammer, axe and katana support taps, holds and follow-ups in isolated fixtures. The campaign item placements are unchanged.
 - Grey Children can fall in either direction and get back up on Normal and Hard. Kick and stomp use Harry’s animated right foot. Only lethal contact credits a kill.
 - B + Down jumps backward with the weapon lowered. Difficulty scales ordinary hits. Scripted actions suppress damage, and arena pressure can knock the player down.
 - START opens Status directly and pauses play during combat. SELECT opens Options from Status on the default layout. The in-game Options screen includes Return to Title. Auto Load and Continue use the most recent valid notebook.
@@ -36,7 +36,7 @@
 
 ## Next work
 
-1. Complete the remaining equipment profiles.
+1. Complete the Hyper Blaster, Chainsaw and Rock Drill profiles.
 2. Validate quadruped, flying and small ground enemies in isolated fixtures.
 3. Measure peak memory, geometry, audio and streaming budgets for the acceptance pass.
 

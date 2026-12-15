@@ -818,13 +818,17 @@ static void finishTick(void)
     }
 }
 
-void playerFireWeapon(const CombatFirearm *firearm)
+void playerFireWeapon(const CombatFirearm *attack)
 {
     lightingFlash();
     // Original effect anchors on HarryBone_RightHand (func_8006342C).
-    static const int16_t offsets[][3] = {{2,-15,71}, {3,-18,109}};
-    bool shotgun = weaponEquipped() == ItemShotgun;
-    const int16_t *offset = offsets[shotgun];
+    static const int16_t offsets[][3] = {
+        [ItemHandgun-ItemHandgun] = {2,-15,71},
+        [ItemHuntingRifle-ItemHandgun] = {-2,-35,221},
+        [ItemShotgun-ItemHandgun] = {3,-18,109}
+    };
+    ItemId item = weaponEquipped();
+    const int16_t *offset = offsets[item-ItemHandgun];
     int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
     int floor = collisionFloor(x,z).height;
     ActorMatrix pose[11];
@@ -832,21 +836,18 @@ void playerFireWeapon(const CombatFirearm *firearm)
     CombatPoint flash = {16*(hand->t[0]+actorDot(hand->r[0],offset)),
                          16*(hand->t[1]+actorDot(hand->r[1],offset)),
                          16*(hand->t[2]+actorDot(hand->r[2],offset))};
-    particlesFlash(flash, yaw, shotgun);
-    CombatFirearm manual;
-    if (!optionsCurrent()->autoAim) {
-        manual = *firearm;
-        manual.aimRange = 0;
-        firearm = &manual;
-    }
+    particlesFlash(flash, yaw, item == ItemShotgun);
+    CombatFirearm shot = *attack;
+    shot.dark = lightingDark();
+    if (!optionsCurrent()->autoAim) shot.aimRange = 0;
     CombatPoint impact;
-    bool hit = roomCurrent() == SplitHeadArena ? splitHeadShot(firearm, x, z, yaw, &impact) :
-                                               enemyShot(firearm, x, z, yaw, &impact);
+    bool hit = roomCurrent() == SplitHeadArena ? splitHeadShot(&shot, x, z, yaw, &impact) :
+                                               enemyShot(&shot, x, z, yaw, &impact);
     if (hit) {
-        particlesBlood(impact, shotgun ? 3 : 2);
+        particlesBlood(impact, shot.blood);
     } else {
-        CombatPoint start = {x, floor+firearm->muzzleY, z};
-        CombatPoint end = {x+((sine*firearm->range)>>12), start.y, z+((cosine*firearm->range)>>12)};
+        CombatPoint start = {x, floor+shot.muzzleY, z};
+        CombatPoint end = {x+((sine*shot.range)>>12), start.y, z+((cosine*shot.range)>>12)};
         if (collisionWallHit(start,end,&impact)) particlesImpact(impact);
     }
 }
@@ -1650,7 +1651,8 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
         actorBuildPoseFrom(pose, &rig, (ActorFrame){weapon.first, weapon.next, weapon.fraction}, NULL, root);
         return;
     }
-    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, 10, weapon.weight};
+    unsigned lastBone = weaponEquipped() == ItemHuntingRifle ? 17 : 10;
+    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, lastBone, weapon.weight};
     actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
 }
 

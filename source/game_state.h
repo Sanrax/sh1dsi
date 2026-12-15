@@ -36,7 +36,7 @@ enum { BasementGateOpen = 1024 };
 enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
 enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };
 enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareShellsTaken | ShotgunTaken };
-enum { HandgunCapacity = 15, ShotgunCapacity = 6 };
+enum { HandgunCapacity = 15, RifleCapacity = 6, ShotgunCapacity = 6 };
 enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
 enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
 // IDs from the USA 1.1 savegame.
@@ -62,10 +62,11 @@ typedef struct {
     uint32_t schoolFlags;
     uint32_t eventFlags[GameEventWords];
     uint16_t yaw, flags;
-    uint8_t room, lockerFlags, shotgunLoaded, equippedWeapon;
+    uint8_t room, lockerFlags;
     int8_t difficulty;
     uint8_t campaignFlags;
-    uint8_t handgunLoaded, itemToggles;
+    uint8_t handgunLoaded, rifleLoaded, shotgunLoaded, equippedWeapon;
+    uint32_t itemToggles;
     Inventory inventory;
     int32_t healthSaturation;
     // Indexed by original overlay ID and authored spawn slot.
