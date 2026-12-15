@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // USA 1.1 Settings_RestoreDefaults and Settings_ScreenAndVolUpdate.
 // Copyright (C) 2026 shdecompilations
+#include "music.h"
 #include "options.h"
 #include "audio.h"
 #include "checkpoint.h"
@@ -174,7 +175,7 @@ static bool confirmTitle(MenuScreen *screen)
         menuCenter(screen, 128, 102, MenuWhite, yes ? "[ Yes ]" : "Yes");
         menuPresent(screen);
         unsigned keys;
-        do { swiWaitForVBlank(); scanKeys(); keys = keysDown(); } while (!keys);
+        do { swiWaitForVBlank(); musicUpdate(true); scanKeys(); keys = keysDown(); } while (!keys);
         if (keys & (KEY_B|KEY_START)) return false;
         if (keys & KEY_A) return yes;
         if (keys & (KEY_UP|KEY_DOWN)) yes = !yes;
@@ -205,6 +206,7 @@ OptionsResult optionsMenu(const char *dir, bool inGame)
         if (dirty) draw(screen, art, extra, cursor, count, height);
         dirty = false;
         swiWaitForVBlank();
+        musicUpdate(true);
         scanKeys();
         unsigned keys = keysDown();
         unsigned repeat = keysDownRepeat();
@@ -248,7 +250,7 @@ OptionsResult optionsMenu(const char *dir, bool inGame)
         menuBar(screen, 0, Footer, 256, 20, 0);
         menuCenter(screen, 128, Footer+2, MenuWhite, "Save failed.  A  Continue");
         menuPresent(screen);
-        do { swiWaitForVBlank(); scanKeys(); } while (!(keysDown() & (KEY_A|KEY_B|KEY_TOUCH)));
+        do { swiWaitForVBlank(); musicUpdate(true); scanKeys(); } while (!(keysDown() & (KEY_A|KEY_B|KEY_TOUCH)));
     }
     menuClose(screen);
     free(art);

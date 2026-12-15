@@ -47,7 +47,7 @@
 
 ## 5. Audio Banks, BGM & Pocket Radio
 - [x] **Area-scoped PCM:** Replace permanent static buffers (`main.c:59` 612 KiB `samples[]`, `drawbridge.c:36` 64 KiB, `statue.c:19` 40 KiB) with a compact resident core bank (footsteps, UI, gunshots, common doors) + overlay-scoped banks loaded/released on map transitions via `audioReadBank()`.
-- [ ] **Playback & BGM:** Add channel priority/contention, looping environmental sources, and streamed/buffered BGM & ambience driven by room/event descriptors (with fades, independent BGM/SE volume, and stereo/mono).
+- [x] **Playback & BGM:** Add channel priority/contention, looping environmental sources, and streamed/buffered BGM & ambience driven by room/event descriptors (with fades, independent BGM/SE volume, and stereo/mono).
 - [x] **Pocket Radio:** Add `ItemPocketRadio` (inventory on/off) with enemy-proximity static that yields cleanly to dialogue/priority SFX and preserves original enemy-detection rules.
 
 ## 6. SH1-Themed Graphical Bottom-Screen Inventory & Map Integration (Start Now)

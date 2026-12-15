@@ -21,6 +21,7 @@ int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t 
                    uint8_t pan, bool loop, uint16_t repeat);
 void audioStop(int handle);
 void audioSetVolume(int handle, uint8_t volume);
+void audioSetRate(int handle, uint16_t rate);
 void audioSetPan(int handle, uint8_t pan);
 
 // Call before freeing or overwriting any PCM owned by this buffer.

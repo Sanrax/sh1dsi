@@ -1,3 +1,4 @@
+#include "music.h"
 #include <nds.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,6 +54,7 @@ void menuPresent(const MenuScreen *screen)
 {
     DC_FlushRange(screen->pixels, sizeof screen->pixels);
     swiWaitForVBlank();
+    musicUpdate(true);
     bool sub = screen->bg >= 4;
     memcpy(sub ? BG_PALETTE_SUB : BG_PALETTE, screen->palette, sizeof screen->palette);
     dmaCopyWords(3, screen->pixels, bgGetGfxPtr(screen->bg), sizeof screen->pixels);

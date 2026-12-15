@@ -1,6 +1,7 @@
 #include <fat.h>
 #include <nds.h>
 #include "audio.h"
+#include "music.h"
 #include "radio.h"
 #include "particles.h"
 #include <stdio.h>
@@ -135,6 +136,7 @@ static void selectRoomAudio(RoomId room)
 {
     FieldBank bank = roomAudioBank(room);
     if (!fieldAudioSelect(bank, openAsset)) stop("Missing or invalid field sound bank.");
+    if (!musicSelect(roomOverlay(room), openAsset)) stop("Missing or invalid music bank.");
     if (bank != FxRoof) waterChannel = -1;
     if (bank != FxBoiler) boilerChannel = -1;
 }
@@ -294,6 +296,7 @@ int main(void)
         stop(message);
     }
     if (!fieldAudioInit(openAsset)) stop("Missing or invalid common sound bank.");
+    if (!musicInit(openAsset)) stop("Missing or invalid music routes.");
     FILE *radio = openAsset("radio");
     if (!radio || !radioLoad(radio)) stop("Missing or invalid radio.dat.");
     fclose(radio);
@@ -364,6 +367,7 @@ int main(void)
     const uint32_t step = systemCounterUsecsToTicks(stepUs);
     for (;;) {
         swiWaitForVBlank();
+        if (hasRoom) fieldMusicUpdate(&point, !inRoom, inventoryUiActive());
         if (returnToTitle || playerGameOverReady()) {
             followMap = false;
             paperMapClose();
@@ -372,6 +376,7 @@ int main(void)
             enemyUnload();
             radioSilence();
             fieldAudioReset();
+            musicStop();
             churchBellUnloadAudio();
             roomStreamRelease();
             waterChannel = boilerChannel = -1;

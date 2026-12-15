@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from the school inspections and the MAP1_S02 and MAP1_S03 events.
 // Copyright (C) 2026 shdecompilations
+#include "music.h"
 #include <nds.h>
 #include "audio.h"
 #include "field_audio.h"
@@ -97,6 +98,7 @@ static bool readTower(const char *dir, TowerPoint point, Art *art, Background *f
 static unsigned input(void)
 {
     swiWaitForVBlank();
+    musicUpdate(false);
     scanKeys();
     return keysDown();
 }
