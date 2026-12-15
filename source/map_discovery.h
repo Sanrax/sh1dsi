@@ -4,7 +4,8 @@
 #include "game_state.h"
 
 enum { FirstMapMark = 868, MarkSchoolCircle = 930, MarkSchoolCheck = 931,
-       MarkClockTower = 1120, MarkCourtyardQuestion = 1202 };
+       MarkClockTower = 1120, MarkCourtyard308 = 1172, MarkCourtyardTopArrows = 1173,
+       MarkCourtyardQuestion = 1202 };
 
 static inline bool mapMarkValid(unsigned id)
 {

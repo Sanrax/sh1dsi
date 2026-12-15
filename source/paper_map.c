@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "music.h"
 #include <nds.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,6 +174,7 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
         menuPresent(screen);
         do {
             swiWaitForVBlank();
+            musicUpdate(true);
             scanKeys();
         } while (!(fieldKeys(keysDown(), optionsCurrent()) & (KEY_A|KEY_B|KEY_X|KEY_TOUCH)));
         return MapBack;
@@ -210,6 +212,7 @@ static MapResult browse(FILE *file, const MapLayout *layout, const GameState *po
             menuPresent(screen);
             dirty = false;
         } else swiWaitForVBlank();
+        musicUpdate(true);
         scanKeys();
         unsigned down = keysDown(), held = keysHeld();
         if (fieldKeys(down, optionsCurrent()) & (KEY_X|KEY_B)) break;

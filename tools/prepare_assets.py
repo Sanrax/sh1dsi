@@ -9,6 +9,7 @@ from asset_manifest import NAME as MANIFEST_NAME, manifest_bytes
 from church_bell import church_bell_data
 from disc import body_program, open_disc
 from environment import room_environments
+from music import field_music
 from game_over import game_over_data
 from harry import card_slot_frames, movement_data
 from notebook import notebook_data
@@ -250,6 +251,7 @@ def prepare(cue):
         particles = particle_atlas(disc)
         body = body_program(disc)
         environments = room_environments(disc, body)
+        music = field_music(disc, body)
         inventory = inventory_data(disc, body, indexed_tim)
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
@@ -370,6 +372,7 @@ def prepare(cue):
     assets = {
         **cells,
         **sounds,
+        **music,
         "radio.dat": radio,
         "camera.dat": cameras,
         "environment.dat": environments,

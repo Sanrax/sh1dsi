@@ -42,6 +42,7 @@ static bool poseDirty, hurtSound;
 static unsigned pressure;
 
 bool splitHeadKilled(void) { return model.vertexCount && health == 0; }
+bool splitHeadEnraged(void) { return enraged; }
 
 bool splitHeadCameraFocus(int x, int z, CameraFocus *focus)
 {

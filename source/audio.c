@@ -134,6 +134,12 @@ void audioSetVolume(int handle, uint8_t volume)
     soundSetVolume(channel, level(channels[channel].priority, volume));
 }
 
+void audioSetRate(int handle, uint16_t rate)
+{
+    int channel = ownedChannel(handle);
+    if (channel >= 0) soundSetFreq(channel, rate);
+}
+
 void audioSetPan(int handle, uint8_t pan)
 {
     int channel = ownedChannel(handle);

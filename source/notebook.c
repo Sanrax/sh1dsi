@@ -1,5 +1,6 @@
 // The first visit follows SysState_SaveMenu_Update. The save screen uses
 // the USA background and 12x16 font at the native 4:3 pixel scale.
+#include "music.h"
 #include <nds.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,6 +90,7 @@ static void text(const Art *a, uint16_t *screen, const char *s, int x, int y, No
 static unsigned input(void)
 {
     swiWaitForVBlank();
+    musicUpdate(true);
     scanKeys();
     return keysDown();
 }

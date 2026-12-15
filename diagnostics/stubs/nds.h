@@ -22,6 +22,13 @@ int soundPlaySample(const void *pcm, int format, uint32_t bytes, uint16_t rate, 
 void soundKill(int channel);
 void soundSetVolume(int channel, uint8_t volume);
 void soundSetPan(int channel, uint8_t pan);
+#ifdef TEST_MUSIC
+void soundSetFreq(int channel, uint16_t rate);
+uint64_t systemCounterGetTicks(void);
+static inline unsigned systemCounterUsecsToTicks(unsigned us) { return us; }
+#else
+static inline void soundSetFreq(int channel, uint16_t rate) { (void)channel; (void)rate; }
+#endif
 uint32_t getBatteryLevel(void);
 
 int sinLerp(int angle);

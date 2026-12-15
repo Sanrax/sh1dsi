@@ -38,6 +38,7 @@ bool radioLoad(FILE *file)
 }
 
 bool radioEnabled(void) { return radioOn; }
+bool radioActive(void) { return audioOwnsChannel(noise[0].handle) || audioOwnsChannel(noise[1].handle); }
 
 static void stopVoice(unsigned i)
 {
