@@ -16,6 +16,15 @@ static inline void glTexCoord2t16(int u, int v) {(void)u; (void)v;}
 static inline void glVertex3v16(int x, int y, int z) {(void)x; (void)y; (void)z;}
 static inline void glPolyFmt(unsigned flags) {(void)flags;}
 
+#ifdef TEST_CINEMATIC
+extern uint16_t BG_PALETTE[256];
+void bgHide(int bg);
+void bgShow(int bg);
+void setBrightness(int screen, int value);
+uint16_t *bgGetGfxPtr(int bg);
+void dmaFillHalfWords(int value, void *dest, unsigned size);
+#endif
+
 enum { SoundFormat_16Bit = 1 };
 int soundPlaySample(const void *pcm, int format, uint32_t bytes, uint16_t rate, uint8_t volume,
                     uint8_t pan, bool loop, uint16_t repeat);

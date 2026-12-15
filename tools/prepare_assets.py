@@ -26,7 +26,7 @@ from drawbridge import drawbridge_data
 from weapon import melee_data, weapon_data
 from enemy import courtyard_enemies
 from split_head import split_head_data
-from xa import restroom_stall_audio, stereo_xa
+from xa import dialogue, restroom_stall_audio
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi"
 
@@ -233,16 +233,18 @@ def locker_inspection_data(disc):
     return struct.pack("<4sI", b"SHLI", len(samples)) + motion + art + text + tones + samples
 
 
+def courtyard_intro(disc):
+    # MAP1_S02 commands 1053, 104F, 103D in USA XA bank 2.
+    pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True)
+             for n in (15, 16, 17)]
+    return dialogue(disc, pages, ((2140, 19, 15, 4), (1898, 33, 13, 2), (599, 67, 11, 7)))
+
+
 def boiler_return_data(disc):
     # MAP1_S06 event 4. Message 15 contains only the first voice cue's delay.
-    text = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True,
-                                boiler_return=True)
-                    for n in (16, 17, 28, 29, 30))
-    # XA table entries 69 and 72. Keep the complete voice channels up to EOF.
-    first = stereo_xa(disc.track, 0xa227+1162, 48, 11, 2)
-    second = stereo_xa(disc.track, 0xa227+1555, 42, 12, 3)
-    return b"SHBR" + text + first + second
-
+    pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True,
+                         boiler_return=True) for n in (16, 17, 28, 29, 30)]
+    return dialogue(disc, pages, ((1162, 48, 11, 2), (1555, 42, 12, 3)))
 
 
 def prepare(cue):
@@ -319,6 +321,7 @@ def prepare(cue):
         passage = school_room(disc, 22)
         far_tower = school_room(disc, 21)
         otherworld = school_room(disc, 24)
+        intro = courtyard_intro(disc)
         otherworld_north = school_room(disc, 25)
         otherworld_lobby = school_room(disc, 26)
         otherworld_side = school_room(disc, 27)
@@ -423,6 +426,7 @@ def prepare(cue):
         "passage.dat": passage,
         "fartower.dat": far_tower,
         "otherworld.dat": otherworld,
+        "courtyardintro.dat": intro,
         "otherworldnorth.dat": otherworld_north,
         "otherworldlobby.dat": otherworld_lobby,
         "otherworldside.dat": otherworld_side,

@@ -21,7 +21,7 @@ static const RoomChoice rooms[] = {
     {{ClockTower, Courtyard}, "Clock tower"},
     {{TowerPassage, ClockTower}, "Underground passage"},
     {{FarClockTower, TowerPassage}, "Far clock tower"},
-    {{OtherworldCourtyard, OtherworldNorthHall}, "OW courtyard"},
+    {{OtherworldCourtyard, OtherworldNorthHall}, "OW courtyard (X intro)"},
     {{OtherworldNorthHall, OtherworldCourtyard}, "OW 1F north hall"},
     {{OtherworldLobby, OtherworldNorthHall}, "OW lobby"},
     {{OtherworldSideHall, OtherworldNorthHall}, "OW side hall"},
@@ -55,7 +55,7 @@ static const RoomChoice rooms[] = {
     {{OtherworldBoilerRoom, OtherworldBasementStair}, "OW boiler room"},
     {{OtherworldMensRestroom, OtherworldWestHall}, "OW men's restroom"},
     {{SplitHeadArena, OtherworldBoilerRoom}, "Split Head arena"},
-    {{BoilerRoom, SplitHeadArena}, "Boiler room after Split Head"},
+    {{BoilerRoom, SplitHeadArena}, "Restored boiler (X film)"},
     {{FirstFloor, BasementStair}, "Church bell at 1F stairs"},
     {{SchoolLobby, SouthHall}, "School lobby"},
     {{SchoolStreet, SchoolLobby}, "Old Town school grounds"},
@@ -63,7 +63,7 @@ static const RoomChoice rooms[] = {
     {{GordonYard, SchoolStreet}, "K. Gordon yard"},
     {{GordonHouse, GordonYard}, "K. Gordon house"},
     {{BalkanChurch, SchoolStreet}, "Balkan Church"},
-    {{BalkanChurch, BalkanChurch}, "Balkan Church dialogue"},
+    {{BalkanChurch, BalkanChurch}, "Church dialogue (X film)"},
     {{BridgeControl, SchoolStreet}, "Orridge Bridge controls"},
     {{SchoolEastClassSouth, FirstFloor}, "School 1F SE classroom"},
     {{SchoolEastClassNorth, FirstFloor}, "School 1F NE classroom"},
@@ -121,8 +121,12 @@ bool roomPicker(RoomId current, RoomSelection *selected)
         swiWaitForVBlank();
         scanKeys();
         unsigned pressed = keysDown();
-        if (pressed & (KEY_A | KEY_B)) {
-            load = pressed & KEY_A;
+        if (pressed & (KEY_A | KEY_B | KEY_X)) {
+            load = pressed & (KEY_A | KEY_X);
+            if (load) {
+                *selected = rooms[cursor].entry;
+                selected->replay = (pressed & KEY_X) != 0;
+            }
             break;
         }
         unsigned previous = cursor;
@@ -134,9 +138,6 @@ bool roomPicker(RoomId current, RoomSelection *selected)
         redraw = cursor != previous;
     }
     setBrightness(2, -16);
-    if (load) {
-        lastEntry = cursor;
-        *selected = rooms[cursor].entry;
-    }
+    if (load) lastEntry = cursor;
     return load;
 }

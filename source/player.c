@@ -7,10 +7,8 @@
 #include "collision.h"
 #include "room_catalog.h"
 #include "statue.h"
-#include "otherworld.h"
-#include "boiler_return.h"
+#include "cinematic.h"
 #include "church_bell.h"
-#include "dahlia.h"
 #include "pickup.h"
 #include "phone.h"
 #include "locker_body.h"
@@ -357,7 +355,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadHeading = heading;
         sampledNearEnemy = nearEnemy;
     }
-    if (dahliaActive() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
+    if (cinematicActive() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
     if (room == BalkanChurch && tickChancelCamera(dt)) return;
     if (arrivalRail.active) {
         CameraSubject subject = roadSubject(dt, yawDelta);
@@ -366,7 +364,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         arrivalRail.active = false;
     }
     if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
-    if (ladderAge >= 0 || otherworldIntroActive() || boilerReturnActive() || churchBellActive()) return;
+    if (ladderAge >= 0 || churchBellActive()) return;
     CameraSubject subject = roadSubject(dt, yawDelta);
     subject.nearEnemy = nearEnemy;
     if (tickRoad(roads, &subject, dt) && selfRequested && !cameraEventRate) {
@@ -1553,16 +1551,8 @@ int playerSetCamera(void)
     RoomId room = roomCurrent();
     RoomOrigin roomOffset = roomOrigin();
     int origin = roomOffset.x, originZ = roomOffset.z;
-    if (otherworldIntroActive()) {
-        CameraPose view = otherworldIntroView();
-        return setCameraPose(&view, origin, originZ);
-    }
-    if (boilerReturnActive()) {
-        CameraPose view = boilerReturnView();
-        return setCameraPose(&view, origin, originZ);
-    }
-    if (dahliaActive()) {
-        CameraPose view = dahliaView();
+    if (cinematicActive()) {
+        CameraPose view = cinematicView();
         return setCameraPose(&view, origin, originZ);
     }
     CameraPose bell;

@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Field event timing follows the USA 1.1 map scripts. Copyright (C) 2026 shdecompilations.
+#include <nds.h>
+#include <stdlib.h>
+#include <string.h>
+#include "audio.h"
+#include "cinematic.h"
+#include "glyph.h"
+
+enum { MaxPages = 20, MaxLetters = 80, MaxChannelBytes = 98*4032, ReadBudget = 16*1024 };
+typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
+static struct {
+    const Cinematic *scene;
+    unsigned age, page;
+    int displayed;
+    Page pages[MaxPages];
+    Glyph *letters;
+    FILE *speech;
+    uint32_t bytes[MaxPages];
+    unsigned voices, nextVoice, voiceRead, voiceAt[MaxPages];
+    uint8_t *buffer[2];
+    int channels[2];
+} playback;
+
+static void releaseDialogue(void)
+{
+    if (playback.speech) fclose(playback.speech);
+    audioFree(playback.buffer[0]);
+    audioFree(playback.buffer[1]);
+    free(playback.letters);
+    memset(&playback, 0, sizeof playback);
+}
+
+static bool readDialogue(const Cinematic *scene, FILE *file)
+{
+    struct { char magic[4]; uint16_t pages, voices; } h;
+    if (fread(&h, sizeof h, 1, file) != 1 || memcmp(h.magic, "SHDL", 4) ||
+        h.pages != scene->count || h.pages > MaxPages || h.voices > h.pages ||
+        fread(playback.bytes, sizeof(uint32_t), h.voices, file) != h.voices) return false;
+
+    // Check that each buffer can be filled between cues, including the
+    // opening line. No seek, allocation or unbounded read during playback.
+    unsigned capacity[2] = {0}, audioBytes = 0, previous = 0;
+    for (unsigned i = 0; i < h.pages; i++) {
+        const SceneCue *cue = &scene->cues[i];
+        if (cue->end > scene->duration || cue->begin >= cue->end ||
+            (i && cue->begin < cue[-1].end)) return false;
+        if (!cue->voice) continue;
+        unsigned index = playback.voices++;
+        if (index >= h.voices || cue->voice <= previous || cue->voice >= scene->duration) return false;
+        unsigned size = playback.bytes[index];
+        if (!size || (size&3) || size > MaxChannelBytes || 2*size > (cue->voice-previous)*ReadBudget)
+            return false;
+        if (2*size > capacity[index&1]) capacity[index&1] = 2*size;
+        playback.voiceAt[index] = previous = cue->voice;
+        audioBytes += 2*size;
+    }
+    if (playback.voices != h.voices) return false;
+    long offset = ftell(file);
+    if (offset < 0 || fseek(file, 0, SEEK_END)) return false;
+    long end = ftell(file);
+    // Each subtitle has two counts and a 16-colour palette.
+    if (end < offset || (unsigned long)(end-offset) < audioBytes) return false;
+    long bytes = end-offset-(long)audioBytes-36*h.pages;
+    if (bytes <= 0 || (unsigned long)bytes > h.pages*MaxLetters*sizeof(Glyph) ||
+        bytes%sizeof(Glyph) || fseek(file, offset, SEEK_SET)) return false;
+    playback.letters = malloc(bytes);
+    if (!playback.letters) return false;
+    unsigned remaining = bytes/sizeof(Glyph), first = 0;
+    for (unsigned i = 0; i < h.pages; i++) {
+        Page *page = &playback.pages[i];
+        uint16_t counts[2];
+        if (fread(counts, sizeof counts, 1, file) != 1 || !counts[0] || counts[0] != counts[1] ||
+            counts[0] > MaxLetters || counts[0] > remaining ||
+            fread(page->palette, sizeof page->palette, 1, file) != 1 ||
+            !glyphsRead(file, playback.letters+first, counts[0])) return false;
+        page->first = first;
+        page->count = counts[0];
+        first += counts[0];
+        remaining -= counts[0];
+    }
+    if (remaining) return false;
+    for (unsigned i = 0; i < 2; i++)
+        if (capacity[i] && !(playback.buffer[i] = malloc(capacity[i]))) return false;
+    return true;
+}
+
+bool cinematicStart(const Cinematic *scene, SceneOpen open)
+{
+    if (playback.scene) return false;
+    playback.speech = open(scene->asset);
+    if (!playback.speech || !readDialogue(scene, playback.speech)) {
+        releaseDialogue();
+        return false;
+    }
+    playback.scene = scene;
+    playback.displayed = -1;
+    if (scene->reveal) setBrightness(1, -16);
+    return true;
+}
+
+bool cinematicActive(void) { return playback.scene != NULL; }
+bool cinematicPlaying(const Cinematic *scene) { return playback.scene == scene; }
+unsigned cinematicAge(void) { return playback.age; }
+CameraPose cinematicView(void) { return playback.scene->view(); }
+int cinematicProjection(void) { return playback.scene->projection ? playback.scene->projection() : 376; }
+
+void cinematicCancel(void)
+{
+    if (!playback.scene) return;
+    if (playback.scene->release) playback.scene->release();
+    releaseDialogue();
+}
+
+static bool advanceVoice(void)
+{
+    unsigned index = playback.nextVoice;
+    if (index == playback.voices) return true;
+    unsigned bytes = playback.bytes[index], remaining = 2*bytes-playback.voiceRead;
+    uint8_t *buffer = playback.buffer[index&1];
+    if (remaining) {
+        if (!playback.voiceRead) audioStopOwner(buffer);
+        unsigned read = remaining < ReadBudget ? remaining : ReadBudget;
+        if (fread(buffer+playback.voiceRead, 1, read, playback.speech) != read) return false;
+        playback.voiceRead += read;
+        if (playback.voiceRead == 2*bytes) DC_FlushRange(buffer, 2*bytes);
+    }
+    if (playback.age < playback.voiceAt[index]) return true;
+    if (playback.voiceRead != 2*bytes) return false;
+    for (unsigned i = 0; i < 2; i++) {
+        audioStop(playback.channels[i]);
+        playback.channels[i] = audioPlayPriority(AudioDialogue, buffer, buffer+i*bytes,
+                                                  bytes, 37800, 84, 127*i, false, 0);
+    }
+    playback.nextVoice++;
+    playback.voiceRead = 0;
+    return true;
+}
+
+SceneStep cinematicTick(bool skip)
+{
+    const Cinematic *scene = playback.scene;
+    if (!scene) return SceneHeld;
+    unsigned age = ++playback.age;
+    bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
+    if (skipped || age >= scene->duration) {
+        cinematicCancel();
+        scene->finish(skipped);
+        return SceneFinished;
+    }
+    if (!advanceVoice()) {
+        cinematicCancel();
+        return SceneError;
+    }
+    if (age <= scene->reveal) setBrightness(1, -(int)(16*(scene->reveal-age)/scene->reveal));
+    while (playback.page < scene->count && age >= scene->cues[playback.page].end) playback.page++;
+    return scene->advance(age) ? SceneChanged : SceneHeld;
+}
+
+void cinematicDraw(int bg)
+{
+    const Cinematic *scene = playback.scene;
+    unsigned i = playback.page;
+    int line = i < scene->count && playback.age >= scene->cues[i].begin ? (int)i : -1;
+    if (line == playback.displayed) return;
+    playback.displayed = line;
+    if (line < 0) {
+        bgHide(bg);
+        return;
+    }
+    const Page *page = &playback.pages[i];
+    uint16_t *pixels = bgGetGfxPtr(bg);
+    dmaFillHalfWords(0, pixels, 256*192);
+    glyphsDraw(pixels, playback.letters+page->first, page->count);
+    for (unsigned ink = 1; ink < 16; ink++) BG_PALETTE[ink] = page->palette[ink]&0x7fff;
+    bgShow(bg);
+}
+
+void cinematicPosition(const SceneWaypoint *path, unsigned count, int age, int *x, int *z)
+{
+    while (count > 1 && age >= path[1].at) { path++; count--; }
+    *x = path->x;
+    *z = path->z;
+    if (count > 1 && age > path->at) {
+        int elapsed = age-path->at, duration = path[1].at-path->at;
+        *x += (path[1].x-path->x)*elapsed/duration;
+        *z += (path[1].z-path->z)*elapsed/duration;
+    }
+}
+
+unsigned cinematicFrame(const SceneClip *clips, unsigned count, unsigned age, unsigned *next)
+{
+    const SceneClip *clip = clips;
+    while (count > 1 && age >= clip[1].at) { clip++; count--; }
+    unsigned length = (clip->last-clip->first+1)*4096;
+    unsigned offset = age < clip->at ? 0 : (age-clip->at)*clip->rate;
+    if (clip->loop) offset %= length;
+    else if (offset > length-4096) offset = length-4096;
+    unsigned frame = clip->first*4096 + offset;
+    if (next) *next = frame/4096 < clip->last ? frame/4096+1 : clip->loop ? clip->first : clip->last;
+    return frame;
+}
+
+// Dms_KeyframeInterpGet extrapolates from the last two keys of an
+// outgoing segment. It never blends into the next camera shot.
+SceneKeys cinematicKeys(const SceneCut *cuts, unsigned count, unsigned age)
+{
+    const SceneCut *cut = cuts;
+    while (count > 1 && age >= cut[1].at) { cut++; count--; }
+    if (cut->first == cut->last) return (SceneKeys){cut->first, cut->first, 0};
+    unsigned time = cut->first*4096;
+    if (age > cut->at) time += (age-cut->at)*cut->rate;
+    if (cut->holdQ12 && time > cut->holdQ12) time = cut->holdQ12;
+    if (time > cut->last*4096u) time = cut->last*4096u;
+    unsigned first = time >> 12;
+    if (first == cut->last) first--;
+    return (SceneKeys){first, first+1, time-first*4096};
+}
+
+SceneActor cinematicActor(SceneActor a, SceneActor b, int fraction)
+{
+    int turn = ((b.yaw-a.yaw+2048)&4095)-2048;
+    return (SceneActor){cinematicLerp(a.x,b.x,fraction), cinematicLerp(a.y,b.y,fraction),
+                        cinematicLerp(a.z,b.z,fraction), cinematicLerp(a.yaw,a.yaw+turn,fraction)&4095};
+}

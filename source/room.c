@@ -9,7 +9,7 @@
 #include "pickup.h"
 #include "statue.h"
 #include "otherworld.h"
-#include "boiler_return.h"
+#include "cinematic.h"
 #include "church_bell.h"
 #include "dahlia.h"
 #include "lighting.h"
@@ -657,8 +657,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     if (boiler && !boilerLoad(file)) return false;
     if ((layout.flags & RoomDoorNotice) && !towerDoorLoad(file)) return false;
     if (room == TowerPassage && !playerLoadLadder(file, layout.flags & RoomLadderAscent)) return false;
-    if (room == OtherworldCourtyard && !otherworldLoadIntro(file, current == FarClockTower))
-        return false;
+    if (room == OtherworldCourtyard && !playerLoadCourtyardLook(file)) return false;
     if (classroomKey && (!playerLoadDrainAnimation(file) ||
         !pickupLoad(file, ClassroomKey, itemOffset, pages[scenePages].firstPalette)))
         return false;
@@ -981,20 +980,20 @@ void roomDraw(const Medallion *medal)
     // MAP1_S01 medallion cameras. Local origin (-100, 0, 20), 2 metres/unit.
     // Screen_CutsceneCameraStateUpdate masks the 320x240 picture at y=±96.
     // Shrink the frustum with the viewport to keep the original pixel scale.
-    bool intro = otherworldIntroActive(), slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
+    bool slot = slotActive(), phone = phoneActive(), valve = roofValveActive();
     bool stall = shotgunStallActive();
     bool arena = current == SplitHeadArena;
     bool street = roomStorage(current) != RoomFlat;
     bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
-    bool schoolEvent = boilerReturnActive() || churchBellActive();
+    bool schoolEvent = churchBellActive();
     bool dahlia = dahliaActive();
-    int border = dahlia ? 19 : street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
+    int border = cinematicActive() ? 19 : street ? 0 : statueActive() ? (int)statueBorder() : phone ? phoneBorder() :
                  valve ? roofValveBorder() : descent ? arenaLiftBorder() :
-                 gameplay && !intro && !slot && !stall && !arenaIntro && !schoolEvent ? 6 : 19;
+                 gameplay && !slot && !stall && !arenaIntro && !schoolEvent ? 6 : 19;
     glViewport(0, border, 255, 191-border);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    const int distance = dahlia ? dahliaProjection() : intro ? otherworldIntroProjection() : phone ? phoneProjection() :
+    const int distance = cinematicActive() ? cinematicProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || (valve && border > 6) ? 376 :
                          arena ? playerCameraEventProjection() : gameplay ? 224 :

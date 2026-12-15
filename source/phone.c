@@ -7,6 +7,7 @@
 #include <string.h>
 #include "glyph.h"
 #include "phone.h"
+#include "cinematic.h"
 
 enum {
     BordersIn = 96, Approach = 162, WalkView = 285, Reach = 379,
@@ -160,15 +161,12 @@ static bool phoneApproach(void)
     }
     if (phoneAge < 360) {
         // Follow the original acceleration, camera cut and desk approach.
-        static const struct { int at, x, z; } path[] = {
+        static const SceneWaypoint path[] = {
             {222, 93389, 595558}, {240, 92277, 594722},
             {283, 89019, 592238}, {320, 86289, 590162}, {360, DeskX, DeskZ}
         };
-        unsigned i = 1;
-        while (phoneAge > path[i].at) i++;
-        int t = phoneAge-path[i-1].at, span = path[i].at-path[i-1].at;
-        int x = mix(path[i-1].x, path[i].x, t, span);
-        int z = mix(path[i-1].z, path[i].z, t, span);
+        int x, z;
+        cinematicPosition(path, sizeof path/sizeof *path, phoneAge, &x, &z);
         x += mix(launch.x-path[0].x, 0, phoneAge-222, 61);
         z += mix(launch.z-path[0].z, 0, phoneAge-222, 61);
         playerScriptedPose(x, z, 2648);

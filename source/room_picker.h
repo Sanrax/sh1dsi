@@ -3,7 +3,7 @@
 
 #include "room.h"
 
-typedef struct { RoomId room, from; } RoomSelection;
+typedef struct { RoomId room, from; bool replay; } RoomSelection;
 
 bool roomPicker(RoomId current, RoomSelection *selected);
 bool playerSelectRoom(RoomId from);

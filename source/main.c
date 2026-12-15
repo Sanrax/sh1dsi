@@ -122,11 +122,6 @@ static void loadRoomEnemies(RoomId room)
     if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
 }
 
-static void playChurchDoor(bool closing)
-{
-    fieldAudioPlay(closing ? HallClose : HallOpen);
-}
-
 static void playDrainSound(void)
 {
     fieldAudioPlay(DrainBallSound);
@@ -476,10 +471,17 @@ int main(void)
             RoomSelection selected;
             if (roomPicker(roomCurrent(), &selected)) {
                 inspectionFade = 0;
+                bool arrival = false;
+                if (selected.replay && selected.room == OtherworldCourtyard) {
+                    selected.from = FarClockTower;
+                    gameSetEvent(&point, MarkCourtyardQuestion, true);
+                    arrival = true;
+                }
                 if (selected.room == ChemistryLab && !statueOpened() && !inventoryAmount(ItemChemical))
                     inventoryAdd(ItemChemical, 1);
                 if (selected.room == BoilerRoom) {
                     bool restored = selected.from == SplitHeadArena;
+                    arrival = restored && selected.replay;
                     arenaRestore(restored);
                     pickupRestoreGordonKey(false);
                     schoolDirectoryFlags = 0;
@@ -511,7 +513,7 @@ int main(void)
                     schoolDoorRestore(schoolDoorFlags() | GordonDoorUnlocked);
                     // The same-room entry replays the dialogue with fresh altar items.
                     bool replay = selected.from == BalkanChurch;
-                    fieldEventRestoreChurch(ChurchFilmSeen | (replay ? 0 : DahliaSeen));
+                    fieldEventRestoreChurch(replay && selected.replay ? 0 : ChurchFilmSeen | (replay ? 0 : DahliaSeen));
                     if (replay) pickupRestoreChurch(0);
                     selected.from = SchoolStreet;
                 } else if (selected.room == BridgeControl) {
@@ -524,8 +526,8 @@ int main(void)
                     arenaRestore(true);
                     churchBellRestore(false);
                 }
-                changeRoom((RoomExit){.room = selected.room}, selected.from, true);
-                enteringRoom = !churchBellActive() && !dahliaActive();
+                changeRoom((RoomExit){.room = selected.room}, selected.from, !arrival);
+                enteringRoom = !fieldEventOwnsEntry();
                 previousImage = -1;
             }
             showPicker = false;
@@ -630,11 +632,11 @@ int main(void)
             if (inRoom) roomChanged |= particlesTick();
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !pickupActive() && !fieldEventLocksFlashlight());
-            static const FieldEventSounds sounds = {playChurchDoor, playDrainSound, playValveSound, playSlotSound};
+            static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
             if (inRoom && fieldEventTick(pressed, point.ticks, &sounds, &event)) {
                 radioSilence();
-                if (event.audioError) stop("Could not read church dialogue audio.");
+                if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {
                     changeRoom((RoomExit){.room = event.destination}, roomCurrent(), false);
                     enteringRoom = event.revealRoom;
