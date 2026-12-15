@@ -10,7 +10,7 @@ from school_replay import ACTION, BACK, FORMATS, Replay
 WORLD = ("tickFraction", "frameQ12", "geometrySequence", "fireClock", "bossX",
          "bossZ", "bossFrame", "health", "harryHealth")
 FORMATS.update({key: "i" for key in WORLD})
-FORMATS.update(scan="I", equipped="B", magazines="2I", firearmPhase="B", firearmAge="I")
+FORMATS.update(scan="I", equipped="B", magazines="3I", firearmPhase="B", firearmAge="I")
 
 
 def verify(replay):
@@ -20,8 +20,9 @@ def verify(replay):
         return tuple(controls.read(key) for key in WORLD)
 
     time.sleep(1.8)
-    for _ in range(31):
-        replay.press("w")
+    for _ in range(3):
+        replay.press("e")
+    replay.press("s")
     replay.press(ACTION)
     time.sleep(1.6)
     assert replay.frame().room == 51

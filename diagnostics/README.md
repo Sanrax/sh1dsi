@@ -862,6 +862,9 @@ Run `camerawall` with `SH_HANDGUN_FIXTURE=1` and
 aim, firing and reload timeline. The fixture seeds two
 loaded rounds, 18 spare rounds and the equipped handgun into a
 private Continue slot. It holds the original R2 and Cross inputs.
+Use `SH_RIFLE_FIXTURE=1` in place of the handgun flag with
+`SH_CAMERA_POSE='3 13 586000 78800 0 0'` for the rifle trace.
+The `hg` columns use the same layout with item 161 and six in reserve.
 
 For melee use the same camera pose with `SH_MELEE_ITEM` set to 128,
 129, 132, 134 or 135 and omit the handgun flag. The `mg` rows report

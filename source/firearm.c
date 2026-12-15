@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include "firearm.h"
 
-enum { Handgun, Shotgun, FirearmCount };
+enum { Handgun, Shotgun, Rifle, FirearmCount };
 enum { Shot, ReloadSound, EmptyClick };
 typedef enum { Lowered, Raising, Aiming, Firing, Recovering, Reloading, Lowering, Repeating } FirearmPhase;
 typedef struct {
@@ -13,8 +13,7 @@ typedef struct {
     unsigned capacity;
     unsigned raiseAge, fireAge, holdAge, releaseAge, dryAge;
     unsigned repeatAge, dryRepeatAge, recoverAge, reloadSoundAge, reloadAge, lowerAge;
-    int raiseRate, shotRate, reloadRate;
-    CombatFirearm ballistics;
+    unsigned shotLead; // ticks before entering the first attack clip
 } FirearmSpec;
 
 static const FirearmSpec specs[FirearmCount] = {
@@ -23,24 +22,60 @@ static const FirearmSpec specs[FirearmCount] = {
         .model = {"handgun", 658, true},
         .raiseAge = 20, .fireAge = 34, .holdAge = 62, .releaseAge = 62, .dryAge = 46,
         .repeatAge = 32, .dryRepeatAge = 14, .recoverAge = 22, .reloadSoundAge = 76,
-        .reloadAge = 110, .lowerAge = 30, .raiseRate = 35, .shotRate = 25, .reloadRate = 30,
-        .ballistics = {.range = 12*4096, .aimRange = 10*4096, .aimAngle = 569,
-                       .muzzleY = -5440, .muzzleAhead = 768, .pellets = 1, .spread = 68, .pelletDamage = 100}
+        .reloadAge = 110, .lowerAge = 30
     },
     [Shotgun] = {
         .weapon = ItemShotgun, .ammo = ItemShotgunShells, .capacity = ShotgunCapacity,
         .model = {"shotgun", 641, false},
         .raiseAge = 18, .fireAge = 36, .holdAge = 68, .releaseAge = 66, .dryAge = 48,
-        .repeatAge = 34, .recoverAge = 18, .reloadSoundAge = 85, .reloadAge = 130, .lowerAge = 24,
-        .raiseRate = 40, .shotRate = 22, .reloadRate = 17,
-        .ballistics = {.range = 12*4096, .aimRange = 10*4096, .aimAngle = 569,
-                       .muzzleY = -5440, .muzzleAhead = 768, .pellets = 12, .spread = 170,
-                       .ringStep = 341, .ringAdvance = 5*341, .pelletDamage = 50}
+        .repeatAge = 34, .recoverAge = 18, .reloadSoundAge = 85, .reloadAge = 130, .lowerAge = 24
+    },
+    [Rifle] = {
+        .weapon = ItemHuntingRifle, .ammo = ItemRifleShells, .capacity = RifleCapacity,
+        .model = {"rifle", 642, false},
+        .raiseAge = 28, .fireAge = 6, .holdAge = 47, .releaseAge = 44, .dryAge = 23,
+        .repeatAge = 43, .dryRepeatAge = 19, .recoverAge = 2, .reloadSoundAge = 74,
+        .reloadAge = 105, .lowerAge = 36, .shotLead = 4
     }
 };
 
+// Player_WeaponUpdate remaps the same actions to different absolute keyframes.
+// Keep only the six clips and attack record for the currently equipped bank.
+enum { Raise, Fire, Repeat, Recover, Reload, Lower, ClipCount };
+typedef struct {
+    WeaponClip clips[ClipCount];
+    uint16_t range, damage;
+    uint8_t rays, error, ring, blood;
+} Profile;
+_Static_assert(sizeof(Profile) == 44, "firearm asset layout");
+static Profile profile;
+static CombatFirearm attack;
+
+bool firearmLoad(FILE *file, unsigned lastFrame)
+{
+    if (fread(&profile, sizeof profile, 1, file) != 1) return false;
+    for (unsigned i = 0; i < ClipCount; i++) {
+        WeaponClip c = profile.clips[i];
+        int rate = i == Lower || i == Recover ? -c.rate : c.rate;
+        if (c.start < 568 || c.start > c.end || c.end > lastFrame || rate <= 0 || rate > 60) return false;
+    }
+    unsigned divisions = profile.ring & 15;
+    if (!profile.range || !profile.damage || profile.damage > 1000 || !profile.rays ||
+        profile.rays > 12 || profile.blood > 3 ||
+        (profile.rays == 1 ? profile.ring != 0 : divisions != profile.rays)) return false;
+    // D_800AFD1C[0] covers a full revolution for a single ray.
+    int step = divisions ? 4096/divisions : 4096;
+    attack = (CombatFirearm){
+        .range = profile.range, .aimRange = 10*4096, .aimAngle = 569,
+        .muzzleY = -5440, .muzzleAhead = 768, .pellets = profile.rays, .spread = profile.error,
+        .ringStep = step, .ringAdvance = step*(profile.ring >> 4),
+        .pelletDamage = profile.damage, .blood = profile.blood
+    };
+    return true;
+}
+
 static unsigned magazines[FirearmCount];
-static unsigned firearmAge;
+static unsigned firearmAge, aimTicks;
 static FirearmPhase firearmPhase;
 static bool emptyShot;
 
@@ -104,16 +139,19 @@ void firearmSave(GameState *point)
 {
     point->handgunLoaded = magazines[Handgun];
     point->shotgunLoaded = magazines[Shotgun];
+    point->rifleLoaded = magazines[Rifle];
 }
 
 void firearmRestore(const GameState *point)
 {
     magazines[Handgun] = point->handgunLoaded;
     magazines[Shotgun] = point->shotgunLoaded;
+    magazines[Rifle] = point->rifleLoaded;
 }
 
 static void setPhase(FirearmPhase next)
 {
+    if (next != Firing) aimTicks = 0;
     firearmPhase = next;
     firearmAge = 0;
 }
@@ -143,6 +181,8 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
     bool fired = false;
     bool held = aim && trigger;
     ++firearmAge;
+    if ((firearmPhase == Aiming || firearmPhase == Firing || firearmPhase == Repeating) &&
+        aimTicks < 120) aimTicks++;
     switch (firearmPhase) {
     case Lowered:
         if (aim) {
@@ -198,40 +238,45 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
         if (firearmAge >= spec->lowerAge) setPhase(Lowered);
         break;
     }
-    return fired ? &spec->ballistics : NULL;
+    if (!fired) return NULL;
+    if (attack.pellets == 1) attack.aimTicks = aimTicks;
+    return &attack;
+}
+
+static int clipFrame(unsigned clip, int age)
+{
+    WeaponClip c = profile.clips[clip];
+    int start = c.rate > 0 ? c.start : c.end;
+    int frame = start*4096 + age*c.rate*4096/60;
+    if (frame < c.start*4096) return c.start*4096;
+    if (frame > c.end*4096) return c.end*4096;
+    return frame;
 }
 
 WeaponPose firearmPose(void)
 {
     if (!firearmActive()) return (WeaponPose){0};
-    unsigned index = firearmIndex(weaponEquipped());
-    const FirearmSpec *spec = &specs[index];
-    int frame = 579*4096, weight = 4096;
+    const FirearmSpec *spec = &specs[firearmIndex(weaponEquipped())];
+    int frame = profile.clips[Raise].end*4096, weight = 4096;
     switch (firearmPhase) {
     case Raising:
-        frame = 570*4096 + (int)firearmAge*spec->raiseRate*4096/60;
-        if (frame > 579*4096) frame = 579*4096;
+        frame = clipFrame(Raise, firearmAge);
         if (firearmAge < 4) weight = (int)(firearmAge+1)*1024;
         break;
     case Firing:
-        frame = 582*4096 + (int)firearmAge*spec->shotRate*4096/60;
-        if (frame > 604*4096) frame = 604*4096;
+        if (firearmAge >= spec->shotLead) frame = clipFrame(Fire, firearmAge-spec->shotLead);
         break;
     case Repeating:
-        frame = 594*4096 + (int)firearmAge*spec->shotRate*4096/60;
-        if (frame > 604*4096) frame = 604*4096;
+        frame = clipFrame(Repeat, firearmAge);
         break;
     case Recovering:
-        frame = 592*4096 - (int)firearmAge*spec->raiseRate*4096/60;
-        if (frame < 579*4096) frame = 579*4096;
+        frame = clipFrame(Recover, firearmAge);
         break;
     case Reloading:
-        frame = 605*4096 + (int)firearmAge*spec->reloadRate*4096/60;
-        if (frame > (int)spec->model.lastFrame*4096) frame = spec->model.lastFrame*4096;
+        frame = clipFrame(Reload, firearmAge);
         break;
     case Lowering:
-        frame = 579*4096 - (int)firearmAge*spec->raiseRate*4096/60;
-        if (frame < 570*4096) frame = 570*4096;
+        frame = clipFrame(Lower, firearmAge);
         if (firearmAge > spec->lowerAge-6) weight = (int)(spec->lowerAge-firearmAge)*4096/6;
         break;
     default:

@@ -49,6 +49,7 @@ typedef struct {
     bool visibleAtRest;
 } WeaponModel;
 
+typedef struct { uint16_t start, end; int16_t rate; } WeaponClip;
 void weaponPlayEffect(unsigned id);
 WeaponPose weaponSample(int frame, int weight);
 

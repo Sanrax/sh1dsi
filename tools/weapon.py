@@ -58,7 +58,7 @@ def hand_mesh(model, name):
     return list(batches.items())
 
 
-def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile=b""):
+def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile, magic=b"SHW2"):
     # FS_BUFFER_12 begins at Harry keyframe 568.
     length = (last_frame-568+1)*156
     motion = disc.read(f"ANIM/HB_WEP{animation}.ANM")[:length]
@@ -71,8 +71,45 @@ def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile=b"
     batches = b"".join(struct.pack("<HBB", len(m)//8, row, primitive) for (row, primitive), m in meshes)
     samples = bytearray()
     tones = convert_tones(disc.read(f"SND/{bank}.VAB"), notes, samples)
-    return (struct.pack("<4sIHBB", b"SHW2", len(samples), last_frame, len(meshes), len(notes)) +
+    return (struct.pack("<4sIHBB", magic, len(samples), last_frame, len(meshes), len(notes)) +
             batches.ljust(20, b"\0") + profile + motion + b"".join(m for _, m in meshes) + tones + samples)
+
+
+def motion_clips(body, info, indices):
+    # HARRY_WEAPON_ANIM_INFOS pairs a transition with each playing clip.
+    clips = bytearray()
+    last = 0
+    for i in indices:
+        address = 0x80028B94-0x80024B60+16*(info+2*i+1)
+        rate, start, end = struct.unpack_from("<iHH", body, address+8)
+        if rate % 4096 or not 568 <= start <= end or not 0 < abs(rate) <= 60*4096:
+            raise ValueError(f"unexpected animation at weapon entry {info}, clip {i}")
+        clips.extend(struct.pack("<HHh", start, end, rate//4096))
+        last = max(last, end)
+    return clips, last
+
+
+def firearm_data(disc, body):
+    # Player_WeaponUpdate, g_Items_WeaponAttackInfos and the original VAB names.
+    models = (("HANDGUN", 4, 78, 32, "PISTOL"), ("RIFLE", 51, 96, 33, "RIFEL"),
+              ("SHOTGUN", 52, 114, 34, "SHOTGUN"))
+    notes = ((0, 48, 64), (0, 49, 64), (0, 50, 64))
+    result = {}
+    for name, animation, info, attack, bank in models:
+        # Raise, first action, repeat, recovery, reload and lower. The rifle
+        # enters HarryAnim_Unk29 directly instead of HarryAnim_HandgunAim.
+        rifle = name == "RIFLE"
+        profile, last = motion_clips(body, info, (1 if rifle else 0, 8, 2, 6, 3, 5))
+        address = 0x800AD4C8-0x80024B60+24*attack
+        distance, minimum, damage, interval, maximum, rays, error, ring = struct.unpack_from(
+            "<4H4B", body, address)
+        if minimum or interval or maximum or body[address+16] != 3:
+            raise ValueError(f"unexpected {name} attack record")
+        profile.extend(struct.pack("<HH4B", distance, damage, rays, error, ring, body[address+18]))
+        grip = b"10RHAND4" if rifle else b"10RHAND3"
+        result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, notes,
+                                                   grip, profile, b"SHF1")
+    return result
 
 
 def melee_data(disc, body):
@@ -82,15 +119,7 @@ def melee_data(disc, body):
               ("KATANA", 9, 40, 6, 53), ("AXE", 1, 0, 7, 50))
     result = {}
     for name, animation, info, attack, note in models:
-        profile = bytearray()
-        last = 0
-        for i in range(5):
-            address = 0x80028B94-0x80024B60+16*(info+2*i+1)
-            rate, start, end = struct.unpack_from("<iHH", body, address+8)
-            if rate % 4096 or not 568 <= start < end:
-                raise ValueError(f"unexpected {name} clip")
-            profile.extend(struct.pack("<HHh", start, end, rate//4096))
-            last = max(last, end)
+        profile, last = motion_clips(body, info, range(5))
         # Original tap, hold and multitap records, without shock, sound or pointer fields.
         for mode in range(3):
             address = 0x800AD4C8-0x80024B60+24*(attack+10*mode)

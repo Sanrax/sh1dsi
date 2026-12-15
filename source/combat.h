@@ -14,7 +14,9 @@ typedef struct {
 typedef struct {
     int range, aimRange, aimAngle;
     int muzzleY, muzzleAhead;
-    int pellets, spread, ringStep, ringAdvance, pelletDamage;
+    int pellets, spread, ringStep, ringAdvance, pelletDamage, blood;
+    unsigned aimTicks;
+    bool dark;
 } CombatFirearm;
 
 typedef struct {

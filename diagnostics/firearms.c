@@ -59,7 +59,11 @@ static void compareShotgun(void)
             soundsBefore = sounds;
             const CombatFirearm *shot = weaponTick(aim, shoot, false).shot;
             assert(old == !!shot && sounds-soundsBefore == expectedSounds);
-            if (shot) assert(!memcmp(shot, &shotgunFirearm, sizeof *shot));
+            if (shot) {
+                CombatFirearm expected = shotgunFirearm;
+                expected.blood = 2;
+                assert(!memcmp(shot, &expected, sizeof *shot));
+            }
             assert(shotgunActive() == weaponActive());
             assert(firearmLoaded(ItemShotgun)==shotgunLoaded());
             assert(!memcmp(&after, inventoryCurrent(), sizeof after));
@@ -117,6 +121,83 @@ static void compareHandgun(const char *trace)
     assert(abs((int)first-(int)referenceShot) <= 2 && abs((int)reload-(int)referenceReload) <= 2);
     assert(firearmLoaded(ItemShotgun)==4 && !inventoryAmount(ItemHandgunBullets) && !weaponActive());
     printf("Handgun fired %u times, first at %u, reload completed at %u, %u empty clicks\n", shots, first, reload, emptySounds);
+}
+
+static void checkProfile(void)
+{
+    char path[256];
+    snprintf(path, sizeof path, "%s/rifle.dat", directory);
+    FILE *file = fopen(path, "rb");
+    uint8_t profile[44];
+    assert(file && !fseek(file, 32, SEEK_SET));
+    assert(fread(profile, 1, sizeof profile, file)==sizeof profile && !fclose(file));
+    for (unsigned length=0; length<=sizeof profile; length++) {
+        file = tmpfile();
+        assert(file && fwrite(profile, 1, length, file)==length);
+        rewind(file);
+        assert(firearmLoad(file, 642)==(length==sizeof profile));
+        fclose(file);
+    }
+    static const unsigned offsets[] = {1, 5, 40, 42, 43};
+    for (unsigned i=0; i<sizeof offsets/sizeof *offsets; i++) {
+        uint8_t bad[sizeof profile];
+        memcpy(bad, profile, sizeof bad);
+        bad[offsets[i]]=255;
+        file = tmpfile();
+        assert(file && fwrite(bad, 1, sizeof bad, file)==sizeof bad);
+        rewind(file);
+        assert(!firearmLoad(file, 642));
+        fclose(file);
+    }
+}
+
+static void compareRifle(void)
+{
+    // USA 1.1, camera-wall fixture, R2 on 120..1089 and Cross on 180..1039.
+    static const int events[] = {186,229,271,314,357,400,554,596};
+    const GameState state = {.handgunLoaded=9, .shotgunLoaded=4, .rifleLoaded=2,
+        .equippedWeapon=ItemHuntingRifle, .inventory={.slots={{ItemHuntingRifle,1},
+            {ItemRifleShells,6}, {ItemHandgun,1}, {ItemShotgun,1}}}};
+    inventoryRestore(&state.inventory);
+    weaponRestore(&state);
+    assert(weaponPrepare(directory) && !weaponVisible());
+    assert(weaponStock(ItemRifleShells).canReload);
+    unsigned shots = 0, clicks = 0;
+    int reload = 0;
+    for (int tick = 1; tick <= 1170; tick++) {
+        unsigned before = sounds;
+        const CombatFirearm *shot = weaponTick(tick>=120 && tick<1090, tick>=180 && tick<1040, false).shot;
+        WeaponPose pose = weaponPose();
+        if (pose.first) {
+            volatile int end = pose.first[0]+pose.next[155];
+            (void)end;
+        }
+        if (tick == 150) {
+            assert(weaponLocksWalking() && !weaponLocksMovement() && weaponVisible());
+            assert(firearmLoaded(ItemHuntingRifle)==6 && inventoryAmount(ItemRifleShells)==2);
+        }
+        if (shot) {
+            assert(shot->pellets==1 && shot->range==15*4096 && shot->spread==34 &&
+                   shot->pelletDamage==350 && shot->blood==3 && shot->ringStep==4096);
+            if (!shots) assert(shot->aimTicks==38);
+            if (shots==1) assert(shot->aimTicks==2);
+            assert(shots < sizeof events/sizeof *events && abs(tick-events[shots])<=2);
+            shots++;
+        }
+        if (shots==6 && firearmLoaded(ItemHuntingRifle) && !reload) reload = tick;
+        if (shots==8 && !shot) clicks += sounds-before;
+    }
+    assert(shots==8 && abs(reload-547)<=2 && clicks && !weaponActive() && !weaponVisible());
+    assert(!weaponReload(ItemRifleShells) && inventoryAdd(ItemRifleShells, 3));
+    assert(weaponReload(ItemRifleShells) && !weaponStock(ItemHuntingRifle).canReload);
+    GameState saved = {0};
+    weaponSave(&saved);
+    assert(saved.handgunLoaded==9 && saved.shotgunLoaded==4 && saved.rifleLoaded==3);
+    assert(weaponTick(true, false, false).shot==NULL && weaponActive());
+    assert(weaponToggleEquip(ItemHandgun) && weaponPrepare(directory) && !weaponActive());
+    assert(weaponToggleEquip(ItemHuntingRifle) && weaponPrepare(directory));
+    assert(weaponStock(ItemHuntingRifle).loaded==3);
+    printf("Rifle matched %u events, reload at %d ticks and %u empty cues\n", shots, reload, clicks);
 }
 
 static void switchEquipment(void)
@@ -234,8 +315,10 @@ int main(int argc, char **argv)
     }
     assert(shotgunLoad(argv[3]));
     directory = argv[1];
+    checkProfile();
     compareShotgun();
     compareHandgun(argv[2]);
     switchEquipment();
+    compareRifle();
     checkMelee();
 }

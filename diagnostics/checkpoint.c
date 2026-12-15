@@ -51,8 +51,8 @@ static void writeLegacy(const GameState *point)
 
 static void writePrevious(const char *name, unsigned version)
 {
-    unsigned char record[528];
-    size_t size = version == 7 ? 512 : version == 6 ? 508 : 328;
+    unsigned char record[536];
+    size_t size = version == 8 ? 520 : version == 7 ? 512 : version == 6 ? 508 : 328;
     FILE *file = fopen(name, "rb");
     assert(file && fread(record, size+16, 1, file) == 1 && fclose(file) == 0);
     record[4] = version;
@@ -73,7 +73,8 @@ static bool same(const GameState *a, const GameState *b)
            a->flags == b->flags && a->saves == b->saves && a->ticks == b->ticks &&
            a->schoolFlags == b->schoolFlags && a->campaignFlags == b->campaignFlags &&
            a->lockerFlags == b->lockerFlags && a->shotgunLoaded == b->shotgunLoaded &&
-           a->handgunLoaded == b->handgunLoaded && a->itemToggles == b->itemToggles &&
+           a->handgunLoaded == b->handgunLoaded && a->rifleLoaded == b->rifleLoaded &&
+           a->itemToggles == b->itemToggles &&
            a->equippedWeapon == b->equippedWeapon &&
            a->playerHealth == b->playerHealth && a->healthSaturation == b->healthSaturation &&
            a->difficulty == b->difficulty && a->paperMapFlags == b->paperMapFlags &&
@@ -134,7 +135,7 @@ int main(void)
     assert(checkpointRead(".", SaveSlots, &loaded) == SlotUnavailable);
 
     size_t recordSize = copySize("note02a.sav");
-    assert(recordSize == 536);
+    assert(recordSize == 540);
     for (size_t length = 0; length < recordSize; length++) {
         assert(checkpointWrite(".", 0, &second));
         assert(checkpointRead(".", 0, &loaded) == SlotReady);
@@ -218,6 +219,9 @@ int main(void)
     assert(checkpointWrite(".", 2, &first));
     writePrevious("note03b.sav", 7);
     assert(checkpointRead(".", 2, &loaded) == SlotObsolete);
+    assert(checkpointWrite(".", 1, &first));
+    writePrevious("note02b.sav", 8);
+    assert(checkpointRead(".", 1, &loaded) == SlotObsolete);
     GameState withHandgun = second;
     withHandgun.inventory.slots[6] = (ItemStack){ItemHandgun, 1};
     withHandgun.inventory.slots[7] = (ItemStack){ItemHandgunBullets, 3};
@@ -227,6 +231,16 @@ int main(void)
     withHandgun.handgunLoaded = 9;
     assert(checkpointWrite(".", 1, &withHandgun));
     assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &withHandgun));
+    GameState mixed = withHandgun;
+    mixed.rifleLoaded = 3;
+    assert(!checkpointWrite(".", 1, &mixed));
+    mixed.inventory.slots[8] = (ItemStack){ItemHuntingRifle, 1};
+    mixed.inventory.slots[9] = (ItemStack){ItemRifleShells, 5};
+    mixed.equippedWeapon = ItemHuntingRifle;
+    assert(checkpointWrite(".", 1, &mixed));
+    assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &mixed));
+    mixed.rifleLoaded = RifleCapacity+1;
+    assert(!checkpointWrite(".", 1, &mixed));
     const ItemId melee[] = {ItemSteelPipe, ItemKitchenKnife, ItemHammer, ItemKatana, ItemAxe};
     for (unsigned i = 0; i < sizeof melee/sizeof *melee; i++) {
         GameState equipped = second;
@@ -285,6 +299,6 @@ int main(void)
     assert(checkpointWrite(".", 5, &first));
     assert(checkpointLatest(".", &loaded) == 5 && same(&loaded, &first));
     printf("Verified inventory stacking, removal, 11 slots, %zu interrupted lengths, checksum recovery and obsolete saves.\n", recordSize);
-    puts("Verified independent magazines and enemy masks and paper maps and radio/light switches and Next Fear in version 8. Versions 3 through 7 are obsolete.");
+    puts("Verified independent magazines and enemy masks and paper maps and radio/light switches and Next Fear in version 9. Versions 3 through 8 are obsolete.");
     return 0;
 }

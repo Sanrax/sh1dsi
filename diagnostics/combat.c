@@ -74,5 +74,19 @@ int main(void)
         assert(combatFire(&probe, actor, 0, &high, NULL, &seed, &impact)>0);
         assert(impact.z==0 && impact.y==side*(3*4096-512));
     }
+    CombatFirearm single = {.range=15*4096, .aimRange=10*4096, .aimAngle=569,
+                            .pelletDamage=350, .pellets=1, .spread=34, .ringStep=4096};
+    CombatCylinder narrow = {0,7*4096,-256,256,256};
+    unsigned hits[4] = {0};
+    for (unsigned mode=0; mode<4; mode++) {
+        single.aimTicks = mode==1 ? 120 : 5;
+        single.dark = mode==2;
+        narrow.z = (mode==3 ? 2 : 7)*4096;
+        for (unsigned trial=0; trial<1024; trial++) {
+            seed = trial*3343;
+            hits[mode] += combatFire(&single, actor, 0, &narrow, NULL, &seed, &impact)>0;
+        }
+    }
+    assert(hits[2]<hits[0] && hits[0]<hits[1] && hits[3]==1024);
     puts("Verified level and vertical contacts, obstruction, range, misses, damage and RNG order.");
 }

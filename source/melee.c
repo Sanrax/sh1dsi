@@ -20,14 +20,13 @@ static const MeleeSpec specs[] = {
     [ItemAxe-ItemKitchenKnife] = {{"axe", 635, true}, 618, 625, {0,-705,390}}
 };
 
-typedef struct { uint16_t start, end; int16_t rate; } Clip;
 typedef struct {
     uint16_t max;
     int16_t min;
     uint16_t damage, size[3];
     uint8_t start, count, type, blood;
 } Contact;
-typedef struct { Clip clips[ClipCount]; Contact contacts[InputCount]; uint16_t pad; } Profile;
+typedef struct { WeaponClip clips[ClipCount]; Contact contacts[InputCount]; uint16_t pad; } Profile;
 _Static_assert(sizeof(Profile) == 80, "melee asset layout");
 
 static Profile profile;
@@ -49,14 +48,14 @@ bool meleeLoad(FILE *file, unsigned lastFrame)
 {
     if (fread(&profile, sizeof profile, 1, file) != 1 || profile.pad) return false;
     for (unsigned i = 0; i < ClipCount; i++) {
-        Clip c = profile.clips[i];
+        WeaponClip c = profile.clips[i];
         int rate = i == Lower ? -c.rate : c.rate;
         if (c.start < 568 || c.start >= c.end || c.end > lastFrame || rate <= 0 || rate > 60) return false;
     }
     static const unsigned clips[] = {Tap, Hold, Follow};
     for (unsigned i = 0; i < InputCount; i++) {
         Contact a = profile.contacts[i];
-        Clip c = profile.clips[clips[i]];
+        WeaponClip c = profile.clips[clips[i]];
         if (!a.count || c.start+a.start+a.count > c.end || a.min < -4096 || a.min > a.max ||
             a.max > 8192 || !a.damage || a.damage > 1000 || a.blood > 6 ||
             a.size[0] > 4096 || a.size[1] > 4096 || a.size[2] > 4096 ||
@@ -93,7 +92,7 @@ static void begin(unsigned next)
 {
     clip = next;
     age = endTicks = 0;
-    Clip c = profile.clips[clip];
+    WeaponClip c = profile.clips[clip];
     frame = (clip == Lower ? c.end : c.start)*4096;
     if (clip == Raise) phase = Raising;
     else if (clip == Lower) phase = Lowering;
@@ -140,7 +139,7 @@ const MeleeStrike *meleeTick(bool ready, bool action, bool moving)
         return NULL;
     }
     if (phase != Ready) {
-        Clip c = profile.clips[clip];
+        WeaponClip c = profile.clips[clip];
         if (clip == Tap && queued && frame >= specs[weaponEquipped()-ItemKitchenKnife].queueEnd*4096) {
             begin(Follow);
             return NULL;
