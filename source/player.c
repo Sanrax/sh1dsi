@@ -146,7 +146,7 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     int sine = sinLerp(subject->heading*8), cosine = cosLerp(subject->heading*8);
     CameraSubject framed = *subject;
     // vcMoveAndSetCamera raises the subject's lower bound by 0.5 m
-    // in proportion to the cutscene border shade.
+    // as the camera transitions into a cutscene.
     framed.position.y += (-cameraEventRate-1)/2;
     CameraPose wanted = cameraRoadWatch(roadCamera.road, roadCamera.eye, actor.x, actor.z,
                                         framed.position.y, sine, cosine);

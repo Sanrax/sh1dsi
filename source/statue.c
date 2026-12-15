@@ -131,13 +131,6 @@ bool statueTick(unsigned pressed)
     return false;
 }
 
-unsigned statueBorder(void)
-{
-    if (closeCamera) return 19;
-    unsigned slide = fadeStart ? fadeStart : age;
-    return 6+13*slide/WarpAge;
-}
-
 void statueDrawSmoke(void)
 {
     if (!fumes || age < SmokeAge || age >= FadeAge) return;

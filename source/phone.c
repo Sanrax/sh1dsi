@@ -10,7 +10,7 @@
 #include "cinematic.h"
 
 enum {
-    BordersIn = 96, Approach = 162, WalkView = 285, Reach = 379,
+    ZoomStart = 96, Approach = 162, WalkView = 285, Reach = 379,
     AnswerView = 414, DeskHidden = 421, Lift = 623, ReceiverShown = 666,
     Voice = 873, Conversation = 876, FirstLine = 936, SecondLine = 1122,
     ThirdLine = 1305, VoiceTextEnd = 1429, DeskView = 1431, Hang = 1538, Reply = 1603,
@@ -259,18 +259,10 @@ bool phoneTick(unsigned keys)
     return !(phoneAge & 1);
 }
 
-int phoneBorder(void)
-{
-    if (!phoneActive()) return 6;
-    if (recoveryAge >= FadeOut+Blackout)
-        return mix(19, 6, recoveryAge-FadeOut-Blackout, Recover);
-    return mix(6, 19, phoneAge-BordersIn, Approach-BordersIn);
-}
-
 int phoneProjection(void)
 {
     if (recoveryAge >= FadeOut+Blackout+60) return 224;
-    return mix(224, 376, phoneAge-BordersIn, Approach-BordersIn);
+    return mix(224, 376, phoneAge-ZoomStart, Approach-ZoomStart);
 }
 
 bool phoneView(CameraPose *view)

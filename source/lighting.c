@@ -92,41 +92,36 @@ void lightingExtinguishFlashlight(void)
 }
 
 static unsigned brightness = 3;
-static int previousBorder = -1;
+static bool backdropVisible;
+
 void lightingSetBrightness(unsigned level)
 {
     if (level > 7) return;
     brightness = level;
-    if (previousBorder >= 0) BG_PALETTE[255] = RGB15(level, level, level);
+    if (backdropVisible) BG_PALETTE[255] = RGB15(level, level, level);
 }
 
-void lightingScreen(bool active, int border)
+void lightingScreen(bool active)
 {
     static int backdrop = -1;
+    if (active == backdropVisible) return;
+    backdropVisible = active;
     if (!active) {
-        if (previousBorder >= 0) {
-            bgHide(backdrop);
-            bgSetPriority(0, 1);
-            REG_BLDCNT = 0;
-            previousBorder = -1;
-        }
+        bgHide(backdrop);
+        bgSetPriority(0, 1);
+        REG_BLDCNT = 0;
         return;
     }
-    // WorldEnv adds (level*8+4) in 8-bit space within the viewport.
-    if (border == previousBorder) return;
+    // WorldEnv adds (level*8+4) in 8-bit space across the entire view.
     BG_PALETTE[255] = RGB15(brightness, brightness, brightness);
     if (backdrop < 0)
         backdrop = bgInitHidden(2, BgType_Bmp8, BgSize_B8_256x256, 4, 0);
-    uint16_t *mask = bgGetGfxPtr(backdrop);
-    dmaFillHalfWords(0, mask, border*256);
-    dmaFillHalfWords(0xffff, mask+border*128, (192-2*border)*256);
-    dmaFillHalfWords(0, mask+(192-border)*128, border*256);
+    dmaFillHalfWords(0xffff, bgGetGfxPtr(backdrop), 256*192);
     bgSetPriority(0, 2);
     bgSetPriority(backdrop, 1);
     REG_BLDALPHA = 16 | (16 << 8);
     REG_BLDCNT = BLEND_ALPHA | BLEND_SRC_BG2 | BLEND_DST_BG0;
     bgShow(backdrop);
-    previousBorder = border;
 }
 
 static int interpolate(int from, int to, int weight)

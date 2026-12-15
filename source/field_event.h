@@ -48,6 +48,5 @@ bool fieldEventLocksFlashlight(void);
 bool fieldEventOwnsEntry(void);
 bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result);
 bool fieldEventDraw(int bg);
-int fieldEventBorder(void);
 
 #endif

@@ -245,7 +245,7 @@ static bool readHand(const char *dir, Art *art)
 static uint16_t *openScreen(void)
 {
     // A 16-bit inspection image overlaps the 8-bit lighting mask in VRAM A.
-    lightingScreen(false, 0);
+    lightingScreen(false);
     int bg = bgInitHidden(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bg, 0);
     return bgGetGfxPtr(bg);

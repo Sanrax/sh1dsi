@@ -11,7 +11,6 @@ bool phoneStart(void);
 bool phoneActive(void);
 bool phoneTick(unsigned keys);
 void phoneDrawText(int bg);
-int phoneBorder(void);
 int phoneProjection(void);
 bool phoneView(CameraPose *view);
 bool phoneDeskVisible(void);

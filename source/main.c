@@ -761,9 +761,10 @@ int main(void)
                 roomChanged = true;
             }
         }
-        lightingScreen(inRoom && lightingBrightness(), fieldEventBorder());
+        bool showRoom = inRoom && !churchBellMapActive();
+        lightingScreen(showRoom && lightingBrightness());
         int imageIndex = inRoom ? 2 : piano.checking;
-        if (inRoom && !churchBellMapActive() && (previousImage != imageIndex || roomChanged)) {
+        if (showRoom && (previousImage != imageIndex || roomChanged)) {
             roomDraw(&medal);
             bgShow(0);
         } else if (!inRoom && previousImage != imageIndex) {

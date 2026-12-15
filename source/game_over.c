@@ -60,7 +60,7 @@ bool gameOver(const char *directory)
     if (valid) {
         nextTip = (nextTip+1)%Tips;
         fade(30, true);
-        lightingScreen(false, 0);
+        lightingScreen(false);
         bgHide(0);
         int bg = bgInitHidden(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
         bgSetPriority(bg, 0);

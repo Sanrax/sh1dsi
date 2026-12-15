@@ -19,6 +19,47 @@ void glFogDensity(unsigned i,unsigned v) { assert(i<32 && v<=127); ramp[i] = v; 
 void glEnable(unsigned n) { assert(n == GL_FOG); fogged = true; }
 void glDisable(unsigned n) { assert(n == GL_FOG); fogged = false; }
 
+uint16_t REG_BLDCNT, REG_BLDALPHA, BG_PALETTE[256];
+static uint16_t mask[256*256/2];
+static bool visible;
+static unsigned fills;
+int bgInitHidden(int layer,int type,int size,int base,int tile)
+{
+    assert(layer==2 && type==BgType_Bmp8 && size==BgSize_B8_256x256 && base==4 && !tile);
+    return layer;
+}
+void bgHide(int layer) { assert(layer==2 && visible); visible=false; }
+void bgShow(int layer) { assert(layer==2 && !visible); visible=true; }
+void bgSetPriority(int layer,int priority) { assert(layer==0 || (layer==2 && priority==1)); }
+uint16_t *bgGetGfxPtr(int layer) { assert(layer==2); return mask; }
+void dmaFillHalfWords(int value,void *dest,unsigned bytes)
+{
+    assert(dest==mask && bytes==256*192);
+    for (unsigned i=0; i<bytes/2; i++) mask[i]=value;
+    fills++;
+}
+
+static void verifyBackdrop(void)
+{
+    lightingScreen(false);
+    for (unsigned i=1; i<=2; i++) {
+        lightingScreen(true);
+        lightingScreen(true);
+        assert(visible && REG_BLDCNT && fills==i);
+        for (unsigned j=0; j<256*192/2; j++) assert(mask[j]==0xffff);
+        assert(!mask[256*192/2]);
+        lightingSetBrightness(i);
+        assert(BG_PALETTE[255]==RGB15(i,i,i) && fills==i);
+        lightingScreen(false);
+        assert(!visible && !REG_BLDCNT);
+        // A full-screen 16-bit overlay can reuse this memory and palette.
+        mask[0]=mask[256*192/2-1]=0;
+        BG_PALETTE[255]=123;
+        lightingSetBrightness(3);
+        assert(BG_PALETTE[255]==123);
+    }
+}
+
 static void enter(RoomId id)
 {
     const RoomDescription *info = roomDescription(id);
@@ -52,6 +93,7 @@ static void verifyPropLighting(void)
 
 int main(void)
 {
+    verifyBackdrop();
     FILE *file = fopen("environment.dat", "rb");
     uint8_t data[1024];
     assert(file);
@@ -158,5 +200,5 @@ int main(void)
     assert(lightingActorColor(NULL,0,-240,0,0)==lightingAmbientColor());
     lightingShade(points,colors,2,&lamp,3);
     assert(colors[0]<lit);
-    puts("Verified all room environments, truncation, fog ramps, beam, flash, restored boiler, point source and all prop axes.");
+    puts("Verified full-screen lighting, all room environments, truncation, fog ramps, beam, flash, restored boiler, point source and all prop axes.");
 }

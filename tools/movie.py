@@ -18,7 +18,7 @@ def movie_data(disc, name):
     compress = ctypes.CDLL(lz4).LZ4_compress_default
     compress.argtypes = (ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int)
     compress.restype = ctypes.c_int
-    frame_bytes = 256*166*2
+    frame_bytes = 256*192*2
     packed = ctypes.create_string_buffer(frame_bytes+frame_bytes//255+16)
     lba, sectors = disc.movies[name]
     with tempfile.TemporaryDirectory() as tmp:
@@ -34,7 +34,9 @@ def movie_data(disc, name):
                                            "-f", "s16le", "-"))
             rgb = Path(tmp)/"frames.dat"
             subprocess.run((*args, "-map", "0:v:0", "-filter_threads", "1",
-                            "-vf", "scale=256:166:flags=area,format=bgr555le",
+                            # Fill the native screen, keeping the middle of wider STR frames.
+                            "-vf", "scale=256:192:force_original_aspect_ratio=increase:"
+                                   "force_divisible_by=2:flags=area,crop=256:192,format=bgr555le",
                             "-pix_fmt", "bgr555le", "-threads", "1", "-f", "rawvideo", str(rgb)),
                            check=True)
         except subprocess.CalledProcessError as error:
@@ -44,7 +46,7 @@ def movie_data(disc, name):
             raise ValueError("invalid movie frame or PCM size")
         samples = array("h")
         samples.frombytes(pcm)
-        data = bytearray(struct.pack("<4sII", b"SHMV", frames, len(pcm)//2))
+        data = bytearray(struct.pack("<4sII", b"SMV2", frames, len(pcm)//2))
         data.extend(samples[0::2].tobytes())
         data.extend(samples[1::2].tobytes())
         with rgb.open("rb") as video:

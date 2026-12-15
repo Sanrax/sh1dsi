@@ -15,6 +15,5 @@ void statueRestore(unsigned flags);
 unsigned statueFlags(void);
 bool statueStart(void);
 bool statueTick(unsigned pressed);
-unsigned statueBorder(void);
 void statueDrawSmoke(void);
 #endif

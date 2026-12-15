@@ -41,7 +41,7 @@ unsigned lightingFlarePower(void);
 void lightingEnableFlashlight(void);
 void lightingExtinguishFlashlight(void);
 void lightingSetBrightness(unsigned level);
-void lightingScreen(bool enabled, int border);
+void lightingScreen(bool enabled);
 unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight);
 uint16_t lightingSnowColor(void);
 uint16_t lightingAmbientColor(void);
