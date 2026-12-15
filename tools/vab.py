@@ -144,10 +144,12 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(town_vab, [(1, 51, 127), (1, 52, 127)], samples))
     # MapEvent_DoorJammed plays BASE.VAB effect 1334 at half volume.
     tones.extend(convert_tones(base_vab, [(1, 72, 64)], samples))
+    # Combat_HitApply plays the kick and stomp impact at 75% volume.
+    tones.extend(convert_tones(base_vab, [(0, 62, 95)], samples))
     # Keep the authored tone numbers stable across bank changes. Door pairs
     # straddle loads, so both halves stay in the common bank.
     groups = (
-        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 45)], 0),
+        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 46)], 0),
         ("keys", range(10), 0),
         ("medals", (18, 19), 0),
         ("boiler", (20, 21, 24), starts[0]),

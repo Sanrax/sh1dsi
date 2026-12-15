@@ -30,9 +30,16 @@ def stalker_collision(overlay, frame_count):
         (50, 69, 0x800DC020, True),        # Swipe.
         (70, 95, 0x800DB648, False),       # Both leg holds use one key.
         (96, 106, 0x800DBAA8, True),       # Release.
-        (360, 361, 0x800DB65C+8*20, False), # Anim 31 holds the last death key.
+        (107, 128, 0x800DC020+20*20, True), # Rise from back.
+        (129, 157, 0x800DC368, True),       # Rise from front.
+        (323, 332, 0x800DBD78, False),      # Face down.
+        (339, 345, 0x800DB710, True),       # Death and flinch on front.
+        (353, 361, 0x800DB65C, True),       # Death and flinch on back.
         (362, 377, 0x800DB828, True),      # Recoil.
+        (378, 393, 0x800DB968, True),      # Rear recoil and start of fall.
         (395, 406, 0x800DBB84+20, True),   # Anim 24 starts at its second collision key.
+        (408, 417, 0x800DBC88+20, True),   # Fall forward.
+        (418, 426, 0x800DBD64, False),      # Face up.
         (461, 476, 0x800DBEE0, True),      # Grab.
         (477, 506, 0x800DC9BC, True),      # Walk and chase.
     )

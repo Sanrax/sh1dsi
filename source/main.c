@@ -525,9 +525,11 @@ int main(void)
                 bool playerFree = fieldControl && !playerCombatLocked();
                 bool aim = weaponReadyInput(playerFree && weaponEquipped(), controls->weaponSwitch,
                                             held & KEY_R, pressed & KEY_R);
-                bool combat = aim || weaponActive();
-                if (combat) {
-                    WeaponAttack attack = weaponTick(aim, (pressed | held) & KEY_A, !playerStopped());
+                bool trigger = (pressed | held) & KEY_A;
+                bool finishing = playerFinishInput(playerFree && weaponCanFinish(aim), trigger);
+                bool combat = finishing || aim || weaponActive();
+                if (combat && !finishing) {
+                    WeaponAttack attack = weaponTick(aim, trigger, !playerStopped());
                     if (attack.shot) playerFireWeapon(attack.shot);
                     if (attack.strike) playerMelee(attack.strike);
                 }

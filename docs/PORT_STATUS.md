@@ -5,7 +5,7 @@
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 8 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–7 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 39. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 40. Regenerate older packages locally.
 
 ## Engine work
 
@@ -16,7 +16,7 @@
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
 - Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 24 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
-- A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
+- A 323,848-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
 - Six original field scores cover the eight packaged overlays. One buffered sequence and PCM bank uses at most 462,240 heap bytes. Room changes adjust layers, and Status lowers the music while the game is paused. Hardware audio balance and timing need review.
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
 - The courtyard, boiler return and church share scene playback, with timed camera and actor tracks, subtitle pages, streamed dialogue and separate skip and cancellation paths. The phone scene uses the shared waypoint sampler.
@@ -27,6 +27,7 @@
 - Lab smoke shares the snow pool. The arena flames remain procedural. All three observe the same geometry limits.
 - Combat uses a separate 32-slot pool for animated blood, muzzle flashes, smoke and wall dust. Blood Color selects one of four tints.
 - The shared equipment controller keeps one model, animation and sound bank resident. The knife, pipe, hammer, axe and katana support taps, holds and follow-ups in isolated fixtures. The campaign item placements are unchanged.
+- Grey Children can fall in either direction and get back up on Normal and Hard. Kick and stomp use Harry’s animated right foot. Only lethal contact credits a kill.
 - B + Down jumps backward with the weapon lowered. Difficulty scales ordinary hits. Scripted actions suppress damage, and arena pressure can knock the player down.
 - START opens Status directly and pauses play during combat. SELECT opens Options from Status on the default layout. The in-game Options screen includes Return to Title. Auto Load and Continue use the most recent valid notebook.
 - Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
@@ -35,7 +36,7 @@
 
 ## Next work
 
-1. Complete the remaining equipment profiles and downed-enemy actions.
+1. Complete the remaining equipment profiles.
 2. Validate quadruped, flying and small ground enemies in isolated fixtures.
 3. Measure peak memory, geometry, audio and streaming budgets for the acceptance pass.
 

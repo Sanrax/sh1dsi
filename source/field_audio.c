@@ -14,7 +14,7 @@ static const BankInfo banks[] = {
     [FxBoiler] = {"fxboiler", 80*1024, 3, BoilerHum},
     [FxSlot] = {"fxslot", 20*1024, 2},
     [FxRoof] = {"fxroof", 112*1024, 4, ValveWaterSound},
-    [FxCommon] = {"fxcommon", 320*1024, 24}
+    [FxCommon] = {"fxcommon", 320*1024, 25}
 };
 
 typedef struct {

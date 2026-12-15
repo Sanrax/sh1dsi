@@ -243,12 +243,12 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
     }
 }
 
-static void damageEnemy(EnemySlotRef target, int amount, KillType type)
+static void damageEnemy(EnemySlotRef target, int amount, KillType type, CombatPoint source)
 {
     const EnemySpecies *species = target.encounter->species;
     if (!amount || !species->location(target.index).alive) return;
     enemyReleaseGrab(target.encounter, target.index);
-    species->takeDamage(target.index, amount);
+    species->takeDamage(target.index, amount, source);
     if (!species->location(target.index).alive) gameRecordKill(type);
 }
 
@@ -277,6 +277,41 @@ int enemyMeleeFacing(CombatPoint hand, int x, int z, int yaw, int dt, bool dark)
     return (yaw+delta)&4095;
 }
 
+static bool finishPosition(EnemySlotRef ref, CombatPoint *position, int *radius)
+{
+    if (!enemySlot(ref)->active) return false;
+    const EnemySpecies *species = ref.encounter->species;
+    EnemyLocation actor = species->location(ref.index);
+    if (!actor.alive || !actor.finishRadius) return false;
+    CombatCylinder body = species->hitShape(ref.index);
+    if (!body.radius) return false;
+    *position = (CombatPoint){body.x, actor.position.y, body.z};
+    if (radius) *radius = actor.finishRadius;
+    return true;
+}
+
+// func_8007F95C chooses the first susceptible slot inside an asymmetric
+// facing arc. Measure to the animated hit box, not the root of the model.
+int enemyFinishTarget(CombatPoint feet, int yaw)
+{
+    for (unsigned i = 0; i < actorCount; i++) {
+        CombatPoint position;
+        int radius;
+        if (!finishPosition(actors[i], &position, &radius)) continue;
+        int dx = position.x-feet.x, dz = position.z-feet.z;
+        if (abs(position.y-feet.y) >= 1228 || abs(dx) > radius || abs(dz) > radius ||
+            dx*dx+dz*dz > radius*radius) continue;
+        int angle = enemyAngleDelta(combatDirection(dx,dz), yaw);
+        if ((unsigned)(angle+1023) < 2303 && !collisionBlocksLine(feet, position)) return i;
+    }
+    return -1;
+}
+
+bool enemyFinishPosition(unsigned target, CombatPoint *position)
+{
+    return target < actorCount && finishPosition(actors[target], position, NULL);
+}
+
 bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
 {
     // Each target owns its hit window. A hit on one actor must not consume
@@ -289,10 +324,13 @@ bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
         if (!enemySlot(ref)->active) continue;
         CombatCylinder target = ref.encounter->species->hitShape(ref.index);
         if (!target.radius) continue;
-        CombatContact hit = combatMelee(&strike->attack, &swings[i], strike->frame, aim, &target,
+        CombatMelee attack = strike->attack;
+        if (strike->finisher && ref.encounter->species->location(ref.index).finishRadius)
+            attack.damage = 1000; // Combat_HitApply, CharaFlag_Unk2.
+        CombatContact hit = combatMelee(&attack, &swings[i], strike->frame, aim, &target,
                                         collisionBlocksLine, &enemyRandomState);
         if (!hit.damage) continue;
-        damageEnemy(ref, hit.damage, FightingKill);
+        damageEnemy(ref, hit.damage, FightingKill, aim.origin);
         *impact = combatCylinderCenter(&target);
         contact = true;
     }
@@ -324,7 +362,7 @@ bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint 
     }
     if (!best.encounter) return false;
     int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
-    damageEnemy(best, damage*4096, ShootingKill);
+    damageEnemy(best, damage*4096, ShootingKill, actor);
     return damage != 0;
 }
 

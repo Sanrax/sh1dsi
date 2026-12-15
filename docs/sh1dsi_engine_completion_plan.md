@@ -31,7 +31,7 @@
 - [x] **Movement & health gaps:** Add backward evasive step, weapon-ready movement, options-driven control modes, difficulty-scaled damage audit, knockdowns/invulnerability/stagger polish, and status condition output for the UI.
 - [x] **Shared weapon layer:** Wrap `firearm.c` and a new melee controller under a unified weapon interface (equip/unequip, upper/lower pose blending, movement locks, attack timing, ammo/reload, VFX/SFX, persistent state).
 - [ ] **Weapon roster:** Add Hunting Rifle, melee weapons (Knife, Steel Pipe, Emergency Hammer, Axe), and unlockables (Chainsaw, Rock Drill, Katana, Hyper Blaster) using original PS1 parameters and `combat.c` melee sweeps.
-- [ ] **Combat completeness:** Add finishing kicks/stomps, downed-enemy recovery, configurable auto-aim/weapon-ready, and shooting/fighting kill counters for results/rankings.
+- [x] **Combat completeness:** Add finishing kicks/stomps, downed-enemy recovery, configurable auto-aim/weapon-ready, and shooting/fighting kill counters for results/rankings.
 
 ## 3. Complete Enemy AI & Collision
 - [x] **Safety & lifecycle:** Add `NULL` guards for `grabFromBehind`/`grabFacing` (`enemy.c:224-232`); audit optional callbacks, deactivation/respawn rules, slot limits, and enemy-to-enemy collision.

@@ -31,6 +31,7 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 | L, L + Left/Right, L + Down | Look ahead, sidestep, quick turn |
 | A / B | Interact or confirm / cancel |
 | Hold R + press A | Ready the equipped weapon and attack. For melee, tap A, hold A or press again during a tap for a follow-up. |
+| Tap or hold A near a downed enemy | Face the enemy and tap A to kick or hold A to stomp. Lower a readied firearm first. |
 | X / Y | Open the map / toggle the flashlight |
 | START or tap **Inventory** | Pause play and open Status, including during combat. START resumes play. |
 | Status | Left or Right selects an item. Up or Down chooses a command. A confirms, Y examines and B goes back. X opens the map. |

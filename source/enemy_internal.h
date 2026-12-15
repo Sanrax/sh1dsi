@@ -48,7 +48,7 @@ typedef struct {
     CameraVector position;
     int watchY;
     bool alive, radioSilent;
-    int16_t yaw;
+    int16_t yaw, finishRadius; // Positive only while vulnerable on the ground.
 } EnemyLocation;
 
 struct EnemySpecies {
@@ -60,7 +60,7 @@ struct EnemySpecies {
                           bool grabInProgress);
     CombatCylinder (*bodyShape)(unsigned index);
     CombatCylinder (*hitShape)(unsigned index);
-    void (*takeDamage)(unsigned index, int damage);
+    void (*takeDamage)(unsigned index, int damage, CombatPoint source);
     EnemyLocation (*location)(unsigned index);
     void (*draw)(unsigned index, RoomOrigin origin, unsigned fog, unsigned color);
     // Optional per-actor effects and grab behavior.

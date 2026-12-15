@@ -24,6 +24,7 @@ bool weaponPrepare(const char *dir);
 void weaponSave(GameState *point);
 void weaponRestore(const GameState *point);
 bool weaponActive(void);
+bool weaponCanFinish(bool aim);
 bool weaponVisible(void);
 void weaponInterrupt(void);
 bool weaponReadyInput(bool available, bool toggle, bool held, bool pressed);

@@ -27,6 +27,7 @@ typedef struct {
     bool run, jump, quickTurn, search, struggle;
 } PlayerMoveInput;
 bool playerFreeMove(PlayerMoveInput input);
+bool playerFinishInput(bool available, bool action);
 bool playerLoadMovement(FILE *file);
 void playerMelee(const MeleeStrike *strike);
 void playerFireWeapon(const CombatFirearm *firearm);

@@ -21,6 +21,7 @@
 #include "arena.h"
 #include "split_head.h"
 #include "enemy.h"
+#include "field_audio.h"
 #include "radio.h"
 #include "particles.h"
 #include "valve.h"
@@ -39,7 +40,7 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
        GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted,
-       StopRight, StopLeft, Stumble };
+       StopRight, StopLeft, Stumble, Kick, Stomp };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
@@ -51,17 +52,19 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames,
                                       [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames,
                                       [StopRight] = 963+ValveFrames, [StopLeft] = 973+ValveFrames,
-                                      [Stumble] = 983+ValveFrames};
+                                      [Stumble] = 983+ValveFrames, [Kick] = 993+ValveFrames, [Stomp] = 1021+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
                                       20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29,
-                                      [RestLook] = 73, [Exhausted] = 25, [StopRight] = 10, [StopLeft] = 10, [Stumble] = 10};
+                                      [RestLook] = 73, [Exhausted] = 25, [StopRight] = 10, [StopLeft] = 10, [Stumble] = 10,
+                                      [Kick] = 28, [Stomp] = 18};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
                                     [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18,
-                                    [RestLook] = 7, [Exhausted] = 0, [StopRight] = 15, [StopLeft] = 15, [Stumble] = 15};
+                                    [RestLook] = 7, [Exhausted] = 0, [StopRight] = 15, [StopLeft] = 15, [Stumble] = 15,
+                                    [Kick] = 20, [Stomp] = 20};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
@@ -69,8 +72,8 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
                                     [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
                                     [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5,
-                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50};
-static int8_t frames[993+ValveFrames][156];
+                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5};
+static int8_t frames[1039+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
@@ -429,7 +432,7 @@ bool playerLoadMovement(FILE *file)
     char magic[4];
     unsigned count = firstFrame[GrabFront] - firstFrame[RunForward];
     unsigned extra = sizeof frames/sizeof frames[0] - firstFrame[RestLook];
-    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM5", 4) &&
+    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM6", 4) &&
            fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
            fread(frames+firstFrame[RestLook], sizeof frames[0], extra, file) == extra &&
            fgetc(file) == EOF && !ferror(file);
@@ -722,23 +725,96 @@ static const ActorMatrix *rightHand(ActorMatrix pose[11], int sine, int cosine, 
     return &pose[10];
 }
 
-void playerMelee(const MeleeStrike *strike)
+static void strikeFrom(const MeleeStrike *strike, const ActorMatrix *joint)
 {
     static bool blood;
     if (strike->start) blood = false;
-    ActorMatrix pose[11];
-    const ActorMatrix *hand = rightHand(pose, sinLerp(yaw*8), cosLerp(yaw*8), collisionFloor(x,z).height);
-    CombatPoint origin = {16*hand->t[0], 16*hand->t[1], 16*hand->t[2]};
-    CombatPoint tip = {origin.x+16*actorDot(hand->r[0],strike->tip),
-                       origin.y+16*actorDot(hand->r[1],strike->tip),
-                       origin.z+16*actorDot(hand->r[2],strike->tip)};
+    CombatPoint origin = {16*joint->t[0], 16*joint->t[1], 16*joint->t[2]};
+    CombatPoint tip = {origin.x+16*actorDot(joint->r[0],strike->tip),
+                       origin.y+16*actorDot(joint->r[1],strike->tip),
+                       origin.z+16*actorDot(joint->r[2],strike->tip)};
     CombatAim aim = combatAimAt(origin, tip);
     CombatPoint impact;
     bool hit = roomCurrent() == SplitHeadArena ? splitHeadMelee(strike, aim, x, z, &impact) :
                                                enemyMelee(strike, aim, &impact);
     if (hit && !blood) {
         particlesBlood(impact, strike->blood);
+        if (strike->finisher) fieldAudioPlay(FootImpact);
         blood = true;
+    }
+}
+
+void playerMelee(const MeleeStrike *strike)
+{
+    ActorMatrix pose[11];
+    strikeFrom(strike, rightHand(pose, sinLerp(yaw*8), cosLerp(yaw*8), collisionFloor(x,z).height));
+}
+
+static struct {
+    unsigned held, target, request;
+    bool pending, started;
+} finish;
+
+// Preserve presses between simulation ticks. The original input history
+// distinguishes a release in the first three samples from a four-sample hold.
+bool playerFinishInput(bool available, bool action)
+{
+    if (!available || clip == RunForward || clip == QuickTurn || stopping()) {
+        finish.held = 0;
+        finish.pending = false;
+        return false;
+    }
+    if (!action && !finish.held && !finish.pending) return false;
+    CombatPoint feet = {x,collisionFloor(x,z).height,z};
+    int target = enemyFinishTarget(feet, yaw);
+    if (target < 0) {
+        finish.held = 0;
+        finish.pending = false;
+        return false;
+    }
+    finish.pending |= action;
+    if (!halfFrame) return true;
+    if (finish.pending) finish.held++;
+    bool release = !finish.pending;
+    finish.pending = false;
+    if (release || finish.held == 4) {
+        finish.target = target;
+        finish.request = release ? Kick : Stomp;
+        finish.held = 0;
+        finish.started = false;
+        weaponInterrupt();
+    }
+    return true;
+}
+
+static void finishTick(void)
+{
+    // USA 1.1 attack records 8 and 9, using HarryBone_RightFoot.
+    bool kick = clip == Kick;
+    int first = kick ? 13 : 8;
+    int last = kick ? 20 : 13;
+    int key = frameQ12 >> 12;
+    bool active = key >= first && key <= last;
+    CombatPoint target;
+    bool tracking = enemyFinishPosition(finish.target, &target);
+    if (!tracking && !active) return;
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
+                        .t = {x>>4,collisionFloor(x,z).height>>4,z>>4}};
+    ActorMatrix pose[18];
+    buildPlayerPose(pose, 18, &root);
+    const ActorMatrix *foot = &pose[17];
+    if (tracking) {
+        int heading = combatDirection(target.x-16*foot->t[0], target.z-16*foot->t[2]);
+        int delta = ((heading-yaw+2048)&4095)-2048;
+        if (abs(delta) >= 96) yaw = (yaw+(delta < 0 ? -96 : 96))&4095;
+    }
+    if (active) {
+        MeleeStrike strike = {.attack={0,kick ? 2048 : 409,100,first,last,{819,1228,1638},false},
+                              .frame=frameQ12, .tip={0,60,134}, .blood=kick ? 2 : 3,
+                              .start=!finish.started, .finisher=true};
+        strikeFrom(&strike,foot);
+        finish.started = true;
     }
 }
 
@@ -844,7 +920,7 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 bool playerCombatLocked(void)
 {
     return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) ||
-           (clip >= GrabFront && clip <= PushFront);
+           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp;
 }
 
 bool playerGameOverReady(void)
@@ -896,9 +972,18 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
-    bool hurt = clip != JumpBackward && playerCombatLocked() && frameQ12 < (frameCount[clip]-1)*4096;
+    bool playing = frameQ12 < (frameCount[clip]-1)*4096;
+    bool finishing = clip == Kick || clip == Stomp;
+    bool hurt = !finishing && clip != JumpBackward && playerCombatLocked() && playing;
     bool pushed = clip == PushFront || clip == PushBack;
-    if (hurt && pushed) {
+    if (finish.request) {
+        next = finish.request;
+        finish.request = 0;
+        hurtVelocity = speed = 0;
+        quickTurnRequested = false;
+    } else if (finishing && playing) {
+        finishTick();
+    } else if (hurt && pushed) {
         int target = hurtDirection + (clip == PushFront ? 2048 : 0);
         int delta = ((target-yaw+2048)&4095)-2048;
         if (abs(delta) <= 1024) yaw = (yaw+(delta < -64 ? -64 : delta > 64 ? 64 : delta))&4095;
@@ -1013,6 +1098,7 @@ void playerScriptedPose(int worldX, int worldZ, int heading)
 static void warp(int worldX, int worldZ, int heading)
 {
     playerScriptedPose(worldX, worldZ, heading);
+    memset(&finish, 0, sizeof finish);
     roadIndex = CameraNoRoad;
     roadCamera.active = false;
     lockerCamera = LockerCameraIdle;
