@@ -369,7 +369,7 @@ static uint16_t lightCount;
 typedef struct {
     PropPose pose;
     uint16_t first, count;
-    bool present, visible, itemPalette;
+    bool present, visible, itemPalette, emissive;
 } RoomPart;
 static RoomPart parts[RoomPartCount];
 static bool roofWater, courtyardGutter;
@@ -381,11 +381,13 @@ static bool loadParts(RoomInput *input)
     memset(parts, 0, sizeof parts);
     parts[StaticBatch].present = true;
     for (unsigned i = 0; i < count; i++) {
-        struct { uint16_t state; int16_t pivot[3]; } prop;
+        struct { uint8_t state, mode; int16_t pivot[3]; } prop;
         if (roomRead(&prop, sizeof prop, 1, input) != 1 ||
+            (prop.mode && prop.mode != 2) ||
             prop.state >= RoomPartCount || parts[prop.state].present) return false;
         RoomPart *part = &parts[prop.state];
         part->present = true;
+        part->emissive = prop.mode == 2;
         for (int j = 0; j < 3; j++) part->pose.pivot[j] = prop.pivot[j];
     }
     hasFans = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present;
@@ -721,6 +723,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
             RoomPart *part = &parts[state];
             if (!part->count) part->first = i;
             part->count++;
+            if (part->emissive) lightColors[i] = RGB15(31,31,31);
         }
     }
 
@@ -911,20 +914,24 @@ static ARM_CODE void submitVisible(const uint32_t *commands, const GeometryChunk
     if (run) submitGeometry(commands, run);
 }
 
-static void prepareParts(const Medallion *medal, int scale, const Flashlight *lamp)
+static const PropGlow *prepareParts(const Medallion *medal, int scale, const Flashlight *lamp)
 {
+    const PropGlow *glow = NULL;
     unsigned shift = wideGeometry ? 2 : 3;
     for (unsigned state = 0; state < RoomPartCount; state++) {
         RoomPart *part = &parts[state];
         if (!part->present) continue;
         part->visible = roomPropPose(state, medal, currentOrigin, scale, &part->pose);
         if (!part->visible || !part->count) continue;
-        if (state == StaticBatch)
+        if (part->emissive) {
+            if (!glow) glow = roomPropGlow(state);
+        } else if (state == StaticBatch)
             lightingShade(lightPoints, lightColors, part->count, lamp, shift);
         else
             lightingShadeProp(lightPoints+part->first, lightColors+part->first, part->count,
                               lamp, shift, &part->pose, part->itemPalette);
     }
+    return glow;
 }
 
 static bool pushPose(const PropPose *pose)
@@ -1057,7 +1064,7 @@ void roomDraw(const Medallion *medal)
                 .z=(camera.z-origin.z)/16, .dx=4096*dx/length, .dy=4096*dy/length, .dz=4096*dz/length};
         }
     }
-    prepareParts(medal, geometryScale, &lamp);
+    const PropGlow *glow = prepareParts(medal, geometryScale, &lamp);
     if (roofWater && roofValveHidePlayer()) {
         const Page *water = &pages[header.pages-1];
         roofValveDrawWater((water->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
@@ -1100,7 +1107,10 @@ void roomDraw(const Medallion *medal)
                              | (GL_RGB16 << 26) | ((b->flags & 2) ? GL_TEXTURE_COLOR0_TRANSPARENT : 0);
             GFX_PAL_FORMAT = (p->firstPalette + b->palette) * 2;
             // PS1 visible faces wind clockwise in these screen coordinates.
-            glPolyFmt(POLY_ALPHA((b->flags & 1) ? 16 : 31) | POLY_CULL_FRONT | fog);
+            // Reduced coverage with the expanded palette approximates the
+            // additive FT4 pass. Its fixed modulation is independent of fog.
+            unsigned alpha = (b->flags & 1) ? (part->emissive ? 10 : 16) : 31;
+            glPolyFmt(POLY_ALPHA(alpha) | POLY_CULL_FRONT | (part->emissive ? 0 : fog));
             glBegin(GL_QUADS);
             if (lit) {
                 const LitCorner *vertices = lit;
@@ -1131,7 +1141,7 @@ void roomDraw(const Medallion *medal)
     statueDrawSmoke();
     if (geometryScale != 1) glPopMatrix(1);
     particlesDraw(visibilityMatrix, horizontal, vertical, near, distance,
-                  showLamp && lit ? &lamp : NULL);
+                  showLamp && lit ? &lamp : NULL, glow);
     pickupDrawItem();
     uint32_t submitted = systemCounterGetTicks();
     while (GFX_BUSY) {}

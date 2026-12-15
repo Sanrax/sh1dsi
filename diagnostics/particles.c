@@ -23,6 +23,15 @@ static void glRotateYi(int angle) { (void)angle; }
 static void glRotateZi(int angle) { (void)angle; }
 static void glTranslatef32(int x,int y,int z) { (void)x; (void)y; (void)z; }
 static void glColor(unsigned color) { assert(color < 32768); }
+static int firstU, firstV;
+#define glTexCoord2t16 recordUv
+static void recordUv(int u, int v)
+{
+    if (!vertices) {
+        firstU = u;
+        firstV = v;
+    }
+}
 #define glVertex3v16 countVertex
 static void countVertex(int x, int y, int z)
 {
@@ -49,7 +58,7 @@ static void draw(unsigned usedVertices, unsigned usedPolys, unsigned max)
     vertices = 0;
     GFX_VERTEX_RAM_USAGE = usedVertices;
     GFX_POLYGON_RAM_USAGE = usedPolys;
-    particlesDraw(clip,731,548,1024,224,NULL);
+    particlesDraw(clip,731,548,1024,224,NULL,NULL);
     assert(depth==0);
     assert(vertices <= max && vertices%(activeEffects ? 4 : 3) == 0);
 }
@@ -62,28 +71,47 @@ int main(void)
     particlesEnter(&clear, outdoors);
     int clip[16] = {[0]=5734,[5]=7645,[11]=-4096};
     Flashlight lamp = {.z=512, .dz=-4096};
-    particlesDraw(clip,731,548,1024,224,&lamp);
+    particlesDraw(clip,731,548,1024,224,&lamp,NULL);
+    assert(!vertices);
+    PropGlow glow = {.z=512, .radius=901};
+    particlesDraw(clip,731,548,1024,224,NULL,&glow);
+    assert(vertices == 8);
+    vertices = 0;
+    GFX_VERTEX_RAM_USAGE = 6144-384-4;
+    particlesDraw(clip,731,548,1024,224,NULL,&glow);
+    assert(vertices == 4);
+    vertices = 0;
+    GFX_VERTEX_RAM_USAGE = 6144-384-3;
+    particlesDraw(clip,731,548,1024,224,NULL,&glow);
+    assert(!vertices);
+    GFX_VERTEX_RAM_USAGE = 0;
+    glow.x = 1024;
+    particlesDraw(clip,731,548,1024,224,NULL,&glow);
+    assert(!vertices);
+    glow.x = 0;
+    glow.z = -512;
+    particlesDraw(clip,731,548,1024,224,NULL,&glow);
     assert(!vertices);
     power = 256;
-    particlesDraw(clip,731,548,1024,224,&lamp);
+    particlesDraw(clip,731,548,1024,224,&lamp,NULL);
     assert(vertices > 20 && vertices <= 84);
     unsigned closeCore=coreRadius, closeReach=streakReach;
     vertices = streakReach = coreRadius = 0;
     lamp.z = 2048;
-    particlesDraw(clip,731,548,1024,224,&lamp);
+    particlesDraw(clip,731,548,1024,224,&lamp,NULL);
     assert(coreRadius && coreRadius < closeCore && streakReach < closeReach);
     lamp.z = 512;
     vertices = 0;
     lamp.dz = 4096;
-    particlesDraw(clip,731,548,1024,224,&lamp);
+    particlesDraw(clip,731,548,1024,224,&lamp,NULL);
     assert(!vertices);
     lamp.dz = -4096;
     GFX_VERTEX_RAM_USAGE = 6144-384-4*5;
-    particlesDraw(clip,731,548,1024,224,&lamp);
+    particlesDraw(clip,731,548,1024,224,&lamp,NULL);
     assert(vertices == 20);
     vertices = 0;
     GFX_VERTEX_RAM_USAGE++;
-    particlesDraw(clip,731,548,1024,224,&lamp);
+    particlesDraw(clip,731,548,1024,224,&lamp,NULL);
     assert(!vertices);
     GFX_VERTEX_RAM_USAGE = 0;
     particlesEnter(&heavy, outdoors);
@@ -170,12 +198,26 @@ int main(void)
         assert(activeEffects==3);
         draw(0,0,12);
         assert(vertices==12);
-        for (int t=0; t<77; t++) particlesTick();
+        // func_80060044 advances one of eight 32-pixel rows every 327
+        // Q12 units, holding the last frame while the color fades.
+        unsigned frames = 0;
+        for (int t=0; t<77; t++) {
+            const Effect *p = &combatEffects[1];
+            if (p->life) {
+                draw(0,0,12);
+                unsigned row = p->age*68/327;
+                if (row>7) row=7;
+                assert(vertices && firstU==p->tile*512 && firstV==(int)(row*512));
+                frames |= 1u<<row;
+            }
+            particlesTick();
+        }
+        assert(frames==255);
         assert(!activeEffects);
     }
     particlesFlash(hit,0,true);
     assert(activeEffects==6);
     particlesEnter(&heavy,outdoors);
     assert(!activeEffects);
-    puts("Verified snow, fire, smoke, camera cuts, lifecycle and geometry limits.");
+    puts("Verified snow, fire, smoke, glow, blood UVs, camera cuts, lifecycle and geometry limits.");
 }
