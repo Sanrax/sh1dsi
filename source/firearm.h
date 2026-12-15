@@ -15,6 +15,8 @@ void firearmCollect(ItemId weapon);
 void firearmSave(GameState *point);
 void firearmRestore(const GameState *point);
 bool firearmActive(void);
+bool firearmBlasterUnlocked(void);
+const CombatFirearm *firearmBeam(void);
 void firearmInterrupt(void);
 const CombatFirearm *firearmTick(bool aim, bool trigger);
 WeaponPose firearmPose(void);

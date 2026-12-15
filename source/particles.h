@@ -24,6 +24,6 @@ void particlesDrawFire(int fireClock, int light, unsigned texture, unsigned pale
 bool particlesTick(void);
 void particlesCamera(const CameraPose *view);
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
-                   const Flashlight *lamp, const PropGlow *glow);
+                   const Flashlight *lamp, const PropGlow *glow, const CombatBeam *beam);
 
 #endif

@@ -87,7 +87,10 @@ void inventoryUiHide(void)
 
 void inventoryUiResult(const char *message, bool reopen)
 {
-    if (reopen && !active) scan = 64;
+    if (reopen && !active) {
+        weaponCheckUnlocks();
+        scan = 64;
+    }
     active |= reopen;
     feedback = message;
     command = 0;
@@ -282,6 +285,8 @@ static void draw(const InventoryView *view, unsigned count, ItemId item,
         if (kind == ItemSwitch) {
             bool on = item == ItemPocketRadio ? view->radioOn : view->flashlightOn;
             menuCompact(screen, 202, 134, on ? "==On==" : "==Off==");
+        } else if (item == ItemHyperBlaster) {
+            menuCompact(screen, 182, 134, "==Use OK==");
         } else if (kind == ItemAmmo || kind == ItemMedicine || weaponStock(item).ammo) {
             unsigned amount = kind == ItemWeapon ? weaponStock(item).loaded : view->items->slots[selection].count;
             char stock[12];

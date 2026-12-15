@@ -100,7 +100,7 @@ unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);
 int playerSetCamera(void);
-bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
+bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);
 
 #endif

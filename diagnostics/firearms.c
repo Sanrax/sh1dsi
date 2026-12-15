@@ -307,6 +307,48 @@ static void checkMelee(void)
     puts("Five melee profiles passed tap, hold, follow-up, movement, interruption and restore checks");
 }
 
+static void checkBlaster(void)
+{
+    // First audible tick of each pulse in the USA 1.1 tap and hold fixture.
+    static const int reference[] = {192,271,291,310,329,348,370,392};
+    assert(!firearmForItem(ItemNone));
+    for (int tier=-2; tier<3; tier++) {
+        GameState state = {0};
+        if (tier == -1) state.completion = (Completion){1,EndingGood,EndingGood,2};
+        if (tier >= 0) state.completion = (Completion){1,EndingUfo,EndingUfo,tier};
+        inventoryRestore(&state.inventory);
+        weaponRestore(&state);
+        weaponCheckUnlocks();
+        weaponCheckUnlocks();
+        if (tier < 0) {
+            assert(!inventoryAmount(ItemHyperBlaster) && !weaponToggleEquip(ItemHyperBlaster));
+            continue;
+        }
+        assert(inventoryAmount(ItemHyperBlaster)==1 && weaponToggleEquip(ItemHyperBlaster));
+        assert(weaponPrepare(directory));
+        WeaponStock stock = weaponStock(ItemHyperBlaster);
+        assert(!stock.ammo && !stock.loaded && !stock.canReload && !weaponReload(ItemHyperBlaster));
+        unsigned before = sounds, pulses = 0;
+        for (int tick=1; tick<=490; tick++) {
+            bool trigger = (tick>=180 && tick<186) || (tick>=260 && tick<400);
+            WeaponAttack event = weaponTick(tick>=120 && tick<440, trigger, false);
+            const CombatFirearm *beam = weaponBeam();
+            assert(!!beam == (tick>=141 && tick<440));
+            if (beam) assert(beam->beam == (BeamColor)(BeamRed+tier));
+            if (event.shot) {
+                assert(beam == event.shot && pulses < sizeof reference/sizeof *reference);
+                assert(abs(tick-reference[pulses])<=3);
+                pulses++;
+            }
+            assert(sounds == before+pulses);
+        }
+        weaponSave(&state);
+        assert(pulses==8 && inventoryAmount(ItemHyperBlaster)==1 && state.equippedWeapon==ItemHyperBlaster);
+        assert(weaponToggleEquip(ItemHyperBlaster) && !weaponEquipped());
+    }
+    puts("Hyper Blaster unlock, 3 tiers, 24 pulses and beam timing passed");
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 4) {
@@ -321,4 +363,5 @@ int main(int argc, char **argv)
     switchEquipment();
     compareRifle();
     checkMelee();
+    checkBlaster();
 }

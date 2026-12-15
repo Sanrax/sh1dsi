@@ -16,8 +16,35 @@ static bool blocked(CombatPoint from, CombatPoint to)
     return true;
 }
 
+static void checkBeam(void)
+{
+    CombatFirearm shot = {.range=15*4096, .aimRange=10*4096, .aimAngle=569,
+        .muzzleY=-4096, .pellets=1, .ringStep=4096, .pelletDamage=50};
+    CombatCylinder target = {0,3*4096,-8192,0,1024};
+    CombatPoint actor = {0}, from = {0,-4096,0};
+    for (int tier=0; tier<3; tier++) {
+        const int low[] = {43,131,218}, high[] = {56,168,562};
+        shot.beam = BeamRed+tier;
+        CombatBeam beam = combatTraceBeam(&shot,from,0,&target);
+        assert(beam.color==shot.beam && beam.hit && beam.to.z==11264 && beam.to.y==-4096);
+        uint32_t rng = 1;
+        for (int i=0; i<128; i++) {
+            int damage = combatFire(&shot,actor,0,&target,NULL,&rng,NULL);
+            assert(damage>=low[tier] && damage<=high[tier]);
+        }
+        assert(!combatFire(&shot,actor,0,&target,blocked,&rng,NULL));
+    }
+    target.x = 4096;
+    assert(combatTraceBeam(&shot,from,0,&target).hit);
+    shot.aimRange = 0;
+    assert(!combatTraceBeam(&shot,from,0,&target).hit);
+    CombatBeam empty = combatTraceBeam(&shot,from,0,NULL);
+    assert(!empty.hit && empty.to.z==shot.range);
+}
+
 int main(void)
 {
+    checkBeam();
     unsigned pressure = 0;
     CombatContact push = combatPressure(160,0,&pressure);
     assert(push.stagger && !push.knockdown && push.pushYaw == 1024 && push.damage == 4096);

@@ -241,6 +241,17 @@ int main(void)
     assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &mixed));
     mixed.rifleLoaded = RifleCapacity+1;
     assert(!checkpointWrite(".", 1, &mixed));
+    GameState special = second;
+    special.equippedWeapon = ItemHyperBlaster;
+    special.inventory.slots[6] = (ItemStack){ItemHyperBlaster, 1};
+    assert(!checkpointWrite(".", 1, &special));
+    special.completion = (Completion){1,EndingGood,EndingGood,2};
+    assert(!checkpointWrite(".", 1, &special));
+    for (unsigned tier = 0; tier < 3; tier++) {
+        special.completion = (Completion){1,EndingUfo,EndingUfo,tier};
+        assert(checkpointWrite(".", 1, &special));
+        assert(checkpointRead(".", 1, &loaded) == SlotReady && same(&loaded, &special));
+    }
     const ItemId melee[] = {ItemSteelPipe, ItemKitchenKnife, ItemHammer, ItemKatana, ItemAxe};
     for (unsigned i = 0; i < sizeof melee/sizeof *melee; i++) {
         GameState equipped = second;

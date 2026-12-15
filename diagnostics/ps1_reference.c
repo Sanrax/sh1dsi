@@ -298,7 +298,7 @@ static bool courtyardInput(const uint8_t *ram, unsigned frame)
 static struct {
     int map, room, endRoom, x, z, yaw, turn;
     unsigned last;
-    bool trace, forward, running, handgun, rifle, schoolEnemy, enemyAudio, enemyShapes, enemyMelee;
+    bool trace, forward, running, handgun, rifle, hyper, schoolEnemy, enemyAudio, enemyShapes, enemyMelee;
     int enemyDifficulty, meleeItem;
     uint32_t enemyMask;
     unsigned padOverride;
@@ -352,6 +352,13 @@ static void seedCameraWall(uint8_t *ram)
         slot[4] = slot[0xaa] = cameraPose.meleeItem;
         slot[5] = 1;
         slot[0xab] = 2;
+    } else if (cameraPose.hyper) {
+        slot[4] = slot[0xaa] = 163;
+        slot[5] = 1;
+        slot[0xab] = 2;
+        slot[0x24a] = 1;
+        slot[0x24b] = 16;
+        slot[0x25c] = 128;
     } else if (cameraPose.handgun || cameraPose.rifle) {
         slot[4] = cameraPose.rifle ? 161 : 160;
         slot[5] = 2;
@@ -775,6 +782,24 @@ static bool cameraWallInput(const uint8_t *ram)
     if (save[0xa5] == cameraPose.endRoom) return true;
     if (save[0xa5] != cameraPose.room) exit(1);
     ++age;
+    if ((cameraPose.schoolEnemy && cameraPose.enemyAudio) || cameraPose.hyper) {
+        // USA 1.1 g_AudioPlayingIdxList and g_Sd_VabPlayingInfo.
+        static uint16_t previous[24];
+        const unsigned playing = 0xc1698;
+        for (unsigned channel = 0; channel < 24; channel++) {
+            uint16_t id = word(ram, 0xc15f8+2*channel);
+            bool selected = cameraPose.hyper ? id == 1299 : id >= 1363 && id <= 1366;
+            if (selected && id != previous[channel]) {
+                bool last = ram[playing] == channel;
+                fprintf(stderr, "voice %u %u %u %u %d %d %d\n", age, channel, id,
+                        (uint16_t)word(ram, 0xc1628+2*channel),
+                        last ? (int16_t)word(ram, playing+8) : -1,
+                        last ? (int16_t)word(ram, playing+12) : -1,
+                        last ? (int16_t)word(ram, playing+14) : -1);
+            }
+            previous[channel] = id;
+        }
+    }
     if (cameraPose.schoolEnemy) {
         const unsigned actor = SysWork+0x4c;
         fprintf(stderr, "hero %u %d %d %d %u\n", age, word(ram, actor+24),
@@ -804,23 +829,6 @@ static bool cameraWallInput(const uint8_t *ram)
                 fputc('\n', stderr);
             }
         }
-        if (cameraPose.enemyAudio) {
-            // USA 1.1 g_AudioPlayingIdxList and g_Sd_VabPlayingInfo.
-            static uint16_t previous[24];
-            const unsigned playing = 0xc1698;
-            for (unsigned channel = 0; channel < 24; channel++) {
-                uint16_t id = word(ram, 0xc15f8+2*channel);
-                if (id >= 1363 && id <= 1366 && id != previous[channel]) {
-                    bool last = ram[playing] == channel;
-                    fprintf(stderr, "voice %u %u %u %u %d %d %d\n", age, channel, id,
-                            (uint16_t)word(ram, 0xc1628+2*channel),
-                            last ? (int16_t)word(ram, playing+8) : -1,
-                            last ? (int16_t)word(ram, playing+12) : -1,
-                            last ? (int16_t)word(ram, playing+14) : -1);
-                }
-                previous[channel] = id;
-            }
-        }
         if (cameraPose.handgun) {
             if (age >= 150 && age < 210) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
             if (age >= 210) buttons = 1u<<RETRO_DEVICE_ID_JOYPAD_R2;
@@ -838,6 +846,16 @@ static bool cameraWallInput(const uint8_t *ram)
         if ((age >= 180 && age < 184) || (age >= 195 && age < 214) || (age >= 320 && age < 480))
             buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
         return age > 580;
+    }
+    if (cameraPose.hyper) {
+        const unsigned player = SysWork + 0x4c;
+        fprintf(stderr, "beam %u %u %u %u %d\n", age, save[4], save[0xaa], ram[player+4],
+                (int16_t)word(ram, player+12));
+        if (age >= 120 && age < 440) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_R2;
+        if ((age >= 180 && age < 186) || (age >= 260 && age < 400))
+            buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
+        if (age == 162) captureName = "hyper.ppm";
+        return age > 490;
     }
     if (cameraPose.handgun || cameraPose.rifle) {
         const unsigned player = SysWork + 0x4c;
@@ -3162,6 +3180,7 @@ int main(int argc, char **argv)
             if (id != 128 && id != 129 && id != 132 && id != 134 && id != 135) return 2;
             cameraPose.meleeItem = id;
         }
+        cameraPose.hyper = getenv("SH_HYPER_FIXTURE") != NULL;
         cameraPose.rifle = getenv("SH_RIFLE_FIXTURE") != NULL;
         cameraPose.handgun = getenv("SH_HANDGUN_FIXTURE") != NULL;
         cameraPose.schoolEnemy = getenv("SH_ENEMY_FIXTURE") != NULL;

@@ -1021,6 +1021,7 @@ void roomDraw(const Medallion *medal)
     uint16_t color = lightingAmbientColor();
     glColor(color);
     Flashlight lamp = {0};
+    CombatBeam beam = {0};
     bool showLamp = false;
     const LitCorner *lit = litGeometry;
     const uint32_t *commands = geometry;
@@ -1040,7 +1041,7 @@ void roomDraw(const Medallion *medal)
                               (TEXTURE_SIZE_64 << 23) | (GL_RGB16 << 26);
             receiverPalette = receiver->firstPalette;
         }
-        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, receiverTexture,
+        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, receiverTexture,
                               receiverPalette, !lockerBodyActive() && !stall);
     }
     if (arena) splitHeadDraw();
@@ -1135,7 +1136,7 @@ void roomDraw(const Medallion *medal)
     statueDrawSmoke();
     if (geometryScale != 1) glPopMatrix(1);
     particlesDraw(visibilityMatrix, horizontal, vertical, near, distance,
-                  showLamp && lit ? &lamp : NULL, glow);
+                  showLamp && lit ? &lamp : NULL, glow, beam.color ? &beam : NULL);
     pickupDrawItem();
     uint32_t submitted = systemCounterGetTicks();
     while (GFX_BUSY) {}

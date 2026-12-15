@@ -10,7 +10,7 @@ from school_replay import ACTION, BACK, FORMATS, Replay
 WORLD = ("tickFraction", "frameQ12", "geometrySequence", "fireClock", "bossX",
          "bossZ", "bossFrame", "health", "harryHealth")
 FORMATS.update({key: "i" for key in WORLD})
-FORMATS.update(scan="I", equipped="B", magazines="3I", firearmPhase="B", firearmAge="I")
+FORMATS.update(scan="I", equipped="B", magazines="4I", firearmPhase="B", firearmAge="I")
 
 
 def verify(replay):

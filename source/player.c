@@ -819,7 +819,7 @@ static void finishTick(void)
     }
 }
 
-void playerFireWeapon(const CombatFirearm *attack)
+static void shotFlash(int sine, int cosine, int floor)
 {
     lightingFlash();
     // Original effect anchors on HarryBone_RightHand (func_8006342C).
@@ -830,14 +830,19 @@ void playerFireWeapon(const CombatFirearm *attack)
     };
     ItemId item = weaponEquipped();
     const int16_t *offset = offsets[item-ItemHandgun];
-    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
-    int floor = collisionFloor(x,z).height;
     ActorMatrix pose[11];
     const ActorMatrix *hand = rightHand(pose, sine, cosine, floor);
     CombatPoint flash = {16*(hand->t[0]+actorDot(hand->r[0],offset)),
                          16*(hand->t[1]+actorDot(hand->r[1],offset)),
                          16*(hand->t[2]+actorDot(hand->r[2],offset))};
     particlesFlash(flash, yaw, item == ItemShotgun);
+}
+
+void playerFireWeapon(const CombatFirearm *attack)
+{
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    int floor = collisionFloor(x,z).height;
+    if (!attack->beam) shotFlash(sine, cosine, floor);
     CombatFirearm shot = *attack;
     shot.dark = lightingDark();
     if (!optionsCurrent()->autoAim) shot.aimRange = 0;
@@ -846,7 +851,7 @@ void playerFireWeapon(const CombatFirearm *attack)
                                                enemyShot(&shot, x, z, yaw, &impact);
     if (hit) {
         particlesBlood(impact, shot.blood);
-    } else {
+    } else if (!shot.beam) {
         CombatPoint start = {x, floor+shot.muzzleY, z};
         CombatPoint end = {x+((sine*shot.range)>>12), start.y, z+((cosine*shot.range)>>12)};
         if (collisionWallHit(start,end,&impact)) particlesImpact(impact);
@@ -1731,7 +1736,31 @@ static void attachToHand(const ActorMatrix *hand)
     glMultMatrix4x3(&transform);
 }
 
-ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
+static CombatBeam playerBeam(const CombatFirearm *source, const ActorMatrix *hand, int height)
+{
+    // Particle_HyperBlasterBeamDraw starts at the animated right hand in Q8.
+    static const int16_t offset[3] = {0,-39,87};
+    int bx = hand->t[0]+actorDot(hand->r[0],offset);
+    int by = hand->t[1]+actorDot(hand->r[1],offset);
+    int bz = hand->t[2]+actorDot(hand->r[2],offset);
+    int c = cosLerp(yaw*8), s = sinLerp(yaw*8);
+    CombatPoint from = {x+((c*bx+s*bz)>>8), height+by*16, z+((c*bz-s*bx)>>8)};
+    CombatFirearm shot = *source;
+    if (!optionsCurrent()->autoAim) shot.aimRange = 0;
+    CombatCylinder target;
+    bool vulnerable;
+    bool found = roomCurrent() == SplitHeadArena ? splitHeadShotTarget(&shot,x,z,&target,&vulnerable) :
+                                                 enemyShotTarget(&shot,(CombatPoint){x,height,z},yaw,&target);
+    CombatBeam beam = combatTraceBeam(&shot,from,yaw,found ? &target : NULL);
+    CombatPoint wall;
+    if (collisionWallHit(from,beam.to,&wall)) {
+        beam.to = wall;
+        beam.hit = true;
+    }
+    return beam;
+}
+
+ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam,
                          unsigned receiverTexture, unsigned receiverPalette, bool visible)
 {
     ActorMatrix world[18];
@@ -1767,6 +1796,8 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp,
             .dx = (s*pitch) >> 12, .dy = sinLerp(170*8), .dz = (c*pitch) >> 12
         };
     }
+    const CombatFirearm *blaster = weaponBeam();
+    if (blaster && visible && !receiverTexture) *beam = playerBeam(blaster,&world[10],height);
     if (!visible || selfAim.active) return false;
     glColor(lightingActorColor(lamp, (x-origin.x)>>4, (height>>4)+world[1].t[1],
                                (z-origin.z)>>4, yaw));

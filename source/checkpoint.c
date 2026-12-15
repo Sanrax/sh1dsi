@@ -138,6 +138,7 @@ static bool validGame(const GameState *p)
              inventoryStoredAmount(&p->inventory, p->equippedWeapon))) &&
            p->handgunLoaded <= (inventoryStoredAmount(&p->inventory, ItemHandgun) ? HandgunCapacity : 0) &&
            p->rifleLoaded <= (inventoryStoredAmount(&p->inventory, ItemHuntingRifle) ? RifleCapacity : 0) &&
+           (!inventoryStoredAmount(&p->inventory, ItemHyperBlaster) || gameBlasterUnlocked(p)) &&
            !(p->paperMapFlags & ~0x00fffffeu) && inventoryValid(&p->inventory) &&
            (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&

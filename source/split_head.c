@@ -513,13 +513,20 @@ static bool applyHit(int damage, bool vulnerable, KillType type)
     return true;
 }
 
-bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
+bool splitHeadShotTarget(const CombatFirearm *firearm, int x, int z, CombatCylinder *target, bool *vulnerable)
 {
     if (!model.vertexCount || !health || arenaIntroActive() ||
         abs(x-bossX) > firearm->range+BossRadius || abs(z-bossZ) > firearm->range+BossRadius) return false;
 
+    *target = hitShape(x,z,vulnerable);
+    return true;
+}
+
+bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint *impact)
+{
     bool vulnerable;
-    CombatCylinder target = hitShape(x, z, &vulnerable);
+    CombatCylinder target;
+    if (!splitHeadShotTarget(firearm,x,z,&target,&vulnerable)) return false;
     int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng, impact);
     return applyHit(damage, vulnerable, ShootingKill);
 }
