@@ -2,87 +2,44 @@
 // MAP2_S01 event 3 and CHRC.DMS playback. Copyright (C) 2026 shdecompilations.
 #include "vram_layout.h"
 #include <nds.h>
-#include "audio.h"
+#include "field_audio.h"
 #include <stdlib.h>
 #include <string.h>
 #include "dahlia.h"
 #include "actor.h"
-#include "glyph.h"
 
-enum { Lines = 20, DmsFrames = 254, MotionFrames = 227,
+enum { DmsFrames = 254, MotionFrames = 227,
        TextureBytes = TextureBankBytes-ChurchSkinOffset, SkinPalettes = ChurchActorPaletteRows,
-       FlaurosMesh = 16, EmptyHandMesh = 32, VoiceBytesMax = 98*4032, FadeIn = 24,
+       FlaurosMesh = 16, EmptyHandMesh = 32,
        HarryApproach = 1704, HarryStops = 1932, DahliaReaches = 3033,
        DahliaSetsDown = 3729, DahliaTurns = 4116, DahliaLeaves = 4446,
        HarryCalls = 4497, SideDoorOpen = 4851, SideDoorClose = 4923, SceneEnd = 4983 };
 
-typedef struct { int16_t x, y, z, yaw; } Actor;
-typedef struct { int16_t camera[7]; Actor harry, dahlia; } SceneFrame;
+typedef struct { int16_t camera[7]; SceneActor harry, dahlia; } SceneFrame;
 _Static_assert(sizeof(SceneFrame) == 30 && sizeof(ActorPosition) == 6, "Dahlia asset layout");
 
-static const uint16_t cueStart[Lines] = {
-    27, 198, 576, 744, 930, 1131, 1242, 1401, 1629, 1812,
-    1986, 2262, 2457, 2757, 3064, 3340, 3594, 3879, 4116, 4497
+static const Cinematic church;
+static const SceneCue cues[] = {
+    {27, 198, 27}, {198, 576, 198}, {576, 741, 576}, {744, 930, 744},
+    {930, 1131, 930}, {1131, 1242, 1131}, {1242, 1401, 1242}, {1401, 1626, 1401},
+    {1629, 1809, 1629}, {1812, 1932, 1812}, {1986, 2262, 1986}, {2262, 2457, 2262},
+    {2457, 2757, 2457}, {2757, 3030, 2757}, {3064, 3340, 3064}, {3340, 3594, 3340},
+    {3594, 3836, 3594}, {3879, 4113, 3879}, {4116, 4422, 4116}, {4497, 4677, 4497},
 };
-static const uint16_t cueEnd[Lines] = {
-    198, 576, 741, 930, 1131, 1242, 1401, 1626, 1809, 1932,
-    2262, 2457, 2757, 3030, 3340, 3594, 3836, 4113, 4422, 4677
-};
-static struct { uint16_t palette[16]; Glyph letters[80]; unsigned count; } subtitle[Lines];
 static SceneFrame sequence[DmsFrames];
 static uint16_t vertexCount, batchCount;
 static ActorPosition *poses;
 static ActorBatch batches[24];
 static ActorCorner corners[1700];
 
-static FILE *speech;
-static uint32_t voiceBytes[Lines], voiceRead;
-static uint8_t *voiceBuffer[2];
-static unsigned nextVoice;
-static int channels[2] = {-1, -1};
-static int age = -1, displayed = -1;
 static SceneFrame pose;
 static unsigned dahliaFrame, dahliaNext;
 static bool holdsFlauros;
 
-static void stopVoices(void)
+static void release(void)
 {
-    for (unsigned side = 0; side < 2; side++) {
-        if (channels[side] >= 0) audioStop(channels[side]);
-        channels[side] = -1;
-    }
-}
-
-void dahliaCancel(void)
-{
-    stopVoices();
-    if (speech) fclose(speech);
-    speech = NULL;
-    audioFree(voiceBuffer[0]);
-    audioFree(voiceBuffer[1]);
-    voiceBuffer[0] = voiceBuffer[1] = NULL;
     free(poses);
     poses = NULL;
-    age = -1;
-}
-
-static bool loadVoiceIndex(FILE *file)
-{
-    char magic[4];
-    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHDV", 4) ||
-        fread(voiceBytes, sizeof voiceBytes, 1, file) != 1) return false;
-    unsigned end = sizeof magic + sizeof voiceBytes, capacity[2] = {0, 0};
-    for (unsigned i = 0; i < Lines; i++) {
-        unsigned bytes = voiceBytes[i];
-        if (!bytes || bytes > VoiceBytesMax || (bytes & 3)) return false;
-        end += 2*bytes;
-        if (bytes > capacity[i&1]) capacity[i&1] = bytes;
-    }
-    if (fseek(file, 0, SEEK_END) || ftell(file) != end ||
-        fseek(file, sizeof magic+sizeof voiceBytes, SEEK_SET)) return false;
-    for (unsigned i = 0; i < 2; i++)
-        voiceBuffer[i] = malloc(2*capacity[i]);
-    return voiceBuffer[0] && voiceBuffer[1];
 }
 
 static bool loadScene(FILE *file)
@@ -122,14 +79,6 @@ static bool loadScene(FILE *file)
     if (total != header.corners) return false;
     for (unsigned i = 0; i < total; i++)
         if (corners[i].vertex >= header.vertices || corners[i].v >= 128) return false;
-    for (unsigned i = 0; i < Lines; i++) {
-        uint16_t counts[2];
-        if (fread(counts, sizeof counts, 1, file) != 1 || !counts[0] || counts[0] != counts[1] ||
-            counts[0] > sizeof subtitle[i].letters/sizeof subtitle[i].letters[0] ||
-            fread(subtitle[i].palette, sizeof subtitle[i].palette, 1, file) != 1 ||
-            !glyphsRead(file, subtitle[i].letters, counts[0])) return false;
-        subtitle[i].count = counts[0];
-    }
     vertexCount = header.vertices;
     batchCount = header.batches;
     return fgetc(file) == EOF && !ferror(file);
@@ -137,107 +86,57 @@ static bool loadScene(FILE *file)
 
 static int minimum(int a, int b) { return a < b ? a : b; }
 
-static int lerp(int a, int b, int fraction) { return a+(((b-a)*fraction) >> 12); }
-
-static Actor actorLerp(const Actor *a, const Actor *b, int fraction)
+static void updatePose(int age)
 {
-    int twist = ((b->yaw-a->yaw+2048)&4095)-2048;
-    return (Actor){lerp(a->x,b->x,fraction), lerp(a->y,b->y,fraction),
-                   lerp(a->z,b->z,fraction), lerp(a->yaw,a->yaw+twist,fraction)&4095};
-}
-
-static void updatePose(void)
-{
-    int frame = 0;
-    // DMS track rates and waits from func_800CED88. Cue and animation
-    // boundaries are measured on the original NTSC-U event clock.
-    if (age >= DahliaLeaves)
-        frame = minimum(253*4096, 166*4096+(age-DahliaLeaves)*1023);
-    else if (age >= DahliaTurns)
-        frame = minimum(165*4096, 142*4096+(age-DahliaTurns)*682);
-    else if (age >= DahliaReaches)
-        frame = minimum(571624, 24*4096+(age-DahliaReaches)*680);
-    else if (age >= HarryApproach)
-        frame = minimum(81636, 4096+(age-HarryApproach)*340);
-    unsigned first = frame >> 12, next = first+1;
-    int fraction = frame&4095;
-    // Dms_SegmentStateGet extrapolates the outgoing cut at its last
-    // keyframe. Frame 0 is a one-frame segment.
-    if (!first) next = first;
-    if (first == 23 || first == 141 || first == 165 || first == 253) {
-        next = first--;
-        fraction += 4096;
-    }
-    const SceneFrame *a = &sequence[first], *b = &sequence[next];
-    for (unsigned i = 0; i < 7; i++) pose.camera[i] = lerp(a->camera[i], b->camera[i], fraction);
-    pose.harry = actorLerp(&a->harry, &b->harry, fraction);
-    pose.dahlia = actorLerp(&a->dahlia, &b->dahlia, fraction);
+    // CHRC.DMS cut bounds, rates and waits from func_800CED88.
+    static const SceneCut shots[] = {
+        {0, 0, 0, 0, 0},
+        {HarryApproach, 1, 23, 340, 81636},
+        {DahliaReaches, 24, 141, 680, 571624},
+        {DahliaTurns, 142, 165, 682, 0},
+        {DahliaLeaves, 166, 253, 1023, 0}
+    };
+    SceneKeys keys = cinematicKeys(shots, sizeof shots/sizeof *shots, age);
+    const SceneFrame *a = &sequence[keys.first], *b = &sequence[keys.next];
+    for (unsigned i = 0; i < 7; i++)
+        pose.camera[i] = cinematicLerp(a->camera[i], b->camera[i], keys.fraction);
+    pose.harry = cinematicActor(a->harry, b->harry, keys.fraction);
+    pose.dahlia = cinematicActor(a->dahlia, b->dahlia, keys.fraction);
     playerScriptedPose(16*pose.harry.x, 16*pose.harry.z, pose.harry.yaw);
     if (age < HarryApproach) playerChurchFrame(745, (age*136)%(4*4096));
     else if (age < HarryStops) playerChurchFrame(723, minimum(21*4096,(age-HarryApproach)*341));
     else if (age < HarryCalls) playerTick(0, 0, PlayerMove);
     else playerChurchFrame(678, minimum(44*4096,(age-HarryCalls)*1092));
 
-    unsigned begin, end, rate, elapsed;
-    bool loop = false;
-    if (age >= DahliaLeaves) {
-        begin = 16; end = 44; rate = 1024; elapsed = age-DahliaLeaves; loop = true;
-    } else if (age >= DahliaTurns) {
-        begin = 86; end = 109; rate = 286; elapsed = age-DahliaTurns;
-    } else if (age >= DahliaSetsDown) {
-        begin = 176; end = 226; rate = 478; elapsed = age-DahliaSetsDown;
-    } else if (age >= DahliaReaches) {
-        begin = 110; end = 175; rate = 478; elapsed = age-DahliaReaches;
-    } else {
-        begin = 0; end = 15; rate = 341; elapsed = age; loop = true;
-    }
-    unsigned length = (end-begin+1)*4096;
-    unsigned offset = loop ? elapsed*rate%length : (unsigned)minimum(length-4096, elapsed*rate);
-    dahliaFrame = begin*4096+offset;
-    dahliaNext = (dahliaFrame >> 12) < end ? (dahliaFrame >> 12)+1 : loop ? begin : end;
+    static const SceneClip clips[] = {
+        {0, 0, 15, 341, true},
+        {DahliaReaches, 110, 175, 478, false},
+        {DahliaSetsDown, 176, 226, 478, false},
+        {DahliaTurns, 86, 109, 286, false},
+        {DahliaLeaves, 16, 44, 1024, true}
+    };
+    dahliaFrame = cinematicFrame(clips, sizeof clips/sizeof *clips, age, &dahliaNext);
     holdsFlauros = dahliaFrame >= 144*4096 && dahliaFrame < 198*4096;
 }
 
-bool dahliaStart(FILE *scene, FILE *voices)
+bool dahliaStart(SceneOpen open)
 {
-    if (!loadScene(scene) || !loadVoiceIndex(voices)) {
-        dahliaCancel();
+    if (cinematicActive()) return false;
+    FILE *scene = open("dahlia");
+    if (!scene) return false;
+    bool valid = loadScene(scene);
+    fclose(scene);
+    if (!valid || !cinematicStart(&church, open)) {
+        release();
         return false;
     }
-    speech = voices;
-    age = 0;
-    displayed = -1;
-    nextVoice = voiceRead = 0;
     playerStopMovement();
     bgHide(3);
-    setBrightness(1, -16);
-    updatePose();
+    updatePose(0);
     return true;
 }
 
-bool dahliaActive(void) { return age >= 0; }
-
-static bool streamVoice(void)
-{
-    if (nextVoice >= Lines) return true;
-    unsigned bytes = voiceBytes[nextVoice], remaining = 2*bytes-voiceRead;
-    uint8_t *buffer = voiceBuffer[nextVoice&1];
-    if (remaining) {
-        if (!voiceRead) audioStopOwner(buffer);
-        unsigned block = minimum(remaining, 16*1024);
-        if (fread(buffer+voiceRead, 1, block, speech) != block) return false;
-        voiceRead += block;
-    }
-    if (age != cueStart[nextVoice]) return true;
-    if (voiceRead != 2*bytes) return false;
-    stopVoices();
-    DC_FlushRange(buffer, 2*bytes);
-    for (unsigned side = 0; side < 2; side++)
-        channels[side] = audioPlayPriority(AudioDialogue, buffer, buffer+side*bytes, bytes, 37800, 84, 127*side, false, 0);
-    nextVoice++;
-    voiceRead = 0;
-    return true;
-}
+bool dahliaActive(void) { return cinematicPlaying(&church); }
 
 static CameraPose sceneCamera(const SceneFrame *frame)
 {
@@ -245,40 +144,41 @@ static CameraPose sceneCamera(const SceneFrame *frame)
     return (CameraPose){16*c[0],16*c[1],16*c[2],16*c[3],16*c[4],16*c[5]};
 }
 
-bool dahliaTick(bool skip, void (*doorSound)(bool closing))
+static void finish(bool skipped)
 {
-    ++age;
-    if (skip || age >= SceneEnd) {
-        // MAP2_S01 uses the last CHRC camera before returning, including on Start.
-        CameraPose finalCamera = sceneCamera(&sequence[DmsFrames-1]);
-        dahliaCancel();
-        playerChurchFinish(finalCamera);
-        return true;
-    }
-    if (!streamVoice()) return false;
-    if (age <= FadeIn) setBrightness(1, -16*(FadeIn-age)/FadeIn);
-    if (age == SideDoorOpen || age == SideDoorClose) doorSound(age == SideDoorClose);
-    updatePose();
+    (void)skipped;
+    // MAP2_S01 uses the last CHRC camera on both exit paths.
+    playerChurchFinish(sceneCamera(&sequence[DmsFrames-1]));
+}
+
+static bool advance(unsigned age)
+{
+    if (age == SideDoorOpen) fieldAudioPlay(HallOpen);
+    if (age == SideDoorClose) fieldAudioPlay(HallClose);
+    updatePose(age);
     return true;
 }
 
-CameraPose dahliaView(void)
-{
-    return sceneCamera(&pose);
-}
+static CameraPose view(void) { return sceneCamera(&pose); }
+static int projection(void) { return pose.camera[6]; }
 
-int dahliaProjection(void) { return pose.camera[6]; }
-bool dahliaFlaurosPlaced(void) { return age >= 3900 && !holdsFlauros; }
+static const Cinematic church = {
+    .asset = "dahliavoices", .cues = cues, .count = sizeof cues/sizeof *cues,
+    .duration = SceneEnd, .skipFrom = 1, .skipUntil = SceneEnd, .reveal = 24,
+    .advance = advance, .view = view, .projection = projection, .finish = finish, .release = release
+};
+
+bool dahliaFlaurosPlaced(void) { return cinematicAge() >= 3900 && !holdsFlauros; }
 
 ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
 {
-    if (age >= SideDoorClose) return;
+    if (cinematicAge() >= SideDoorClose) return;
     static ActorPosition points[384];
     unsigned first = (dahliaFrame >> 12)*vertexCount;
     unsigned next = dahliaNext*vertexCount, mix = dahliaFrame&4095;
     for (unsigned i = 0; i < vertexCount; i++)
         for (unsigned axis = 0; axis < 3; axis++)
-            points[i].xyz[axis] = lerp(poses[first+i].xyz[axis], poses[next+i].xyz[axis], mix);
+            points[i].xyz[axis] = cinematicLerp(poses[first+i].xyz[axis], poses[next+i].xyz[axis], mix);
     RoomOrigin origin = roomOrigin();
     glPushMatrix();
     glTranslatef32(8*pose.dahlia.x-origin.x/2, -8*pose.dahlia.y, origin.z/2-8*pose.dahlia.z);
@@ -290,22 +190,4 @@ ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
     actorSubmitMesh(points, corners, batches, batchCount, ActorFirstPalette, 15,
                     holdsFlauros ? EmptyHandMesh : FlaurosMesh);
     glPopMatrix(1);
-}
-
-void dahliaDrawSubtitle(int bg)
-{
-    int line = -1;
-    for (unsigned i = 0; i < Lines; i++)
-        if (age >= cueStart[i] && age < cueEnd[i]) line = i;
-    if (line == displayed) return;
-    displayed = line;
-    if (line < 0) {
-        bgHide(bg);
-        return;
-    }
-    uint16_t *pixels = bgGetGfxPtr(bg);
-    dmaFillHalfWords(0, pixels, 256*192);
-    glyphsDraw(pixels, subtitle[line].letters, subtitle[line].count);
-    for (unsigned i = 1; i < 16; i++) BG_PALETTE[i] = subtitle[line].palette[i]&0x7fff;
-    bgShow(bg);
 }

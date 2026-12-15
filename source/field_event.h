@@ -7,7 +7,6 @@
 #include "valve.h"
 
 typedef struct {
-    void (*churchDoor)(bool closing);
     void (*drainBall)(void);
     void (*valve)(ValveSound sound);
     void (*slot)(bool unlocked);

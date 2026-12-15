@@ -5,19 +5,20 @@
 - The production build starts at the title. A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 8 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–7 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - The DSi renders at 256 × 192. Existing rooms use the shared PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 38. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 39. Regenerate older packages locally.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The production build verified 135 assets. A previous build loaded an infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 136 assets. A previous build loaded an infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species and PS1 collision parity remain open.
 - Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 24 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
 - A 315,392-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 112,504 bytes in the current package. Bridge and lab effects are room-owned.
 - Six original field scores cover the eight packaged overlays. One buffered sequence and PCM bank uses at most 462,240 heap bytes. Room changes adjust layers, and Status lowers the music while the game is paused. Hardware audio balance and timing need review.
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
+- The courtyard, boiler return and church share scene playback, with timed camera and actor tracks, subtitle pages, streamed dialogue and separate skip and cancellation paths. The phone scene uses the shared waypoint sampler.
 - The Midwich start includes the Pocket Radio. Both interference loops track nearby enemies and can be switched off from inventory.
 - All eight overlays use original environment presets. The flashlight uses a separate scenery palette and a depth-tested shirt flare. Emissive props keep their brightness as the beam moves. Native alpha blending, point attenuation and W-buffer fog approximate the original.
 - Actor tint uses a single sample per actor. A stationary two-enemy courtyard probe measured 33.43 ms median draw interval in melonDS. Physical hardware and wider pacing checks remain open.

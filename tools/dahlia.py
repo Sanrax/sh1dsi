@@ -6,7 +6,7 @@ import struct
 
 from harry import mesh_geometry
 from pickup import prompt_data
-from xa import stereo_xa
+from xa import dialogue
 
 
 def church_transforms(disc):
@@ -96,12 +96,10 @@ def dahlia_data(disc):
         raise ValueError("incomplete church animation")
     batches = b"".join(struct.pack("<BBH", palette, sides, len(stream)//4)+stream
                        for (palette, sides), stream in sorted(groups.items()))
-    lines = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, church=True)
-                     for n in range(15, 35))
     return (struct.pack("<4sHHI", b"SHDC", len(vertices), len(groups),
                         sum(len(c)//4 for c in groups.values())) +
             church_transforms(disc) + motion + skin[20:372] + skin[384:16768] +
-            dahlia_frames(disc, vertices) + batches + lines)
+            dahlia_frames(disc, vertices) + batches)
 
 
 def dahlia_voices(disc):
@@ -114,6 +112,6 @@ def dahlia_voices(disc):
         (7, 74, 10, 7), (1135, 61, 12, 7), (788, 65, 11, 4), (1141, 53, 12, 5),
         (614, 65, 11, 6), (1155, 50, 11, 3), (5, 76, 10, 5), (1623, 37, 13, 7),
     )
-    audio = [stereo_xa(disc.track, 0xa227+lba, sectors, file, channel)
-             for lba, sectors, file, channel in ranges]
-    return struct.pack("<4s20I", b"SHDV", *(len(line)//2 for line in audio)) + b"".join(audio)
+    pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, church=True)
+             for n in range(15, 35)]
+    return dialogue(disc, pages, ranges)

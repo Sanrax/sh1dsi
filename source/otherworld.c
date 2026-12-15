@@ -1,71 +1,21 @@
 // MAP1_S02 courtyard event, timing checked against the NTSC-U intro.
 #include <nds.h>
-#include <stdlib.h>
-#include "audio.h"
-#include "glyph.h"
+#include "cinematic.h"
 #include "otherworld.h"
 #include "otherworld_camera.h"
 
 enum { DescendRamp = 785, StopWalking = 1139, IntroEnd = 1611 };
-static const struct {
-    int begin, end;
-} subtitles[] = {{226, 299}, {664, DescendRamp}, {1315, 1543}};
-static int introAge = -1;
 static OtherworldCamera introCamera;
-static int displayed = -1;
-static uint16_t palette[16];
-static struct {
-    unsigned count;
-    Glyph glyphs[48];
-    uint32_t channelBytes;
-    int16_t *pcm;
-} dialogue[3];
-static int channels[2] = {-1, -1};
-static int16_t *voiceSamples;
+static const Cinematic intro;
 
-bool otherworldLoadIntro(FILE *file, bool loadVoices)
+bool otherworldStartIntro(SceneOpen open)
 {
-    if (!playerLoadCourtyardLook(file)) return false;
-    for (unsigned i = 0; i < 3; i++) {
-        uint16_t counts[2];
-        if (fread(counts, sizeof counts, 1, file) != 1 || !counts[0] ||
-            counts[0] > 48 || counts[0] != counts[1] ||
-            fread(palette, sizeof palette, 1, file) != 1 ||
-            !glyphsRead(file, dialogue[i].glyphs, counts[0])) return false;
-        dialogue[i].count = counts[0];
-    }
-    uint32_t lengths[3];
-    if (fread(lengths, sizeof lengths, 1, file) != 1) return false;
-    static const unsigned sectors[] = {19, 33, 67};
-    unsigned bytes = 0;
-    for (unsigned i = 0; i < 3; i++) {
-        if (lengths[i] != sectors[i]*4032u) return false;
-        bytes += 2*lengths[i];
-    }
-    // The courtyard return uses the same sidecar without replaying the intro.
-    if (!loadVoices) return fseek(file, bytes, SEEK_CUR) == 0;
-    int16_t *samples = malloc(bytes);
-    if (!samples) return false;
-    if (fread(samples, 1, bytes, file) != bytes) {
-        free(samples);
-        return false;
-    }
-    DC_FlushRange(samples, bytes);
-    voiceSamples = samples;
-    for (unsigned i = 0; i < 3; i++) {
-        dialogue[i].channelBytes = lengths[i];
-        dialogue[i].pcm = samples;
-        samples += lengths[i];
-    }
+    if (!cinematicStart(&intro, open)) return false;
+    otherworldCameraStart(&introCamera);
     return true;
 }
 
-void otherworldStartIntro(void)
-{
-    introAge = 0;
-    displayed = -1;
-    otherworldCameraStart(&introCamera);
-}
+bool otherworldIntroActive(void) { return cinematicPlaying(&intro); }
 
 void otherworldDrawDrainWater(unsigned texture, unsigned palette, unsigned fog, unsigned frame)
 {
@@ -97,67 +47,34 @@ void otherworldDrawDrainWater(unsigned texture, unsigned palette, unsigned fog, 
     }
 }
 
-bool otherworldIntroActive(void)
-{
-    return introAge >= 0;
-}
-
-static void stopVoices(void)
-{
-    for (unsigned i = 0; i < 2; i++) {
-        if (channels[i] >= 0) audioStop(channels[i]);
-        channels[i] = -1;
-    }
-}
-
-void otherworldCancelIntro(void)
-{
-    stopVoices();
-    audioFree(voiceSamples);
-    voiceSamples = NULL;
-    introAge = -1;
-}
-
 static int lerp(int from, int to, int time, int duration)
 {
     if (time >= duration) return to;
     return from + (to-from)*time/duration;
 }
 
-bool otherworldTickIntro(bool skip)
+static void finish(bool skipped)
 {
-    if (++introAge >= IntroEnd || (skip && introAge > 7 && introAge < 1543)) {
-        playerFinishOtherworld(introAge < IntroEnd ? NULL : &introCamera.motion);
-        otherworldCancelIntro();
-        setBrightness(1, 0);
-        return true;
-    }
-    if (introAge <= 45) setBrightness(1, -16*(45-introAge)/45);
+    playerFinishOtherworld(skipped ? NULL : &introCamera.motion);
+}
+
+static bool advance(unsigned introAge)
+{
     // The camera pan starts on the third VBlank of the walking cue.
     // Most USA 1.1 manual camera updates span three VBlanks here.
     if (introAge >= DescendRamp && (introAge-DescendRamp+1)%3 == 0)
         otherworldCameraAdvance(&introCamera, 4096/20);
-    for (unsigned i = 0; i < 3; i++) {
-        if (introAge != subtitles[i].begin) continue;
-        stopVoices();
-        unsigned size = dialogue[i].channelBytes;
-        channels[0] = audioPlayPriority(AudioDialogue, voiceSamples, dialogue[i].pcm, size, 37800, 84, 0, false, 0);
-        channels[1] = audioPlayPriority(AudioDialogue, voiceSamples, dialogue[i].pcm+size/2, size, 37800, 84, 127, false, 0);
-    }
     PlayerAction action = PlayerMove;
     if (introAge >= DescendRamp && introAge < StopWalking) {
         // State 53 walks toward the authored (-18.18, -62.24) waypoint.
         // Sample the acceleration, the ramp exit, and the steady walk.
-        static const struct { int time, x, z; } path[] = {
+        static const SceneWaypoint path[] = {
             {DescendRamp, -54556, -278859}, {795, -54635, -278766},
             {810, -55420, -277829}, {855, -57663, -275144},
             {StopWalking, -74458, -254955}
         };
-        unsigned i = 1;
-        while (introAge > path[i].time) i++;
-        int t = introAge-path[i-1].time, span = path[i].time-path[i-1].time;
-        int x = lerp(path[i-1].x, path[i].x, t, span);
-        int z = lerp(path[i-1].z, path[i].z, t, span);
+        int x, z;
+        cinematicPosition(path, sizeof path/sizeof *path, introAge, &x, &z);
         int yaw = introAge >= StopWalking-8 ? lerp(3644, 3584, introAge-StopWalking+8, 8) :
                                              lerp(3584, 3644, introAge-DescendRamp, 10);
         playerScriptedPose(x, z, yaw);
@@ -170,30 +87,21 @@ bool otherworldTickIntro(bool skip)
     return playerTick(0, 0, action);
 }
 
-CameraPose otherworldIntroView(void)
+static CameraPose view(void)
 {
     return cameraAimView(introCamera.motion.eye, &introCamera.motion.aim);
 }
 
-int otherworldIntroProjection(void)
+static int projection(void)
 {
-    return lerp(224, 376, introAge, 71);
+    return lerp(224, 376, cinematicAge(), 71);
 }
 
-void otherworldDrawSubtitle(int bg)
-{
-    int line = -1;
-    for (unsigned i = 0; i < 3; i++)
-        if (introAge >= subtitles[i].begin && introAge < subtitles[i].end) line = i;
-    if (line == displayed) return;
-    displayed = line;
-    if (line < 0) {
-        bgHide(bg);
-        return;
-    }
-    uint16_t *pixels = bgGetGfxPtr(bg);
-    dmaFillHalfWords(0, pixels, 256*192);
-    glyphsDraw(pixels, dialogue[line].glyphs, dialogue[line].count);
-    for (unsigned i = 1; i < 16; i++) BG_PALETTE[i] = palette[i] & 0x7fff;
-    bgShow(bg);
-}
+static const SceneCue cues[] = {
+    {226, 299, 226}, {664, DescendRamp, 664}, {1315, 1543, 1315}
+};
+static const Cinematic intro = {
+    .asset = "courtyardintro", .cues = cues, .count = sizeof cues/sizeof *cues,
+    .duration = IntroEnd, .skipFrom = 8, .skipUntil = 1543, .reveal = 45,
+    .advance = advance, .view = view, .projection = projection, .finish = finish
+};

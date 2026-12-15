@@ -13,7 +13,6 @@ from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_picku
                     library_reserve_key, lobby_pickups, medical_pickups, picture_card, prompt_data, restroom_shotgun,
                     rubber_ball, silver_pickup, tim00_tile)
 from vab import statue_sound
-from xa import courtyard_voices
 
 
 ROOM_EDGE_HEIGHTS = 1
@@ -1338,9 +1337,7 @@ def school_room(disc, room=39, *, boiler_return=False):
         elif room == 22:
             extra = ladder_frames(disc)
         elif room == 24:
-            extra = courtyard_look_frames(disc) + b"".join(
-                prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True) for n in (15, 16, 17)
-            ) + courtyard_voices(disc)
+            extra = courtyard_look_frames(disc)
             # MAP1_S02 puts KEY_HIDE at the drain after the roof event.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
             angle = int(-19.3*4096/360)*math.tau/4096

@@ -8,6 +8,7 @@
 #include "boiler_gate.h"
 #include "boiler_return.h"
 #include "church_bell.h"
+#include "cinematic.h"
 #include "dahlia.h"
 #include "drawbridge.h"
 #include "game_state.h"
@@ -304,16 +305,6 @@ static bool readAsset(FieldEventAsset open, const char *name, bool (*read)(FILE 
     return valid;
 }
 
-static bool startDahlia(FieldEventAsset open)
-{
-    FILE *scene = open("dahlia");
-    FILE *voices = open("dahliavoices");
-    bool valid = scene && voices && dahliaStart(scene, voices);
-    if (scene) fclose(scene);
-    if (!valid && voices) fclose(voices);
-    return valid;
-}
-
 void fieldEventLeaveRoom(RoomId from)
 {
     statueUnload();
@@ -359,7 +350,8 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
     } else {
         churchBellUnloadAudio();
     }
-    if (scene == RoomSceneOtherworldIntro) otherworldStartIntro();
+    if (scene == RoomSceneOtherworldIntro && !otherworldStartIntro(open))
+        return "Missing or invalid courtyard dialogue.";
     if (features & RoomFeatureArena) {
         if (!splitHeadLoad(directory)) return "Missing or invalid splithead.dat.\nRun the asset converter.";
         arenaEnter(false);
@@ -370,7 +362,7 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
 static const char *startBoilerReturn(FieldEventAsset open)
 {
     if (!readAsset(open, "alessa", moviePlay)) return "Missing or invalid Alessa movie data.";
-    if (!readAsset(open, "boilerreturn", boilerReturnStart)) return "Missing or invalid boiler room dialogue data.";
+    if (!boilerReturnStart(open)) return "Missing or invalid boiler room dialogue data.";
     return NULL;
 }
 
@@ -384,16 +376,26 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
             if (!readAsset(open, "churchfilm", moviePlay)) return "Missing or invalid Balkan Church movie data.";
             churchFlags |= ChurchFilmSeen;
         }
-        if (!(churchFlags & DahliaSeen) && !startDahlia(open)) return "Missing or invalid church scene data.";
+        if (!(churchFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";
     }
     if ((features & RoomFeatureDrawbridge) && !readAsset(open, "bridgepanel", drawbridgeLoad))
         return "Missing or invalid bridge panel data.";
     return NULL;
 }
 
-static void updateOtherworld(FieldEventUpdate *event)
+static void updateCinematic(FieldEventUpdate *event)
 {
-    event->result->changed = otherworldTickIntro(event->pressed & KEY_START);
+    bool church = dahliaActive();
+    SceneStep step = cinematicTick(event->pressed & KEY_START);
+    event->result->audioError = step == SceneError;
+    event->result->changed = step != SceneHeld;
+    if (step != SceneFinished) return;
+    event->result->clearOverlay = true;
+    if (church) {
+        churchFlags |= DahliaSeen;
+        event->result->fade = DahliaReturnFade;
+        event->result->blackout = true;
+    } else setBrightness(1, 0);
 }
 
 static void updateChurchBell(FieldEventUpdate *event)
@@ -484,23 +486,6 @@ static void updateArenaVictory(FieldEventUpdate *event)
     }
 }
 
-static void updateBoilerReturn(FieldEventUpdate *event)
-{
-    event->result->changed = boilerReturnTick(event->pressed & KEY_START);
-}
-
-static void updateDahlia(FieldEventUpdate *event)
-{
-    event->result->audioError = !dahliaTick(event->pressed & KEY_START, event->sounds->churchDoor);
-    event->result->changed = true;
-    if (!dahliaActive()) {
-        churchFlags |= DahliaSeen;
-        event->result->clearOverlay = true;
-        event->result->fade = DahliaReturnFade;
-        event->result->blackout = true;
-    }
-}
-
 static void updateDrawbridge(FieldEventUpdate *event)
 {
     drawbridgeTick(event->pressed);
@@ -545,15 +530,15 @@ static int letterbox(void)
 }
 
 enum {
-    OtherworldIntro, ChurchBell, LockerBody, Locker, RoofDrain, RoofValve,
-    BoilerGate, ShotgunStall, ArenaLift, ArenaIntro, ArenaVictory, BoilerReturn,
-    DahliaDialogue, DrawbridgePanel, PhoneCall, CardSlot, Ladder
+    Dialogue, ChurchBell, LockerBody, Locker, RoofDrain, RoofValve,
+    BoilerGate, ShotgunStall, ArenaLift, ArenaIntro, ArenaVictory,
+    DrawbridgePanel, PhoneCall, CardSlot, Ladder
 };
 
 // Update order follows the existing route. Overlay and border can belong to
 // a different event, such as the held phone shot after its update completes.
 static const FieldEvent events[] = {
-    [OtherworldIntro] = {otherworldIntroActive, updateOtherworld, otherworldDrawSubtitle, LockFlashlight | OwnEntry, letterbox, NULL, otherworldCancelIntro},
+    [Dialogue] = {cinematicActive, updateCinematic, cinematicDraw, LockFlashlight | OwnEntry, letterbox, NULL, cinematicCancel},
     [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, letterbox, NULL, churchBellCancel},
     [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, NULL, lockerBodyUnload},
     [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, NULL, lockerCancel},
@@ -564,8 +549,6 @@ static const FieldEvent events[] = {
     [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, arenaLiftBorder, NULL, arenaUnloadLift},
     [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, letterbox, NULL, arenaUnload},
     [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL, NULL},
-    [BoilerReturn] = {boilerReturnActive, updateBoilerReturn, boilerReturnDrawSubtitle, LockFlashlight, letterbox, NULL, boilerReturnCancel},
-    [DahliaDialogue] = {dahliaActive, updateDahlia, dahliaDrawSubtitle, OwnEntry, NULL, NULL, dahliaCancel},
     [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, NULL, drawbridgeUnload},
     [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneBorder, phoneOverlayVisible, phoneUnload},
     [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, letterbox, NULL, slotCancel},
@@ -628,7 +611,7 @@ bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *so
 bool fieldEventDraw(int bg)
 {
     static const unsigned overlayOrder[] = {
-        OtherworldIntro, BoilerReturn, DahliaDialogue, DrawbridgePanel, ChurchBell,
+        Dialogue, DrawbridgePanel, ChurchBell,
         PhoneCall, CardSlot, RoofValve, BoilerGate
     };
     for (unsigned i = 0; i < sizeof overlayOrder/sizeof overlayOrder[0]; i++) {
@@ -644,7 +627,7 @@ bool fieldEventDraw(int bg)
 int fieldEventBorder(void)
 {
     static const unsigned borderOrder[] = {
-        ArenaLift, OtherworldIntro, BoilerReturn, ChurchBell, CardSlot, ShotgunStall,
+        ArenaLift, Dialogue, ChurchBell, CardSlot, ShotgunStall,
         ArenaIntro, RoofValve, PhoneCall
     };
     for (unsigned i = 0; i < sizeof borderOrder/sizeof borderOrder[0]; i++) {

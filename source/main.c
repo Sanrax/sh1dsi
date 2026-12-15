@@ -120,11 +120,6 @@ static void loadRoomEnemies(RoomId room)
     if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
 }
 
-static void playChurchDoor(bool closing)
-{
-    fieldAudioPlay(closing ? HallClose : HallOpen);
-}
-
 static void playDrainSound(void)
 {
     fieldAudioPlay(DrainBallSound);
@@ -504,11 +499,11 @@ int main(void)
             if (inRoom) roomChanged |= particlesTick();
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && !pickupActive() && !fieldEventLocksFlashlight());
-            static const FieldEventSounds sounds = {playChurchDoor, playDrainSound, playValveSound, playSlotSound};
+            static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
             if (inRoom && fieldEventTick(pressed, point.ticks, &sounds, &event)) {
                 radioSilence();
-                if (event.audioError) stop("Could not read church dialogue audio.");
+                if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {
                     changeRoom((RoomExit){.room = event.destination});
                     enteringRoom = event.revealRoom;

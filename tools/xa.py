@@ -39,13 +39,13 @@ def stereo_xa(track, lba, sectors, file_number, channel):
     return pcm[0].tobytes() + pcm[1].tobytes()
 
 
-def courtyard_voices(disc):
-    # MAP1_S02's commands 1053, 104F and 103D select these USA gSDXATable
-    # ranges in g_FileXaLoc[2]. The sector counts include the XA EOF sectors.
-    lines = ((2140, 19, 15, 4), (1898, 33, 13, 2), (599, 67, 11, 7))
-    voices = [stereo_xa(disc.track, 0xa227+start, count, file, channel)
-              for start, count, file, channel in lines]
-    return struct.pack("<3I", *(len(voice)//2 for voice in voices)) + b"".join(voices)
+def dialogue(disc, pages, ranges):
+    """Pack subtitle pages and independent stereo XA cues for one timeline."""
+    clips = [stereo_xa(disc.track, 0xa227+lba, sectors, file, channel)
+             for lba, sectors, file, channel in ranges]
+    header = struct.pack("<4sHH", b"SHDL", len(pages), len(clips))
+    lengths = struct.pack(f"<{len(clips)}I", *(len(clip)//2 for clip in clips))
+    return header + lengths + b"".join(pages) + b"".join(clips)
 
 
 def restroom_stall_audio(disc):
