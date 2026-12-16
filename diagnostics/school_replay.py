@@ -171,17 +171,20 @@ class Replay:
                 self.proc.wait()
         self.log.close()
 
-    def press(self, key, hold=.08):
+    def press(self, key, hold=.08, *, shoulder=False):
         symbol = ord(key) if len(key) == 1 else self.x11.XStringToKeysym(key.encode())
         code = self.x11.XKeysymToKeycode(self.display, symbol)
         assert code, key
         self.x11.XSetInputFocus(self.display, self.window, 2, 0)
-        assert self.xtest.XTestFakeKeyEvent(self.display, code, 1, 0)
-        self.x11.XFlush(self.display)
+        codes = [self.x11.XKeysymToKeycode(self.display, ord("q")), code] if shoulder else [code]
         try:
+            for keycode in codes:
+                assert self.xtest.XTestFakeKeyEvent(self.display, keycode, 1, 0)
+            self.x11.XFlush(self.display)
             time.sleep(hold)
         finally:
-            assert self.xtest.XTestFakeKeyEvent(self.display, code, 0, 0)
+            for keycode in reversed(codes):
+                assert self.xtest.XTestFakeKeyEvent(self.display, keycode, 0, 0)
             self.x11.XFlush(self.display)
         time.sleep(.10)
 
@@ -319,8 +322,8 @@ class Replay:
     def solve_piano(self):
         self.skip_boot()
         drive = b"sd:/sh1dsi" if self.args.storage == "sd" else b"fat:/sh1dsi"
-        self.press(ACTION)  # Start, then Normal.
-        self.press(ACTION)
+        self.press(ACTION)  # New Game, then hold L for the piano start on Normal.
+        self.press(ACTION, shoulder=True)
         start = self.wait(lambda s: s.room == MUSIC and s.drive == drive and s.items.get(POCKET_RADIO))
         assert start.items == {POCKET_RADIO: 1, FLASHLIGHT: 1} and not start.collected and not start.latch, start
         time.sleep(.8)

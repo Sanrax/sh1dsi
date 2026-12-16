@@ -38,9 +38,9 @@ int main(void)
         }
         assert(!info->sharedLayout || roomDescription(info->sharedLayout));
         if (info->entryScene) {
-            assert(roomDescription(info->sceneFrom));
+            assert(info->sceneFrom ? roomDescription(info->sceneFrom) != NULL : info->entryScene == RoomSceneOpening);
             assert(roomEntryScene(info->sceneFrom, i) == info->entryScene);
-            assert(roomEntryScene(0, i) == RoomSceneNone);
+            assert(roomEntryScene(info->sceneFrom ? 0 : MusicRoom, i) == RoomSceneNone);
         }
     }
     FILE *file = fopen("camera.dat", "rb");
