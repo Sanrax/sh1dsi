@@ -41,7 +41,7 @@ Game data is generated locally from your disc dump. Do not share precompiled bui
 
 The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT, including Map and Options in Status. Weapon Control set to Switch lets you tap the ready button to raise or lower the weapon. Lower it and face the target before using a puzzle item.
 
-Use notebooks to save. On the title screen, START begins a new game at the Midwich piano after you choose a difficulty. CONTINUE uses your most recent valid notebook. LOAD opens the slot list. Auto Load in OPTION resumes that notebook on startup.
+Use notebooks to save. Tap a title menu entry or use the D-pad and A. NEW GAME begins at the Midwich piano after you choose a difficulty. The lower left shows the build commit. CONTINUE uses your most recent valid notebook. LOAD opens the slot list. Auto Load in OPTION resumes that notebook on startup.
 
 ## Development
 
