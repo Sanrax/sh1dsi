@@ -29,7 +29,7 @@ ROOM_NORMALS = 128
 MAP_NAMES = tuple(f"MAP{area}_S{scene:02d}"
                   for area, count in enumerate((3, 7, 5, 7, 7, 4, 6, 4))
                   for scene in range(count)) + ("MAPT_S00", "MAPX_S00")
-ROUTE_OVERLAYS = tuple((index, MAP_NAMES[index]) for index in (3, 4, 5, 6, 8, 9, 10, 11))
+ROUTE_OVERLAYS = tuple((index, MAP_NAMES[index]) for index in (0, 3, 4, 5, 6, 8, 9, 10, 11))
 
 
 SCHOOL_IPDS = {
