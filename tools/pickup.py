@@ -6,22 +6,23 @@ from notebook import font_advance
 
 
 def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=False, subtitle=False,
-                otherworld=False, rooftop=False, boiler_return=False, old_town=False, church=False):
+                otherworld=False, rooftop=False, boiler_return=False, old_town=False, church=False, map_name=None):
     scene = 6 if boiler_return else 3 if rooftop else 2 if subtitle or otherworld else 0 if first_floor else 1
-    if church:
-        overlay = disc.read("VIN/MAP2_S01.BIN")
-        table = 0x800d02fc
-    elif old_town:
-        overlay = disc.read("VIN/MAP2_S00.BIN")
-        table = 0x800f0f68
-    else:
-        overlay = disc.read(f"VIN/MAP1_S{scene:02d}.BIN")
-        table = {0: 0x800dd1bc, 1: 0x800dcf5c, 2: 0x800e1854, 3: 0x800e19e0, 6: 0x800d7494}[scene]
+    if map_name is None:
+        map_name = "MAP2_S01" if church else "MAP2_S00" if old_town else f"MAP1_S{scene:02d}"
+    overlay = disc.read(f"VIN/{map_name}.BIN")
+    # The USA image includes one word before s_MapOverlayHdr.mapMessages at +0x30.
+    table, = struct.unpack_from("<I", overlay, 0x34)
     base = 0x800c9578
 
     def message(number):
-        address, = struct.unpack_from("<I", overlay, table-base+4*number)
+        index = table-base+4*number
+        if not 0 <= index <= len(overlay)-4:
+            raise ValueError(f"invalid message table in {map_name}")
+        address, = struct.unpack_from("<I", overlay, index)
         offset = address-base
+        if not 0 <= offset < len(overlay):
+            raise ValueError(f"invalid message {number} in {map_name}")
         return overlay[offset:overlay.index(0, offset)].decode("ascii")
 
     font = disc.read("1ST/FONT16.TIM")
