@@ -9,6 +9,7 @@
 #include "lighting.h"
 #include "menu_screen.h"
 #include "notebook.h"
+#include "movie.h"
 #include "options.h"
 
 typedef enum { Load, Continue, Start, Option, TitleEntries } TitleEntry;
@@ -29,8 +30,6 @@ static void showTitle(int bg, const MenuArt *art)
 static int choose(MenuScreen *screen, const char *const *labels, int first, int cursor, bool difficulty)
 {
     int count = TitleEntries-first, top = 92-count*Row/2;
-    for (int i = 0; i < 16; i++)
-        screen->palette[MenuGradient+i] = RGB15(i/4, i/3, 2*i/3);
     keysSetRepeat(20, 6);
     for (;;) {
         memset(screen->pixels, 0, sizeof screen->pixels);
@@ -72,17 +71,95 @@ static int choose(MenuScreen *screen, const char *const *labels, int first, int 
     }
 }
 
-LaunchAction titleMenu(const char *dir, int bg, bool coldBoot, GameState *point)
+static uint16_t skipInk[16];
+static unsigned pulseStart;
+
+static void pulseSkip(void)
+{
+    // The system clock runs at 523656 Hz. One cosine cycle takes about
+    // two seconds. Keep at least half the original text intensity.
+    unsigned elapsed = (unsigned)systemCounterGetTicks()-pulseStart;
+    int scale = 3072 + cosLerp((elapsed >> 5) & 32767)/4;
+    for (int i = 1; i < 16; i++) {
+        int level = ((skipInk[i] & 31)*scale + 2048) >> 12;
+        BG_PALETTE_SUB[MenuWhite+i] = RGB15(level, level, level);
+    }
+}
+
+// The warning precedes the two white logo screens in Main and B_KONAMI.
+// A skips the entire cold boot sequence. Never feed it to the title menu.
+static bool splashScreens(FILE *file, int bg, MenuScreen *screen, bool *skipped)
+{
+    char magic[4];
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHBT", 4)) return false;
+    menuCenter(screen, 128, 90, MenuWhite, "Press A to Skip");
+    menuPresent(screen);
+    memcpy(skipInk, screen->font.ink, sizeof skipInk);
+    pulseStart = systemCounterGetTicks();
+    for (int i = 0; i < 3; i++) {
+        setBrightness(1, -16);
+        bgHide(bg);
+        uint16_t palette[256];
+        if (fread(palette, sizeof palette, 1, file) != 1 ||
+            fread(screen->pixels, sizeof screen->pixels, 1, file) != 1) return false;
+        DC_FlushRange(screen->pixels, sizeof screen->pixels);
+        memcpy(BG_PALETTE, palette, sizeof palette);
+        dmaCopyWords(3, screen->pixels, bgGetGfxPtr(bg), sizeof screen->pixels);
+        bgShow(bg);
+        unsigned fade = i ? 24 : 64;
+        for (unsigned tick = 0; tick < 180+fade; tick++) {
+            swiWaitForVBlank();
+            pulseSkip();
+            scanKeys();
+            if (keysDown() & (KEY_A|KEY_TOUCH)) {
+                *skipped = true;
+                return true;
+            }
+            int dark = tick < fade ? fade-tick : tick > 180 ? tick-180 : 0;
+            setBrightness(1, -(16*dark/(int)fade));
+        }
+    }
+    return true;
+}
+
+static bool bootSequence(FieldAudioOpen open, int bg, MenuScreen *screen, bool *autoLoad)
+{
+    FILE *file = open("boot");
+    if (!file) return false;
+    bool skipped = false;
+    bool ok = splashScreens(file, bg, screen, &skipped);
+    fclose(file);
+    bgHide(bg);
+    if (skipped) *autoLoad = false;
+    if (ok && !skipped && !*autoLoad) {
+        file = open("introfilm");
+        if (!file) return false;
+        setvbuf(file, NULL, _IOFBF, 16*1024);
+        ok = moviePlayIntro(file, pulseSkip);
+        fclose(file);
+    }
+    setBrightness(1, 0);
+    return ok;
+}
+
+LaunchAction titleMenu(const char *dir, int bg, FieldAudioOpen bootAssets, GameState *point)
 {
     lightingScreen(false);
     bgHide(0);
     bgHide(bg);
     int newest = checkpointLatest(dir, point);
-    if (coldBoot && newest >= 0 && optionsCurrent()->autoLoad) return LaunchSaved;
-    MenuArt *art = menuArtRead(dir, "title");
-    if (!art) return LaunchFailed;
     MenuScreen *screen = menuOpen(dir, -1);
-    if (!screen) { free(art); return LaunchFailed; }
+    if (!screen) return LaunchFailed;
+    if (bootAssets) {
+        bool autoLoad = newest >= 0 && optionsCurrent()->autoLoad;
+        bool ok = bootSequence(bootAssets, bg, screen, &autoLoad);
+        if (!ok || autoLoad) {
+            menuClose(screen);
+            return ok ? LaunchSaved : LaunchFailed;
+        }
+    }
+    MenuArt *art = menuArtRead(dir, "title");
+    if (!art) { menuClose(screen); return LaunchFailed; }
     showTitle(bg, art);
     int first = newest >= 0 ? Load : Start;
     int cursor = newest >= 0 ? Continue : Start;

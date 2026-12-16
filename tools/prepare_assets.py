@@ -120,6 +120,44 @@ def menu_background(image):
     return b"SHUI" + menu_image(image)
 
 
+def boot_screens(disc):
+    # Main and BootScreen_*ScreenDraw in the USA 1.1 executable. The
+    # warning uses a 320x240 frame, both logos a 640x480 white field.
+    data = bytearray(b"SHBT")
+    data.extend(background(disc.read("1ST/2ZANKO_E.TIM")))
+    for name, width, height in (("KONAMI", 384, 384), ("KONAMI2", 416, 160)):
+        palette, pixels, stride, rows = indexed_tim(disc.read(f"1ST/{name}.TIM"), 0)
+        if (stride*2, rows) != (width, height) or palette[-2:] != b"\xff\xff":
+            raise ValueError(f"unexpected {name} boot image")
+        # Each LCD pixel spans 2.5 source pixels in each direction.
+        # Area sampling preserves the thin border on the first logo.
+        colors = [tuple((c >> shift) & 31 for shift in (0, 5, 10))
+                  for c in struct.unpack("<16H", palette)]
+        indexes = {0x7fff: 0}
+        image = bytearray(256*192)
+        for y in range(192):
+            v = y*5//2 - (480-height)//2
+            if v+2 < 0 or v >= height:
+                continue
+            for x in range(256):
+                u = x*5//2 - (640-width)//2
+                if u+2 < 0 or u >= width:
+                    continue
+                total = [0, 0, 0]
+                for sy, wy in enumerate((1, 2, 2) if y%2 else (2, 2, 1), v):
+                    for sx, wx in enumerate((1, 2, 2) if x%2 else (2, 2, 1), u):
+                        ink = 15
+                        if 0 <= sx < width and 0 <= sy < height:
+                            ink = (pixels[sy*stride+sx//2] >> (4*(sx%2))) & 15
+                        for channel, level in enumerate(colors[ink]):
+                            total[channel] += level*wx*wy
+                rgb = sum(((value+12)//25) << (5*i) for i, value in enumerate(total))
+                image[y*256+x] = indexes.setdefault(rgb, len(indexes))
+        data.extend(struct.pack(f"<{len(indexes)}H", *indexes).ljust(512, b"\0"))
+        data.extend(image)
+    return data
+
+
 def title_data(disc):
     # The US title is a single interlaced 320 by 480 TIM.
     palette, pixels, stride, height = indexed_tim(disc.read("TIM/TITLE_E.TIM"), 1)
@@ -280,6 +318,8 @@ def prepare(cue):
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
         notices = school_door_notices(disc)
         notebook = notebook_data(disc, background)
+        boot = boot_screens(disc)
+        intro_film = movie_data(disc, "C1_20670")
         title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))
         game_over = game_over_data(disc)
@@ -384,6 +424,8 @@ def prepare(cue):
         "papermap.dat": maps,
         "notebook.dat": notebook,
         "options.dat": options,
+        "boot.dat": boot,
+        "introfilm.dat": intro_film,
         "title.dat": title,
         "inventory.dat": inventory,
         "gameover.dat": game_over,

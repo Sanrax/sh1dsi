@@ -5,5 +5,6 @@
 #include <stdio.h>
 
 bool moviePlay(FILE *file);
+bool moviePlayIntro(FILE *file, void (*onVBlank)(void));
 
 #endif

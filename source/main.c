@@ -339,12 +339,13 @@ int main(void)
     oamSet(&oamMain, 0, 0, 0, 0, 15, SpriteSize_16x16, SpriteColorFormat_Bmp,
            sprite, -1, false, true, false, false, false);
 
+    systemCounterSetup();
     soundEnable();
     optionsLoad(assetDir);
     Piano piano = {0};
     Medallion medal = {0};
     GameState point = {0};
-    LaunchAction launch = titleMenu(assetDir, bg, true, &point);
+    LaunchAction launch = titleMenu(assetDir, bg, openAsset, &point);
     bool hasRoom = startSchool(&piano, &medal, &point, launch);
     FILE *notices = openAsset("jammeddoors");
     if (!notices || !fieldDoorLoadNotices(notices)) stop("Missing or invalid door notices.");
@@ -354,7 +355,6 @@ int main(void)
     bool enteringRoom = false;
     bool followMap = false;
     unsigned inspectionFade = 0, inspectionFadeLength = 0;
-    systemCounterSetup();
     uint32_t previousTime = systemCounterGetTicks(), debt = 0, pressed = 0;
     unsigned suppress = keysHeld();
     bool returnToTitle = false;
@@ -379,7 +379,7 @@ int main(void)
             waterChannel = boilerChannel = -1;
             if (!returnToTitle && !gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             returnToTitle = false;
-            launch = titleMenu(assetDir, bg, false, &point);
+            launch = titleMenu(assetDir, bg, NULL, &point);
             inRoom = hasRoom = startSchool(&piano, &medal, &point, launch);
             suppress = keysHeld();
             previousImage = -1;

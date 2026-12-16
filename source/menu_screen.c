@@ -33,7 +33,7 @@ MenuScreen *menuOpen(const char *dir, int mainBg)
         unsigned v = screen->font.ink[i] & 31;
         screen->palette[MenuWhite+i] = RGB15(v, v, v);
         screen->palette[MenuHighlight+i] = RGB15(v, v/3, v/4);
-        screen->palette[MenuGradient+i] = RGB15(i, i, i);
+        screen->palette[MenuGradient+i] = RGB15(i/4, i/3, 2*i/3);
     }
     if (mainBg >= 0) {
         bgHide(0);

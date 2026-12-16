@@ -29,14 +29,16 @@ def movie_data(disc, name):
             raise ValueError("truncated movie sectors")
         source.write_bytes(raw)
         args = (ffmpeg, "-nostdin", "-v", "error", "-f", "psxstr", "-i", str(source))
+        # Keep the entire title sequence in frame, including the opening
+        # text. The shorter in-game films retain their centered crop.
+        fit = ("decrease:force_divisible_by=2:flags=area,pad=256:192:(ow-iw)/2:(oh-ih)/2"
+               if name == "C1_20670" else "increase:force_divisible_by=2:flags=area,crop=256:192")
         try:
             pcm = subprocess.check_output((*args, "-map", "0:a:0", "-ac", "2", "-ar", "37800",
                                            "-f", "s16le", "-"))
             rgb = Path(tmp)/"frames.dat"
             subprocess.run((*args, "-map", "0:v:0", "-filter_threads", "1",
-                            # Fill the native screen, keeping the middle of wider STR frames.
-                            "-vf", "scale=256:192:force_original_aspect_ratio=increase:"
-                                   "force_divisible_by=2:flags=area,crop=256:192,format=bgr555le",
+                            "-vf", f"scale=256:192:force_original_aspect_ratio={fit},format=bgr555le",
                             "-pix_fmt", "bgr555le", "-threads", "1", "-f", "rawvideo", str(rgb)),
                            check=True)
         except subprocess.CalledProcessError as error:
@@ -46,11 +48,23 @@ def movie_data(disc, name):
             raise ValueError("invalid movie frame or PCM size")
         samples = array("h")
         samples.frombytes(pcm)
-        data = bytearray(struct.pack("<4sII", b"SMV2", frames, len(pcm)//2))
-        data.extend(samples[0::2].tobytes())
-        data.extend(samples[1::2].tobytes())
+        # One stereo packet per 15 Hz frame. Lead the picture by half
+        # the audio ring so the player can refill it with sequential reads.
+        lead = 16
+        block = 2 * (37800 // 15)
+        channels = [samples[i::2].tobytes() for i in range(2)]
+        if frames < lead or len(channels[0]) > frames*block:
+            raise ValueError("unexpected movie audio duration")
+
+        def audio(index):
+            start = index*block
+            return b"".join(c[start:start+block].ljust(block, b"\0") for c in channels)
+
+        data = bytearray(struct.pack("<4sII", b"SMV3", frames, lead))
+        for index in range(lead):
+            data.extend(audio(index))
         with rgb.open("rb") as video:
-            for _ in range(frames):
+            for index in range(frames):
                 pixels = array("H", video.read(frame_bytes))
                 if len(pixels)*2 != frame_bytes:
                     raise ValueError("short movie frame")
@@ -64,4 +78,5 @@ def movie_data(disc, name):
                     raise ValueError("LZ4 failed to pack a movie frame")
                 data.extend(struct.pack("<I", size))
                 data.extend(packed.raw[:size])
+                data.extend(audio(index+lead))
     return data
