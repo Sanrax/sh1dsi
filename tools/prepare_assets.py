@@ -16,6 +16,7 @@ from notebook import notebook_data
 from paper_map import paper_map_data
 from inventory import inventory_data
 from movie import movie_data
+from opening import opening_assets
 from phone import phone_data
 from pickup import church_pickups, prompt_data
 from vab import convert_tones, field_banks, radio_bank
@@ -320,6 +321,7 @@ def prepare(cue):
         notebook = notebook_data(disc, background)
         boot = boot_screens(disc)
         intro_film = movie_data(disc, "C1_20670")
+        opening = opening_assets(disc)
         title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))
         game_over = game_over_data(disc)
@@ -414,6 +416,7 @@ def prepare(cue):
         **cells,
         **sounds,
         **music,
+        **opening,
         "radio.dat": radio,
         "camera.dat": cameras,
         "environment.dat": environments,

@@ -2,21 +2,26 @@
 
 ## Playable route
 
-- A new game begins at the Midwich piano and reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
+- New Game plays the crash and awakening, then gives control on the snowy street with empty pockets. The chase and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 46. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 47. Regenerate older packages locally.
 
 ## Boot and title
 
 - Cold boot shows the USA warning, Konami and KCET, followed by the 2,067-frame C1 film. A or a tap skips directly to the title. Auto Load can resume a notebook after the logos. The touch screen shows the skip prompt, then blue menu selections and the build commit.
-- SMV3 streams stereo PCM with a 322,560-byte ring and 16 frames of read-ahead. Host checks matched decoded audio for all three films and covered truncation, delayed frames and both skip policies. The full intro reached the title and New Game in melonDS 1.1 DSi mode on virtual DLDI. Physical SD throughput and audio sync remain unverified.
+- SMV3 streams stereo PCM with a 322,560-byte ring and 16 frames of read-ahead. Host checks matched decoded audio for C1, Alessa and the church and covered truncation, delayed frames and both skip policies. The full intro reached the title and New Game in melonDS 1.1 DSi mode on virtual DLDI. Physical SD throughput and audio sync remain unverified.
+
+## Opening
+
+- The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The largest opening sector reads 498,738 bytes. The first sector includes scenery across the eastern edge for the camera pan.
+- The opening sound cue, Cheryl, street interactions and alley events remain incomplete. The school shortcut passed the infirmary notebook replay and cold load.
 
 ## Engine work
 
-- Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. Camera storage covers eight packaged overlays. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
+- Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. The nine packaged overlays use four distinct camera road tables (9,520 bytes plus allocator overhead). The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The production build verified 143 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered all 21 outdoor sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 147 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and seven opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
@@ -41,8 +46,8 @@
 
 ## Next work
 
-1. Load MAP0_S00 streets, score, camera roads and the opening DMS sequence from the USA 1.1 disc.
-2. Connect the Cheryl chase and Alley Nightmare to Cafe 5to2. Keep the Midwich start available for development.
+1. Trigger the footsteps, sighting film and Cheryl chase from MAP0_S00 street events.
+2. Connect the alley darkness, ambush and wake-up to Cafe 5to2.
 3. Add Cafe gear acquisition and the first Air Screamer encounter before opening Old Town.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

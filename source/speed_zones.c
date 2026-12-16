@@ -44,6 +44,7 @@ int mapRunSpeed(MapOverlay map, int x, int z)
         return contains(otherworld ? &schoolOtherworld : &schoolNormal, x, z) ||
                anyArea(schoolBoth, sizeof schoolBoth/sizeof schoolBoth[0], x, z) ? Normal : Slow;
     }
+    case Map0S00:
     case MapOldTown:
         if (anyArea(oldTownFast, sizeof oldTownFast/sizeof oldTownFast[0], x, z)) return Fast;
         return contains(&oldTownNormal, x, z) ? Normal : Slow;

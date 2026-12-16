@@ -46,7 +46,7 @@ bool fieldEventActive(void);
 void fieldEventAbandon(int bg);
 bool fieldEventLocksFlashlight(void);
 bool fieldEventOwnsEntry(void);
-bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result);
+bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result);
 bool fieldEventDraw(int bg);
 
 #endif

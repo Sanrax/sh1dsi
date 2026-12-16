@@ -657,7 +657,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     if (boiler && !boilerLoad(file)) return false;
     if ((layout.flags & RoomDoorNotice) && !towerDoorLoad(file)) return false;
     if (room == TowerPassage && !playerLoadLadder(file, layout.flags & RoomLadderAscent)) return false;
-    if (room == OtherworldCourtyard && !playerLoadCourtyardLook(file)) return false;
+    if (room == OtherworldCourtyard && !playerLoadLook(file, 89, 10)) return false;
     if (classroomKey && (!playerLoadDrainAnimation(file) ||
         !pickupLoad(file, ClassroomKey, itemOffset, pages[scenePages].firstPalette)))
         return false;

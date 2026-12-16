@@ -231,7 +231,7 @@ static void changeRoom(RoomExit exit)
     if (error) stop(error);
 }
 
-static bool startSchool(Piano *piano, Medallion *medal, GameState *point, LaunchAction launch)
+static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAction launch)
 {
     if (launch == LaunchFailed) stop("Missing or invalid menu data.");
     *piano = (Piano){0};
@@ -240,8 +240,11 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
     if (!roomFile) return false;
     bool saved = launch == LaunchSaved && !gameIsClearSave(point);
     if (point->completion.clears) optionsUnlockEndings(assetDir, point->completion.endings);
-    if (!saved) {
-        // The current start is after the radio pickup in MAP0_S01.
+    if (launch == LaunchQuick) {
+        point->room = MusicRoom;
+        point->x = -409605;
+        point->z = 81765;
+        point->yaw = 1024;
         point->inventory.slots[0] = (ItemStack){ItemPocketRadio, 1};
         point->inventory.slots[1] = (ItemStack){ItemFlashlight, 1};
         point->itemToggles = RadioOn;
@@ -250,29 +253,34 @@ static bool startSchool(Piano *piano, Medallion *medal, GameState *point, Launch
         mapCollect(point, PaperGround);
         gameSetEvent(point, MarkSchoolCircle, true);
         gameSetEvent(point, MarkSchoolCheck, true);
+    } else if (!saved) {
+        // MAP0_S00 map point zero, before the opening DMS takes control.
+        point->room = OpeningStreet;
+        point->x = -25395;
+        point->z = 657408;
+        point->yaw = 2048;
+        point->itemToggles = FlashlightOff;
     }
     gameStateRestore(point);
     prepareWeapon();
-    bool ok = saved ? roomLoadShared(roomFile) : roomLoad(roomFile, MusicRoom, 0, 0);
-    if (saved) fclose(roomFile);
-    if (!ok) stop("Invalid music room data");
-    if (saved) {
-        FILE *file = openRoom(point->room);
-        if (!file) stop("Missing saved room data.");
-        ok = roomLoad(file, point->room, point->x, point->z);
-        if (!ok) stop("Invalid saved room data.");
-        piano->solved = (point->flags & PianoSolved) != 0;
-        medal->phase = piano->solved ? MedalFinished : MedalHanging;
+    // The converted music room contains shared character data.
+    if (point->room != MusicRoom) {
+        bool ok = roomLoadShared(roomFile);
+        fclose(roomFile);
+        if (!ok) stop("Invalid shared player data.");
+        roomFile = openRoom(point->room);
+        if (!roomFile) stop("Missing starting room data.");
     }
+    if (!roomLoad(roomFile, point->room, point->x, point->z)) stop("Invalid starting room data.");
+    piano->solved = (point->flags & PianoSolved) != 0;
+    medal->phase = piano->solved ? MedalFinished : MedalHanging;
     selectRoomAudio(roomCurrent());
-    playerStartSchool(saved ? point : NULL);
+    playerStart(point);
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
-    lightingReset(!(point->itemToggles & FlashlightOff));
-    if (saved) {
-        const char *error = fieldEventStartRoom(point->room, 0, openAsset);
-        if (error) stop(error);
-    }
+    lightingReset(inventoryAmount(ItemFlashlight) && !(point->itemToggles & FlashlightOff));
+    const char *error = fieldEventStartRoom(point->room, 0, openAsset);
+    if (error) stop(error);
     return true;
 }
 
@@ -346,7 +354,7 @@ int main(void)
     Medallion medal = {0};
     GameState point = {0};
     LaunchAction launch = titleMenu(assetDir, bg, openAsset, &point);
-    bool hasRoom = startSchool(&piano, &medal, &point, launch);
+    bool hasRoom = startGame(&piano, &medal, &point, launch);
     FILE *notices = openAsset("jammeddoors");
     if (!notices || !fieldDoorLoadNotices(notices)) stop("Missing or invalid door notices.");
     fclose(notices);
@@ -380,7 +388,7 @@ int main(void)
             if (!returnToTitle && !gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             returnToTitle = false;
             launch = titleMenu(assetDir, bg, NULL, &point);
-            inRoom = hasRoom = startSchool(&piano, &medal, &point, launch);
+            inRoom = hasRoom = startGame(&piano, &medal, &point, launch);
             suppress = keysHeld();
             previousImage = -1;
             inspectionFade = 0;
@@ -502,10 +510,11 @@ int main(void)
             if (point.ticks != UINT32_MAX) point.ticks++;
             if (inRoom) roomChanged |= particlesTick();
             if (inRoom && lightingAllowsFlashlight())
-                roomChanged |= lightingTick((pressed & KEY_Y) && !pickupActive() && !fieldEventLocksFlashlight());
+                roomChanged |= lightingTick((pressed & KEY_Y) && inventoryAmount(ItemFlashlight) &&
+                                            !pickupActive() && !fieldEventLocksFlashlight());
             static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
-            if (inRoom && fieldEventTick(pressed, point.ticks, &sounds, &event)) {
+            if (inRoom && fieldEventTick(pressed, &point, &sounds, &event)) {
                 radioSilence();
                 weaponSilence();
                 if (event.audioError) stop("Could not read scene dialogue audio.");

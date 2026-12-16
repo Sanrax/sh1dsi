@@ -14,7 +14,7 @@ typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
 bool playerLoadCameraRoads(FILE *file);
-bool playerLoadCourtyardLook(FILE *file);
+bool playerLoadLook(FILE *file, unsigned rateTenths, unsigned blend);
 bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
 void playerChurchFinish(CameraPose scene);
@@ -36,7 +36,7 @@ bool playerGameOverReady(void);
 bool playerLoadArenaDamage(FILE *file);
 uint8_t *playerReadEnemyDamage(FILE *file);
 void playerInstallEnemyDamage(const uint8_t *motion);
-void playerStartSchool(const GameState *point);
+void playerStart(const GameState *point);
 bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);

@@ -26,6 +26,7 @@
 #include "particles.h"
 #include "valve.h"
 #include <math.h>
+#include <stdlib.h>
 
 typedef struct {
     uint32_t commands;
@@ -100,8 +101,6 @@ static int exhaustion;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
 // Reserve roads only for the packaged overlays, independent of their PS1 IDs.
-enum { CameraMapCapacity = 8 };
-static CameraRoads cameraRoads[CameraMapCapacity];
 static const CameraRoads *roadsByMap[MapOverlayCount];
 static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
@@ -682,8 +681,12 @@ bool playerLoadPour(FILE *file)
     return fread(frames+firstFrame[Pour], sizeof frames[0], frameCount[Pour], file) == frameCount[Pour];
 }
 
-bool playerLoadCourtyardLook(FILE *file)
+static unsigned lookRate, lookBlend;
+
+bool playerLoadLook(FILE *file, unsigned rateTenths, unsigned blend)
 {
+    lookRate = rateTenths;
+    lookBlend = blend;
     return fread(frames+firstFrame[LookAround], sizeof frames[0],
                  frameCount[LookAround], file) == frameCount[LookAround];
 }
@@ -1060,7 +1063,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         blendQ12 = 4096;
     }
     if (blendQ12) {
-        unsigned advance = dt * blendRate[clip];
+        unsigned advance = dt * (clip == LookAround ? lookBlend : blendRate[clip]);
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
         unsigned previous = frameQ12 >> 12;
@@ -1069,7 +1072,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             int rate = health < 30*4096 ? 40*4096-health : exhaustion & ~4095;
             frameQ12 += (dt*rate) >> 12;
         } else {
-            frameQ12 += dt * clipRate(clip) - (clip == LookAround ? dt/10 : 0);
+            frameQ12 += clip == LookAround ? dt*lookRate/10 : dt*clipRate(clip);
         }
         if (clip < Kneel || clip == RestLook || clip == Exhausted ||
             (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
@@ -1517,16 +1520,12 @@ void playerRestorePose(const GameState *point)
     startArrivalCamera(CameraArrivalWarp);
 }
 
-void playerStartSchool(const GameState *point)
+void playerStart(const GameState *point)
 {
     playerHealthRestore(point);
     exhaustion = 0;
     hurtVelocity = 0;
-    if (point) playerRestorePose(point);
-    else {
-        warp(-409605, 81765, 1024);
-        startArrivalCamera(CameraArrivalWarp);
-    }
+    playerRestorePose(point);
 }
 
 bool playerFacingPoint(int worldX, int worldZ)
@@ -1575,8 +1574,8 @@ int playerCameraEventProjection(void) { return cameraEventProjection(cameraEvent
 
 bool playerLoadCameraRoads(FILE *file)
 {
-    unsigned count = 0;
-    memset(roadsByMap, 0, sizeof roadsByMap);
+    // Loaded once at boot. Floors and story variants often use identical roads.
+    // Keep a single immutable copy per distinct set for the life of the game.
     for (unsigned i = 0; i < roomIdLimit; i++) {
         const RoomDescription *info = roomDescription(i);
         if (!info) continue;
@@ -1585,9 +1584,22 @@ bool playerLoadCameraRoads(FILE *file)
             MapOverlay map = j ? info->restored->overlay : info->overlay;
             if (map >= MapOverlayCount) return false;
             if (roadsByMap[map]) continue;
-            if (count == CameraMapCapacity || fseek(file, 0, SEEK_SET) ||
-                !cameraLoadRoads(file, map, &cameraRoads[count])) return false;
-            roadsByMap[map] = &cameraRoads[count++];
+            CameraRoads *roads = malloc(sizeof *roads);
+            if (!roads || fseek(file, 0, SEEK_SET) || !cameraLoadRoads(file, map, roads)) {
+                free(roads);
+                return false;
+            }
+            roadsByMap[map] = roads;
+            for (unsigned k = 0; k < MapOverlayCount; k++) {
+                if (k == map) continue;
+                const CameraRoads *other = roadsByMap[k];
+                if (other && other->count == roads->count &&
+                    !memcmp(other->roads, roads->roads, roads->count*sizeof roads->roads[0])) {
+                    roadsByMap[map] = other;
+                    free(roads);
+                    break;
+                }
+            }
         }
     }
     return true;

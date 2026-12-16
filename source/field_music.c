@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Map_RoomBgmInit for the playable MAP1 and MAP2 overlays.
+// Map_RoomBgmInit for the playable overlays.
 // Copyright (C) 2026 shdecompilations
 #include "music.h"
 #include "dahlia.h"
@@ -20,6 +20,15 @@ void fieldMusicUpdate(const GameState *state, bool piano, bool menu)
     unsigned mask = musicRoomMask(desc->sharedLayout ? desc->sharedLayout : room);
     unsigned speed = 409; // Q12 per second.
     switch (roomOverlay(room)) {
+        case Map0S00: {
+            // D_800DF300 indexes the six opening layers by story flag.
+            static const uint8_t flags[] = {3, 20, 22, 23, 21, 24};
+            mask = KeepAlive;
+            if (playerHealth() <= 0 || (gameEvent(state, 23) && !gameEvent(state, 20))) speed = 1228;
+            else for (unsigned i = 0; i < sizeof flags; i++)
+                if (gameEvent(state, flags[i])) mask |= 2u << i;
+            break;
+        }
         case MapSchoolGround:
             if (room == Courtyard) mask = towerFlags() == TowerFlags ? AllLayers|KeepAlive : 32;
             break;

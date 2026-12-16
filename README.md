@@ -1,7 +1,7 @@
 ![Silent Hill Nintendo DSi Port banner](assets/sh1dsi_banner.jpeg)
 
 A native Nintendo DSi port of the original PlayStation game, in development.
-The playable route starts at Midwich's piano and reaches Orridge Bridge.
+New Game opens with the crash and a playable stretch of snowy Old Town. The chase and the route to school are still in development. A separate Midwich start reaches Orridge Bridge.
 The game runs at 256 × 192 on the top screen, with keypad and touch controls for the lower-screen inventory.
 
 ## Build and install
@@ -43,7 +43,7 @@ The table shows Type 1 controls. Type 2 swaps L and R. Type 3 swaps X and SELECT
 
 Press A or tap during the warning or logos to go straight to the title. Any button or a tap skips the intro movie. Auto Load resumes your latest notebook after the logos unless you skip to the title.
 
-Use notebooks to save. Tap a title menu entry or use the D-pad and A. NEW GAME begins at the Midwich piano after you choose a difficulty. The lower left shows the build commit. CONTINUE uses your most recent valid notebook. LOAD opens the slot list.
+Use notebooks to save. Tap a title menu entry or use the D-pad and A. Choose NEW GAME and a difficulty for the opening. START skips the crash or the awakening. Hold L while confirming difficulty to jump to the Midwich piano. The lower left shows the build commit. CONTINUE uses your most recent valid notebook. LOAD opens the slot list.
 
 ## Development
 

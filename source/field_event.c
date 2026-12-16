@@ -16,6 +16,7 @@
 #include "locker_body.h"
 #include "movie.h"
 #include "otherworld.h"
+#include "opening.h"
 #include "phone.h"
 #include "pickup.h"
 #include "weapon.h"
@@ -25,7 +26,7 @@
 
 typedef struct {
     unsigned pressed;
-    uint32_t ticks;
+    GameState *state;
     const FieldEventSounds *sounds;
     FieldEventResult *result;
 } FieldEventUpdate;
@@ -367,7 +368,12 @@ static const char *startBoilerReturn(FieldEventAsset open)
 
 const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
 {
-    if (roomEntryScene(from, room) == RoomSceneBoilerReturn) return startBoilerReturn(open);
+    RoomEntryScene entry = roomEntryScene(from, room);
+    if (entry == RoomSceneBoilerReturn) return startBoilerReturn(open);
+    if (entry == RoomSceneOpening) {
+        if (!readAsset(open, "openingfilm", moviePlay)) return "Missing or invalid crash film.";
+        if (!openingStart(open)) return "Missing or invalid opening scene.";
+    }
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
         if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
@@ -385,10 +391,12 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive();
+    bool opening = openingActive();
     SceneStep step = cinematicTick(event->pressed & KEY_START);
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
+    if (opening) gameSetEvent(event->state, 1, true);
     event->result->clearOverlay = true;
     if (church) {
         churchFlags |= DahliaSeen;
@@ -455,7 +463,7 @@ static void updateArenaLift(FieldEventUpdate *event)
         event->result->changed = true;
     } else {
         setBrightness(1, arenaLiftBrightness());
-        event->result->changed = !(event->ticks & 1);
+        event->result->changed = !(event->state->ticks & 1);
     }
 }
 
@@ -588,7 +596,7 @@ bool fieldEventOwnsEntry(void)
     return hasFlag(OwnEntry);
 }
 
-bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result)
+bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result)
 {
     const FieldEvent *event = activeEvent();
     if (!event) {
@@ -596,7 +604,7 @@ bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *so
         return false;
     }
     *result = (FieldEventResult){.destination = roomCurrent()};
-    FieldEventUpdate update = {pressed, ticks, sounds, result};
+    FieldEventUpdate update = {pressed, state, sounds, result};
     event->update(&update);
     return true;
 }

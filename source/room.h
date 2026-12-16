@@ -12,6 +12,7 @@ typedef enum {
 #define SCHOOL_CELL(symbol, id, asset, overlay, x, z) symbol = id,
 #include "school_cells.def"
 #undef SCHOOL_CELL
+               OpeningStreet = 78,
                BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
@@ -37,7 +38,7 @@ enum {
     RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256,
     RoomFeaturePiano = 512, RoomFeatureTower = 1024
 };
-typedef enum { RoomSceneNone, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn } RoomEntryScene;
+typedef enum { RoomSceneNone, RoomSceneOpening, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn } RoomEntryScene;
 unsigned roomFeatures(RoomId room);
 RoomEntryScene roomEntryScene(RoomId from, RoomId room);
 

@@ -179,7 +179,8 @@ LaunchAction titleMenu(const char *dir, int bg, FieldAudioOpen bootAssets, GameS
             }
             gameStateInit(point);
             point->difficulty = level-1;
-            action = LaunchNew;
+            // Hold L while confirming difficulty for the Midwich development start.
+            action = keysHeld() & KEY_L ? LaunchQuick : LaunchNew;
             break;
         } else if (cursor == Option) {
             if (optionsMenu(dir, false) == OptionsFailed) break;

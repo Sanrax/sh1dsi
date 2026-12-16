@@ -11,6 +11,8 @@ static const RoomDescription roomDescriptions[] = {
 #define SCHOOL_CELL(symbol, id, asset, overlay, x, z) [symbol] = {#asset, overlay},
 #include "school_cells.def"
 #undef SCHOOL_CELL
+    [OpeningStreet] = {"openingstreet", Map0S00, .storage = RoomStreamed,
+        .entryScene = RoomSceneOpening, .snow = {0,0,0,0,5,6}, .paperPage = PaperUnavailable},
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},

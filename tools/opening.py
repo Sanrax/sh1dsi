@@ -1,0 +1,31 @@
+"""Convert the USA MAP0_S00 approach to the alley."""
+from itertools import pairwise
+import struct
+
+from dms import transforms
+from movie import movie_data
+from old_town import old_town
+from pickup import prompt_data
+from xa import dialogue
+
+
+def opening_assets(disc):
+    route = ((-1, 4), (-1, 3), (-2, 3), (-2, 2), (-2, 1))
+    pairs = [sorted(pair) for pair in pairwise(route)]
+    pairs.extend([((-1, 3), (0, 3)), ((0, 3), (0, 4)), ((-1, 4), (0, 4))])
+    # OPEN.DMS pans east over the road between the two pairs of chunks.
+    street = old_town(disc, 78, pairs, scenery={((-1, 3), (-1, 4)): ((0, 3), (0, 4))})
+    origin, frames = transforms(disc, "ANIM/OPEN.DMS", (b"HERO",), [(0, 73)], local=True)
+    track = b"".join(struct.pack("<11h", *camera, *hero) for camera, hero in frames)
+    # MAP0_S00 state 74 plays clip 52 at four frames per second.
+    look = disc.read("ANIM/HB_M0S00.ANM")[(926-676)*156:(973-676)*156]
+    if len(look) != 47*156:
+        raise ValueError("incomplete opening animation")
+    pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
+             for n in range(15, 20)]
+    return {
+        "openingstreet.dat": street,
+        "openingfilm.dat": movie_data(disc, "M1_03500"),
+        "opening.dat": struct.pack("<4s3i", b"SHO1", *origin) + track + look,
+        "openingtext.dat": dialogue(disc, pages, ()),
+    }

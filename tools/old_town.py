@@ -387,7 +387,7 @@ def normalize_cutouts(groups, textures, cluts):
     return remapped
 
 
-def street_sector(disc, room, prefix, coordinates, external, external_models):
+def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=()):
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
     bx, bz = coordinates[-1]
@@ -419,7 +419,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
             yield material_page(f"BG/{name}.TIM")
 
     chunks = []
-    for cx, cz in coordinates:
+    for cx, cz in (*coordinates, *scenery):
         data = disc.read(f"BG/{prefix}{cx&255:02X}{cz&255:02X}.IPD")
         if data[:4] != bytes((20, 0, cx&255, cz&255)):
             raise ValueError("unexpected Old Town chunk")
@@ -431,7 +431,10 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         offset = (x-origin[0], 0, z-origin[1])
         # MAP2_S00 flag 163 selects the stair landing to the control room.
         flags = 1 | (1 << 2) if (x, z) == (4*CHUNK_SIZE, -3*CHUNK_SIZE) else 1
-        floors.append(chunk_collision(data, edges, cylinders, origin, flags, seams=seams))
+        adjacent = (x//CHUNK_SIZE, z//CHUNK_SIZE) in scenery
+        visible = defaultdict(list) if adjacent else groups
+        if not adjacent:
+            floors.append(chunk_collision(data, edges, cylinders, origin, flags, seams=seams))
         infos, buffers = struct.unpack_from("<II", data, 20)
         for i in range(data[9]):
             buf = buffers+24*i
@@ -441,7 +444,15 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
                 info = infos+16*model
                 name = bytes(data[info+4:info+12]).rstrip(b"\0")
                 models, mats = (external_models, external_materials) if data[info] else (local, local_materials)
-                append_model(groups, models[name], mats, cluts, pose, offset)
+                append_model(visible, models[name], mats, cluts, pose, offset)
+        if adjacent:
+            # Include the view across a sector edge without duplicating its
+            # collision. Vertex coordinates are local signed Q9.
+            reach = 18*512
+            for key, quads in visible.items():
+                for quad in quads:
+                    if any(abs(x) <= width+reach and abs(z) <= depth+reach for x, _, z, *_ in quad):
+                        groups[key].append(quad)
 
     if room in (55, 56, 57):
         # Map_WorldObjectsInit places the same save pad in these interiors.
@@ -550,10 +561,11 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     return bounds, result + prop_table(pivots) + geometry
 
 
-def old_town(disc, room, coordinates, *, prefix="THR"):
+def old_town(disc, room, coordinates, *, prefix="THR", scenery=None):
     external = disc.read("BG/THR_GLB.PLM") if prefix == "THR" else None
     models = model_directory(external) if external else {}
-    sectors = [street_sector(disc, room, prefix, tiles, external, models) for tiles in coordinates]
+    sectors = [street_sector(disc, room, prefix, tiles, external, models,
+                             scenery.get(tuple(tiles), ()) if scenery else ()) for tiles in coordinates]
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:
