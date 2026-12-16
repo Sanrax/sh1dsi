@@ -120,11 +120,15 @@ class Replay:
                                 lambda _: keyboard + "\n", config, flags=re.M | re.S)
         assert count == 1
         (self.profile / "melonDS.toml").write_text(config)
+        assets = sorted(self.args.data.glob("*.dat"))
+        # Leave space for FAT allocation, the directory and notebooks.
+        required = sum(path.stat().st_size for path in assets) + 2 * 1024**2
+        size = max(64 * 1024**2, 1 << (required - 1).bit_length())
         with self.media.open("wb") as file:
-            file.truncate(64 * 1024**2)
+            file.truncate(size)
         self.mtools("mformat", "::")
         self.mtools("mmd", "::/sh1dsi")
-        self.mtools("mcopy", *sorted(self.args.data.glob("*.dat")), "::/sh1dsi")
+        self.mtools("mcopy", *assets, "::/sh1dsi")
 
     def __enter__(self):
         self.log = tempfile.NamedTemporaryFile(dir=self.directory, suffix=".log", delete=False)
@@ -303,7 +307,17 @@ class Replay:
         self.log_step("entered", state, flush=True)
         return state
 
+    def skip_boot(self):
+        if (self.args.data / "boot.dat").is_file():
+            # Cold boot alone plays the warning and logos. Wait for the
+            # asset mount, then consume one A edge before any title input.
+            self.wait(lambda frame: frame.drive in (b"fat:/sh1dsi", b"sd:/sh1dsi"))
+            time.sleep(.6)
+            self.press(ACTION)
+            time.sleep(.35)
+
     def solve_piano(self):
+        self.skip_boot()
         drive = b"sd:/sh1dsi" if self.args.storage == "sd" else b"fat:/sh1dsi"
         self.press(ACTION)  # Start, then Normal.
         self.press(ACTION)
@@ -448,6 +462,7 @@ class Replay:
         return saved
 
     def load_notebook(self, saved):
+        self.skip_boot()
         self.press(ACTION)
         restored = self.wait(lambda s: s.room == INFIRMARY and s.items == saved.items)
         assert restored == saved, (saved, restored)
@@ -693,6 +708,7 @@ def main():
         else:
             drive = b"sd:/sh1dsi" if args.storage == "sd" else b"fat:/sh1dsi"
             replay.wait(lambda frame: frame.drive == drive)
+            replay.skip_boot()
             # Continue from the title before sending the emulator hotkey.
             time.sleep(.7)
             replay.action()
