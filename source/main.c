@@ -197,6 +197,7 @@ static void changeRoom(RoomExit exit)
 {
     paperMapClose();
     radioSilence();
+    weaponSilence();
     RoomId from = roomCurrent(), next = exit.room;
     FILE *file = openRoom(next);
     if (!file) stop("Missing room data.\nRun the asset converter.");
@@ -370,6 +371,7 @@ int main(void)
             fieldEventAbandon(bg);
             enemyUnload();
             radioSilence();
+            weaponInterrupt();
             fieldAudioReset();
             musicStop();
             churchBellUnloadAudio();
@@ -437,6 +439,7 @@ int main(void)
         if (intent.action == InventoryMap || resumeMap) {
             inventoryUiHide();
             radioSilence();
+            weaponSilence();
             gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
             FILE *map = openAsset("papermap");
             MapResult result = paperMapShow(map, assetDir, &point, resumeMap);
@@ -452,6 +455,7 @@ int main(void)
         }
         if (inventoryWasOpen || inventoryUiActive()) {
             radioSilence();
+            weaponSilence();
             if (intent.action == InventoryOptions) {
                 OptionsResult result = optionsMenu(assetDir, true);
                 if (result == OptionsFailed) stop("Invalid options menu data.");
@@ -503,6 +507,7 @@ int main(void)
             FieldEventResult event;
             if (inRoom && fieldEventTick(pressed, point.ticks, &sounds, &event)) {
                 radioSilence();
+                weaponSilence();
                 if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {
                     changeRoom((RoomExit){.room = event.destination});
@@ -528,14 +533,15 @@ int main(void)
                 bool trigger = (pressed | held) & KEY_A;
                 bool finishing = playerFinishInput(playerFree && weaponCanFinish(aim), trigger);
                 bool combat = finishing || aim || weaponActive();
-                if (combat && !finishing) {
-                    WeaponAttack attack = weaponTick(aim, trigger, !playerStopped());
+                int walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
+                if (!finishing) {
+                    WeaponAttack attack = weaponTick(aim, trigger, combat && !playerStopped(), walk);
                     if (attack.shot) playerFireWeapon(attack.shot);
                     if (attack.strike) playerMelee(attack.strike);
                 }
                 if (playerFree) {
                     int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
-                    move.walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
+                    move.walk = walk;
                     // The original jump checks the physical run button even in reversed mode.
                     move.jump = !combat && move.walk < 0 && (held & KEY_B) && !(held & KEY_L);
                     move.run = !combat && (!!(held & KEY_B) != controls->reverseRun);
@@ -577,12 +583,14 @@ int main(void)
                         enteringRoom = !fieldEventOwnsEntry();
                     } else if (interaction.notebook) {
                         radioSilence();
+                        weaponSilence();
                         gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
                         paperMapClose();
                         inventoryUiHide();
                         if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
                             stop("Missing notebook.dat");
                     } else if (interaction.piano) {
+                        weaponSilence();
                         bool check;
                         interaction.fade = pianoInspect(assetDir, &assets.images[0], piano.solved, &check);
                         if (!interaction.fade) stop("Missing or invalid pianotext.dat.");

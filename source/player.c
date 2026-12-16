@@ -737,6 +737,7 @@ static void strikeFrom(const MeleeStrike *strike, const ActorMatrix *joint)
     CombatPoint impact;
     bool hit = roomCurrent() == SplitHeadArena ? splitHeadMelee(strike, aim, x, z, &impact) :
                                                enemyMelee(strike, aim, &impact);
+    if (hit && !strike->finisher) weaponMotorContact();
     if (hit && !blood) {
         particlesBlood(impact, strike->blood);
         if (strike->finisher) fieldAudioPlay(FootImpact);
@@ -1656,7 +1657,9 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
         actorBuildPoseFrom(pose, &rig, (ActorFrame){weapon.first, weapon.next, weapon.fraction}, NULL, root);
         return;
     }
-    unsigned lastBone = weaponEquipped() == ItemHuntingRifle ? 17 : 10;
+    ItemId equipped = weaponEquipped();
+    bool twoHanded = equipped == ItemHuntingRifle || equipped == ItemChainsaw || equipped == ItemRockDrill;
+    unsigned lastBone = twoHanded ? 17 : 10;
     ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, lastBone, weapon.weight};
     actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
 }

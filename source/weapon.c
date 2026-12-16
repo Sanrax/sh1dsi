@@ -30,6 +30,7 @@ static struct {
     uint8_t *data, *samples;
     const RoomVertex *vertices;
     AudioTone effects[EffectCount];
+    uint16_t repeat[EffectCount];
     Mesh batches[MeshCount];
     unsigned meshes;
     bool melee;
@@ -37,6 +38,18 @@ static struct {
 
 static ItemId equipped;
 static bool readyLatched;
+
+enum { ContactLoop, EngineLoop, DrillLoop, MotorTicks = 60*60, FadeTicks = 32 };
+static struct {
+    int channel[EffectCount];
+    unsigned ticks, contact;
+    bool muted;
+} motor;
+
+static bool motorModel(void)
+{
+    return equipped == ItemChainsaw || equipped == ItemRockDrill;
+}
 
 static void selectWeapon(ItemId item)
 {
@@ -62,11 +75,17 @@ bool weaponPrepare(const char *dir)
     FILE *file = fopen(path, "rb");
     if (!file) return false;
 
+    const char *magic = asset.melee ? "SHW2" : "SHF1";
+    unsigned sounds = firearmAmmunition(equipped) ? EffectCount : 1;
+    if (motorModel()) {
+        magic = "SHP1";
+        sounds = equipped == ItemChainsaw ? 2 : 3;
+    }
     Header header;
     bool valid = fread(&header, sizeof header, 1, file) == 1 &&
-                 !memcmp(header.magic, asset.melee ? "SHW2" : "SHF1", 4) &&
+                 !memcmp(header.magic, magic, 4) &&
                  header.lastFrame == model->lastFrame && header.meshes && header.meshes <= MeshCount &&
-                 header.sounds == (firearmAmmunition(equipped) ? EffectCount : 1) &&
+                 header.sounds == sounds &&
                  header.bytes && header.bytes <= 128*1024 && !(header.bytes & 3);
     unsigned vertices = 0;
     for (unsigned i = 0; valid && i < header.meshes; i++) {
@@ -76,6 +95,11 @@ bool weaponPrepare(const char *dir)
                 (batch.sides == 3 || batch.sides == 4) && !(batch.count % batch.sides);
     }
     if (valid) valid = asset.melee ? meleeLoad(file, model->lastFrame) : firearmLoad(file, model->lastFrame);
+    if (valid && motorModel()) {
+        uint16_t padding;
+        valid = fread(asset.repeat, sizeof asset.repeat, 1, file) == 1 &&
+                fread(&padding, sizeof padding, 1, file) == 1 && !padding;
+    }
     size_t motionBytes = (model->lastFrame-FirstFrame+1)*FrameBytes;
     size_t meshBytes = vertices*sizeof(RoomVertex);
     size_t bytes = motionBytes+meshBytes;
@@ -84,6 +108,10 @@ bool weaponPrepare(const char *dir)
     if (data && fread(data, bytes, 1, file) == 1)
         pcm = audioReadBank(file, asset.effects, header.sounds, header.bytes);
     valid = pcm && fgetc(file) == EOF && !ferror(file);
+    if (valid && motorModel()) {
+        for (unsigned i = 0; i < header.sounds; i++)
+            if (!asset.repeat[i] || asset.repeat[i]*4u >= asset.effects[i].bytes) valid = false;
+    }
     if (fclose(file)) valid = false;
     if (!valid) {
         free(pcm);
@@ -159,6 +187,66 @@ void weaponPlayEffect(unsigned id)
                    tone->volume, tone->pan, false, 0);
 }
 
+// Game_GasWeaponSfxUpdate owns up to three loops. Keep the timer running
+// with the tool lowered, and freeze it with the rest of the field in Status.
+static void motorLoop(unsigned id, unsigned level)
+{
+    const AudioTone *tone = &asset.effects[id];
+    unsigned volume = tone->volume*level/255;
+    int handle = motor.channel[id];
+    if (!level) {
+        audioStop(handle);
+        motor.channel[id] = 0;
+        return;
+    }
+    if (!audioOwnsChannel(handle)) {
+        unsigned repeat = asset.repeat[id];
+        handle = audioPlayOwned(asset.samples, asset.samples+tone->offset, tone->bytes-repeat*4,
+                                tone->rate, volume, tone->pan, true, repeat);
+        motor.channel[id] = handle;
+    } else if (motor.muted || id == ContactLoop || level < FadeTicks) {
+        audioSetVolume(handle, volume);
+    }
+    if (id == DrillLoop && level < FadeTicks)
+        audioSetRate(handle, tone->rate*(96+level)/128);
+}
+
+void weaponSilence(void)
+{
+    if (!motor.ticks || motor.muted) return;
+    for (unsigned i = 0; i < EffectCount; i++) audioSetVolume(motor.channel[i], 0);
+    motor.muted = true;
+}
+
+bool weaponPowered(void) { return motor.ticks > FadeTicks; }
+
+void weaponStartMotor(void)
+{
+    motor.ticks = MotorTicks+FadeTicks;
+    motorLoop(EngineLoop, 32);
+}
+
+void weaponMotorContact(void)
+{
+    if (!weaponPowered()) return;
+    motor.contact = 128;
+    motorLoop(ContactLoop, motor.contact);
+}
+
+static void motorTick(void)
+{
+    --motor.ticks;
+    if (motor.contact) {
+        motor.contact = motor.contact > 9 && weaponPowered() ? motor.contact-9 : 0;
+        motorLoop(ContactLoop, motor.contact);
+    }
+    if (weaponPowered()) motorLoop(EngineLoop, 32);
+    else if (motor.ticks == FadeTicks) motorLoop(EngineLoop, 0);
+    if (equipped == ItemRockDrill && motor.ticks <= MotorTicks+FadeTicks-2)
+        motorLoop(DrillLoop, motor.ticks < FadeTicks ? motor.ticks : FadeTicks);
+    motor.muted = false;
+}
+
 bool weaponActive(void) { return asset.melee ? meleeActive() : firearmActive(); }
 bool weaponCanFinish(bool aim)
 {
@@ -170,7 +258,8 @@ bool weaponLocksMovement(void) { return asset.melee && meleeFullBody(); }
 
 bool weaponLocksWalking(void)
 {
-    return weaponActive() && (equipped == ItemHammer || equipped == ItemKatana || equipped == ItemHuntingRifle);
+    return weaponActive() && (equipped == ItemHammer || equipped == ItemKatana ||
+                              equipped == ItemRockDrill || equipped == ItemHuntingRifle);
 }
 
 int weaponAttackSpeed(int speed, int dt)
@@ -181,6 +270,10 @@ int weaponAttackSpeed(int speed, int dt)
 void weaponInterrupt(void)
 {
     readyLatched = false;
+    if (motor.ticks) {
+        for (unsigned i = 0; i < EffectCount; i++) audioStop(motor.channel[i]);
+        memset(&motor, 0, sizeof motor);
+    }
     firearmInterrupt();
     meleeInterrupt();
 }
@@ -197,10 +290,12 @@ bool weaponVisible(void)
     return asset.data && (weaponActive() || asset.model->visibleAtRest);
 }
 
-WeaponAttack weaponTick(bool aim, bool trigger, bool moving)
+WeaponAttack weaponTick(bool aim, bool trigger, bool moving, int walk)
 {
     if (!asset.data) return (WeaponAttack){0};
-    if (asset.melee) return (WeaponAttack){.strike=meleeTick(aim, trigger, moving)};
+    if (motor.ticks) motorTick();
+    if (!aim && !weaponActive()) return (WeaponAttack){0};
+    if (asset.melee) return (WeaponAttack){.strike=meleeTick(aim, trigger, moving, walk)};
     return (WeaponAttack){.shot=firearmTick(aim, trigger)};
 }
 
