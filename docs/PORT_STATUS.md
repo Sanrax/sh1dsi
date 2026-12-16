@@ -36,8 +36,8 @@
 
 ## Next work
 
-1. Validate Groaner, Air Screamer and Creeper alongside existing enemies in isolated fixtures.
-2. Measure memory, geometry, audio, streaming and frame pacing budgets.
-3. Run the focused acceptance tests and one segmented regression through Orridge Bridge.
+1. Load MAP0_S00 streets, score, camera roads and the opening DMS sequence from the USA 1.1 disc.
+2. Connect the Cheryl chase and Alley Nightmare to Cafe 5to2. Keep the Midwich start available for development.
+3. Add Cafe gear acquisition and the first Air Screamer encounter before opening Old Town.
 
-Campaign expansion remains on hold at Orridge Bridge. See the [engine checklist](sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
+The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

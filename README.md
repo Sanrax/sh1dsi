@@ -45,6 +45,6 @@ Use notebooks to save. On the title screen, START begins a new game at the Midwi
 
 ## Development
 
-See the [port status](docs/PORT_STATUS.md) and [implementation plan](docs/sh1dsi_implementation_plan.md).
+See the [port status](docs/PORT_STATUS.md) and [Act 1 plan](docs/sh1dsi-act1-completion-plan.md).
 The port uses the [Silent Hill decompilation](https://github.com/shdecompilations/silent-hill-decomp) as its gameplay reference.
 See [LICENSE](LICENSE) for licensing.
