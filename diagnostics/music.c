@@ -80,7 +80,7 @@ int main(void)
     damage = true;
     assert(!musicSelect(MapSchoolUpper,openScore));
     damage = false;
-    const int maps[] = {3,4,5,6,8,9,10,11};
+    const int maps[] = {Map0S00,3,4,5,6,8,9,10,11};
     for (unsigned i=0; i<sizeof maps/sizeof *maps; i++) {
         peak = starts = bends = 0;
         assert(musicSelect(maps[i],openScore));
