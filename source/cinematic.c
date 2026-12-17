@@ -100,7 +100,11 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
 }
 
 bool cinematicActive(void) { return playback.scene != NULL; }
-bool cinematicOwnsCamera(void) { return playback.scene && playback.scene->view; }
+bool cinematicOwnsCamera(void)
+{
+    const Cinematic *scene = playback.scene;
+    return scene && scene->view && (!scene->viewUntil || playback.age < scene->viewUntil);
+}
 bool cinematicPlaying(const Cinematic *scene) { return playback.scene == scene; }
 unsigned cinematicAge(void) { return playback.age; }
 CameraPose cinematicView(void) { return playback.scene->view(); }

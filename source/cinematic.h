@@ -12,6 +12,7 @@ typedef struct {
     unsigned count, duration, skipFrom, skipUntil, reveal;
     bool (*advance)(unsigned age);
     CameraPose (*view)(void);
+    unsigned viewUntil; // Zero keeps the scripted camera until the end.
     int (*projection)(void);
     void (*finish)(bool skipped);
     void (*release)(void);

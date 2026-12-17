@@ -2,10 +2,10 @@
 
 ## Playable route
 
-- New Game plays the crash and awakening, then gives control on the snowy street with empty pockets. The chase and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
+- New Game reaches the first voiced sighting of Cheryl on the snowy street. Harry still has empty pockets. The chase and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 49. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 50. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -19,12 +19,13 @@
 - The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The largest opening sector reads 501,544 bytes. The first sector includes scenery across the eastern edge for the camera pan.
 - Reproduced corrupt frames during sector changes in melonDS. The renderer now holds the previous frame while replacing textures. A 60 Hz screen capture of the south-to-west run showed no corrupt frames. Each of the two new sectors finished reading before activation, with over 20 m to the previous boundary. Check residual side-street pop-in and swap pauses on DSpico.
 - The five awakening messages have no voice in the map script. The MAP000 ambience loop starts after the crash. The isolated melonDS audio stream contained nonzero samples during M1 and the awakening. The three street regions and the car trigger lead to the 119-frame M2 movie. All four approaches passed a host waypoint replay. The middle route in melonDS ended at (-17.5, 129.5) and activated the first score layer at event 3. Path timing and footstep pitch are approximate. The school shortcut passed the infirmary notebook replay and cold load.
+- Cheryl uses a 380-vertex rig, a 16 KiB skin and ten palettes in the first free actor slot. The 973-tick scene includes the three USA XA lines and returns to the road camera at tick 603. Host and melonDS checks covered the captions and voice cues. The DSi replay returned control at (-29, 125) facing southwest. Camera and waypoint timing need a PS1 comparison.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. The nine packaged overlays use four distinct camera road tables (9,520 bytes plus allocator overhead). The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The production build verified 150 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 152 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
@@ -49,7 +50,7 @@
 
 ## Next work
 
-1. Add Cheryl’s voiced sighting scene, redirects and chase to the alley.
+1. Add the redirects and Cheryl’s run into the alley.
 2. Connect the alley darkness, ambush and wake-up to Cafe 5to2.
 3. Add Cafe gear acquisition and the first Air Screamer encounter before opening Old Town.
 

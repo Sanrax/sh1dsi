@@ -3,11 +3,49 @@ from itertools import pairwise
 import struct
 
 from dms import transforms
+from harry import mesh_geometry
 from movie import movie_data
 from old_town import old_town
 from pickup import prompt_data
 from room import map_point_tables
 from xa import dialogue
+
+
+def cheryl_actor(disc):
+    anm = disc.read("ANIM/SRL.ANM")
+    offset, rotations, translations, stride, bones, _, active, _, frames, shift, bias = struct.unpack_from(
+        "<HBBHBBIIHBB", anm)
+    if (rotations, translations, stride, bones, active, frames, shift, bias) != (17, 1, 156, 18, 0xffffffff, 56, 2, 255):
+        raise ValueError("unexpected Cheryl animation")
+    tim = disc.read("CHARA/SRL.TIM")
+    if (struct.unpack_from("<III4H", tim) != (16, 8, 332, 0, 0, 16, 10) or
+            struct.unpack_from("<I4H", tim, 340) != (16396, 0, 0, 64, 128)):
+        raise ValueError("unexpected Cheryl skin")
+    vertices, groups = mesh_geometry(disc.read("CHARA/SRL.ILM"), lambda *_: 0, 10)
+    # Share identical bind positions on the same bone across the 20 meshes.
+    # UVs belong to the corners and remain independent.
+    unique = {}
+    batches = bytearray()
+    for (palette, sides), stream in sorted(groups.items()):
+        batches.extend(struct.pack("<BBH", palette, sides, len(stream)//4))
+        for index, u, v in struct.iter_unpack("<HBB", stream):
+            vertex = unique.setdefault(vertices[index], len(unique))
+            batches.extend(struct.pack("<HBB", vertex, u, v))
+    if len(unique) > 384:
+        raise ValueError("Cheryl exceeds the actor vertex buffer")
+    return (struct.pack("<4sHHI", b"SHCH", len(unique), len(groups), sum(len(g)//4 for g in groups.values())) +
+            anm[20:20+6*bones] + anm[offset:offset+stride*frames] +
+            b"".join(struct.pack("<3hH", *v) for v in unique) + batches + tim[20:340] + tim[352:16736])
+
+
+def cheryl_dialogue(disc, overlay):
+    # MAP0_S00 g_Cutscene_MapMsgAudioCmds, followed through gSDXATable to the XA end markers.
+    commands = struct.unpack_from("<3H", overlay, 0x800dfabc-0x800c9578)
+    if commands != (0x100d, 0x1023, 0x1024):
+        raise ValueError("unexpected Cheryl voice commands")
+    pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
+             for i in (21, 22, 23)]
+    return dialogue(disc, pages, ((619, 55, 2, 3), (1691, 28, 5, 3), (1693, 27, 5, 5)), bank=1)
 
 
 def opening_assets(disc):
@@ -37,6 +75,8 @@ def opening_assets(disc):
         "openingstreet.dat": street,
         "openingfilm.dat": movie_data(disc, "M1_03500"),
         "opening.dat": struct.pack("<4s3i", b"SHO2", *origin) + track + look + footsteps,
+        "cheryl.dat": cheryl_actor(disc),
+        "cheryltext.dat": cheryl_dialogue(disc, data),
         "sighting.dat": movie_data(disc, "M2_01190"),
         "footsteps.dat": dialogue(disc, [question], ()),
         "openingtext.dat": dialogue(disc, pages, ()),

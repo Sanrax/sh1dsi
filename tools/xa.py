@@ -39,9 +39,11 @@ def stereo_xa(track, lba, sectors, file_number, channel):
     return pcm[0].tobytes() + pcm[1].tobytes()
 
 
-def dialogue(disc, pages, ranges):
+def dialogue(disc, pages, ranges, *, bank=2):
     """Pack subtitle pages and independent stereo XA cues for one timeline."""
-    clips = [stereo_xa(disc.track, 0xa227+lba, sectors, file, channel)
+    # USA 1.1 g_FileXaLoc entries for the first two voice banks.
+    start = {1: 0x99bf, 2: 0xa227}[bank]
+    clips = [stereo_xa(disc.track, start+lba, sectors, file, channel)
              for lba, sectors, file, channel in ranges]
     header = struct.pack("<4sHH", b"SHDL", len(pages), len(clips))
     lengths = struct.pack(f"<{len(clips)}I", *(len(clip)//2 for clip in clips))

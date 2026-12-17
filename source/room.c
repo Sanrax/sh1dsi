@@ -12,6 +12,7 @@
 #include "cinematic.h"
 #include "church_bell.h"
 #include "dahlia.h"
+#include "cheryl.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -1065,6 +1066,7 @@ void roomDraw(const Medallion *medal)
     }
     if (arena) splitHeadDraw();
     enemyDraw(fog, &lamp);
+    cherylDraw(fog, color);
     if (dahlia) dahliaDraw(fog, color);
     if (lit && roofValveHidePlayer()) {
         CameraPose camera;

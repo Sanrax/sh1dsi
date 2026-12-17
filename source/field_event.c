@@ -10,6 +10,7 @@
 #include "church_bell.h"
 #include "cinematic.h"
 #include "dahlia.h"
+#include "cheryl.h"
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
@@ -269,7 +270,9 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         } else if (!gameEvent(state, 3)) {
             fieldMovie(directory, open, "sighting");
             gameSetEvent(state, 3, true);
-            return (FieldInteraction){.handled = true, .changed = true, .resetClock = true, .fade = 20};
+        }
+        if (gameEvent(state, 3) && !gameEvent(state, 4)) {
+            return started(cherylStart(open), "Missing or invalid sighting dialogue.");
         }
     }
     FieldInteraction result = trigger();
@@ -322,6 +325,7 @@ static bool readAsset(FieldEventAsset open, const char *name, bool (*read)(FILE 
 
 void fieldEventLeaveRoom(RoomId from)
 {
+    cherylUnload();
     statueUnload();
     if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
 }
@@ -398,6 +402,7 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory,
     }
     if (entry == RoomSceneOpening) {
         fieldMovie(directory, open, "openingfilm");
+        if (!cherylLoad(open)) return "Missing or invalid Cheryl data.";
         if (!openingStart(open)) return "Missing or invalid opening scene.";
     }
     unsigned features = roomFeatures(room);
@@ -417,7 +422,7 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory,
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive();
-    unsigned opening = openingSceneFlag();
+    unsigned opening = cherylActive() ? 4 : openingSceneFlag();
     SceneStep step = cinematicTick(event->pressed & KEY_START);
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
@@ -588,6 +593,7 @@ void fieldEventAbandon(int bg)
     for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
+    cherylUnload();
     statueUnload();
     weaponInterrupt();
     bgHide(bg);
