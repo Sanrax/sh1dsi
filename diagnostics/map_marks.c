@@ -14,13 +14,13 @@ static void verifyVisits(void)
     uint16_t points;
     uint32_t count;
     assert(f && !fseek(f, 6, SEEK_SET) && fread(&points, 2, 1, f) == 1);
-    assert(fread(&count, 4, 1, f) == 1 && count == 27);
+    assert(fread(&count, 4, 1, f) == 1 && count == 28);
     long start = 12+points*12;
     assert(!fseek(f, start, SEEK_SET) && mapLoadVisits(f, count) && fgetc(f) == EOF);
     for (unsigned i=0; i<count; i++) {
         struct {int x,z; uint16_t required,flag; uint8_t map,trigger,w,h;} v;
         assert(!fseek(f, start+i*16, SEEK_SET) && fread(&v, 16, 1, f) == 1);
-        const RoomId rooms[] = {[4]=MusicRoom,[5]=OtherworldCourtyard,[6]=SchoolRooftop,[10]=SchoolStreet};
+        const RoomId rooms[] = {[0]=OpeningStreet,[4]=MusicRoom,[5]=OtherworldCourtyard,[6]=SchoolRooftop,[10]=SchoolStreet};
         GameState state = {.room = rooms[v.map], .x=v.x, .z=v.z};
         if (v.required) gameSetEvent(&state, v.required, true);
         for (int tick=0; tick<3; tick++) mapDiscover(&state);
@@ -88,5 +88,5 @@ int main(void)
     }
     assert(layers==193);
     fclose(file);
-    printf("Verified %u isolated stamps and 27 discovery triggers.\n",layers);
+    printf("Verified %u isolated stamps and 28 discovery triggers.\n",layers);
 }

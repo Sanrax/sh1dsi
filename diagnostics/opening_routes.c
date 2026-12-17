@@ -6,6 +6,8 @@
 #include <string.h>
 #include "opening.c"
 
+int sinLerp(int a) { return lround(4096*sin(a*6.283185307179586/32768)); }
+int cosLerp(int a) { return sinLerp(a+8192); }
 static const Cinematic *scene;
 static int px, pz, yaw;
 static unsigned steps;
@@ -54,7 +56,8 @@ int main(void)
     assert(fread(points,sizeof points,1,file)==1);
     fclose(file);
     for (int i=0;i<4;i++) {
-        GameState state={.x=points[i].x,.z=points[i].z,.yaw=2048};
+        const MapPoint *p=point(i==3?5:7+i);
+        GameState state={.x=p->x,.z=p->z,.yaw=2048};
         if (i==3) assert(openingFootstepRoute(&state,false)==-1);
         int route=openingFootstepRoute(&state,i==3);
         assert(route==(i==3?2:i));
@@ -70,4 +73,30 @@ int main(void)
         assert(steps && yaw==3072 && px==(i?-71680:-73728) && pz==530432);
         printf("Approach %d reached the sighting at tick %u with %u steps.\n",i,scene->duration,steps);
     }
+    for (unsigned i=10;i<=17;i++) {
+        const MapPoint *p=point(i);
+        GameState state={.x=p->x,.z=p->z,.yaw=0};
+        gameSetEvent(&state,12,i==11);
+        if (i==10) {
+            assert(!openingChasePoint(&state) && gameEvent(&state,12));
+            continue;
+        }
+        assert(openingChasePoint(&state)==i);
+        if (i>=15) {
+            gameSetEvent(&state,7,true);
+            assert(!openingChasePoint(&state));
+            continue;
+        }
+        assert(!openingChasePoint(&state));
+        assert(openingRedirect(NULL,&state,i));
+        for (unsigned tick=1;tick<scene->duration;tick++) assert(scene->advance(tick));
+        scene->finish(false);
+        static const int angles[]={2048,1024,3072,1536};
+        assert(yaw==angles[i-11] && hypot(px-state.x,pz-state.z)>4000);
+        state.x=0;
+        assert(!openingChasePoint(&state));
+        state.x=p->x;
+        assert(openingChasePoint(&state)==i);
+    }
+    puts("All four redirects, the return flag and three alley entry points passed.");
 }
