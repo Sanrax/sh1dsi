@@ -146,22 +146,25 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(opening_vab, [(0, 5, 67), (0, 51, 107)], samples))
     # MAP0_S00 starts Sfx 1361 at 9/16 volume after the crash, with a -20 level adjustment.
     ambience = append_field_loop(opening_vab, 61, 107*9//16, tones, samples)
+    # MAP0_S00 runs 1359 alongside 1361 after the first alley gate.
+    alley = append_field_loop(opening_vab, 58, 27, tones, samples)
+    loops = {24: boiler, 38: water, 48: ambience, 49: alley}
     # Keep the authored tone numbers stable across bank changes. Door pairs
     # straddle loads, so both halves stay in the common bank.
     groups = (
-        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 46)], 0),
-        ("keys", range(10), 0),
-        ("medals", (18, 19), 0),
-        ("boiler", (20, 21, 24), boiler),
-        ("slot", (30, 31), 0),
-        ("roof", range(35, 39), water),
-        ("opening", (46, 47, 48), ambience),
+        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 46)]),
+        ("keys", range(10)),
+        ("medals", (18, 19)),
+        ("boiler", (20, 21, 24)),
+        ("slot", (30, 31)),
+        ("roof", range(35, 39)),
+        ("opening", (46, 47, 48, 49)),
     )
     row = struct.Struct("<IIHBB")
-    if sorted(i for _, ids, _ in groups for i in ids) != list(range(len(tones) // row.size)):
+    if sorted(i for _, ids in groups for i in ids) != list(range(len(tones) // row.size)):
         raise ValueError("field tone assignment mismatch")
     banks = {}
-    for name, ids, loop in groups:
+    for name, ids in groups:
         pcm = bytearray()
         offsets = {}
         rows = bytearray()
@@ -171,8 +174,9 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
                 offsets[offset] = len(pcm)
                 pcm.extend(samples[offset:offset + size])
             rows.extend(row.pack(offsets[offset], size, rate, volume, pan))
-        header = struct.pack("<4sIHH", b"SHFX", len(pcm), len(ids), loop)
-        banks[f"fx{name}.dat"] = header + bytes(ids) + rows + pcm
+        header = struct.pack("<4sIHH", b"SHF2", len(pcm), len(ids), 0)
+        repeats = b"".join(struct.pack("<H", loops.get(i, 0)) for i in ids)
+        banks[f"fx{name}.dat"] = header + bytes(ids) + repeats + rows + pcm
     return banks
 
 

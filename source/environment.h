@@ -5,7 +5,7 @@
 
 enum { EnvDark = 1, EnvFlashlight = 2, EnvBrightness = 4, EnvLensFlare = 16 };
 enum { LightNone, LightSpot, LightDirectional };
-enum { PresetFlash = 8, PresetBoilerReturn = 19 };
+enum { PresetAlleyDark = 6, PresetFlash = 8, PresetLighter = 10, PresetBoilerReturn = 19 };
 
 typedef struct {
     uint8_t id, flags, limit, light;

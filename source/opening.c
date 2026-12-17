@@ -7,6 +7,7 @@
 #include "fixed_angle.h"
 #include "map_trigger.h"
 #include <stdlib.h>
+#include <limits.h>
 #include "player.h"
 
 enum { Look = 132, FirstLine = 162, LastKey = 852, LastLine = LastKey+90, End = LastLine+240 };
@@ -77,15 +78,53 @@ static bool inside(const GameState *state, unsigned index, unsigned type)
     return mapTriggerContains(state, p->x, p->z, type, p->a, p->b);
 }
 
+// MAP0_S00 func_800DCDA8 projects Harry onto the closest segment of
+// D_800DFAE0. The third coordinate is a percentage in Q12.
+typedef struct { int32_t x,z,percent; } FadePoint;
+static FadePoint darkness[6];
+
+static bool readDarkness(FILE *file)
+{
+    if (fread(darkness,sizeof darkness,1,file) != 1) return false;
+    for (int i=0; i<6; i++) {
+        const FadePoint *p = &darkness[i];
+        if (p->x < -120*4096 || p->x > -80*4096 || p->z < 200*4096 || p->z > 280*4096 ||
+            (i && p->percent <= p[-1].percent)) return false;
+    }
+    return darkness[0].percent == 0 && darkness[5].percent == 50*4096;
+}
+
+void openingAlleyTick(const GameState *state)
+{
+    int nearest = INT_MAX, percent = 0;
+    for (int i=0; i<5; i++) {
+        const FadePoint *a = &darkness[i], *b = a+1;
+        int dx = (b->x-a->x)>>6, dz = (b->z-a->z)>>6;
+        int x = (state->x-a->x)>>6, z = (state->z-a->z)>>6;
+        int length = dx*dx+dz*dz;
+        int dot = dx*x+dz*z;
+        int t = dot <= 0 ? 0 : dot >= length ? 4096 : (int64_t)dot*4096/length;
+        x -= dx*t>>12;
+        z -= dz*t>>12;
+        int distance = x*x+z*z;
+        if (distance < nearest) {
+            nearest = distance;
+            percent = cinematicLerp(a->percent,b->percent,t);
+        }
+    }
+    lightingTransition((EnvironmentPair){1,PresetAlleyDark},percent/100);
+}
+
 bool openingStart(SceneOpen open)
 {
     if (cinematicActive()) return false;
     FILE *file = open("opening");
     if (!file) return false;
     char magic[4];
-    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO3", 4) &&
+    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO4", 4) &&
               fread(origin, sizeof origin, 1, file) == 1 && fread(track, sizeof track, 1, file) == 1 &&
-              playerLoadLook(file, 40, 2) && fread(points, sizeof points, 1, file) == 1 &&
+              playerLoadLook(file, 40, 2) && readDarkness(file) &&
+              fread(points, sizeof points, 1, file) == 1 &&
               point(5)->a%64 == 0 && point(18)->a%64 == 0 && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!ok || !cinematicStart(&opening, open)) return false;

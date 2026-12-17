@@ -51,7 +51,8 @@ bool environmentLoad(FILE *file)
         if (!environmentForMap(i)) continue;
         if (!environmentPreset(maps[i].presets.off) || !environmentPreset(maps[i].presets.on)) return false;
     }
-    return environmentPreset(4) && environmentPreset(PresetFlash) && environmentPreset(PresetBoilerReturn) &&
+    return environmentPreset(4) && environmentPreset(PresetAlleyDark) && environmentPreset(PresetLighter) &&
+           environmentPreset(PresetFlash) && environmentPreset(PresetBoilerReturn) &&
            fgetc(file) == EOF && !ferror(file);
 }
 

@@ -69,6 +69,8 @@ def opening_assets(disc):
     data, points, count, _ = map_point_tables(disc, "MAP0_S00")
     if count <= 18:
         raise ValueError("missing opening event points")
+    fade = 0x800dfae0-0x800c9578
+    darkness = data[fade:fade+6*12]
     triggers = data[points+12*5:points+12*19]
     def silent_line(number):
         page = prompt_data(disc, number, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
@@ -78,7 +80,7 @@ def opening_assets(disc):
         "openingstreet.dat": street,
         "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))]),
         "openingfilm.dat": movie_data(disc, "M1_03500"),
-        "opening.dat": struct.pack("<4s3i", b"SHO3", *origin) + track + look + triggers,
+        "opening.dat": struct.pack("<4s3i", b"SHO4", *origin) + track + look + darkness + triggers,
         "cheryl.dat": cheryl_actor(disc),
         "cheryltext.dat": cheryl_dialogue(disc, data),
         "sighting.dat": movie_data(disc, "M2_01190"),

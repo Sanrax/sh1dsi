@@ -34,6 +34,7 @@ bool lightingBrightness(void);
 bool lightingDark(void);
 bool lightingAllowsFlashlight(void);
 void lightingOverride(EnvironmentPair pair);
+void lightingTransition(EnvironmentPair pair, unsigned fraction);
 void lightingFlash(void);
 bool lightingTick(bool toggle);
 bool lightingEnabled(void);

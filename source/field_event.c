@@ -263,6 +263,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
                                     unsigned pressed, bool pianoSolved)
 {
     if (roomOverlay(roomCurrent()) == Map0S00 && gameEvent(state, 1)) {
+        if (roomCurrent() == AlleyEntrance) openingAlleyTick(state);
         if (!gameEvent(state, 2)) {
             int route = openingFootstepRoute(state, pressed & KEY_A);
             if (route >= 0)
@@ -405,6 +406,7 @@ static void fieldMovie(const char *directory, FieldEventAsset open, const char *
 const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory, FieldEventAsset open)
 {
     RoomEntryScene entry = roomEntryScene(from, room);
+    if (room == AlleyEntrance) fieldAudioLoop(AlleyAmbience, fieldAudioVolume(AlleyAmbience)*7/8);
     if (entry == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
         return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";
