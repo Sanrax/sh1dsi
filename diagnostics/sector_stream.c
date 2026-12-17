@@ -42,6 +42,33 @@ static void checkSectors(SectorStream *input, const char *name)
     assert(!input->file && !input->buffer && !input->index.sectors);
 }
 
+// Run south from OPEN.DMS and turn west toward the alley. Interleave
+// stationary frames and small sliding corrections at both junctions.
+static void checkApproach(SectorStream *s, int x, int z, int dx, int dz, int steps, unsigned sector)
+{
+    unsigned starts = 0, switches = 0;
+    for (int i = 0; i < steps; ++i) {
+        unsigned previous = s->pending;
+        x += dx;
+        z += dz;
+        int ready = sectorStreamRead(s, x, z);
+        assert(ready >= 0);
+        if (previous != s->pending) ++starts;
+        if (ready) {
+            assert(s->pending == sector);
+            assert(sectorMargin(&s->index.sectors[sector], x, z) >= 0);
+            assert(sectorMargin(&s->index.sectors[s->index.active], x+dx*112, z+dz*112) >= 0);
+            sectorIndexActivate(&s->index, sector);
+            ++switches;
+        }
+        if (i%9 == 0) {
+            assert(!sectorStreamRead(s, x+3, z-2));
+            assert(!sectorStreamRead(s, x, z));
+        }
+    }
+    assert(starts == 1 && switches == 1 && s->index.active == sector);
+}
+
 int main(void)
 {
     SectorStream stream = {0};
@@ -68,4 +95,9 @@ int main(void)
     assert(openStream(&stream, OpeningStreet, -25395, 657408) > 0);
     assert(stream.index.active == 0 && roomOverlay(OpeningStreet) == Map0S00);
     checkSectors(&stream, "opening");
+    assert(openStream(&stream, OpeningStreet, -6*4096, 153*4096) > 0);
+    assert(!sectorStreamRead(&stream, -6*4096, 153*4096));
+    checkApproach(&stream, -6*4096, 153*4096, 0, -512, 25*8, 7);
+    checkApproach(&stream, -6*4096, 128*4096, -512, 0, 52*8, 1);
+    sectorStreamClose(&stream);
 }
