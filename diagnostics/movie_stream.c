@@ -1,5 +1,5 @@
 // Compile with -Idiagnostics/stubs -I<production>/source. Pass the local
-// introfilm.dat, alessa.dat and churchfilm.dat files as arguments.
+// introfilm.dat, openingfilm.dat, alessa.dat and churchfilm.dat files as arguments.
 #include <assert.h>
 #include <nds.h>
 #include <stdlib.h>
@@ -34,7 +34,29 @@ static void dmaCopyWords(int channel, const void *data, void *dest, unsigned byt
     if (++frames == stallAt) now += 240000;
 }
 
+// Inject a short transfer or a bad packet size without editing disc data.
+static long badOffset;
+static unsigned faults;
+static bool corrupt;
+
+static size_t cardRead(void *out, size_t size, size_t count, FILE *file)
+{
+    long start = ftell(file);
+    assert(start >= 0 && !(start%512) && !((uintptr_t)out%32));
+    assert(size == 1 && count <= 8192 && !(count%512));
+    if (faults && badOffset >= start && badOffset < start+(long)count) {
+        faults--;
+        if (!corrupt) return fread(out, 1, 512, file);
+        size_t n = fread(out, size, count, file);
+        ((uint8_t *)out)[badOffset-start] ^= 128;
+        return n;
+    }
+    return fread(out, size, count, file);
+}
+
+#define fread cardRead
 #include "movie.c"
+#undef fread
 
 void lightingScreen(bool active) { assert(!active); }
 
@@ -83,6 +105,27 @@ int main(int argc, char **argv)
         pressAt = 33;
         stallAt = 18;
         assert(moviePlay(file) && frames > header[1]-6 && frames < header[1] && !channels);
+
+        // Fail at the transition out of the first few seconds, past ring wrap.
+        long position = 12 + 2*Lead*BlockBytes;
+        for (int j = 0; j < 50; j++) {
+            uint32_t size;
+            assert(!fseek(file, position, SEEK_SET) && fread(&size, 4, 1, file) == 1);
+            position += 4 + size + 2*BlockBytes;
+        }
+        badOffset = position+3;
+        for (unsigned i = 0; i < 2; i++) {
+            rewind(file);
+            frames = button = stallAt = 0;
+            corrupt = i;
+            faults = 2;
+            assert(moviePlay(file) && frames == header[1] && !faults && !channels);
+            rewind(file);
+            frames = 0;
+            faults = 3;
+            assert(!moviePlay(file) && !channels && !faults);
+            assert(strstr(movieError(), "error at frame"));
+        }
 
         // Cut off the second video packet after the stereo channels started.
         rewind(file);
