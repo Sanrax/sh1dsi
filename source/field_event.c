@@ -15,6 +15,7 @@
 #include "inspection.h"
 #include "locker_body.h"
 #include "movie.h"
+#include "menu_screen.h"
 #include "otherworld.h"
 #include "opening.h"
 #include "phone.h"
@@ -359,26 +360,36 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
     return NULL;
 }
 
-static const char *startBoilerReturn(FieldEventAsset open)
+static void fieldMovie(const char *directory, FieldEventAsset open, const char *name)
 {
-    if (!readAsset(open, "alessa", moviePlay)) return "Missing or invalid Alessa movie data.";
-    if (!boilerReturnStart(open)) return "Missing or invalid boiler room dialogue data.";
-    return NULL;
+    FILE *file = open(name);
+    bool ok = file && moviePlay(file);
+    const char *message = file ? movieError() : "Cannot open movie file";
+    if (file) fclose(file);
+    if (ok) return;
+    MenuScreen *screen = menuOpen(directory, 3);
+    if (screen) {
+        menuMovieNotice(screen, message);
+        menuClose(screen);
+    }
 }
 
-const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
+const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory, FieldEventAsset open)
 {
     RoomEntryScene entry = roomEntryScene(from, room);
-    if (entry == RoomSceneBoilerReturn) return startBoilerReturn(open);
+    if (entry == RoomSceneBoilerReturn) {
+        fieldMovie(directory, open, "alessa");
+        return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";
+    }
     if (entry == RoomSceneOpening) {
-        if (!readAsset(open, "openingfilm", moviePlay)) return "Missing or invalid crash film.";
+        fieldMovie(directory, open, "openingfilm");
         if (!openingStart(open)) return "Missing or invalid opening scene.";
     }
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
         if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
         if (from && !(churchFlags & ChurchFilmSeen)) {
-            if (!readAsset(open, "churchfilm", moviePlay)) return "Missing or invalid Balkan Church movie data.";
+            fieldMovie(directory, open, "churchfilm");
             churchFlags |= ChurchFilmSeen;
         }
         if (!(churchFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";

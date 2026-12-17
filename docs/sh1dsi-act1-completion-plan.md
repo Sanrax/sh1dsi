@@ -32,7 +32,7 @@
   * Peak Main RAM & heap fragmentation (music bank + field audio + weapon + enemies + sector buffer)
   * VRAM/palette margins (Banks B/C/D/E/F) and geometry/vertex counts
   * Audio channel contention and SD sector-swap latency
-  * Frame pacing (median & max render interval in melonDS; list physical DSi/DSpico hardware checks still needed, including Pico-Launcher Power-press restart and live audio mix).
+  * Frame pacing (median & max render interval in melonDS; list physical DSi/DSpico hardware checks still needed, including DSpico movie playback and live audio mix. The owner confirmed the Power restart).
 
 **Done when:** Budgets are measured, documented concisely in `docs/PORT_STATUS.md`, and any RAM/VRAM/channel spikes are bounded before populating more areas.
 

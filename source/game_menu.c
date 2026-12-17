@@ -133,10 +133,9 @@ static bool bootSequence(FieldAudioOpen open, int bg, MenuScreen *screen, bool *
     if (skipped) *autoLoad = false;
     if (ok && !skipped && !*autoLoad) {
         file = open("introfilm");
-        if (!file) return false;
-        setvbuf(file, NULL, _IOFBF, 16*1024);
-        ok = moviePlayIntro(file, pulseSkip);
-        fclose(file);
+        if (!file || !moviePlayIntro(file, pulseSkip))
+            menuMovieNotice(screen, file ? movieError() : "Cannot open introfilm.dat");
+        if (file) fclose(file);
     }
     setBrightness(1, 0);
     return ok;

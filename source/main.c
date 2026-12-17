@@ -90,6 +90,7 @@ static void stop(const char *message)
     videoSetMode(MODE_0_2D);
     vramSetBankA(VRAM_A_MAIN_BG);
     consoleInit(&console, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, true, true);
+    setBrightness(1, 0);
     puts(message);
     for (;;) swiWaitForVBlank();
 }
@@ -227,7 +228,7 @@ static void changeRoom(RoomExit exit)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
-    error = fieldEventStartRoom(next, from, openAsset);
+    error = fieldEventStartRoom(next, from, assetDir, openAsset);
     if (error) stop(error);
 }
 
@@ -279,7 +280,7 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     lightingReset(inventoryAmount(ItemFlashlight) && !(point->itemToggles & FlashlightOff));
-    const char *error = fieldEventStartRoom(point->room, 0, openAsset);
+    const char *error = fieldEventStartRoom(point->room, 0, assetDir, openAsset);
     if (error) stop(error);
     return true;
 }

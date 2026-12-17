@@ -62,6 +62,23 @@ void menuPresent(const MenuScreen *screen)
     if (sub) setBrightness(2, 0);
 }
 
+// The movie has already released its channels and restored the bitmap mode.
+// Leave enough time to read the failure on hardware, then resume the story.
+void menuMovieNotice(MenuScreen *screen, const char *message)
+{
+    memset(screen->pixels, 0, sizeof screen->pixels);
+    menuCenter(screen, 128, 75, MenuWhite, "Skipping movie");
+    menuCenter(screen, 128, 100, MenuWhite, message);
+    menuPresent(screen);
+    if (screen->bg < 4) setBrightness(1, 0);
+    for (unsigned i = 0; i < 150; i++) {
+        swiWaitForVBlank();
+        scanKeys();
+        if (keysDown() & (KEY_A | KEY_START | KEY_TOUCH)) break;
+    }
+    if (screen->bg < 4) setBrightness(1, -16);
+}
+
 void menuClose(MenuScreen *screen)
 {
     if (screen->bg >= 4) setBrightness(2, -16);

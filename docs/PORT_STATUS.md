@@ -12,10 +12,12 @@
 - Cold boot shows the USA warning, Konami and KCET, followed by the 2,067-frame C1 film. A or a tap skips directly to the title. Auto Load can resume a notebook after the logos. The touch screen shows the skip prompt, then blue menu selections and the build commit.
 - SMV3 streams stereo PCM with a 322,560-byte ring and 16 frames of read-ahead. Host checks matched decoded audio for C1, Alessa and the church and covered truncation, delayed frames and both skip policies. The full intro reached the title and New Game in melonDS 1.1 DSi mode on virtual DLDI. Physical SD throughput and audio sync remain unverified.
 
+- The owner reported early intro and crash failures on DSpico. The reader now stages 8 KiB aligned reads, retries failed packets twice and reports persistent faults before continuing. Host tests covered all four films. In melonDS, clean playback and injected bad sizes at intro frame 50 and crash frame 70 reached the title and street. Physical playback needs another check. The original hardware failure has not been reproduced locally.
+
 ## Opening
 
 - The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The largest opening sector reads 498,738 bytes. The first sector includes scenery across the eastern edge for the camera pan.
-- The opening sound cue, Cheryl, street interactions and alley events remain incomplete. The school shortcut passed the infirmary notebook replay and cold load.
+- The five awakening messages have no voice in the map script. The first score layer requires event 3. The opening sound cue, Cheryl, street interactions and alley events remain incomplete. The school shortcut passed the infirmary notebook replay and cold load.
 
 ## Engine work
 
@@ -42,7 +44,7 @@
 - START opens Status directly and pauses play during combat. SELECT opens Options from Status on the default layout. The in-game Options screen includes Return to Title. Auto Load and Continue use the most recent valid notebook.
 - Three layouts, switch or hold, reverse movement and camera, manual aim, Self View and ammo bonuses are wired to gameplay. Self View uses the animated head with an immediate camera swap.
 - The lower screen swaps between Status and a paused map with floor selection, 2× zoom and drag controls. Optional Live mode tracks the current floor during play. The piano start assumes both Old Town and Midwich maps were collected.
-- A short Power press now requests a DSi restart from ARM7. The launcher return chord remains L + R + START + SELECT. Pico-Launcher on physical DSpico still needs a restart check.
+- A short Power press now requests a DSi restart from ARM7. The launcher return chord remains L + R + START + SELECT. The owner confirmed the short Power restart on a physical DSi with DSpico.
 
 ## Next work
 

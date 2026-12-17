@@ -39,7 +39,7 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
 void fieldEventLeaveRoom(RoomId from);
 const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
 const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
-const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open);
+const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
 void fieldEventRestoreChurch(unsigned flags);
 bool fieldEventActive(void);
