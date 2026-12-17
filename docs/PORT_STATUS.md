@@ -16,14 +16,15 @@
 
 ## Opening
 
-- The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The largest opening sector reads 498,738 bytes. The first sector includes scenery across the eastern edge for the camera pan.
+- The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The largest opening sector reads 501,544 bytes. The first sector includes scenery across the eastern edge for the camera pan.
+- Reproduced corrupt frames during sector changes in melonDS. The renderer now holds the previous frame while replacing textures. A 60 Hz screen capture of the south-to-west run showed no corrupt frames. Each of the two new sectors finished reading before activation, with over 20 m to the previous boundary. Check residual side-street pop-in and swap pauses on DSpico.
 - The five awakening messages have no voice in the map script. The first score layer requires event 3. The opening sound cue, Cheryl, street interactions and alley events remain incomplete. The school shortcut passed the infirmary notebook replay and cold load.
 
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. The nine packaged overlays use four distinct camera road tables (9,520 bytes plus allocator overhead). The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The production build verified 147 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and seven opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The production build verified 147 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.

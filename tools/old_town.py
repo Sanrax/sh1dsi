@@ -448,10 +448,16 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         if adjacent:
             # Include the view across a sector edge without duplicating its
             # collision. Vertex coordinates are local signed Q9.
-            reach = 18*512
+            reach = 14*512
+            # Keep shared road and sidewalk materials across the seam.
+            # Additional facades must fit the renderer's seven page slots.
+            resident = {key[0] for key in groups}
             for key, quads in visible.items():
+                if key[0] not in resident and len(resident) >= 7:
+                    continue
                 for quad in quads:
                     if any(abs(x) <= width+reach and abs(z) <= depth+reach for x, _, z, *_ in quad):
+                        resident.add(key[0])
                         groups[key].append(quad)
 
     if room in (55, 56, 57):
@@ -518,7 +524,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     slot0 = next((p for k in range(len(used), 0, -1) for p in combinations(sorted(used), k)
                   if sum(len(textures[i]) for i in p) <= capacity0 and
                   sum(len(textures[i]) for i in used if i not in p) <= capacity1), None)
-    if not slot0:
+    if not slot0 or len(used) > 7:
         raise ValueError(f"Old Town texture pages exceed VRAM at {coordinates}")
     order = (*slot0, *(i for i in sorted(used) if i not in slot0))
     page_map, row_map = {}, {}
@@ -535,6 +541,8 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     if len(palette) > 64*32:
         raise ValueError(f"Old Town scenery palettes overlap Harry at {coordinates}")
 
+    if len(groups) > 128 or 4*sum(map(len, groups.values())) > 24000:
+        raise ValueError(f"Old Town geometry exceeds the renderer limits at {coordinates}")
     geometry = packed_geometry(groups, page_map, row_map)
     height_cylinders = room == 57 or (4, -3) in coordinates
     result = bytearray(struct.pack("<4sHHII", b"SHMF" if height_cylinders else b"SHME",
@@ -569,6 +577,8 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None):
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:
+        if len(data) > 512*1024:
+            raise ValueError(f"Old Town sector exceeds the streaming buffer at {bounds}")
         result.extend(struct.pack("<4i2I", *(16*v for v in bounds), offset, len(data)))
         offset += len(data)
     return result + b"".join(data for _, data in sectors)

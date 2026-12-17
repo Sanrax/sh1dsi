@@ -11,10 +11,14 @@ from xa import dialogue
 
 def opening_assets(disc):
     route = ((-1, 4), (-1, 3), (-2, 3), (-2, 2), (-2, 1))
-    pairs = [sorted(pair) for pair in pairwise(route)]
+    pairs = [tuple(sorted(pair)) for pair in pairwise(route)]
     pairs.extend([((-1, 3), (0, 3)), ((0, 3), (0, 4)), ((-1, 4), (0, 4))])
+    # The southern curb crosses the z=120 boundary on the way to the alley.
+    pairs.extend([((-1, 2), (-1, 3)), ((-2, 2), (-1, 2)), ((0, 2), (0, 3)), ((-1, 2), (0, 2))])
     # OPEN.DMS pans east over the road between the two pairs of chunks.
-    street = old_town(disc, 78, pairs, scenery={((-1, 3), (-1, 4)): ((0, 3), (0, 4))})
+    scenery = {((-1, 3), (-1, 4)): ((0, 3), (0, 4)), ((-1, 2), (-1, 3)): ((0, 2), (0, 3)),
+               ((-2, 3), (-1, 3)): ((-2, 2), (-1, 2))}
+    street = old_town(disc, 78, pairs, scenery=scenery)
     origin, frames = transforms(disc, "ANIM/OPEN.DMS", (b"HERO",), [(0, 73)], local=True)
     track = b"".join(struct.pack("<11h", *camera, *hero) for camera, hero in frames)
     # MAP0_S00 state 74 plays clip 52 at four frames per second.
