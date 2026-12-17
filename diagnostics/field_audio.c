@@ -91,6 +91,9 @@ int main(void)
     expectedRepeat=9940;
     assert(fieldAudioVolume(AlleyAmbience)==27);
     assert(fieldAudioLoop(AlleyAmbience, 23) > 0);
-    assert(fieldAudioSelect(FxNone, openBank) && stops == 8 && fences == 7);
+    channel=3;
+    expectedRepeat=56;
+    assert(fieldAudioLoop(WheelCreak, 31) > 0);
+    assert(fieldAudioSelect(FxNone, openBank) && stops == 9 && fences == 7);
     puts("Verified field bank ownership, reuse, loop offsets, invalid bank rollback and common retention.");
 }

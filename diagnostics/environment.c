@@ -80,13 +80,20 @@ static void verifyPropLighting(void)
         {1024, 1280, -2048,  32, -64,  96, 0},
         {1536, -256, -2048,  64,  32,  96, 0},
     };
-    for (unsigned shift = 2; shift <= 3; shift++) {
+    for (unsigned shift = 1; shift <= 3; shift++) {
         for (unsigned i = 0; i < 4; i++) {
             PropPose pose = {.axis=i%3,.angle=i==3 ? 0 : 8192,.pivot={0,0,-1024},.shift={512,256,0}};
             uint16_t actual, expected;
             lightingShadeProp(&vertex,&actual,1,&lamp,shift,&pose,false);
             lightingShadeProp(&transformed[i],&expected,1,&lamp,shift,&(PropPose){0},false);
             assert(actual == expected);
+            if (!i) {
+                // Three quarter turns in Y, X, Z order give the same basis as X alone.
+                pose.axis = PropZ;
+                pose.pitch = pose.yaw = 8192;
+                lightingShadeProp(&vertex,&actual,1,&lamp,shift,&pose,false);
+                assert(actual == expected);
+            }
         }
     }
 }
