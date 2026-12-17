@@ -2,10 +2,10 @@
 
 ## Playable route
 
-- New Game follows Cheryl to the first alley gate. Harry still has empty pockets. The gate and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
+- New Game follows Cheryl through the first gate to the second alley gate. Harry still has empty pockets. The rest of the nightmare and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 52. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 53. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -22,7 +22,7 @@
 - Running past Cheryl previously stopped with “Invalid sector data.” in melonDS on two approaches. The alley sector needs 283 collision edges. Both approaches loaded it with the 288-edge buffer (+384 bytes). The host replay now decodes collision in all 32 streamed sectors. Retest the chase on DSpico.
 - Four wrong-way triggers play the original reminder and turn Harry back. The host replay covered re-entry, all three alley approaches and 28 map discovery triggers. In melonDS the east exit returned Harry one metre west and restored control.
 - Cheryl runs through the street, reappears in the alley and turns at the gate. Host checks cover all three entrances, both silent camera sequences and the spatial gate sound. The west and diagonal routes reached the gate in melonDS. The camera cuts, horizontal visibility test, turns and animation timing approximate the PS1.
-
+- The first gate uses sound pair 4 and loads the alley at (-96.4, 247). In melonDS the return action showed the reminder. A checkpoint replay reached the second gate on camera road 64. All 2,841 textured and flat faces survived repacking the first alley from eight pages (240 KiB) to seven (208 KiB). The 21 school street sectors still convert identically.
 
 ## Engine work
 
@@ -53,8 +53,8 @@
 
 ## Next work
 
-1. Connect the first gate and the two alley layouts through the shared room loader.
-2. Connect the alley darkness, ambush and wake-up to Cafe 5to2.
+1. Add the alley darkness curve, second gate and lighter sequence.
+2. Connect the ambush and wake-up to Cafe 5to2.
 3. Add Cafe gear acquisition and the first Air Screamer encounter before opening Old Town.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

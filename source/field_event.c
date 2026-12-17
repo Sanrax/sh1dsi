@@ -301,6 +301,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         return result;
     }
     if (exit.room != roomCurrent()) {
+        if (exit.room == AlleyEntrance) gameSetEvent(state, 13, true);
         if (roomEntryScene(roomCurrent(), exit.room) == RoomSceneOtherworldIntro)
             gameSetEvent(state, MarkCourtyardQuestion, true);
         return (FieldInteraction){.exit = exit, .handled = true, .changed = true, .resetClock = true};

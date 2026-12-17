@@ -12,7 +12,7 @@ typedef enum {
 #define SCHOOL_CELL(symbol, id, asset, overlay, x, z) symbol = id,
 #include "school_cells.def"
 #undef SCHOOL_CELL
-               OpeningStreet = 78,
+               OpeningStreet = 78, AlleyEntrance = 79,
                BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
@@ -49,7 +49,7 @@ bool roomKeepsOverlay(RoomId from, RoomId next);
 
 // Indices into the original SFX_PAIRS table.
 typedef enum {
-    RoomSoundNone = 0, RoomSoundDoor = 1, RoomSoundHall = 2, RoomSoundTower = 3,
+    RoomSoundNone = 0, RoomSoundDoor = 1, RoomSoundHall = 2, RoomSoundTower = 3, RoomSoundGate = 4,
     RoomSoundLanding = 8, RoomSoundAlley = 11, RoomSoundSideHall = 12,
     RoomSoundOtherworld = 13, RoomSoundRoof = 14, RoomSoundBoiler = 17, RoomSoundCount = 25
 } RoomSoundPair;

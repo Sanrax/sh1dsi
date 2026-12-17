@@ -259,3 +259,27 @@ bool openingRedirect(SceneOpen open, const GameState *state, unsigned index)
     playerStopMovement();
     return cinematicStart(&redirect, open);
 }
+
+static bool idle(unsigned age)
+{
+    (void)age;
+    return playerTick(0,0,PlayerMove);
+}
+
+static void stop(bool skipped)
+{
+    (void)skipped;
+    playerStopMovement();
+}
+
+bool openingGateReminder(SceneOpen open)
+{
+    static const SceneCue line = {1,121,0};
+    static const Cinematic gate = {
+        .asset = "redirect", .cues = &line, .count = 1, .duration = 121,
+        .advance = idle, .finish = stop
+    };
+    if (!cinematicStart(&gate,open)) return false;
+    playerStopMovement();
+    return true;
+}

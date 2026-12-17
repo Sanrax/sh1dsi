@@ -54,7 +54,10 @@ static unsigned gutterFrame;
 
 // Scripted doors and cross-overlay routes. Ordinary pairs come from SHTR.
 // Normals point into the room.
-static const Door schoolDoors[] = {
+static const Door pairedDoors[] = {
+    // MAP0_S00 points 18 and 19. The return side plays a message.
+    {OpeningStreet, AlleyEntrance, -233472, 192512, -1, 0, 4096},
+    {AlleyEntrance, OpeningStreet, -396492, 1011712, 1, 0, 4096},
     {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584,
         .lock = {.flag = RestoredEastLatch, .options = DoorUnlatchFromHere | DoorOriginalLatch}},
     {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584,
@@ -130,8 +133,8 @@ static const Door schoolDoors[] = {
     {OtherworldUpperEastHall, OtherworldUpperNorthHall, -210534, 292864, 1, 0, 3584,
         .lock = {.flag = UpperEastNorthUnlatched, .options = DoorUnlatchFromHere}},
 };
-_Static_assert((sizeof schoolDoors/sizeof schoolDoors[0]) % 2 == 0, "paired room doors");
-enum { PairedDoorCount = sizeof schoolDoors/sizeof schoolDoors[0] };
+_Static_assert((sizeof pairedDoors/sizeof pairedDoors[0]) % 2 == 0, "paired room doors");
+enum { PairedDoorCount = sizeof pairedDoors/sizeof pairedDoors[0] };
 
 // MAP1_S02 and MAP1_S03 points 81, 9, 58 and 10 form a directed
 // route. The restroom uses one chunk on both overlays, but its exit
@@ -150,13 +153,13 @@ unsigned roomDoorCount = StaticDoorCount;
 const Door *roomDoor(unsigned index)
 {
     if (index >= StaticDoorCount) return &mapDoors[index-StaticDoorCount];
-    return index < PairedDoorCount ? &schoolDoors[index] : &restroomDoors[index-PairedDoorCount];
+    return index < PairedDoorCount ? &pairedDoors[index] : &restroomDoors[index-PairedDoorCount];
 }
 
 const Door *roomDoorArrival(unsigned index)
 {
     if (index >= StaticDoorCount) return &mapDoors[(index-StaticDoorCount) ^ 1];
-    return index < PairedDoorCount ? &schoolDoors[index ^ 1] :
+    return index < PairedDoorCount ? &pairedDoors[index ^ 1] :
            &restroomDoors[(index-PairedDoorCount+1)%RestroomDoorCount];
 }
 

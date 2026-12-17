@@ -10,5 +10,6 @@ int openingFootstepRoute(const GameState *state, bool action);
 bool openingStartFootsteps(SceneOpen open, unsigned route, const GameState *state);
 unsigned openingChasePoint(GameState *state);
 bool openingRedirect(SceneOpen open, const GameState *state, unsigned index);
+bool openingGateReminder(SceneOpen open);
 
 #endif

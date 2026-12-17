@@ -76,6 +76,7 @@ def opening_assets(disc):
 
     return {
         "openingstreet.dat": street,
+        "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))]),
         "openingfilm.dat": movie_data(disc, "M1_03500"),
         "opening.dat": struct.pack("<4s3i", b"SHO3", *origin) + track + look + triggers,
         "cheryl.dat": cheryl_actor(disc),

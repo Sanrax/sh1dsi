@@ -186,6 +186,7 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundDoor] = {DoorOpen, DoorClose},
     [RoomSoundHall] = {HallOpen, HallClose},
     [RoomSoundTower] = {TowerOpening},
+    [RoomSoundGate] = {CherylGate},
     [RoomSoundLanding] = {LandingDoorOpen, LandingDoorClose},
     [RoomSoundAlley] = {AlleyGateOpen, AlleyGateClose},
     [RoomSoundSideHall] = {SideHallOpen, SideHallClose},
