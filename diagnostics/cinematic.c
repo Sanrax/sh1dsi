@@ -79,6 +79,7 @@ static void run(const Cinematic *scene, unsigned stop, bool cancel)
         SceneStep result = cinematicTick(skip);
         if (t==stop) { assert(result==SceneFinished); break; }
         assert(result==(t&1 ? SceneChanged : SceneHeld) && cinematicView().x==(int)t);
+        assert(cinematicOwnsCamera()==(!scene->viewUntil || t<scene->viewUntil));
         assert(cinematicProjection()==376);
         cinematicDraw(3);
         bool line = false;
@@ -128,9 +129,9 @@ int main(void)
 {
     checkChurchTrack();
     Cinematic scenes[] = {
-        {"courtyardintro",courtyard,3,1611,8,1543,45,advance,view,NULL,finish,release},
-        {"boilerreturn",boiler,5,1485,121,1485,121,advance,view,NULL,finish,release},
-        {"dahliavoices",church,20,4983,1,4983,24,advance,view,NULL,finish,release}
+        {"courtyardintro",courtyard,3,1611,8,1543,45,advance,view,0,NULL,finish,release},
+        {"boilerreturn",boiler,5,1485,121,1485,121,advance,view,0,NULL,finish,release},
+        {"dahliavoices",church,20,4983,1,4983,24,advance,view,0,NULL,finish,release}
     };
     for (unsigned i=0; i<3; i++) {
         Cinematic *s=&scenes[i];
@@ -140,6 +141,10 @@ int main(void)
         run(s,s->cues[0].voice+10,true);
         run(s,s->skipUntil-1,false);
     }
+    const SceneCue lines[]={{30,216,30},{623,731,623},{853,973,853}};
+    Cinematic sighting={"cheryltext",lines,3,973,0,0,20,advance,view,603,NULL,finish,release};
+    run(&sighting,sighting.duration,false);
+    run(&sighting,603,true);
     SceneCue invalid[3]={{1,2,1},{3,4,3},{5,6,5}};
     scenes[0].cues=invalid;
     assert(!cinematicStart(scenes,asset) && !cinematicActive());
