@@ -1,12 +1,49 @@
 #include <assert.h>
 #include "room_catalog.h"
 #include "sector_index.h"
+#include "collision.h"
+
+// Link with collision.c, sector_index.c and room_catalog.c, with section GC.
+static RoomId loadedRoom;
+static RoomOrigin loadedOrigin;
+unsigned roomDoorCount;
+RoomId roomCurrent(void) { return loadedRoom; }
+RoomOrigin roomOrigin(void) { return loadedOrigin; }
+const Door *roomDoor(unsigned i) { (void)i; assert(0); return NULL; }
+bool shotgunStallOpened(void) { return false; }
+bool boilerGateOpened(void) { return false; }
+bool drawbridgeLowered(void) { return false; }
+
+static void checkCollision(const SectorStream *s)
+{
+    struct {
+        char magic[4];
+        uint16_t pages, batches;
+        uint32_t textures, palettes;
+        uint8_t id, flags;
+        uint16_t split;
+        int32_t x,z;
+    } h;
+    assert(sizeof h == 28 && s->read > sizeof h);
+    memcpy(&h, s->buffer, sizeof h);
+    assert(h.id==loadedRoom && (!memcmp(h.magic,"SHME",4) || !memcmp(h.magic,"SHMF",4)));
+    loadedOrigin = (RoomOrigin){16*h.x,16*h.z};
+    unsigned offset = sizeof h + h.pages*12 + h.textures + h.palettes;
+    assert(offset < s->read);
+    RoomInput input = {.next = s->buffer+offset, .end = s->buffer+s->read};
+    EdgeLayout layout = memcmp(h.magic,"SHMF",4) ? HeightEdges : HeightEdgesAndCylinders;
+    if (!collisionLoad(&input, h.id, layout, NoFloorData, loadedOrigin)) {
+        fprintf(stderr, "Room %u sector %u rejected its collision data.\n", h.id, s->pending);
+        assert(0);
+    }
+}
 
 static bool restored;
 bool arenaCleared(void) { return restored; }
 
 static long openStream(SectorStream *stream, RoomId id, int x, int z)
 {
+    loadedRoom = id;
     char path[64];
     snprintf(path, sizeof path, "%s.dat", roomAssetName(id));
     FILE *file = fopen(path, "rb");
@@ -32,6 +69,7 @@ static void checkSectors(SectorStream *input, const char *name)
             if (ready) break;
         }
         assert(input->pending == i && input->read == target->size);
+        checkCollision(input);
         if (input->read > peak) peak = input->read;
         assert(!fseek(input->file, target->offset, SEEK_SET));
         for (unsigned j = 0; j < input->read; j++) assert(fgetc(input->file) == input->buffer[j]);
