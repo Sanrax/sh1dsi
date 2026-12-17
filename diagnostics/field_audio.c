@@ -33,7 +33,7 @@ uint32_t getBatteryLevel(void)
         volatile uint8_t first = *(const uint8_t *)pending[i];
         (void)first;
     }
-    pending[1] = NULL;
+    pending[1] = pending[2] = NULL;
     fences++;
     return 0;
 }
@@ -86,6 +86,11 @@ int main(void)
     assert(fieldAudioVolume(CherylGate) == 107);
     assert(fieldAudioVolume(OpeningAmbience) == 60);
     assert(fieldAudioLoop(OpeningAmbience, 60) > 0);
-    assert(fieldAudioSelect(FxNone, openBank) && stops == 7 && fences == 7);
+    assert(fieldAudioLoop(CherylGate, 60) < 0);
+    channel=2;
+    expectedRepeat=9940;
+    assert(fieldAudioVolume(AlleyAmbience)==27);
+    assert(fieldAudioLoop(AlleyAmbience, 23) > 0);
+    assert(fieldAudioSelect(FxNone, openBank) && stops == 8 && fences == 7);
     puts("Verified field bank ownership, reuse, loop offsets, invalid bank rollback and common retention.");
 }

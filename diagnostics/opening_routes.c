@@ -8,6 +8,12 @@
 
 int sinLerp(int a) { return lround(4096*sin(a*6.283185307179586/32768)); }
 int cosLerp(int a) { return sinLerp(a+8192); }
+static unsigned mix;
+void lightingTransition(EnvironmentPair pair,unsigned value)
+{
+    assert(pair.off==1 && pair.on==PresetAlleyDark && value<=2048);
+    mix=value;
+}
 static const Cinematic *scene;
 static int px, pz, yaw;
 static unsigned steps;
@@ -53,6 +59,15 @@ int main(void)
 {
     FILE *file=fopen("opening.dat","rb");
     assert(file && !fseek(file,-(long)sizeof points,SEEK_END));
+    assert(!fseek(file,-(long)sizeof darkness,SEEK_CUR) && readDarkness(file));
+    for (int i=0; i<6; i++) {
+        GameState state={.x=darkness[i].x,.z=darkness[i].z};
+        openingAlleyTick(&state);
+        assert(mix==(unsigned)darkness[i].percent/100);
+    }
+    GameState midway={.x=-91*4096,.z=237*4096};
+    openingAlleyTick(&midway);
+    assert(mix==(unsigned)darkness[1].percent/200);
     assert(fread(points,sizeof points,1,file)==1);
     fclose(file);
     for (int i=0;i<4;i++) {
