@@ -12,7 +12,7 @@ static const RoomDescription roomDescriptions[] = {
 #include "school_cells.def"
 #undef SCHOOL_CELL
     [OpeningStreet] = {"openingstreet", Map0S00, .storage = RoomStreamed,
-        .entryScene = RoomSceneOpening, .snow = {0,0,0,0,5,6}, .paperPage = PaperUnavailable},
+        .audio = FxOpening, .entryScene = RoomSceneOpening, .snow = {0,0,0,0,5,6}, .paperPage = PaperUnavailable},
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},
     [EastCorridor] = {"east", MapSchoolUpper},

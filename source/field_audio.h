@@ -10,9 +10,10 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
        RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
-       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, FootImpact, ToneCount };
+       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, FootImpact,
+       OpeningAmbience, ToneCount };
 
-typedef enum { FxNone, FxKeys, FxMedals, FxBoiler, FxSlot, FxRoof, FxCommon } FieldBank;
+typedef enum { FxNone, FxKeys, FxMedals, FxBoiler, FxSlot, FxRoof, FxOpening, FxCommon } FieldBank;
 typedef FILE *(*FieldAudioOpen)(const char *name);
 
 bool fieldAudioInit(FieldAudioOpen open);

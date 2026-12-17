@@ -315,7 +315,8 @@ def prepare(cue):
                  + b"".join(map(music_text, (31, 23, 24, 25))))
         sounds = field_banks(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
-                             disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"))
+                             disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"),
+                             disc.read("SND/MAP000.VAB"))
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
         notices = school_door_notices(disc)
         notebook = notebook_data(disc, background)

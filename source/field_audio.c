@@ -14,6 +14,7 @@ static const BankInfo banks[] = {
     [FxBoiler] = {"fxboiler", 80*1024, 3, BoilerHum},
     [FxSlot] = {"fxslot", 20*1024, 2},
     [FxRoof] = {"fxroof", 112*1024, 4, ValveWaterSound},
+    [FxOpening] = {"fxopening", 56*1024, 1, OpeningAmbience},
     [FxCommon] = {"fxcommon", 320*1024, 25}
 };
 
@@ -34,6 +35,7 @@ static FieldBank toneBank(unsigned id)
     if (id == BoilerSwitchSound || id == BoilerStartSound || id == BoilerHum) return FxBoiler;
     if (id == CardSlide || id == CardUnlock) return FxSlot;
     if (id >= DrainBallSound && id <= ValveWaterSound) return FxRoof;
+    if (id == OpeningAmbience) return FxOpening;
     return FxCommon;
 }
 
@@ -54,7 +56,7 @@ static uint8_t *loadBank(FieldBank bank, FieldAudioOpen open)
         if (ids[i] >= ToneCount || toneBank(ids[i]) != bank || (i && ids[i] <= ids[i-1])) goto done;
     pcm = audioReadBank(file, rows, header.count, header.bytes);
     if (!pcm) goto done;
-    // Both looping banks place the loop last. Offsets on disc are in PCM samples.
+    // Looping banks place the loop last. Offsets on disc are in PCM samples.
     if (fgetc(file) != EOF || ferror(file) ||
         (info->loop && (ids[header.count-1] != info->loop ||
                         2u*header.loop >= rows[header.count-1].bytes))) {

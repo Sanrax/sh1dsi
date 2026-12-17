@@ -2,6 +2,7 @@
 // MAP0_S00 MapEvent_CutsceneOpening. Copyright (C) 2026 shdecompilations.
 #include <nds.h>
 #include "opening.h"
+#include "field_audio.h"
 #include "player.h"
 
 enum { Look = 132, FirstLine = 162, LastKey = 852, LastLine = LastKey+90, End = LastLine+240 };
@@ -68,6 +69,7 @@ bool openingStart(SceneOpen open)
               playerLoadLook(file, 40, 2) && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!ok || !cinematicStart(&opening, open)) return false;
+    fieldAudioLoop(OpeningAmbience, fieldAudioVolume(OpeningAmbience));
     playerStopMovement();
     pose(0);
     return true;
