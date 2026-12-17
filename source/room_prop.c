@@ -16,7 +16,7 @@ static unsigned fanAngle[2];
 const PropGlow *roomPropGlow(unsigned state)
 {
     // MAP1_S00 Map_WorldObjectsUpdate, effect 31 at (20.58, -1.14, -17.41).
-    static const PropGlow indicator = {5268, -292, -4457, 901};
+    static const PropGlow indicator = {5268, -292, -4457, 901, false};
     return state == BoilerReadyBatch ? &indicator : NULL;
 }
 

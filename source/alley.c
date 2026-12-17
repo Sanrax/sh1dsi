@@ -48,7 +48,10 @@ static bool advance(unsigned age)
         darkness = 80*4096 + age*9*4096/60;
         shade();
     } else if (age >= Strike && age <= Lit) {
-        if (age == Strike) fieldAudioPlayMixed(MatchStrike, fieldAudioVolume(MatchStrike)/2, 64);
+        if (age == Strike) {
+            fieldAudioPlayMixed(MatchStrike, fieldAudioVolume(MatchStrike)/2, 64);
+            playerHoldMatch(true);
+        }
         lightingTransition((EnvironmentPair){PresetAlleyDark, PresetLighter}, (age-Strike)*4096/30);
     }
     playerTick(0, 0, age >= Blackout ? PlayerGesture : PlayerMove);

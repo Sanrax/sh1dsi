@@ -86,6 +86,16 @@ def particle_atlas(disc):
             byte = pixels[y*stride+16+x//2]
             red = clut[byte >> (4*(x & 1)) & 15] & 31
             result[4+y*128+96+x] = min(7, (red+1)//2) << 5
+    # GameFs_FlameGfxLoad. The last free 32-pixel tile is at (96,96).
+    palette, pixels, stride, height = indexed_tim(disc.read("TIM/FLAME.TIM"), 0)
+    if (stride, height) != (32, 64):
+        raise ValueError("unexpected match flame layout")
+    red = [colour & 31 for colour in struct.unpack("<16H", palette)]
+    for y in range(32):
+        for x in range(32):
+            offset = 2*y*stride+x
+            total = sum(red[b & 15]+red[b >> 4] for b in (pixels[offset], pixels[offset+stride]))
+            result[4+(96+y)*128+96+x] = ((7*total+62)//124) << 5
     return result
 
 

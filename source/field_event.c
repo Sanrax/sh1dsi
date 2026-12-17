@@ -355,6 +355,7 @@ void fieldEventLeaveRoom(RoomId from)
 const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open)
 {
     static bool latchLoaded;
+    if (roomOverlay(from) != roomOverlay(next)) playerHoldMatch(false);
     unsigned entering = roomFeatures(next);
     if ((entering & RoomFeatureWestLatch) && !latchLoaded) {
         FILE *file = open("westlatch");

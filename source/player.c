@@ -1547,8 +1547,13 @@ void playerRestorePose(const GameState *point)
     startArrivalCamera(CameraArrivalWarp);
 }
 
+static bool matchHeld;
+
+void playerHoldMatch(bool held) { matchHeld = held; }
+
 void playerStart(const GameState *point)
 {
+    matchHeld = false;
     playerHealthRestore(point);
     exhaustion = 0;
     hurtVelocity = 0;
@@ -1700,8 +1705,18 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
     ItemId equipped = weaponEquipped();
     bool twoHanded = equipped == ItemHuntingRifle || equipped == ItemChainsaw || equipped == ItemRockDrill;
     unsigned lastBone = twoHanded ? 17 : 10;
-    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, lastBone, weapon.weight};
-    actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
+    // Player_Control, right upper arm, forearm and hand. Columns of
+    // Ry Rx Rz in Q12 for (x,y,z) = (720,-100,0), (256,-350,-160), (0,0,150).
+    static const ActorRotation raisedArm[] = {
+        {8, {{4048,0,626}, {-559,1842,3616}, {-281,-3659,1820}}},
+        {9, {{3609,-919,1705}, {78,3671,1816}, {-1936,-1567,3252}}},
+        {10, {{3988,934,0}, {-934,3988,0}, {0,0,4096}}},
+        {0}
+    };
+    bool raise = matchHeld && clip != Gesture && !weapon.weight;
+    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, lastBone, weapon.weight,
+                            raise ? raisedArm : NULL};
+    actorBuildPoseFrom(pose, &rig, (ActorFrame){a,b,alpha}, weapon.weight || raise ? &layer : NULL, root);
 }
 
 int playerValveHandAngle(void)
@@ -1757,7 +1772,7 @@ static CombatBeam playerBeam(const CombatFirearm *source, const ActorMatrix *han
     return beam;
 }
 
-ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam,
+ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam, PropGlow *glow,
                          unsigned receiverTexture, unsigned receiverPalette, bool visible)
 {
     ActorMatrix world[18];
@@ -1796,6 +1811,17 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, 
     const CombatFirearm *blaster = weaponBeam();
     if (blaster && visible && !receiverTexture) *beam = playerBeam(blaster,&world[10],height);
     if (!visible || selfAim.active) return false;
+    if (matchHeld) {
+        // USA func_8003E740 attaches FLAME.TIM to the right hand in Q8.
+        static const int16_t tip[] = {1,-7,33};
+        const ActorMatrix *hand = &world[10];
+        int bx = hand->t[0]+actorDot(hand->r[0],tip);
+        int bz = hand->t[2]+actorDot(hand->r[2],tip);
+        int c = cosLerp(yaw*8), s = sinLerp(yaw*8);
+        *glow = (PropGlow){(x>>4)+((c*bx+s*bz)>>12),
+                           (height>>4)+hand->t[1]+actorDot(hand->r[1],tip),
+                           (z>>4)+((c*bz-s*bx)>>12), 51*16, true};
+    }
     glColor(lightingActorColor(lamp, (x-origin.x)>>4, (height>>4)+world[1].t[1],
                                (z-origin.z)>>4, yaw));
     glPushMatrix();

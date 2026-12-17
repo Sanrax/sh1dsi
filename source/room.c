@@ -1049,6 +1049,7 @@ void roomDraw(const Medallion *medal)
     glColor(color);
     Flashlight lamp = {0};
     CombatBeam beam = {0};
+    PropGlow held = {0};
     bool showLamp = false;
     const LitCorner *lit = litGeometry;
     const uint32_t *commands = geometry;
@@ -1068,7 +1069,7 @@ void roomDraw(const Medallion *medal)
                               (TEXTURE_SIZE_64 << 23) | (GL_RGB16 << 26);
             receiverPalette = receiver->firstPalette;
         }
-        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, receiverTexture,
+        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, &held, receiverTexture,
                               receiverPalette, !lockerBodyActive() && !stall);
     }
     if (arena) splitHeadDraw();
@@ -1088,6 +1089,7 @@ void roomDraw(const Medallion *medal)
         }
     }
     const PropGlow *glow = prepareParts(medal, geometryScale, &lamp);
+    if (held.radius) glow = &held;
     if (roofWater && roofValveHidePlayer()) {
         const Page *water = &pages[header.pages-1];
         roofValveDrawWater((water->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |

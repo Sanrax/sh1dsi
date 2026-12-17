@@ -24,6 +24,7 @@ typedef struct {
 typedef struct {
     int x, y, z; // World Q8, as stored by func_80064F04.
     uint16_t radius; // Q12 metres
+    bool flame;
 } PropGlow;
 
 const PropGlow *roomPropGlow(unsigned state);

@@ -36,6 +36,7 @@ bool playerGameOverReady(void);
 bool playerLoadArenaDamage(FILE *file);
 uint8_t *playerReadEnemyDamage(FILE *file);
 void playerInstallEnemyDamage(const uint8_t *motion);
+void playerHoldMatch(bool held);
 void playerStart(const GameState *point);
 bool playerStopped(void);
 void playerStopMovement(void);
@@ -103,7 +104,7 @@ unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);
 int playerSetCamera(void);
-bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam,
+bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam, PropGlow *glow,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);
 
 #endif

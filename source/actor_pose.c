@@ -11,6 +11,7 @@ void actorBuildPoseFrom(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame
                         const ActorPoseLayer *layer, const ActorMatrix *root)
 {
     pose[0] = root ? *root : (ActorMatrix){.r = {{4096,0,0}, {0,4096,0}, {0,0,4096}}};
+    const ActorRotation *extra = layer ? layer->extra : 0;
     int translationScale = 1 << rig->translationShift;
     for (unsigned i = 1; i < rig->boneCount; i++) {
         const ActorBone *bone = &rig->bones[i];
@@ -43,6 +44,16 @@ void actorBuildPoseFrom(ActorMatrix *pose, const ActorRig *rig, ActorFrame frame
             pose[i].t[axis] = parent->t[axis]+actorDot(parent->r[axis], translation);
             for (unsigned col = 0; col < 3; col++)
                 pose[i].r[axis][col] = actorDot(parent->r[axis], columns[col]);
+        }
+        // Bone_ExtraRotationSet changes orientation before evaluating children.
+        if (extra && i == extra->bone) {
+            for (unsigned axis = 0; axis < 3; axis++) {
+                int16_t *row = pose[i].r[axis];
+                const int16_t src[] = {row[0],row[1],row[2]};
+                for (unsigned col = 0; col < 3; col++)
+                    row[col] = actorDot(src, extra->column[col]);
+            }
+            extra++;
         }
     }
 }
