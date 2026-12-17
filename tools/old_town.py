@@ -301,19 +301,11 @@ def normalize_cutouts(groups, textures, cluts):
     keys = {page: max(counts, key=counts.get) for page, counts in base_keys.items()}
     remapped = defaultdict(list)
     tiles = defaultdict(list)
-    occupancy = {}
     for (page, row, flags, state), quads in groups.items():
         palette = cluts[page][row]
         clear = [i for i, color in enumerate(palette) if color == 0]
         if not flags & 2 or clear == [keys.get(page, 0)]:
             remapped[page, row, flags, state].extend(quads)
-            rows = occupancy.setdefault(page, [0]*256)
-            if not flags & 4:
-                for quad in quads:
-                    left, top, right, bottom = uv_bounds(quad)
-                    mask = ((1 << (right-left+1))-1) << left
-                    for y in range(top, bottom+1):
-                        rows[y] |= mask
         else:
             for quad in quads:
                 tiles[page, row, uv_bounds(quad)].append((flags, state, quad))
@@ -325,6 +317,48 @@ def normalize_cutouts(groups, textures, cluts):
             textures[page] = bytes(value ^ mask for value in textures[page])
             cluts[page] = [tuple(colors[i ^ key] for i in range(16)) for colors in cluts[page]]
 
+    return pack_tiles(tiles, page_occupancy(remapped), remapped, textures, cluts, source_textures, source_cluts)
+
+
+def page_occupancy(groups):
+    occupied = {}
+    for (page, _, flags, _), quads in groups.items():
+        rows = occupied.setdefault(page, [0]*256)
+        if flags & 4:
+            continue
+        for quad in quads:
+            left, top, right, bottom = uv_bounds(quad)
+            mask = ((1 << (right-left+1))-1) << left
+            for y in range(top, bottom+1):
+                rows[y] |= mask
+    return occupied
+
+
+def compact_pages(groups, textures, cluts):
+    # A sparse page can share the unused pixels on the other pages. Move
+    # whole UV rectangles after normalizing transparency, keeping all indices.
+    occupied = page_occupancy(groups)
+    fixed = {page for page, _, flags, _ in groups if flags & 4}
+    candidates = set(occupied)-fixed
+    if not candidates:
+        raise ValueError("no relocatable Old Town texture page")
+    src = min(candidates, key=lambda i: (-len(textures[i]), sum(r.bit_count() for r in occupied[i]), i))
+    del occupied[src]
+    remapped = defaultdict(list)
+    tiles = defaultdict(list)
+    for (page, row, flags, state), quads in groups.items():
+        if page != src:
+            remapped[page, row, flags, state].extend(quads)
+        else:
+            for quad in quads:
+                tiles[page, row, uv_bounds(quad)].append((flags, state, quad))
+    return pack_tiles(tiles, occupied, remapped, textures, cluts)
+
+
+def pack_tiles(tiles, occupancy, remapped, textures, cluts, source_textures=None, source_cluts=None):
+    cutouts = source_textures is not None
+    if not cutouts:
+        source_textures, source_cluts = textures, cluts
     # Group contained rectangles before packing so the same pixels used
     # by multiple faces only occupy one destination rectangle.
     kept = defaultdict(list)
@@ -363,7 +397,7 @@ def normalize_cutouts(groups, textures, cluts):
         for line in range(y, y+height):
             occupancy[dst][line] |= mask
         palette = source_cluts[src][row]
-        clear = {i for i, color in enumerate(palette) if color == 0}
+        clear = {i for i, color in enumerate(palette) if color == 0} if cutouts else {0}
         key = min(clear)
         colors = tuple(palette[i ^ key] for i in range(16))
         if colors not in cluts[dst]:
@@ -514,6 +548,9 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
 
     resize_texture_pages(groups, textures)
     groups = normalize_cutouts(groups, textures, cluts)
+    resident = {key[0] for key in groups}
+    if len(resident) > 7 or sum(len(textures[i]) for i in resident) > TEXTURE_CAPACITY:
+        groups = compact_pages(groups, textures, cluts)
     used = defaultdict(set)
     for page, row, _, _ in groups:
         used[page].add(row)
