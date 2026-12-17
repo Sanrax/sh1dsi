@@ -20,11 +20,21 @@ int main(void)
     upper[3] = 0;
     ActorMatrix pose[3];
     ActorFrame pair = {a, b, 2048};
-    ActorPoseLayer overlay = {{upper, upper, 0}, 1, 2048};
+    ActorPoseLayer overlay = {{upper, upper, 0}, 1, 2048, 0};
     actorBuildPose(pose, &harry, pair, &overlay);
     assert(pose[1].t[0] == 24 && pose[1].t[1] == -31 && pose[1].t[2] == -24);
     assert(pose[1].r[0][0] == 2032 && pose[1].r[1][1] == 4064);
     assert(pose[2].t[1] == 0 && pose[2].r[0][0] == 2016);
+
+    // Rotating a joint changes the next bone's translation, not its own.
+    static const ActorRotation turn[] = {
+        {1, {{0,4096,0}, {-4096,0,0}, {0,0,4096}}}, {0}
+    };
+    ActorPoseLayer twist = {.extra=turn};
+    actorBuildPose(pose, &harry, pair, &twist);
+    assert(pose[1].t[0] == 24 && pose[1].t[1] == -31);
+    assert(pose[2].t[0] == -8 && pose[2].t[1] == -31);
+    assert(pose[2].r[1][0] == 4032 && pose[2].r[0][1] == -4033);
 
     ActorBone bossBones[] = {
         {-1, -1, -1, {0}}, {0, 0, 2, {0}}, {1, 1, 1, {0}},

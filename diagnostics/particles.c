@@ -50,7 +50,7 @@ uint16_t lightingSnowColor(void) { return 0x7fff; }
 RoomOrigin roomOrigin(void) { return (RoomOrigin){0}; }
 bool arenaCleared(void) { return true; }
 
-#include "../source/particles.c"
+#include <particles.c>
 
 static void draw(unsigned usedVertices, unsigned usedPolys, unsigned max)
 {
@@ -93,7 +93,16 @@ int main(void)
     beam.to.z = -65000;
     particlesDraw(clip,731,548,1024,224,NULL,NULL,&beam);
     assert(!vertices);
-    PropGlow glow = {.z=512, .radius=901};
+    PropGlow glow = {.z=512, .radius=816, .flame=true};
+    for (int quads=2; quads>=0; quads--) {
+        GFX_VERTEX_RAM_USAGE = 6144-384-4*quads;
+        particlesDraw(clip,731,548,1024,224,NULL,&glow,NULL);
+        assert(vertices == (unsigned)quads*4);
+        if (quads) assert(firstU == 96*16 && firstV == 96*16);
+        vertices = 0;
+    }
+    GFX_VERTEX_RAM_USAGE = 0;
+    glow = (PropGlow){.z=512, .radius=901};
     particlesDraw(clip,731,548,1024,224,NULL,&glow,NULL);
     assert(vertices == 8);
     vertices = 0;
