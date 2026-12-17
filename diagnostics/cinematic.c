@@ -95,7 +95,7 @@ static void run(const Cinematic *scene, unsigned stop, bool cancel)
     assert(skips==(!cancel && stop<scene->duration) && (!voices || fences));
     if (stop==scene->duration) {
         assert(subtitles==scene->count);
-        printf("%s %u ticks %u captions %u voices\n",scene->asset,stop,subtitles,voices);
+        printf("%s %u ticks %u captions %u voices\n",scene->asset ? scene->asset : "silent",stop,subtitles,voices);
     }
 }
 
@@ -145,6 +145,11 @@ int main(void)
     Cinematic sighting={"cheryltext",lines,3,973,0,0,20,advance,view,603,NULL,finish,release};
     run(&sighting,sighting.duration,false);
     run(&sighting,603,true);
+    Cinematic silent={NULL,NULL,0,218,0,0,12,advance,view,0,NULL,finish,release};
+    run(&silent,silent.duration,false);
+    run(&silent,120,true);
+    silent.count=1;
+    assert(!cinematicStart(&silent,asset));
     SceneCue invalid[3]={{1,2,1},{3,4,3},{5,6,5}};
     scenes[0].cues=invalid;
     assert(!cinematicStart(scenes,asset) && !cinematicActive());
