@@ -467,7 +467,10 @@ class Replay:
     def load_notebook(self, saved):
         self.skip_boot()
         self.press(ACTION)
-        restored = self.wait(lambda s: s.room == INFIRMARY and s.items == saved.items)
+        # roomLoad publishes the room before playerStart restores the pose.
+        self.wait(lambda s: s == saved)
+        time.sleep(.1)
+        restored = self.frame()
         assert restored == saved, (saved, restored)
         self.log_step("cold load restored the infirmary pose, latch, health and inventory", restored, flush=True)
         return restored
