@@ -19,7 +19,7 @@ with open_disc(args.cue) as disc:
     interactions = map_interactions(disc) if args.interactions else None
 assert data == args.asset.read_bytes()
 magic, version, count = struct.unpack_from("<4sHH", data)
-assert (magic, version, count) == (b"SHTR", 5, 247)
+assert (magic, version, count) == (b"SHTR", 5, 251)
 transitions = {}
 marks = {}
 offset = 8 + count*24
@@ -51,6 +51,11 @@ assert marks[4, -417792, 97075] == (1225, 0)
 assert marks[6, -197427, 294502] == (1301, 1300)
 assert marks[5, 443187, 194764] == (1201, 1200)
 assert len(transitions) == count and sum(flags & 1 for flags, _, _ in transitions.values()) == 99
+# MAP0_S00 points 18 and 20 are one-way gates. Point 22 returns to the dark layout.
+assert transitions[0, 0, -233472, 192512, -396492, 1011712] == (2, 64, 4)
+assert transitions[0, 0, -450560, 918323, -1105920, 1048576] == (2, 128, 4)
+assert transitions[0, 0, -1105920, 1048576, -778240, 919142] == (2, 0, 4)
+assert transitions[0, 0, -778240, 919142, -1105920, 1048576] == (2, 128, 4)
 # MAP1_S01 events 20/21, 64/65, and 66/67.
 for sx, sz, dx, dz, rail_in, rail_out in (
     (-210534, 292864, -61030, 784384, 1, 1),
@@ -83,7 +88,7 @@ print(f"Verified {count} transitions, the hall and lobby arrival poses, and the 
 
 if interactions is not None:
     assert interactions == args.interactions.read_bytes()
-    assert struct.unpack_from("<4sHHI", interactions) == (b"SHIE", 2, 24, 27)
+    assert struct.unpack_from("<4sHHI", interactions) == (b"SHIE", 2, 24, 28)
     # Check the positions, original cardinal headings and facing widths
     # against the pre-migration interactions.
     assert list(struct.iter_unpack("<iiBBBB", interactions[12:12+24*12])) == [

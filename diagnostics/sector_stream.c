@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stdlib.h>
 #include "room_catalog.h"
 #include "sector_index.h"
 #include "collision.h"
@@ -118,11 +119,15 @@ int main(void)
     assert(roomOverlay(BoilerRoom) == MapSchoolRestored);
     assert(!strcmp(roomAssetName(BoilerRoom), "restoredboiler"));
     const int entries[][3] = {
-        {GordonHouse, 115, 298}, {BridgeControl, -45, 346}, {BalkanChurch, 18, 14}, {GordonYard, 56, 382}
+        {AlleyEntrance, -96, 247}, {GordonHouse, 115, 298}, {BridgeControl, -45, 346}, {BalkanChurch, 18, 14}, {GordonYard, 56, 382}
     };
     for (unsigned i = 0; i < sizeof entries/sizeof entries[0]; i++) {
         assert(openStream(&stream, entries[i][0], entries[i][1]*4096, entries[i][2]*4096) > 0);
         assert(stream.index.count == 1 && stream.index.active == 0);
+        stream.read=stream.index.sectors[0].size;
+        stream.buffer=malloc(stream.read);
+        assert(stream.buffer && fread(stream.buffer,stream.read,1,stream.file)==1);
+        checkCollision(&stream);
         sectorStreamClose(&stream);
     }
     assert(openStream(&stream, SchoolStreet, 0, 0) < 0);
