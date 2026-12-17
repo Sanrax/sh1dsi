@@ -819,11 +819,40 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
     return ok;
 }
 
+// The rasterizer keeps drawing the submitted polygons until the next
+// geometry swap. Never let it show them with the next sector's textures.
+static bool holdingFrame;
+
+static void releaseFrame(void)
+{
+    swiWaitForVBlank();
+    REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | DISPLAY_MODE_NORMAL;
+    vramSetBankA(VRAM_A_MAIN_BG);
+    holdingFrame = false;
+}
+
 int roomStreamUpdate(int x, int z)
 {
     int ready = sectorStreamRead(&stream, x, z);
     if (ready <= 0) return ready;
-    if (!loadRoom(NULL, current, true, stream.read, stream.buffer)) return -1;
+    // Bank A is available for display capture between bitmap overlays.
+    if (REG_DISPCNT & (DISPLAY_BG2_ACTIVE | DISPLAY_BG3_ACTIVE)) return 0;
+    if (REG_VCOUNT < 192 || REG_VCOUNT >= 258) swiWaitForVBlank();
+    vramSetBankA(VRAM_A_LCD);
+    REG_DISPCAPCNT = DCAP_ENABLE | DCAP_SIZE(DCAP_SIZE_256x192) |
+                     DCAP_BANK(DCAP_BANK_VRAM_A) | DCAP_SRC_A(DCAP_SRC_A_COMPOSITED);
+    swiWaitForVBlank();
+    if (REG_DISPCAPCNT & DCAP_ENABLE) {
+        REG_DISPCAPCNT = 0;
+        vramSetBankA(VRAM_A_MAIN_BG);
+        return 0;
+    }
+    REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | MODE_VRAM_A;
+    holdingFrame = true;
+    if (!loadRoom(NULL, current, true, stream.read, stream.buffer)) {
+        releaseFrame();
+        return -1;
+    }
     sectorIndexActivate(&stream.index, stream.pending);
     return 1;
 }
@@ -1129,4 +1158,5 @@ void roomDraw(const Medallion *medal)
                   showLamp && lit ? &lamp : NULL, glow, beam.color ? &beam : NULL);
     pickupDrawItem();
     glFlush(GL_WBUFFERING);
+    if (holdingFrame) releaseFrame();
 }
