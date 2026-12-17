@@ -420,6 +420,9 @@ def edge_stream(edges, stride, controller=0, perimeter=b""):
     # Conditional edges form a prefix. An open passage skips the whole
     # prefix without checking event bits inside the per-edge loop.
     count = (len(perimeter)+len(edges))//stride
+    # Match the collision buffer in source/collision.c, including the controlled prefix.
+    if not 0 < count <= 288:
+        raise ValueError(f"collision stream has {count} edges, expected 1 to 288")
     if not controller:
         return struct.pack("<H", count) + edges
     return struct.pack("<HBB", count | 0x8000, controller, len(perimeter)//stride) + perimeter + edges

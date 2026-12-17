@@ -11,8 +11,7 @@
 
 - Cold boot shows the USA warning, Konami and KCET, followed by the 2,067-frame C1 film. A or a tap skips directly to the title. Auto Load can resume a notebook after the logos. The touch screen shows the skip prompt, then blue menu selections and the build commit.
 - SMV3 streams stereo PCM with a 322,560-byte ring and 16 frames of read-ahead. Host checks matched decoded audio for C1, Alessa and the church and covered truncation, delayed frames and both skip policies. The full intro reached the title and New Game in melonDS 1.1 DSi mode on virtual DLDI. Physical SD throughput and audio sync remain unverified.
-
-- The owner reported early intro and crash failures on DSpico. The reader now stages 8 KiB aligned reads, retries failed packets twice and reports persistent faults before continuing. Host tests covered all four films. In melonDS, clean playback and injected bad sizes at intro frame 50 and crash frame 70 reached the title and street. Physical playback needs another check. The original hardware failure has not been reproduced locally.
+- After early movie failures on DSpico, the reader now stages aligned 8 KiB reads, retries failed packets twice and reports persistent faults before continuing. All five films passed host checks. Injected bad sizes at intro frame 50 and crash frame 70 still led to the title and street in melonDS. The owner confirmed working movies, ambience, music and voices on DSi with DSpico.
 
 ## Opening
 
@@ -20,6 +19,7 @@
 - Reproduced corrupt frames during sector changes in melonDS. The renderer now holds the previous frame while replacing textures. A 60 Hz screen capture of the south-to-west run showed no corrupt frames. Each of the two new sectors finished reading before activation, with over 20 m to the previous boundary. Check residual side-street pop-in and swap pauses on DSpico.
 - The five awakening messages have no voice in the map script. The MAP000 ambience loop starts after the crash. The isolated melonDS audio stream contained nonzero samples during M1 and the awakening. The three street regions and the car trigger lead to the 119-frame M2 movie. All four approaches passed a host waypoint replay. The middle route in melonDS ended at (-17.5, 129.5) and activated the first score layer at event 3. Path timing and footstep pitch are approximate. The school shortcut passed the infirmary notebook replay and cold load.
 - Cheryl uses a 380-vertex rig, a 16 KiB skin and ten palettes in the first free actor slot. The 973-tick scene includes the three USA XA lines and returns to the road camera at tick 603. Host and melonDS checks covered the captions and voice cues. The DSi replay returned control at (-29, 125) facing southwest. Camera and waypoint timing need a PS1 comparison.
+- Running past Cheryl previously stopped with “Invalid sector data.” in melonDS on two approaches. The alley sector needs 283 collision edges. Both approaches loaded it with the 288-edge buffer (+384 bytes). The host replay now decodes collision in all 32 streamed sectors. Retest the chase on DSpico.
 
 ## Engine work
 
