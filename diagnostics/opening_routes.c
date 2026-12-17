@@ -41,10 +41,10 @@ void playerResumeSceneCamera(CameraPose p,int h,int dt,int rate)
 RoomId roomCurrent(void) { return OpeningStreet; }
 MapOverlay roomOverlay(RoomId id) { assert(id==OpeningStreet); return Map0S00; }
 unsigned sqrt32(unsigned v) { return sqrt(v); }
-unsigned fieldAudioVolume(unsigned id) { assert(id==CherylFootstep); return 67; }
+unsigned fieldAudioVolume(unsigned id) { assert(id==CherylFootstep || id==AlleyRattle); return 67; }
 void fieldAudioPlayMixed(unsigned id,unsigned volume,unsigned pan)
 {
-    assert(id==CherylFootstep && volume && pan<=127);
+    assert((id==CherylFootstep || id==AlleyRattle) && volume && pan<=127);
     steps++;
 }
 bool cinematicStart(const Cinematic *c,SceneOpen open)
@@ -113,5 +113,25 @@ int main(void)
         state.x=p->x;
         assert(openingChasePoint(&state)==i);
     }
+    int count=0;
+    for (unsigned i=23; i<=70; i++) {
+        if ((i>=26 && i<=27) || (i>=32 && i<=35) || i==68 || i==69) continue;
+        const MapPoint *p=point(i);
+        GameState state={.x=p->x+sinLerp(p->a*128)/4,.z=p->z+cosLerp(p->a*128)/4,
+                         .yaw=(p->a*16+2048)&4095};
+        gameSetEvent(&state,19,true);
+        gameSetEvent(&state,24,true);
+        px=state.x; pz=state.z;
+        assert(mapTriggerFacing(&state,p));
+        const Cinematic *interaction=openingInspect(&state);
+        assert(interaction && (i>25 ? interaction->count==1 : !interaction->asset));
+        state.yaw^=2048;
+        assert(!mapTriggerFacing(&state,p));
+        state.x+=3*4096;
+        state.z+=3*4096;
+        assert(!mapTriggerFacing(&state,p));
+        count++;
+    }
+    printf("Checked %d facing interactions at 0.25 m, facing away and out of reach.\n",count);
     puts("All four redirects, the return flag and three alley entry points passed.");
 }
