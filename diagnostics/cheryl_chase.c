@@ -15,6 +15,9 @@ static int speed;
 int sinLerp(int a) { return lround(4096*sin(a*6.283185307179586/32768)); }
 int cosLerp(int a) { return sinLerp(a+8192); }
 unsigned sqrt32(unsigned v) { return sqrt(v); }
+Floor collisionFloor(int x,int z) { (void)x; (void)z; return (Floor){0}; }
+void collisionMove(int *x,int *z,int dx,int dz,int floor)
+{ assert(floor==0); *x+=dx; *z+=dz; }
 void playerSavePose(GameState *state) { *state=player; }
 const CameraPose *playerView(void) { return &eye; }
 void playerSetMapCamera(const CameraPose *p) { if (p) eye=*p; }
@@ -63,7 +66,7 @@ int main(void)
         eye=(CameraPose){player.x,-4096,player.z+8192,cherylX,0,cherylZ};
         for (unsigned j=0;j<60;j++) tick();
         assert(gameEvent(&player,5) && !gameEvent(&player,6) && visible);
-        assert(cherylX < -38*4096 && cherylZ<119*4096 && steps);
+        assert(cherylX < -39*4096 && cherylZ<119*4096 && steps);
         eye.watchZ=eye.z+4096;
         eye.watchX=eye.x;
         tick();
@@ -82,7 +85,7 @@ int main(void)
         assert(player.yaw==(i==2?2560:2048));
         gameSetEvent(&player,7,true);
         gameSetEvent(&player,8,true);
-        eye.watchZ=eye.z+4096;  // stale street view before the next render
+        eye=(CameraPose){0,0,0,0,0,4096};  // stale street view before the next render
         tick();
         assert(visible && !gameEvent(&player,9));
         player.yaw=2048;
