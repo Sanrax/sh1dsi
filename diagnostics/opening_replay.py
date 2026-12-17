@@ -1,0 +1,76 @@
+"""New Game segments for school_replay.py. Only send game inputs and read ARM9 state."""
+import time
+
+ROOMS = {"sighting": 78, "first_gate": 78, "alley": 79, "second_gate": 79}
+FORMATS = {"playback": "2I", "cherylX": "i", "sceneLevel": "i"}
+
+
+def run_until(r, predicate, timeout):
+    codes = [r.x11.XKeysymToKeycode(r.display, ord(key)) for key in "/w"]
+    try:
+        for code in codes:
+            assert r.xtest.XTestFakeKeyEvent(r.display, code, 1, 0)
+        r.x11.XFlush(r.display)
+        r.wait(predicate, timeout)
+    finally:
+        for code in reversed(codes):
+            assert r.xtest.XTestFakeKeyEvent(r.display, code, 0, 0)
+        r.x11.XFlush(r.display)
+    time.sleep(.45)
+
+
+def play(r, name):
+    def active(_):
+        return r.read("playback")[0] != 0
+
+    def finished(f):
+        return not active(f)
+
+    if name == "sighting":
+        r.skip_boot()
+        time.sleep(.65)
+        r.action()
+        time.sleep(.25)
+        r.action()
+        r.wait(lambda f: f.room == 78 and f.health)
+        time.sleep(1)
+        r.press("Return")
+        r.wait(active)
+        r.press("Return")
+        r.wait(finished)
+        time.sleep(.5)
+        run_until(r, active, 6)
+        r.wait(finished, 20)
+        time.sleep(.7)
+        r.press("Return")
+        r.wait(active, 12)
+        r.wait(finished, 26)
+        r.assert_state(78, (-29*4096, 125*4096, 2560))
+    elif name == "first_gate":
+        r.turn(3072)
+        run_until(r, active, 14)
+        r.wait(finished, 10)
+        time.sleep(.3)
+        r.turn(2048)
+        run_until(r, lambda f: f.z <= 48.2*4096, 22)
+        assert r.read("cherylX")[0] > -58*4096
+        r.turn(1024)
+        run_until(r, lambda f: f.x >= -57.4*4096, 5)
+    elif name == "alley":
+        r.action()
+        r.wait_room(79)
+        time.sleep(1.4)
+        r.assert_state(79, (-396492+1638, 247*4096, 1024))
+    elif name == "second_gate":
+        r.turn(1110)
+        run_until(r, lambda f: f.x >= -92*4096, 4)
+        r.turn(2048)
+        run_until(r, lambda f: f.z <= 230.5*4096, 9)
+        r.turn(3072)
+        run_until(r, lambda f: f.x <= -109.3*4096, 8)
+        r.turn(2048)
+        run_until(r, lambda f: f.z <= 224.65*4096, 4)
+        assert r.read("sceneLevel")[0] == 1920
+    else:
+        raise ValueError(name)
+    r.assert_state(ROOMS[name], items={})

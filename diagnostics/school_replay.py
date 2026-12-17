@@ -631,6 +631,7 @@ def publish_checkpoint(replay, pose, items, milestone):
 
 
 def main():
+    import opening_replay
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("nds", "elf", "data", "emulator", "config", "mtools", "scratch"):
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
@@ -641,7 +642,7 @@ def main():
     parser.add_argument("--through-courtyard", action="store_true")
     parser.add_argument("--through-otherworld", action="store_true")
     parser.add_argument("--quiet", action="store_true")
-    parser.add_argument("--milestone", choices=MILESTONES, help="stop at this milestone")
+    parser.add_argument("--milestone", choices=MILESTONES | opening_replay.ROOMS, help="stop at this milestone")
     parser.add_argument("--route-file", type=Path, help="additional milestone step lists in JSON")
     parser.add_argument("--save-state", type=Path)
     parser.add_argument("--resume-state", type=Path)
@@ -652,7 +653,13 @@ def main():
     routes = json.loads(Path(__file__).with_name("school_routes.json").read_text())
     if args.route_file:
         routes.update(json.loads(args.route_file.read_text()))
-    order = list(MILESTONES)
+    opening = args.milestone in opening_replay.ROOMS
+    if opening and (args.through_gold or args.through_courtyard or args.through_otherworld or args.with_supplies):
+        parser.error("choose a New Game milestone without the school shortcut flags")
+    if opening:
+        FORMATS.update(opening_replay.FORMATS)
+    milestones = opening_replay.ROOMS if opening else MILESTONES
+    order = list(milestones)
     target = args.milestone or ("otherworld" if args.through_otherworld else
                                "courtyard" if args.through_courtyard else "infirmary")
     for path in (args.save_state, args.resume_state):
@@ -670,6 +677,8 @@ def main():
         if (previous["version"] != 1 or previous["compatibility"] != compatibility(args) or
                 previous["snapshot"] != digest(snapshot) or previous["card"] != digest(card)):
             parser.error("checkpoint pair or build, emulator, assets, or storage mismatch")
+        if previous["milestone"] not in milestones:
+            parser.error("choose a --milestone on the same route as the checkpoint")
         start = order.index(previous["milestone"])
         if args.milestone is None and not (args.through_otherworld or args.through_courtyard or args.through_gold):
             target = order[min(start + 1, len(order) - 1)]
@@ -677,7 +686,8 @@ def main():
             parser.error("choose the saved milestone or a later one")
 
     stop = order.index(target)
-    for name in order[max(2, start + 1):stop + 1]:
+    school_steps = [] if opening else order[max(2, start + 1):stop + 1]
+    for name in school_steps:
         if name not in routes:
             parser.error(f"{name} needs a segment in --route-file")
 
@@ -689,7 +699,7 @@ def main():
     if not args.quiet:
         print(directory, flush=True)
     replay = Replay(args, directory)
-    if start < 0:
+    if start < 0 and not opening:
         with replay:
             replay.solve_piano()
             replay.visit_infirmary()
@@ -700,12 +710,14 @@ def main():
                 replay.load_notebook(saved)
                 saved = replay.save_supplies()
             replay.verify_record(saved, slot=2)
-    else:
+    elif start >= 0:
         shutil.copyfile(card, replay.media)
         shutil.copyfile(snapshot, replay.snapshot)
 
     with replay:
-        if start < 0:
+        if start < 0 and opening:
+            state = None
+        elif start < 0:
             state = replay.load_notebook(saved)
             print("PASS infirmary", flush=True)
         else:
@@ -717,10 +729,15 @@ def main():
             replay.action()
             time.sleep(.4)
             replay.load_snapshot()
-            state = replay.wait_room(MILESTONES[previous["milestone"]])
+            state = replay.wait_room(milestones[previous["milestone"]])
             replay.assert_state(state.room, previous["pose"], dict(previous["items"]))
-        items = state.items
-        if start <= 0 and (stop > 0 or args.through_gold):
+        if opening:
+            for name in order[start+1:stop+1]:
+                opening_replay.play(replay, name)
+                print(f"PASS {name}", flush=True)
+        else:
+            items = state.items
+        if not opening and start <= 0 and (stop > 0 or args.through_gold):
             replay.return_to_equipment(items)
             items = replay.collect_chemical(items)
             replay.collect_gold(items)
@@ -734,9 +751,9 @@ def main():
             else:
                 print("PASS gold", flush=True)
 
-        for name in order[max(2, start + 1):stop + 1]:
+        for name in school_steps:
             play_steps(replay, routes[name], items)
-            items = replay.assert_state(MILESTONES[name]).items
+            items = replay.assert_state(milestones[name]).items
             print(f"PASS {name}", flush=True)
         if stop == start and not args.through_gold:
             print(f"PASS {target}", flush=True)
@@ -747,7 +764,7 @@ def main():
                 ram = file.read(16 * 1024**2)
             def saved_field(name):
                 return struct.unpack_from("<" + FORMATS[name], ram, replay.symbols[name])[0]
-            assert saved_field("current") == MILESTONES[target], replay.frame()
+            assert saved_field("current") == milestones[target], replay.frame()
             pose = [saved_field(name) for name in ("x", "z", "yaw")]
             packed = saved_field("inventory")
             items = {item: count for item, count in zip(packed[::2], packed[1::2]) if item}
