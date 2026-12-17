@@ -71,7 +71,7 @@ def opening_assets(disc):
         raise ValueError("missing opening event points")
     fade = 0x800dfae0-0x800c9578
     darkness = data[fade:fade+6*12]
-    triggers = data[points+12*5:points+12*19]
+    triggers = data[points+12*5:points+12*71]
 
     def silent_line(*numbers):
         lines = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
@@ -86,13 +86,20 @@ def opening_assets(disc):
     return {
         "nightmare.dat": old_town(disc, 81, [((-7, 5), (-7, 6))], lit=True),
         "alleyend.dat": old_town(disc, 80, [((-5, 5),)], lit=True),
-        "alley.dat": b"SHAL" + strike + data[points+12*23:points+12*71],
+        "alley.dat": b"SHA2" + strike,
         "matchtext.dat": silent_line(25, 30),
         "deadend.dat": silent_line(26),
+        "stretcher.dat": silent_line(29),
+        "alleyobject.dat": silent_line(31),
+        "alleyfence.dat": silent_line(32),
+        "wheelchair.dat": silent_line(33),
+        "alleyremains.dat": silent_line(34),
+        "streetblock.dat": silent_line(35),
+        "wreck.dat": silent_line(37),
         "openingstreet.dat": street,
         "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))]),
         "openingfilm.dat": movie_data(disc, "M1_03500"),
-        "opening.dat": struct.pack("<4s3i", b"SHO4", *origin) + track + look + darkness + triggers,
+        "opening.dat": struct.pack("<4s3i", b"SHO5", *origin) + track + look + darkness + triggers,
         "cheryl.dat": cheryl_actor(disc),
         "cheryltext.dat": cheryl_dialogue(disc, data),
         "sighting.dat": movie_data(disc, "M2_01190"),

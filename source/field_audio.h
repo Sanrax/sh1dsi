@@ -11,7 +11,7 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
        RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
        UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, FootImpact,
-       CherylFootstep, CherylGate, OpeningAmbience, AlleyAmbience, MatchStrike, ToneCount };
+       CherylFootstep, CherylGate, OpeningAmbience, AlleyAmbience, MatchStrike, AlleyRattle, ToneCount };
 
 typedef enum { FxNone, FxKeys, FxMedals, FxBoiler, FxSlot, FxRoof, FxOpening, FxCommon } FieldBank;
 typedef FILE *(*FieldAudioOpen)(const char *name);

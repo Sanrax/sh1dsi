@@ -5,11 +5,10 @@
 #include "alley.h"
 #include "audio.h"
 #include "field_audio.h"
-#include "map_trigger.h"
+#include "opening.h"
 #include "player.h"
 
-enum { FirstPoint = 23, LastPoint = 70, Blackout = 134, Strike = Blackout+86, Lit = Strike+30 };
-static MapPoint points[LastPoint-FirstPoint+1];
+enum { Blackout = 134, Strike = Blackout+86, Lit = Strike+30 };
 static int ambience, darkness;
 static bool lit;
 
@@ -29,9 +28,9 @@ bool alleyEnter(RoomId room, RoomId from, SceneOpen open)
         FILE *file = open("alley");
         if (!file) return false;
         char magic[4];
-        bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHAL", 4) &&
+        bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHA2", 4) &&
                   playerLoadGesture(file, 21, 150, 10) &&
-                  fread(points, sizeof points, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
+                  fgetc(file) == EOF && !ferror(file);
         fclose(file);
         if (!ok) return false;
         audioSetVolume(ambience, fieldAudioVolume(AlleyAmbience)*3/4);
@@ -93,13 +92,7 @@ unsigned alleySceneFlag(GameState *state)
     return 0; // Set during playback, before the last caption.
 }
 
-static bool insideBox(const GameState *state, unsigned i)
-{
-    const MapPoint *p = &points[i-FirstPoint];
-    return mapTriggerContains(state, p->x, p->z, MapTriggerBox, p->a, p->b);
-}
-
-const Cinematic *alleyTrigger(GameState *state, bool action)
+const Cinematic *alleyTrigger(GameState *state)
 {
     if (!gameEvent(state, 15) && state->x < -200*4096) {
         // D_800DFB28 projects one metre south from the gate. Turning
@@ -116,12 +109,10 @@ const Cinematic *alleyTrigger(GameState *state, bool action)
             return &match;
         }
     }
-    if (!gameEvent(state, 19)) {
-        if (insideBox(state, 27)) return &deadEnd;
-    } else if (action) {
-        const MapPoint *edge = &points[70-FirstPoint];
-        if (insideBox(state, 69) || playerFacingMapEdge(edge->x, edge->z, edge->a/64, edge->b))
-            return &deadEnd;
-    }
+    if (!gameEvent(state, 19) && openingInsideBox(state, 27)) return &deadEnd;
+    // Map_RoomBgmInit uses these four flags for separate score layers.
+    for (unsigned i = 0; i < 4; i++)
+        if (!gameEvent(state, 20+i) && openingInsideBox(state, 32+i))
+            gameSetEvent(state, 20+i, true);
     return NULL;
 }

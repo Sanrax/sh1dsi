@@ -265,13 +265,6 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
 {
     if (roomOverlay(roomCurrent()) == Map0S00 && gameEvent(state, 1)) {
         if (roomCurrent() == AlleyEntrance) openingAlleyTick(state);
-        if (gameEvent(state, 14)) {
-            const Cinematic *scene = alleyTrigger(state, pressed & KEY_A);
-            if (scene) {
-                playerStopMovement();
-                return started(cinematicStart(scene, open), "Missing or invalid alley dialogue.");
-            }
-        }
         if (!gameEvent(state, 2)) {
             int route = openingFootstepRoute(state, pressed & KEY_A);
             if (route >= 0)
@@ -290,6 +283,12 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
                 return started(cherylEnterAlley(state, point == 17), "Cannot start alley scene.");
             if (point >= 11 && point <= 14)
                 return started(openingRedirect(open, state, point), "Missing or invalid chase dialogue.");
+        }
+        const Cinematic *scene = gameEvent(state, 14) ? alleyTrigger(state) : NULL;
+        if (!scene && (pressed & KEY_A)) scene = openingInspect(state);
+        if (scene) {
+            playerStopMovement();
+            return started(cinematicStart(scene, open), "Missing or invalid street dialogue.");
         }
     }
     FieldInteraction result = trigger();

@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates to the match scene in the nightmare alley. Harry still has empty pockets. The rest of the nightmare and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 56. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 57. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -26,6 +26,8 @@
 - The alley now blends toward preset 6 along six disc waypoints. The second gate reaches 50% darkness. Both ambient loops use their own repeat positions. The host fixture verified concurrent playback, cleanup and forward lighting interpolation. In melonDS the sky and walls darkened through the turns to the second gate. Check the audio mix and brightness on hardware.
 
 - The second gate leads to the nightmare. Returning opens the dead end. A melonDS checkpoint replay verified the match scene, both subtitles, darkness and the warm light on the walls. Backtracking preserved the light and triggered message 26. The gesture uses 21 map animation frames. Cue timing needs PS1 comparison. Harry raises his right arm while walking. The flame follows the hand using the last free tile in the 32 KiB particle atlas and at most eight vertices. Its alpha blending and open hand approximate the original. The ambush is pending.
+
+- The host replay covers 40 inspection edges, including rotated objects and the car. A melonDS replay walked from the match scene to the corpse on road 71. The score mask advanced from 3 to 63 through all four alley triggers.
 
 ## Engine work
 
@@ -56,7 +58,7 @@
 
 ## Next work
 
-1. Add alley inspections, score triggers, the wheelchair and corpse events.
+1. Animate the wheelchair wheel, add positional audio and stage the corpse event.
 2. Connect the ambush and wake-up to Cafe 5to2.
 3. Add Cafe gear acquisition and the first Air Screamer encounter before opening Old Town.
 

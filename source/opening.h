@@ -5,6 +5,8 @@
 #include "game_state.h"
 
 bool openingStart(SceneOpen open);
+const Cinematic *openingInspect(const GameState *state);
+bool openingInsideBox(const GameState *state, unsigned index);
 unsigned openingSceneFlag(void);
 int openingFootstepRoute(const GameState *state, bool action);
 bool openingStartFootsteps(SceneOpen open, unsigned route, const GameState *state);

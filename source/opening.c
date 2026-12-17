@@ -61,7 +61,7 @@ static const Cinematic opening = {
     .advance = advance, .view = view, .projection = lens, .finish = finish
 };
 
-enum { FirstPoint = 5, LastPoint = 18 };
+enum { FirstPoint = 5, LastPoint = 70 };
 static MapPoint points[LastPoint-FirstPoint+1];
 static unsigned exclusivePoint;
 
@@ -72,8 +72,14 @@ static const MapPoint *point(unsigned index)
 
 static bool inside(const GameState *state, unsigned index, unsigned type)
 {
+    if (index < FirstPoint || index > LastPoint) return false;
     const MapPoint *p = point(index);
     return mapTriggerContains(state, p->x, p->z, type, p->a, p->b);
+}
+
+bool openingInsideBox(const GameState *state, unsigned index)
+{
+    return inside(state, index, MapTriggerBox);
 }
 
 // MAP0_S00 func_800DCDA8 projects Harry onto the closest segment of
@@ -119,7 +125,7 @@ bool openingStart(SceneOpen open)
     FILE *file = open("opening");
     if (!file) return false;
     char magic[4];
-    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO4", 4) &&
+    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO5", 4) &&
               fread(origin, sizeof origin, 1, file) == 1 && fread(track, sizeof track, 1, file) == 1 &&
               playerLoadGesture(file, 47, 40, 2) && readDarkness(file) &&
               fread(points, sizeof points, 1, file) == 1 &&
@@ -319,4 +325,38 @@ bool openingGateReminder(SceneOpen open)
     if (!cinematicStart(&gate,open)) return false;
     playerStopMovement();
     return true;
+}
+
+const Cinematic *openingInspect(const GameState *state)
+{
+    // MAP0_S00 events 20–22, 25–26, 28–31 and 38–69. Check only
+    // on an action edge, after automatic events have had priority.
+    static const struct { uint8_t first, last, required; const char *asset; } groups[] = {
+        {23,25,0,NULL}, {69,70,19,"deadend"}, {28,31,0,"stretcher"},
+        {36,37,0,"alleyobject"}, {38,38,24,"alleyfence"}, {39,41,0,"wheelchair"},
+        {42,51,0,"alleyremains"}, {52,54,0,"wreck"}, {55,67,0,"streetblock"}
+    };
+    static const SceneCue line = {1,121,0};
+    static Cinematic scene;
+    for (unsigned i = 0; i < sizeof groups/sizeof *groups; i++) {
+        if (groups[i].required && !gameEvent(state, groups[i].required)) continue;
+        for (unsigned j = groups[i].first; j <= groups[i].last; j++) {
+            const MapPoint *p = point(j);
+            if (!(j == 69 ? openingInsideBox(state,j) : mapTriggerFacing(state,p))) continue;
+            scene = (Cinematic){.duration = 6, .advance = idle, .finish = stop};
+            if (groups[i].asset) {
+                scene.asset = groups[i].asset;
+                scene.cues = &line;
+                scene.count = 1;
+                scene.duration = line.end;
+            } else {
+                CameraVector source = {p->x,-4915,p->z};
+                SpatialMix mix = audioSpatialMix(playerView(), (CameraVector){state->x,0,state->z},
+                                                 source, fieldAudioVolume(AlleyRattle), 128);
+                fieldAudioPlayMixed(AlleyRattle, mix.volume, mix.pan);
+            }
+            return &scene;
+        }
+    }
+    return NULL;
 }

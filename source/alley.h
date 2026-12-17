@@ -6,7 +6,7 @@
 #include "room.h"
 
 bool alleyEnter(RoomId room, RoomId from, SceneOpen open);
-const Cinematic *alleyTrigger(GameState *state, bool action);
+const Cinematic *alleyTrigger(GameState *state);
 unsigned alleySceneFlag(GameState *state);
 
 #endif
