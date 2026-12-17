@@ -6,6 +6,7 @@ from dms import transforms
 from movie import movie_data
 from old_town import old_town
 from pickup import prompt_data
+from room import map_point_tables
 from xa import dialogue
 
 
@@ -27,9 +28,16 @@ def opening_assets(disc):
         raise ValueError("incomplete opening animation")
     pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
              for n in range(15, 20)]
+    data, points, count, _ = map_point_tables(disc, "MAP0_S00")
+    if count <= 9:
+        raise ValueError("missing opening event points")
+    footsteps = b"".join(data[points+12*i:points+12*(i+1)] for i in (7, 8, 9, 5))
+    question = prompt_data(disc, 20, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
     return {
         "openingstreet.dat": street,
         "openingfilm.dat": movie_data(disc, "M1_03500"),
-        "opening.dat": struct.pack("<4s3i", b"SHO1", *origin) + track + look,
+        "opening.dat": struct.pack("<4s3i", b"SHO2", *origin) + track + look + footsteps,
+        "sighting.dat": movie_data(disc, "M2_01190"),
+        "footsteps.dat": dialogue(disc, [question], ()),
         "openingtext.dat": dialogue(disc, pages, ()),
     }

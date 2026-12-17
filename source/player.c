@@ -77,7 +77,7 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
 static int8_t frames[1039+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
-    [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
+    [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward, [PlayerScriptedRun] = RunForward,
     [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight,
     [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise,
     [PlayerShotgunReach] = ShotgunReach, [PlayerShotgunRise] = ShotgunRise,
@@ -356,7 +356,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadHeading = heading;
         sampledNearEnemy = nearEnemy;
     }
-    if (cinematicActive() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
+    if (cinematicOwnsCamera() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
     if (room == BalkanChurch && tickChancelCamera(dt)) return;
     if (arrivalRail.active) {
         CameraSubject subject = roadSubject(dt, yawDelta);
@@ -374,6 +374,8 @@ static void advanceRoadCamera(int dt, int yawDelta)
         selfEye = cameraSelfView(&selfAim, roadCamera.road, &subject, &head, nearEnemy ? &focus : NULL, dt);
     }
 }
+
+const CameraPose *playerView(void) { return &renderedView; }
 
 bool playerReady(void)
 {
@@ -1004,6 +1006,12 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && !wasGrabbed && health > 0) {
         next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
+        // Waypoints supply the position, but the road camera also needs
+        // the runner's speed to follow without falling behind.
+        if (action == PlayerScriptedRun) {
+            moveHeading = yaw;
+            speed = mapRunSpeed(roomOverlay(roomCurrent()), x, z);
+        }
     }
     CombatContact contact = {0};
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
@@ -1610,7 +1618,7 @@ int playerSetCamera(void)
     RoomId room = roomCurrent();
     RoomOrigin roomOffset = roomOrigin();
     int origin = roomOffset.x, originZ = roomOffset.z;
-    if (cinematicActive()) {
+    if (cinematicOwnsCamera()) {
         CameraPose view = cinematicView();
         return setCameraPose(&view, origin, originZ);
     }

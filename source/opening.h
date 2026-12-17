@@ -2,8 +2,11 @@
 #define SH1_OPENING_H
 
 #include "cinematic.h"
+#include "game_state.h"
 
 bool openingStart(SceneOpen open);
-bool openingActive(void);
+unsigned openingSceneFlag(void);
+int openingFootstepRoute(const GameState *state, bool action);
+bool openingStartFootsteps(SceneOpen open, unsigned route, const GameState *state);
 
 #endif

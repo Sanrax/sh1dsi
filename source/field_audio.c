@@ -14,7 +14,7 @@ static const BankInfo banks[] = {
     [FxBoiler] = {"fxboiler", 80*1024, 3, BoilerHum},
     [FxSlot] = {"fxslot", 20*1024, 2},
     [FxRoof] = {"fxroof", 112*1024, 4, ValveWaterSound},
-    [FxOpening] = {"fxopening", 56*1024, 1, OpeningAmbience},
+    [FxOpening] = {"fxopening", 60*1024, 2, OpeningAmbience},
     [FxCommon] = {"fxcommon", 320*1024, 25}
 };
 
@@ -35,7 +35,7 @@ static FieldBank toneBank(unsigned id)
     if (id == BoilerSwitchSound || id == BoilerStartSound || id == BoilerHum) return FxBoiler;
     if (id == CardSlide || id == CardUnlock) return FxSlot;
     if (id >= DrainBallSound && id <= ValveWaterSound) return FxRoof;
-    if (id == OpeningAmbience) return FxOpening;
+    if (id == CherylFootstep || id == OpeningAmbience) return FxOpening;
     return FxCommon;
 }
 
@@ -108,11 +108,17 @@ void fieldAudioReset(void)
 
 void fieldAudioPlay(int id)
 {
-    if ((unsigned)id >= ToneCount || !tones[id].owner) return;
+    if ((unsigned)id >= ToneCount) return;
+    fieldAudioPlayMixed(id, tones[id].tone.volume, tones[id].tone.pan);
+}
+
+void fieldAudioPlayMixed(unsigned id, unsigned volume, unsigned pan)
+{
+    if (id >= ToneCount || !tones[id].owner || volume > 127 || pan > 127) return;
     const FieldTone *sound = &tones[id];
     const AudioTone *tone = &sound->tone;
     audioPlayOwned(sound->owner, sound->owner + tone->offset, tone->bytes,
-                   tone->rate, tone->volume, tone->pan, false, 0);
+                   tone->rate, volume, pan, false, 0);
 }
 
 unsigned fieldAudioVolume(unsigned id)

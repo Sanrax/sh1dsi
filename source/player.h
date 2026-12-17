@@ -10,7 +10,7 @@
 
 bool playerLoad(FILE *file);
 bool playerReady(void);
-typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
+typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk, PlayerScriptedRun,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
 bool playerLoadCameraRoads(FILE *file);
@@ -70,6 +70,7 @@ void playerLockerFrame(bool hold, unsigned frame, unsigned blend);
 bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 int playerRoadHeading(void);
+const CameraPose *playerView(void);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
 void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclusionRadius, int dt);

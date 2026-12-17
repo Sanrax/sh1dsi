@@ -1007,7 +1007,7 @@ void roomDraw(const Medallion *medal)
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    const int distance = cinematicActive() ? cinematicProjection() : phone ? phoneProjection() :
+    const int distance = cinematicOwnsCamera() ? cinematicProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || roofValveCloseCamera() ? 376 :
                          arena ? playerCameraEventProjection() : gameplay ? 224 :

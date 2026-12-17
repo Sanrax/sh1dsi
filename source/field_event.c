@@ -13,6 +13,7 @@
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
+#include "inventory_ui.h"
 #include "locker_body.h"
 #include "movie.h"
 #include "menu_screen.h"
@@ -253,11 +254,24 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
     return usePuzzleItem(medal, inspected(fade, "Missing or invalid tower.dat."));
 }
 
+static void fieldMovie(const char *directory, FieldEventAsset open, const char *name);
+
 // A trigger owns its input tick. Stairs may fire without A, but a blocked
 // door must never fall through to a pickup or another facing interaction.
 FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open, GameState *state,
                                     unsigned pressed, bool pianoSolved)
 {
+    if (roomOverlay(roomCurrent()) == Map0S00 && gameEvent(state, 1)) {
+        if (!gameEvent(state, 2)) {
+            int route = openingFootstepRoute(state, pressed & KEY_A);
+            if (route >= 0)
+                return started(openingStartFootsteps(open, route, state), "Missing or invalid footsteps scene.");
+        } else if (!gameEvent(state, 3)) {
+            fieldMovie(directory, open, "sighting");
+            gameSetEvent(state, 3, true);
+            return (FieldInteraction){.handled = true, .changed = true, .resetClock = true, .fade = 20};
+        }
+    }
     FieldInteraction result = trigger();
     if (result.handled) return result;
     if (pressed & KEY_SELECT) {
@@ -362,6 +376,7 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
 
 static void fieldMovie(const char *directory, FieldEventAsset open, const char *name)
 {
+    inventoryUiHide();
     FILE *file = open(name);
     bool ok = file && moviePlay(file);
     const char *message = file ? movieError() : "Cannot open movie file";
@@ -402,12 +417,12 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory,
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive();
-    bool opening = openingActive();
+    unsigned opening = openingSceneFlag();
     SceneStep step = cinematicTick(event->pressed & KEY_START);
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
-    if (opening) gameSetEvent(event->state, 1, true);
+    if (opening) gameSetEvent(event->state, opening, true);
     event->result->clearOverlay = true;
     if (church) {
         churchFlags |= DahliaSeen;
