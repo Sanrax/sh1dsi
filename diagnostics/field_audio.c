@@ -81,5 +81,10 @@ int main(void)
     assert(fieldAudioVolume(DoorOpen) && !fieldAudioVolume(CardSlide));
     fieldAudioReset();
     assert(stops == 6 && fences == 6 && starts == 6);
+    assert(fieldAudioSelect(FxOpening, openBank));
+    expectedRepeat = 42;
+    assert(fieldAudioVolume(OpeningAmbience) == 60);
+    assert(fieldAudioLoop(OpeningAmbience, 60) > 0);
+    assert(fieldAudioSelect(FxNone, openBank) && stops == 7 && fences == 7);
     puts("Verified field bank ownership, reuse, loop offsets, invalid bank rollback and common retention.");
 }
