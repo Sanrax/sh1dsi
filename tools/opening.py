@@ -67,16 +67,28 @@ def opening_assets(disc):
     pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
              for n in range(15, 20)]
     data, points, count, _ = map_point_tables(disc, "MAP0_S00")
-    if count <= 18:
+    if count <= 70:
         raise ValueError("missing opening event points")
     fade = 0x800dfae0-0x800c9578
     darkness = data[fade:fade+6*12]
     triggers = data[points+12*5:points+12*19]
-    def silent_line(number):
-        page = prompt_data(disc, number, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
-        return dialogue(disc, [page], ())
+
+    def silent_line(*numbers):
+        lines = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
+                 for n in numbers]
+        return dialogue(disc, lines, ())
+
+    # PlayerState 84 -> MAP0_S00 status 0x164 -> animation 53.
+    strike = disc.read("ANIM/HB_M0S00.ANM")[(973-676)*156:(994-676)*156]
+    if len(strike) != 21*156:
+        raise ValueError("missing match animation")
 
     return {
+        "nightmare.dat": old_town(disc, 81, [((-7, 5), (-7, 6))], lit=True),
+        "alleyend.dat": old_town(disc, 80, [((-5, 5),)], lit=True),
+        "alley.dat": b"SHAL" + strike + data[points+12*23:points+12*71],
+        "matchtext.dat": silent_line(25, 30),
+        "deadend.dat": silent_line(26),
         "openingstreet.dat": street,
         "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))]),
         "openingfilm.dat": movie_data(disc, "M1_03500"),

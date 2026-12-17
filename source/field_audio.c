@@ -14,7 +14,7 @@ static const BankInfo banks[] = {
     [FxBoiler] = {"fxboiler", 80*1024, 3},
     [FxSlot] = {"fxslot", 20*1024, 2},
     [FxRoof] = {"fxroof", 112*1024, 4},
-    [FxOpening] = {"fxopening", 228*1024, 4},
+    [FxOpening] = {"fxopening", 248*1024, 5},
     [FxCommon] = {"fxcommon", 320*1024, 25}
 };
 
@@ -35,7 +35,7 @@ static FieldBank toneBank(unsigned id)
     if (id == BoilerSwitchSound || id == BoilerStartSound || id == BoilerHum) return FxBoiler;
     if (id == CardSlide || id == CardUnlock) return FxSlot;
     if (id >= DrainBallSound && id <= ValveWaterSound) return FxRoof;
-    if (id >= CherylFootstep && id <= AlleyAmbience) return FxOpening;
+    if (id >= CherylFootstep && id <= MatchStrike) return FxOpening;
     return FxCommon;
 }
 

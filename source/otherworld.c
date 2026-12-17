@@ -80,7 +80,7 @@ static bool advance(unsigned introAge)
         playerScriptedPose(x, z, yaw);
         action = PlayerScriptedWalk;
     } else if (introAge >= 299 && introAge < DescendRamp) {
-        action = PlayerLookAround;
+        action = PlayerGesture;
     } else if (introAge == StopWalking) {
         playerScriptedPose(-74458, -254955, 3584);
     }

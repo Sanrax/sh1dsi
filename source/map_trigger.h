@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include "game_state.h"
 
+typedef struct { int32_t x; int16_t y; uint8_t a, b; int32_t z; } MapPoint;
+_Static_assert(sizeof(MapPoint) == 12, "map trigger layout");
+
 enum { MapTriggerBox = 1, MapTriggerOriented = 4 };
 
 static inline bool mapTriggerContains(const GameState *state, int x, int z, unsigned type,

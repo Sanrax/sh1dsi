@@ -10,11 +10,11 @@
 
 bool playerLoad(FILE *file);
 bool playerReady(void);
-typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk, PlayerScriptedRun,
+typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerGesture, PlayerScriptedWalk, PlayerScriptedRun,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
 bool playerLoadCameraRoads(FILE *file);
-bool playerLoadLook(FILE *file, unsigned rateTenths, unsigned blend);
+bool playerLoadGesture(FILE *file, unsigned count, unsigned rateTenths, unsigned blend);
 bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
 void playerChurchFinish(CameraPose scene);

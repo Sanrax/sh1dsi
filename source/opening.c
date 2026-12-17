@@ -42,7 +42,7 @@ static void pose(unsigned age)
 static bool advance(unsigned age)
 {
     if (age <= LastKey+1) pose(age);
-    playerTick(0, 0, age < Look ? PlayerScriptedWalk : PlayerLookAround);
+    playerTick(0, 0, age < Look ? PlayerScriptedWalk : PlayerGesture);
     return true;
 }
 
@@ -61,8 +61,6 @@ static const Cinematic opening = {
     .advance = advance, .view = view, .projection = lens, .finish = finish
 };
 
-typedef struct { int32_t x; int16_t y; uint8_t a, b; int32_t z; } MapPoint;
-_Static_assert(sizeof(MapPoint) == 12, "opening trigger layout");
 enum { FirstPoint = 5, LastPoint = 18 };
 static MapPoint points[LastPoint-FirstPoint+1];
 static unsigned exclusivePoint;
@@ -123,7 +121,7 @@ bool openingStart(SceneOpen open)
     char magic[4];
     bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO4", 4) &&
               fread(origin, sizeof origin, 1, file) == 1 && fread(track, sizeof track, 1, file) == 1 &&
-              playerLoadLook(file, 40, 2) && readDarkness(file) &&
+              playerLoadGesture(file, 47, 40, 2) && readDarkness(file) &&
               fread(points, sizeof points, 1, file) == 1 &&
               point(5)->a%64 == 0 && point(18)->a%64 == 0 && fgetc(file) == EOF && !ferror(file);
     fclose(file);

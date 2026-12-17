@@ -136,31 +136,34 @@ static const Door pairedDoors[] = {
 _Static_assert((sizeof pairedDoors/sizeof pairedDoors[0]) % 2 == 0, "paired room doors");
 enum { PairedDoorCount = sizeof pairedDoors/sizeof pairedDoors[0] };
 
-// MAP1_S02 and MAP1_S03 points 81, 9, 58 and 10 form a directed
-// route. The restroom uses one chunk on both overlays, but its exit
-// depends on which hall Harry entered from. Each arrival uses the next door.
-static const Door restroomDoors[] = {
-    {OtherworldWestHall, OtherworldUpperRestroom, 242483, 170393, 1, 0, 2304},
-    {OtherworldUpperRestroom, OtherworldUpperWestHall, 95313, 81510, -1, 0, 2304},
-    {OtherworldUpperWestHall, OtherworldRestroom, -408780, 168755, 1, 0, 2304},
-    {OtherworldRestroom, OtherworldWestHall, 95313, 81510, -1, 0, 2304}
+// Some transitions lead back to a different layout. Keep the arrival
+// endpoint explicit so collision and interaction still share one edge.
+static const struct { Door door; unsigned arrival; } directedDoors[] = {
+    // MAP1_S02 and MAP1_S03 points 81, 9, 58 and 10.
+    {{OtherworldWestHall, OtherworldUpperRestroom, 242483, 170393, 1, 0, 2304}, 1},
+    {{OtherworldUpperRestroom, OtherworldUpperWestHall, 95313, 81510, -1, 0, 2304}, 2},
+    {{OtherworldUpperWestHall, OtherworldRestroom, -408780, 168755, 1, 0, 2304}, 3},
+    {{OtherworldRestroom, OtherworldWestHall, 95313, 81510, -1, 0, 2304}, 0},
+    // MAP0_S00 points 20, 22 and 21. The original street is no longer accessible.
+    {{AlleyEntrance, NightmareAlley, -450560, 918323, 0, 1, 4096}, 5},
+    {{NightmareAlley, AlleyDeadEnd, -1105920, 1048576, 0, -1, 4096}, 6},
+    {{AlleyDeadEnd, NightmareAlley, -778240, 919142, 0, 1, 4096}, 5}
 };
-enum { RestroomDoorCount = sizeof restroomDoors/sizeof restroomDoors[0] };
-enum { StaticDoorCount = PairedDoorCount + RestroomDoorCount };
+enum { StaticDoorCount = PairedDoorCount + sizeof directedDoors/sizeof directedDoors[0] };
 static Door mapDoors[160];
 unsigned roomDoorCount = StaticDoorCount;
 
 const Door *roomDoor(unsigned index)
 {
     if (index >= StaticDoorCount) return &mapDoors[index-StaticDoorCount];
-    return index < PairedDoorCount ? &pairedDoors[index] : &restroomDoors[index-PairedDoorCount];
+    return index < PairedDoorCount ? &pairedDoors[index] : &directedDoors[index-PairedDoorCount].door;
 }
 
 const Door *roomDoorArrival(unsigned index)
 {
     if (index >= StaticDoorCount) return &mapDoors[(index-StaticDoorCount) ^ 1];
     return index < PairedDoorCount ? &pairedDoors[index ^ 1] :
-           &restroomDoors[(index-PairedDoorCount+1)%RestroomDoorCount];
+           &directedDoors[directedDoors[index-PairedDoorCount].arrival].door;
 }
 
 typedef struct {
@@ -662,7 +665,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     if (boiler && !boilerLoad(file)) return false;
     if ((layout.flags & RoomDoorNotice) && !towerDoorLoad(file)) return false;
     if (room == TowerPassage && !playerLoadLadder(file, layout.flags & RoomLadderAscent)) return false;
-    if (room == OtherworldCourtyard && !playerLoadLook(file, 89, 10)) return false;
+    if (room == OtherworldCourtyard && !playerLoadGesture(file, 47, 89, 10)) return false;
     if (classroomKey && (!playerLoadDrainAnimation(file) ||
         !pickupLoad(file, ClassroomKey, itemOffset, pages[scenePages].firstPalette)))
         return false;

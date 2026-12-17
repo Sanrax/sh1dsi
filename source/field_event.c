@@ -20,6 +20,7 @@
 #include "menu_screen.h"
 #include "otherworld.h"
 #include "opening.h"
+#include "alley.h"
 #include "phone.h"
 #include "pickup.h"
 #include "weapon.h"
@@ -264,6 +265,13 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
 {
     if (roomOverlay(roomCurrent()) == Map0S00 && gameEvent(state, 1)) {
         if (roomCurrent() == AlleyEntrance) openingAlleyTick(state);
+        if (gameEvent(state, 14)) {
+            const Cinematic *scene = alleyTrigger(state, pressed & KEY_A);
+            if (scene) {
+                playerStopMovement();
+                return started(cinematicStart(scene, open), "Missing or invalid alley dialogue.");
+            }
+        }
         if (!gameEvent(state, 2)) {
             int route = openingFootstepRoute(state, pressed & KEY_A);
             if (route >= 0)
@@ -303,6 +311,10 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
     }
     if (exit.room != roomCurrent()) {
         if (exit.room == AlleyEntrance) gameSetEvent(state, 13, true);
+        if (roomCurrent() == AlleyEntrance && exit.room == NightmareAlley) {
+            gameSetEvent(state, 14, true);
+            gameSetEvent(state, 18, true);
+        }
         if (roomEntryScene(roomCurrent(), exit.room) == RoomSceneOtherworldIntro)
             gameSetEvent(state, MarkCourtyardQuestion, true);
         return (FieldInteraction){.exit = exit, .handled = true, .changed = true, .resetClock = true};
@@ -406,7 +418,8 @@ static void fieldMovie(const char *directory, FieldEventAsset open, const char *
 const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory, FieldEventAsset open)
 {
     RoomEntryScene entry = roomEntryScene(from, room);
-    if (room == AlleyEntrance) fieldAudioLoop(AlleyAmbience, fieldAudioVolume(AlleyAmbience)*7/8);
+    if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd) &&
+        !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
     if (entry == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
         return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";
@@ -435,6 +448,7 @@ static void updateCinematic(FieldEventUpdate *event)
     bool church = dahliaActive();
     unsigned opening = cherylSceneFlag();
     if (!opening) opening = openingSceneFlag();
+    if (!opening) opening = alleySceneFlag(event->state);
     SceneStep step = cinematicTick(event->pressed & KEY_START);
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;

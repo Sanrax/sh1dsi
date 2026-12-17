@@ -27,6 +27,7 @@
 #include "valve.h"
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     uint32_t commands;
@@ -36,7 +37,7 @@ enum { RightHandBatch = 128 };
 
 static ActorBone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
-       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
+       DescendLadder, AscendLadder, Gesture, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
@@ -77,7 +78,7 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
 static int8_t frames[1039+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
-    [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward, [PlayerScriptedRun] = RunForward,
+    [PlayerGesture] = Gesture, [PlayerScriptedWalk] = WalkForward, [PlayerScriptedRun] = RunForward,
     [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight,
     [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise,
     [PlayerShotgunReach] = ShotgunReach, [PlayerShotgunRise] = ShotgunRise,
@@ -191,7 +192,7 @@ static CameraHead playerCameraHead(const CameraSubject *subject)
     static const int16_t offset[3] = {0,-25,0};
     static const CameraHeadMotion animations[RunForward+1] = {
         [Idle] = CameraHeadIdle, [WalkForward] = CameraHeadWalk, [RunForward] = CameraHeadRun,
-        [TurnLeft] = CameraHeadTurn, [TurnRight] = CameraHeadTurn, [LookAround] = CameraHeadLook
+        [TurnLeft] = CameraHeadTurn, [TurnRight] = CameraHeadTurn, [Gesture] = CameraHeadLook
     };
     CameraHead result = {
         .position = {16*(head->t[0]+actorDot(head->r[0],offset)),
@@ -696,14 +697,19 @@ bool playerLoadPour(FILE *file)
     return fread(frames+firstFrame[Pour], sizeof frames[0], frameCount[Pour], file) == frameCount[Pour];
 }
 
-static unsigned lookRate, lookBlend;
+static unsigned gestureRate, gestureBlend;
 
-bool playerLoadLook(FILE *file, unsigned rateTenths, unsigned blend)
+bool playerLoadGesture(FILE *file, unsigned count, unsigned rateTenths, unsigned blend)
 {
-    lookRate = rateTenths;
-    lookBlend = blend;
-    return fread(frames+firstFrame[LookAround], sizeof frames[0],
-                 frameCount[LookAround], file) == frameCount[LookAround];
+    // Map events share a single animation slot and hold the last key.
+    unsigned first = firstFrame[Gesture], limit = frameCount[Gesture];
+    if (!count || count > limit || fread(frames+first, sizeof frames[0], count, file) != count)
+        return false;
+    for (unsigned i = count; i < limit; ++i)
+        memcpy(frames[first+i], frames[first+count-1], sizeof frames[0]);
+    gestureRate = rateTenths;
+    gestureBlend = blend;
+    return true;
 }
 
 bool playerLoadLadder(FILE *file, bool ascent)
@@ -1084,7 +1090,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         blendQ12 = 4096;
     }
     if (blendQ12) {
-        unsigned advance = dt * (clip == LookAround ? lookBlend : blendRate[clip]);
+        unsigned advance = dt * (clip == Gesture ? gestureBlend : blendRate[clip]);
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
         unsigned previous = frameQ12 >> 12;
@@ -1093,7 +1099,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             int rate = health < 30*4096 ? 40*4096-health : exhaustion & ~4095;
             frameQ12 += (dt*rate) >> 12;
         } else {
-            frameQ12 += clip == LookAround ? dt*lookRate/10 : dt*clipRate(clip);
+            frameQ12 += clip == Gesture ? dt*gestureRate/10 : dt*clipRate(clip);
         }
         if (clip < Kneel || clip == RestLook || clip == Exhausted ||
             (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
