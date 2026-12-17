@@ -5,7 +5,7 @@
 - New Game reaches the first voiced sighting of Cheryl on the snowy street. Harry still has empty pockets. The chase and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 50. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 51. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -20,6 +20,7 @@
 - The five awakening messages have no voice in the map script. The MAP000 ambience loop starts after the crash. The isolated melonDS audio stream contained nonzero samples during M1 and the awakening. The three street regions and the car trigger lead to the 119-frame M2 movie. All four approaches passed a host waypoint replay. The middle route in melonDS ended at (-17.5, 129.5) and activated the first score layer at event 3. Path timing and footstep pitch are approximate. The school shortcut passed the infirmary notebook replay and cold load.
 - Cheryl uses a 380-vertex rig, a 16 KiB skin and ten palettes in the first free actor slot. The 973-tick scene includes the three USA XA lines and returns to the road camera at tick 603. Host and melonDS checks covered the captions and voice cues. The DSi replay returned control at (-29, 125) facing southwest. Camera and waypoint timing need a PS1 comparison.
 - Running past Cheryl previously stopped with “Invalid sector data.” in melonDS on two approaches. The alley sector needs 283 collision edges. Both approaches loaded it with the 288-edge buffer (+384 bytes). The host replay now decodes collision in all 32 streamed sectors. Retest the chase on DSpico.
+- Four wrong-way triggers play the original reminder and turn Harry back. The host replay covered re-entry, all three alley approaches and 28 map discovery triggers. In melonDS the east exit returned Harry one metre west and restored control.
 
 ## Engine work
 

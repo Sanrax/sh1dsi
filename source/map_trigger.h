@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// USA 1.1 Event_Update and Event_CollideObbCheck. Copyright (C) 2026 shdecompilations.
+#ifndef SH1_MAP_TRIGGER_H
+#define SH1_MAP_TRIGGER_H
+#include <nds.h>
+#include <stdlib.h>
+#include "game_state.h"
+
+enum { MapTriggerBox = 1, MapTriggerOriented = 4 };
+
+static inline bool mapTriggerContains(const GameState *state, int x, int z, unsigned type,
+                                      uint8_t param0, uint8_t param1)
+{
+    int64_t dx = (int64_t)state->x-x, dz = (int64_t)state->z-z;
+    if (type == MapTriggerBox)
+        return llabs(dx) <= param0*1024 && llabs(dz) <= param1*1024;
+    int width = param1*256;
+    if (type != MapTriggerOriented || llabs(dx) > 2*width || llabs(dz) > 2*width) return false;
+    int s = sinLerp(-128*param0), c = cosLerp(-128*param0);
+    int depth = (-dx*s+dz*c)>>12;
+    return (unsigned)depth <= 4*4096 && llabs((dx*c+dz*s)>>12) <= width;
+}
+#endif

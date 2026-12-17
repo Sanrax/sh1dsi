@@ -5,6 +5,7 @@
 #include "field_audio.h"
 #include "audio_spatial.h"
 #include "fixed_angle.h"
+#include "map_trigger.h"
 #include <stdlib.h>
 #include "player.h"
 
@@ -61,7 +62,20 @@ static const Cinematic opening = {
 
 typedef struct { int32_t x; int16_t y; uint8_t a, b; int32_t z; } MapPoint;
 _Static_assert(sizeof(MapPoint) == 12, "opening trigger layout");
-static MapPoint points[4];
+enum { FirstPoint = 5, LastPoint = 18 };
+static MapPoint points[LastPoint-FirstPoint+1];
+static unsigned exclusivePoint;
+
+static const MapPoint *point(unsigned index)
+{
+    return &points[index-FirstPoint];
+}
+
+static bool inside(const GameState *state, unsigned index, unsigned type)
+{
+    const MapPoint *p = point(index);
+    return mapTriggerContains(state, p->x, p->z, type, p->a, p->b);
+}
 
 bool openingStart(SceneOpen open)
 {
@@ -69,12 +83,13 @@ bool openingStart(SceneOpen open)
     FILE *file = open("opening");
     if (!file) return false;
     char magic[4];
-    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO2", 4) &&
+    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO3", 4) &&
               fread(origin, sizeof origin, 1, file) == 1 && fread(track, sizeof track, 1, file) == 1 &&
               playerLoadLook(file, 40, 2) && fread(points, sizeof points, 1, file) == 1 &&
-              points[3].a%64 == 0 && fgetc(file) == EOF && !ferror(file);
+              point(5)->a%64 == 0 && point(18)->a%64 == 0 && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!ok || !cinematicStart(&opening, open)) return false;
+    exclusivePoint = 0;
     fieldAudioLoop(OpeningAmbience, fieldAudioVolume(OpeningAmbience));
     playerStopMovement();
     pose(0);
@@ -94,11 +109,9 @@ static const struct {
 
 int openingFootstepRoute(const GameState *state, bool action)
 {
-    for (int i = 0; i < 3; i++) {
-        const MapPoint *p = &points[i];
-        if (abs(state->x-p->x) <= p->a*1024 && abs(state->z-p->z) <= p->b*1024) return i;
-    }
-    const MapPoint *edge = &points[3];
+    for (int i = 0; i < 3; i++)
+        if (inside(state, i+7, MapTriggerBox)) return i;
+    const MapPoint *edge = point(5);
     if (action && playerFacingMapEdge(edge->x, edge->z, edge->a/64, edge->b)) return 2;
     return -1;
 }
@@ -180,4 +193,69 @@ unsigned openingSceneFlag(void)
     if (cinematicPlaying(&opening)) return 1;
     if (cinematicPlaying(&footsteps)) return 2;
     return 0;
+}
+
+// Exclusive callbacks remain suppressed until Harry leaves their trigger.
+// Only point 10 sets flag 12. The gate sets flag 13 on the room transition.
+unsigned openingChasePoint(GameState *state)
+{
+    if (exclusivePoint && !inside(state, exclusivePoint, MapTriggerOriented)) exclusivePoint = 0;
+    if (!gameEvent(state, 12) && inside(state, 10, MapTriggerOriented)) {
+        gameSetEvent(state, 12, true);
+        return 0;
+    }
+    for (unsigned i = 11; i <= 14; i++) {
+        if (gameEvent(state, 12) != (i == 11) || !inside(state, i, MapTriggerOriented)) continue;
+        if (exclusivePoint == i) return 0;
+        return exclusivePoint = i;
+    }
+    if (!gameEvent(state, 7))
+        for (unsigned i = 15; i <= 17; i++)
+            if (inside(state, i, MapTriggerBox)) return i;
+    return 0;
+}
+
+enum { Warning = 18, Return = Warning+120, TurnBack = Return+30, Resume = TurnBack+12 };
+static const SceneCue reminder = {Warning, Return, 0};
+
+static bool redirectTick(unsigned age)
+{
+    int ageTurn = age > Return ? age-Return : 0;
+    if (ageTurn > TurnBack-Return) ageTurn = TurnBack-Return;
+    int angle = (heading+turnBy*ageTurn/(TurnBack-Return))&4095;
+    int x, z;
+    cinematicPosition(path, 2, age, &x, &z);
+    playerScriptedPose(x,z,angle);
+    PlayerAction action = PlayerMove;
+    if (age >= TurnBack) action = PlayerScriptedRun;
+    else if (age > Return) action = turnBy < 0 ? PlayerScriptedTurnLeft : PlayerScriptedTurnRight;
+    playerTick(0,0,action);
+    return true;
+}
+
+static void redirectEnd(bool skipped)
+{
+    (void)skipped;
+    playerScriptedPose(path[1].x,path[1].z,(heading+turnBy)&4095);
+    playerStopMovement();
+}
+
+static const Cinematic redirect = {
+    .asset = "redirect", .cues = &reminder, .count = 1, .duration = Resume,
+    .advance = redirectTick, .finish = redirectEnd
+};
+
+bool openingRedirect(SceneOpen open, const GameState *state, unsigned index)
+{
+    static const struct { int x, z, yaw; } offsets[] = {
+        {0,-4096,2048}, {4096,0,1024}, {-4096,0,3072}, {2867,-2867,1536}
+    };
+    if (index < 11 || index > 14 || cinematicActive()) return false;
+    unsigned i = index-11;
+    heading = state->yaw;
+    turnBy = ((offsets[i].yaw-heading+2048)&4095)-2048;
+    path[0] = (SceneWaypoint){TurnBack,state->x,state->z};
+    path[1] = (SceneWaypoint){Resume,state->x+offsets[i].x,state->z+offsets[i].z};
+    playerStopMovement();
+    return cinematicStart(&redirect, open);
 }

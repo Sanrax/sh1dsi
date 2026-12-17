@@ -67,17 +67,21 @@ def opening_assets(disc):
     pages = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
              for n in range(15, 20)]
     data, points, count, _ = map_point_tables(disc, "MAP0_S00")
-    if count <= 9:
+    if count <= 18:
         raise ValueError("missing opening event points")
-    footsteps = b"".join(data[points+12*i:points+12*(i+1)] for i in (7, 8, 9, 5))
-    question = prompt_data(disc, 20, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
+    triggers = data[points+12*5:points+12*19]
+    def silent_line(number):
+        page = prompt_data(disc, number, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
+        return dialogue(disc, [page], ())
+
     return {
         "openingstreet.dat": street,
         "openingfilm.dat": movie_data(disc, "M1_03500"),
-        "opening.dat": struct.pack("<4s3i", b"SHO2", *origin) + track + look + footsteps,
+        "opening.dat": struct.pack("<4s3i", b"SHO3", *origin) + track + look + triggers,
         "cheryl.dat": cheryl_actor(disc),
         "cheryltext.dat": cheryl_dialogue(disc, data),
         "sighting.dat": movie_data(disc, "M2_01190"),
-        "footsteps.dat": dialogue(disc, [question], ()),
+        "footsteps.dat": silent_line(20),
+        "redirect.dat": silent_line(24),
         "openingtext.dat": dialogue(disc, pages, ()),
     }

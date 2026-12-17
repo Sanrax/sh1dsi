@@ -274,6 +274,11 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         if (gameEvent(state, 3) && !gameEvent(state, 4)) {
             return started(cherylStart(open), "Missing or invalid sighting dialogue.");
         }
+        if (gameEvent(state, 4) && !gameEvent(state, 13)) {
+            unsigned point = openingChasePoint(state);
+            if (point >= 11 && point <= 14)
+                return started(openingRedirect(open, state, point), "Missing or invalid chase dialogue.");
+        }
     }
     FieldInteraction result = trigger();
     if (result.handled) return result;
