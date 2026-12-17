@@ -142,8 +142,8 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(base_vab, [(1, 72, 64)], samples))
     # Combat_HitApply plays the kick and stomp impact at 75% volume.
     tones.extend(convert_tones(base_vab, [(0, 62, 95)], samples))
-    # Sfx_CherylFootstep uses program 0, note 5 and a -60 level adjustment.
-    tones.extend(convert_tones(opening_vab, [(0, 5, 67)], samples))
+    # MAP0_S00 program 0 plays Cheryl’s footsteps (note 5) and the gate (SFX 1354).
+    tones.extend(convert_tones(opening_vab, [(0, 5, 67), (0, 51, 107)], samples))
     # MAP0_S00 starts Sfx 1361 at 9/16 volume after the crash, with a -20 level adjustment.
     ambience = append_field_loop(opening_vab, 61, 107*9//16, tones, samples)
     # Keep the authored tone numbers stable across bank changes. Door pairs
@@ -155,7 +155,7 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
         ("boiler", (20, 21, 24), boiler),
         ("slot", (30, 31), 0),
         ("roof", range(35, 39), water),
-        ("opening", (46, 47), ambience),
+        ("opening", (46, 47, 48), ambience),
     )
     row = struct.Struct("<IIHBB")
     if sorted(i for _, ids, _ in groups for i in ids) != list(range(len(tones) // row.size)):

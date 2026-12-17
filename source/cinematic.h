@@ -7,7 +7,7 @@
 // follow the subtitle. A zero voice tick denotes a silent page.
 typedef struct { uint16_t begin, end, voice; } SceneCue;
 typedef struct {
-    const char *asset;
+    const char *asset; // NULL for a scene without dialogue.
     const SceneCue *cues;
     unsigned count, duration, skipFrom, skipUntil, reveal;
     bool (*advance)(unsigned age);

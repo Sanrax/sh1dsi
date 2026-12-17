@@ -88,11 +88,13 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
 bool cinematicStart(const Cinematic *scene, SceneOpen open)
 {
     if (playback.scene) return false;
-    playback.speech = open(scene->asset);
-    if (!playback.speech || !readDialogue(scene, playback.speech)) {
-        releaseDialogue();
-        return false;
-    }
+    if (scene->asset) {
+        playback.speech = open(scene->asset);
+        if (!playback.speech || !readDialogue(scene, playback.speech)) {
+            releaseDialogue();
+            return false;
+        }
+    } else if (scene->count) return false;
     playback.scene = scene;
     playback.displayed = -1;
     if (scene->reveal) setBrightness(1, -16);

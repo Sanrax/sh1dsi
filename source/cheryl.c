@@ -8,6 +8,7 @@
 #include "audio_spatial.h"
 #include "cheryl.h"
 #include "collision.h"
+#include "fixed_angle.h"
 #include "field_audio.h"
 #include "player.h"
 #include "vram_layout.h"
@@ -18,9 +19,12 @@ static ActorTextureRegion texture;
 static CameraPose camera;
 static int cherylX, cherylZ, heading;
 static unsigned frame, next;
+static bool visible;
 
 void cherylUnload(void)
 {
+    playerSetMapCamera(NULL);
+    visible = false;
     actorReleaseAsset(&actor);
 }
 
@@ -69,12 +73,8 @@ static const SceneClip clips[] = {
     {Walk,6,32,1134,true}, {Stop,0,5,341,true}
 };
 
-static void pose(unsigned age)
+static void footsteps(unsigned previous)
 {
-    cinematicPosition(route, sizeof route/sizeof *route, age, &cherylX, &cherylZ);
-    heading = age < Run || age >= Walk ? 2816 : 2560;
-    unsigned previous = frame>>12;
-    frame = cinematicFrame(clips, sizeof clips/sizeof *clips, age, &next);
     unsigned key = frame>>12;
     if (key == previous || !(key == 42 || key == 53 || key == 16 || key == 28)) return;
     GameState hero;
@@ -86,6 +86,15 @@ static void pose(unsigned age)
     SpatialMix mix = audioSpatialMix(playerView(), (CameraVector){hero.x,0,hero.z}, (CameraVector){cherylX,0,cherylZ},
                                      fieldAudioVolume(CherylFootstep), volume);
     if (mix.volume) fieldAudioPlayMixed(CherylFootstep, mix.volume, mix.pan);
+}
+
+static void pose(unsigned age)
+{
+    cinematicPosition(route, sizeof route/sizeof *route, age, &cherylX, &cherylZ);
+    heading = age < Run || age >= Walk ? 2816 : 2560;
+    unsigned previous = frame>>12;
+    frame = cinematicFrame(clips, sizeof clips/sizeof *clips, age, &next);
+    footsteps(previous);
 }
 
 static void track(unsigned age)
@@ -128,20 +137,205 @@ static const Cinematic sighting = {
     .view = view, .viewUntil = Road
 };
 
-bool cherylActive(void) { return cinematicPlaying(&sighting); }
-
 bool cherylStart(SceneOpen open)
 {
     if (!actor.storage || !cinematicStart(&sighting, open)) return false;
     playerStopMovement();
+    visible = true;
     pose(0);
     track(0);
     return true;
 }
 
+// MAP0_S00 has two different entrances into the same southbound chase.
+static SceneWaypoint entry[2];
+static int startAngle, runAngle;
+static bool sideEntry;
+static int chaseSpeed;
+
+static CameraPose alleyView(int x, int z, int yaw, bool entering)
+{
+    int c = cosLerp(8*yaw);
+    int eyeX = x < -127*2048 ? -127*2048 : x > -123*2048 ? -123*2048 : x;
+    int eyeZ = z+2*c+4*4096;
+    if (entering && eyeZ > 130*4096) eyeZ = 130*4096;
+    return (CameraPose){entering ? -62*4096 : eyeX, entering ? 3*c/5-7536 : c/5-7373,
+                        eyeZ, x,-2867,z-5*4096};
+}
+
+static const CameraPose *chaseCamera(int x, int z, int yaw)
+{
+    if (z < 48*4096 && x > -59*4096) {
+        camera = (CameraPose){-248013,-2089,195092,-233103,-5161,188989};
+    } else if (z < 100*4096 || (z < 121*4096 && x < -58*4096)) {
+        camera = alleyView(x,z,yaw,false);
+    } else {
+        playerSetMapCamera(NULL);
+        return playerView();
+    }
+    playerSetMapCamera(&camera);
+    return &camera;
+}
+
+static bool enterTick(unsigned age)
+{
+    int x,z;
+    int tick = age;
+    cinematicPosition(entry,2,tick,&x,&z);
+    int yaw = runAngle;
+    PlayerAction action = tick >= entry[0].at && tick < entry[1].at ? PlayerScriptedRun : PlayerMove;
+    if (!sideEntry) {
+        if (age < 30) {
+            int delta = ((2048-startAngle+2048)&4095)-2048;
+            yaw = (startAngle+delta*tick/30)&4095;
+            action = delta < 0 ? PlayerScriptedTurnLeft : PlayerScriptedTurnRight;
+        } else if (tick < entry[0].at) yaw = 2048;
+        if (tick >= entry[0].at+60) camera = alleyView(x,z,yaw,true);
+    } else {
+        int turn = tick-entry[1].at-96;
+        if (turn > 0) {
+            yaw = turn >= 30 ? 2560 : 3072-512*turn/30;
+            if (turn < 30) action = PlayerScriptedTurnLeft;
+        }
+    }
+    playerScriptedPose(x,z,yaw);
+    playerTick(0,0,action);
+    frame = cinematicFrame(clips,1,age,&next);
+    return true;
+}
+
+static void enterFinish(bool skipped)
+{
+    (void)skipped;
+    int angle = sideEntry ? 2560 : 2048;
+    playerScriptedPose(entry[1].x,entry[1].z,angle);
+    chaseCamera(entry[1].x,entry[1].z,angle);
+    playerStopMovement();
+}
+
+static int alleyLens(void) { return 224; }
+static Cinematic alley = {
+    .advance = enterTick, .finish = enterFinish, .view = view, .projection = alleyLens
+};
+
+unsigned cherylSceneFlag(void)
+{
+    if (cinematicPlaying(&sighting)) return 4;
+    if (cinematicPlaying(&alley)) return 7;
+    return 0;
+}
+
+bool cherylEnterAlley(const GameState *hero, bool side)
+{
+    if (!actor.storage || cinematicActive()) return false;
+    int x = hero->x, z = hero->z;
+    startAngle = hero->yaw;
+    sideEntry = side;
+    entry[0] = (SceneWaypoint){side ? 0 : 90,x,z};
+    entry[1] = (SceneWaypoint){0,side ? -121*2048 : -62*4096,side ? z : z-10*4096};
+    int dx = (entry[1].x-x)>>6, dz = (entry[1].z-z)>>6;
+    runAngle = fixedAngle(dx,dz)&4095;
+    entry[1].at = entry[0].at+(sqrt32(dx*dx+dz*dz)*12+63)/64;
+    alley.duration = entry[1].at+(side ? 96+30+120 : 1);
+    camera = side ? (CameraPose){-62*4096,-9175,117*4096,-62*4096,-2867,104*4096}
+                  : (CameraPose){x+983,-16630,z-5*4096,x-2949,-8643,z-6676};
+    cherylX = -62*4096;
+    cherylZ = z-(side ? 9 : 19)*4096;
+    heading = 2048;
+    chaseSpeed = 0;
+    visible = true;
+    playerStopMovement();
+    return cinematicStart(&alley,NULL);
+}
+
+static bool tooFar(int x, int z, int radius)
+{
+    int dx = (cherylX-x)>>6, dz = (cherylZ-z)>>6;
+    return dx*dx+dz*dz > (radius>>6)*(radius>>6);
+}
+
+// Horizontal extent of the original two-metre box at the field projection.
+static bool outsideView(const CameraPose *eye)
+{
+    int vx = (eye->watchX-eye->x)>>6, vz = (eye->watchZ-eye->z)>>6;
+    int dx = (cherylX-eye->x)>>6, dz = (cherylZ-eye->z)>>6;
+    int side = abs(dx*vz-dz*vx), depth = dx*vx+dz*vz;
+    int margin = 64*(abs(vx)+abs(vz));
+    return (side-margin)*224 > (depth+margin)*160;
+}
+
+static void runTo(int x, int z, int speed)
+{
+    // Cheryl_Update moves before Cheryl_AnimUpdate clamps the animation speed.
+    heading = fixedAngle(x-cherylX,z-cherylZ)&4095;
+    int dx = (speed*sinLerp(8*heading)/60)>>12;
+    int dz = (speed*cosLerp(8*heading)/60)>>12;
+    collisionMove(&cherylX,&cherylZ,dx,dz,collisionFloor(cherylX,cherylZ).height);
+    unsigned previous = frame>>12;
+    if (previous < 34) frame = 34*4096;
+    frame += speed < 6144 ? speed*31/100 : 1905;
+    if (frame >= 56*4096) frame -= 22*4096;
+    next = (frame>>12) == 55 ? 34 : (frame>>12)+1;
+    footsteps(previous);
+}
+
+void cherylChaseTick(GameState *hero)
+{
+    enum { Jog = 7373 };
+    // Visibility must use the new view even before the first draw after a cut.
+    const CameraPose *eye = gameEvent(hero,8) ? chaseCamera(hero->x,hero->z,hero->yaw) : playerView();
+    if (gameEvent(hero,11)) return;
+    bool street = !gameEvent(hero,6);
+    int projected;
+    if (street) {
+        if (!gameEvent(hero,5)) {
+            gameSetEvent(hero,5,true);
+            chaseSpeed = 0;
+        }
+        if (tooFar(eye->x,eye->z,67584) || cherylX < -58*4096 || outsideView(eye)) {
+            visible = false;
+            gameSetEvent(hero,6,true);
+            return;
+        }
+        projected = playerSpeedAlong(fixedAngle(cherylX-hero->x,cherylZ-hero->z));
+        int corner = playerSpeedAlong(fixedAngle(-62*4096-hero->x,106*4096-hero->z));
+        if (projected < corner) projected = corner;
+    } else if (!gameEvent(hero,9)) {
+        if (!gameEvent(hero,7)) return;
+        if (tooFar(hero->x,hero->z+8192,59392) || cherylZ <= 49*4096 || outsideView(eye)) {
+            visible = false;
+            gameSetEvent(hero,9,true);
+            return;
+        }
+        projected = playerSpeedAlong(2048);
+    } else {
+        if (!gameEvent(hero,10)) {
+            cherylX = -61*4096;
+            cherylZ = 48*4096;
+            if (tooFar(hero->x,hero->z+8192,60621)) return;
+            gameSetEvent(hero,10,true);
+            visible = true;
+            frame = 0;
+        }
+        runTo(-57*4096,47*4096,Jog);
+        if (cherylX > -58*4096) {
+            visible = false;
+            gameSetEvent(hero,11,true);
+            SpatialMix mix = audioSpatialMix(eye,(CameraVector){hero->x,0,hero->z},
+                (CameraVector){-57*4096,-4096,47*4096},fieldAudioVolume(CherylGate),128);
+            if (mix.volume) fieldAudioPlayMixed(CherylGate,mix.volume,mix.pan);
+        }
+        return;
+    }
+    if (projected > Jog) chaseSpeed = projected+(street ? 3686 : 2458);
+    else if (abs(chaseSpeed-Jog) <= 34) chaseSpeed = Jog;
+    else chaseSpeed += chaseSpeed < Jog ? 34 : -34;
+    runTo(-62*4096,(street ? 108 : 49)*4096,chaseSpeed);
+}
+
 void cherylDraw(unsigned fog, unsigned color)
 {
-    if (!actor.storage) return;
+    if (!actor.storage || !visible) return;
     const CameraPose *view = playerView();
     if (abs(cherylX-view->x) > 18*4096 || abs(cherylZ-view->z) > 18*4096) return;
     ActorMatrix matrices[Bones];

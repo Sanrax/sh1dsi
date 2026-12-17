@@ -275,7 +275,10 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
             return started(cherylStart(open), "Missing or invalid sighting dialogue.");
         }
         if (gameEvent(state, 4) && !gameEvent(state, 13)) {
+            cherylChaseTick(state);
             unsigned point = openingChasePoint(state);
+            if (point >= 15 && point <= 17)
+                return started(cherylEnterAlley(state, point == 17), "Cannot start alley scene.");
             if (point >= 11 && point <= 14)
                 return started(openingRedirect(open, state, point), "Missing or invalid chase dialogue.");
         }
@@ -427,12 +430,17 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory,
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive();
-    unsigned opening = cherylActive() ? 4 : openingSceneFlag();
+    unsigned opening = cherylSceneFlag();
+    if (!opening) opening = openingSceneFlag();
     SceneStep step = cinematicTick(event->pressed & KEY_START);
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
     if (opening) gameSetEvent(event->state, opening, true);
+    if (opening == 7) {
+        gameSetEvent(event->state, 6, true);
+        gameSetEvent(event->state, 8, true);
+    }
     event->result->clearOverlay = true;
     if (church) {
         churchFlags |= DahliaSeen;

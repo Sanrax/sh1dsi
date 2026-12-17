@@ -71,6 +71,8 @@ bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 int playerRoadHeading(void);
 const CameraPose *playerView(void);
+void playerSetMapCamera(const CameraPose *view);
+int playerSpeedAlong(int direction);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
 void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclusionRadius, int dt);
