@@ -850,6 +850,51 @@ def rekey_tiles(page, page_info, cluts, groups, pages, palettes):
         pages[index] = (pages[index] & ~(15 << shift)) | (value << shift)
 
 
+def mesh_normals(model_data, matrix, state, normal_count, ref_count, normal_ptr):
+    # The LM maps every corner to a normal and the vertex
+    # used for the PS1 lighting query.
+    corner_normals = []
+    for i in range(normal_count):
+        *normal, count = struct.unpack_from("<3bB", model_data, normal_ptr+4*i)
+        rotated = [sum(matrix[3*a+k]*normal[k] for k in range(3)) >> 12 for a in range(3)]
+        encoded = struct.pack("<3bB", *(max(-128, min(127, n)) for n in rotated), state)
+        corner_normals.extend([encoded] * count)
+    if len(corner_normals) != ref_count:
+        raise ValueError("unexpected LM normal map")
+    return corner_normals
+
+
+def corner_normal(data, refs, normals, face, corner):
+    index = face[16+corner]
+    if index >= len(normals) or data[refs+index] != face[12+corner]:
+        raise ValueError("LM normal refers to a different lighting vertex")
+    return normals[index]
+
+
+def lit_geometry(groups, normals):
+    result = bytearray()
+    batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
+    # Share points across texture seams within one object's local frame.
+    # Keep each object's lighting contiguous even when translucent faces
+    # are submitted in a later pass.
+    points = {}
+    corners = {}
+    for key, quads in sorted(groups.items()):
+        batch = bytearray()
+        for vertex, normal in zip(struct.iter_unpack("<6s2s", quads),
+                                  struct.iter_unpack("<4s", normals[key]), strict=True):
+            position, uv = vertex
+            point = points.setdefault(position + normal[0], len(points))
+            batch.extend(struct.pack("<H2s", point, uv))
+        corners[key] = batch
+    result.extend(struct.pack("<H", len(points)))
+    result.extend(b"".join(points))
+    for key, quads in batches:
+        result.extend(struct.pack("<4BI", *key, len(quads)//32))
+        result.extend(corners[key])
+    return result
+
+
 def school_room(disc, room=39, *, boiler_return=False):
     prefix, cx, cz = SCHOOL_IPDS[room]
     cx, cz = cx & 255, cz & 255
@@ -1046,16 +1091,7 @@ def school_room(disc, room=39, *, boiler_return=False):
             faces, nverts, normal_count, ref_count, prim, xy, z, normal_ptr, refs = struct.unpack_from(
                 "<4B5I", model_data, ptr + 24*j
             )
-            # The LM maps every corner to a normal and the vertex
-            # used for the PS1 lighting query.
-            corner_normals = []
-            for i in range(normal_count):
-                *normal, count = struct.unpack_from("<3bB", model_data, normal_ptr+4*i)
-                rotated = [sum(matrix[3*a+k]*normal[k] for k in range(3)) >> 12 for a in range(3)]
-                encoded = struct.pack("<3bB", *(max(-128, min(127, n)) for n in rotated), state)
-                corner_normals.extend([encoded] * count)
-            if len(corner_normals) != ref_count:
-                raise ValueError("unexpected LM normal map")
+            corner_normals = mesh_normals(model_data, matrix, state, normal_count, ref_count, normal_ptr)
             vertices = []
             for v in range(nverts):
                 coord = (*struct.unpack_from("<hh", model_data, xy+4*v),
@@ -1134,10 +1170,7 @@ def school_room(disc, room=39, *, boiler_return=False):
                             raise ValueError("common item UV outside atlas")
                     point = vertices[idx]
                     group.extend(struct.pack("<3hBB", *point, u-u_offset, v+v_offset))
-                    index = face[16+corner]
-                    if index >= ref_count or model_data[refs+index] != face[12+corner]:
-                        raise ValueError("LM normal refers to a different lighting vertex")
-                    normals[key].extend(corner_normals[index])
+                    normals[key].extend(corner_normal(model_data, refs, corner_normals, face, corner))
 
     infos, buffers = struct.unpack_from("<II", data, 20)
     for i in range(data[9]):
@@ -1511,23 +1544,5 @@ def school_room(disc, room=39, *, boiler_return=False):
     result.extend(collision_edges(data, room))
     result.extend(extra)
     result.extend(prop_table(pivots, modes))
-    batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
-    # Share points across texture seams within one object's local frame.
-    # Keep each object's lighting contiguous even when translucent faces
-    # are submitted in a later pass.
-    points = {}
-    corners = {}
-    for key, quads in sorted(groups.items()):
-        batch = bytearray()
-        for vertex, normal in zip(struct.iter_unpack("<6s2s", quads),
-                                  struct.iter_unpack("<4s", normals[key]), strict=True):
-            position, uv = vertex
-            point = points.setdefault(position + normal[0], len(points))
-            batch.extend(struct.pack("<H2s", point, uv))
-        corners[key] = batch
-    result.extend(struct.pack("<H", len(points)))
-    result.extend(b"".join(points))
-    for key, quads in batches:
-        result.extend(struct.pack("<4BI", *key, len(quads)//32))
-        result.extend(corners[key])
+    result.extend(lit_geometry(groups, normals))
     return result

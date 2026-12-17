@@ -532,7 +532,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
     if (streamed && (roomRead(&layout, sizeof layout, 1, &input) != 1 ||
                      layout.room != streamRoom || (street && !layout.pageSplit) ||
-                     (street && layout.flags != RoomEdgeHeights) ||
+                     (street && (layout.flags & ~RoomNormals) != RoomEdgeHeights) ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
                      (!street && !(layout.flags & RoomNormals)) ||
                      (restoredBoiler && layout.flags != RoomNormals) ||
@@ -634,7 +634,8 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         for (unsigned i = scenePages; i < header.pages; i++) pages[i].offset += itemOffset-sceneBytes;
     }
     if (!upload(&input, VRAM_E, header.paletteBytes)) return false;
-    if (scenery && !street) {
+    bool shaded = !street || (layout.flags & RoomNormals);
+    if (scenery && shaded) {
         // Item close-ups, effects and Harry use their original palettes.
         unsigned bytes = scenePages < header.pages ?
                          pages[scenePages].firstPalette*TexturePaletteBytes : header.paletteBytes;
@@ -710,7 +711,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     free(lightColors);
     lightPoints = NULL;
     lightColors = NULL;
-    if (!street) {
+    if (shaded) {
         if (roomRead(&lightCount, sizeof lightCount, 1, &input) != 1 ||
             !lightCount || lightCount > MaxRoomVertices)
             return false;
@@ -734,7 +735,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     long start = memory ? input.next-memory : ftell(file);
     if (start < 0) return false;
     long endOfFile = sectionEnd ? sectionEnd : roomFileSize(file, start);
-    if (street) {
+    if (!shaded) {
         if (!loadStreetGeometry(&input, endOfFile-start, room)) return false;
         free(litGeometry);
         litGeometry = NULL;
@@ -746,7 +747,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     long batchHeaders = header.batches * sizeof(Batch);
     if (endOfFile < start || endOfFile-start < batchHeaders) return false;
     long bytes = endOfFile - start - batchHeaders;
-    unsigned maxVerts = streamed ? MaxRoomVertices :
+    unsigned maxVerts = street ? MaxStreetVertices : streamed ? MaxRoomVertices :
                         music ? 6144 : 8192;
     size_t stride = sizeof(LitCorner);
     if (bytes <= 0 || bytes > maxVerts*(long)stride || bytes % (4*stride))
@@ -949,7 +950,7 @@ static ARM_CODE void submitVisible(const uint32_t *commands, const GeometryChunk
 static const PropGlow *prepareParts(const Medallion *medal, int scale, const Flashlight *lamp)
 {
     const PropGlow *glow = NULL;
-    unsigned shift = wideGeometry ? 2 : 3;
+    unsigned shift = scale == 4 ? 1 : scale == 2 ? 2 : 3;
     for (unsigned state = 0; state < RoomPartCount; state++) {
         RoomPart *part = &parts[state];
         if (!part->present) continue;
@@ -1104,7 +1105,7 @@ void roomDraw(const Medallion *medal)
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
         unsigned count = batchWords[i];
-        unsigned block = street ? StreetChunkQuads : ChunkQuads;
+        unsigned block = lit ? ChunkQuads : StreetChunkQuads;
         unsigned chunkCount = (b->quads+block-1)/block;
         const RoomPart *part = &parts[b->state];
         if (count && part->visible) {
