@@ -1,7 +1,7 @@
 """New Game segments for school_replay.py. Only send game inputs and read ARM9 state."""
 import time
 
-ROOMS = {"sighting": 78, "first_gate": 78, "alley": 79, "second_gate": 79, "match": 81}
+ROOMS = {"sighting": 78, "first_gate": 78, "alley": 79, "second_gate": 79, "match": 81, "corpse": 81}
 FORMATS = {"playback": "2I", "cherylX": "i", "sceneLevel": "i"}
 
 
@@ -83,6 +83,18 @@ def play(r, name):
         assert 0 < r.read("sceneLevel")[0] < 3840
         r.wait(finished)
         assert r.read("sceneLevel")[0] == 3840
+    elif name == "corpse":
+        for yaw, target in ((2048, 254.4), (1024, -267.55), (2048, 245.35),
+                            (1024, -259.8), (2048, 229.3), (1024, -252.5)):
+            r.turn(yaw)
+            if yaw == 2048:
+                run_until(r, lambda f: f.z <= target*4096, 7)
+            else:
+                run_until(r, lambda f: f.x >= target*4096, 5)
+        r.turn(2048)
+        run_until(r, active, 5)
+        r.wait(finished, 12)
+        r.assert_state(81, (-1028587, 895221, 1280))
     else:
         raise ValueError(name)
     r.assert_state(ROOMS[name], items={})

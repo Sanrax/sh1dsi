@@ -71,7 +71,7 @@ static void run(const Cinematic *scene, unsigned stop, bool cancel)
     starts = playing = released = completed = skips = subtitles = fences = 0;
     visible = false;
     assert(cinematicStart(scene,asset) && !cinematicStart(scene,asset));
-    assert(brightness==-16 && cinematicPlaying(scene));
+    assert((!scene->reveal || brightness==-16) && cinematicPlaying(scene));
     unsigned voices = 0;
     for (unsigned t=1; t<=stop; t++) {
         if (t==stop && cancel) { cinematicCancel(); break; }
@@ -80,6 +80,7 @@ static void run(const Cinematic *scene, unsigned stop, bool cancel)
         if (t==stop) { assert(result==SceneFinished); break; }
         assert(result==(t&1 ? SceneChanged : SceneHeld) && cinematicView().x==(int)t);
         assert(cinematicOwnsCamera()==(!scene->viewUntil || t<scene->viewUntil));
+        assert(cinematicHidesPlayer()==(scene->hidePlayerFrom && t>=scene->hidePlayerFrom));
         assert(cinematicProjection()==376);
         cinematicDraw(3);
         bool line = false;
@@ -129,9 +130,9 @@ int main(void)
 {
     checkChurchTrack();
     Cinematic scenes[] = {
-        {"courtyardintro",courtyard,3,1611,8,1543,45,advance,view,0,NULL,finish,release},
-        {"boilerreturn",boiler,5,1485,121,1485,121,advance,view,0,NULL,finish,release},
-        {"dahliavoices",church,20,4983,1,4983,24,advance,view,0,NULL,finish,release}
+        {"courtyardintro",courtyard,3,1611,8,1543,45,advance,view,0,0,NULL,finish,release},
+        {"boilerreturn",boiler,5,1485,121,1485,121,advance,view,0,0,NULL,finish,release},
+        {"dahliavoices",church,20,4983,1,4983,24,advance,view,0,0,NULL,finish,release}
     };
     for (unsigned i=0; i<3; i++) {
         Cinematic *s=&scenes[i];
@@ -142,10 +143,15 @@ int main(void)
         run(s,s->skipUntil-1,false);
     }
     const SceneCue lines[]={{30,216,30},{623,731,623},{853,973,853}};
-    Cinematic sighting={"cheryltext",lines,3,973,0,0,20,advance,view,603,NULL,finish,release};
+    Cinematic sighting={"cheryltext",lines,3,973,0,0,20,advance,view,0,603,NULL,finish,release};
     run(&sighting,sighting.duration,false);
     run(&sighting,603,true);
-    Cinematic silent={NULL,NULL,0,218,0,0,12,advance,view,0,NULL,finish,release};
+    const SceneCue bodyLines[]={{144,240,144},{240,390,240}};
+    Cinematic body={"corpse",bodyLines,2,390,0,0,0,advance,view,144,0,NULL,finish,release};
+    run(&body,body.duration,false);
+    run(&body,300,true);
+    assert(!cinematicHidesPlayer());
+    Cinematic silent={NULL,NULL,0,218,0,0,12,advance,view,0,0,NULL,finish,release};
     run(&silent,silent.duration,false);
     run(&silent,120,true);
     silent.count=1;
