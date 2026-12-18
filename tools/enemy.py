@@ -1,4 +1,4 @@
-"""Convert the MAP1_S00 courtyard encounter from the USA 1.1 disc."""
+"""Convert Grey Child encounters from the USA 1.1 disc."""
 import struct
 
 from arena import damage_frames
@@ -59,9 +59,22 @@ def stalker_collision(overlay, frame_count):
 
 
 def courtyard_enemies(disc):
-    slots = (2, 3)
     overlay = disc.read("VIN/MAP1_S00.BIN")
-    spawn = spawn_records(overlay, slots, (3,))
+    return stalker_encounter(disc, 3, spawn_records(overlay, (2, 3), (3,)), overlay,
+                             "HB_M1S00", "MEP100", 689, 801)
+
+
+def alley_enemies(disc):
+    # MapEvent_GreyChildrenSpawn uses step 5 while hidden. The final
+    # MapEvent_CutsceneAlleyNightmare callback switches all three to step 6.
+    positions = ((-252, 223, 2048), (-254, 221, 1536), (-259, 232, 0))
+    spawn = b"".join(struct.pack("<iiHBBb3x", x*4096, z*4096, yaw, slot, 6, -1)
+                     for slot, (x, z, yaw) in enumerate(positions))
+    return stalker_encounter(disc, 0, spawn, disc.read("VIN/MAP0_S00.BIN"),
+                             "HB_M0S00", "MAP000", 678, 790)
+
+
+def stalker_encounter(disc, map_id, spawn, overlay, animation, bank, death_start, grab_start):
     vertices, groups = mesh_geometry(disc.read("CHARA/CLD3.ILM"), lambda *_: 0, 4)
     anm = disc.read("ANIM/CLD2.ANM")
     offset, rotations, translations, stride, bones, _, _, _, frames, scale, root_y = struct.unpack_from(
@@ -76,13 +89,14 @@ def courtyard_enemies(disc):
             struct.unpack_from("<I4H", tim, 148) != (8204, 0, 0, 32, 128)):
         raise ValueError("unexpected Grey Child skin")
 
-    # MAP1_S00 ambience task 172 loads MEP100. g_Vab_InfoTable maps
-    # Stalker effects 1363–1366 to program 3, notes 49–52.
+    # g_Vab_InfoTable maps Stalker effects 1363–1366 to program 3, notes 49–52.
     samples = bytearray()
-    tones = convert_tones(disc.read("SND/MEP100.VAB"), [(3, note, 127) for note in range(49, 53)], samples)
-    keys, indices = stalker_collision(overlay, frames)
+    tones = convert_tones(disc.read(f"SND/{bank}.VAB"), [(3, note, 127) for note in range(49, 53)], samples)
+    keys, indices = stalker_collision(disc.read("VIN/MAP1_S00.BIN"), frames)
+    if any(keys[i:i+20] not in overlay for i in range(0, len(keys), 20)):
+        raise ValueError("incompatible Grey Child collision track")
     data = bytearray(struct.pack("<4sHHIHBBIHH", b"SHEF", len(vertices), len(groups),
-                                 sum(len(g)//4 for g in groups.values()), len(slots), 3, 8,
+                                 sum(len(g)//4 for g in groups.values()), len(spawn)//16, map_id, 8,
                                  len(samples), len(keys)//20, 0))
     data.extend(spawn)
     data.extend(anm[20:20+bones*6])
@@ -92,8 +106,9 @@ def courtyard_enemies(disc):
     for (palette, sides), corners in sorted(groups.items()):
         data.extend(struct.pack("<BBH", palette, sides, len(corners)//4))
         data.extend(corners)
-    harry = disc.read("ANIM/HB_M1S00.ANM")
-    struggle = harry[(801-676)*156:(873-676)*156]
+    harry = disc.read(f"ANIM/{animation}.ANM")
+    struggle = harry[(grab_start-676)*156:(grab_start-676+72)*156]
     if len(struggle) != 72*156:
         raise ValueError("incomplete Harry leg-grab animations")
-    return data + tim[20:148] + tim[160:8352] + damage_frames(overlay, harry) + struggle + tones + samples + keys + indices
+    damage = damage_frames(overlay, harry, death_start=death_start)
+    return data + tim[20:148] + tim[160:8352] + damage + struggle + tones + samples + keys + indices

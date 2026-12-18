@@ -80,7 +80,7 @@ def opening_assets(disc, body):
         raise ValueError("missing opening event points")
     fade = 0x800dfae0-0x800c9578
     darkness = data[fade:fade+6*12]
-    triggers = data[points+12*5:points+12*71]
+    triggers = data[points+12*4:points+12*71]
 
     def silent_line(*numbers):
         lines = [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
@@ -93,6 +93,8 @@ def opening_assets(disc, body):
         raise ValueError("missing match animation")
 
     return {
+        "cafe.dat": old_town(disc, 83, [((0, 6),)], lit=True),
+        "cafefilm.dat": movie_data(disc, "M3_02570"),
         "nightmare.dat": old_town(disc, 81, [((-7, 5), (-7, 6))], lit=True),
         # MapEvent_CutsceneAlleyNightmare closes the way back with THRF908.
         "ambush.dat": old_town(disc, 82, [((-7, 5), (-7, 6))], lit=True,
@@ -111,7 +113,7 @@ def opening_assets(disc, body):
         "openingstreet.dat": street,
         "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))]),
         "openingfilm.dat": movie_data(disc, "M1_03500"),
-        "opening.dat": struct.pack("<4s3i", b"SHO5", *origin) + track + look + darkness + triggers,
+        "opening.dat": struct.pack("<4s3i", b"SHO6", *origin) + track + look + darkness + triggers,
         "cheryl.dat": cheryl_actor(disc),
         "cheryltext.dat": cheryl_dialogue(disc, body, data),
         "corpse.dat": nightmare_dialogue(disc, body, data),

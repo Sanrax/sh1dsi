@@ -195,7 +195,7 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
 };
 
-static void changeRoom(RoomExit exit, const GameState *point)
+static void changeRoom(RoomExit exit, GameState *point)
 {
     paperMapClose();
     radioSilence();
@@ -231,7 +231,7 @@ static void changeRoom(RoomExit exit, const GameState *point)
         while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
             swiWaitForVBlank();
     if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
-    error = fieldEventStartRoom(next, from, assetDir, openAsset);
+    error = fieldEventStartRoom(next, from, point, assetDir, openAsset);
     if (error) stop(error);
 }
 
@@ -283,7 +283,7 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     lightingReset(inventoryAmount(ItemFlashlight) && !(point->itemToggles & FlashlightOff));
-    const char *error = fieldEventStartRoom(point->room, 0, assetDir, openAsset);
+    const char *error = fieldEventStartRoom(point->room, 0, point, assetDir, openAsset);
     if (error) stop(error);
     return true;
 }
@@ -376,7 +376,17 @@ int main(void)
     for (;;) {
         swiWaitForVBlank();
         if (hasRoom) fieldMusicUpdate(&point, !inRoom, inventoryUiActive());
-        if (returnToTitle || playerGameOverReady()) {
+        bool defeated = playerGameOverReady();
+        if (!returnToTitle && defeated && fieldEventDefeat(&point)) {
+            changeRoom((RoomExit){.room = point.room}, &point);
+            enteringRoom = !fieldEventOwnsEntry();
+            previousImage = -1;
+            suppress = keysHeld();
+            previousTime = systemCounterGetTicks();
+            debt = pressed = 0;
+            continue;
+        }
+        if (returnToTitle || defeated) {
             followMap = false;
             paperMapClose();
             inventoryUiHide();

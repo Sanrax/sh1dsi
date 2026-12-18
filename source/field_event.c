@@ -344,6 +344,13 @@ static bool readAsset(FieldEventAsset open, const char *name, bool (*read)(FILE 
     return valid;
 }
 
+bool fieldEventDefeat(GameState *state)
+{
+    if (roomOverlay(roomCurrent()) != Map0S00 || !gameEvent(state,24)) return false;
+    openingWake(state);
+    return true;
+}
+
 void fieldEventLeaveRoom(RoomId from)
 {
     cherylUnload();
@@ -415,11 +422,17 @@ static void fieldMovie(const char *directory, FieldEventAsset open, const char *
     }
 }
 
-const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory, FieldEventAsset open)
+const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
+                                const char *directory, FieldEventAsset open)
 {
     RoomEntryScene entry = roomEntryScene(from, room);
     if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd || room == AlleyAmbush) &&
         !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
+    if (entry == RoomSceneCafeWake) {
+        playerStart(state);
+        fieldMovie(directory, open, "cafefilm");
+        gameSetEvent(state,39,true);
+    }
     if (entry == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
         return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";

@@ -13,7 +13,7 @@
 ## 1. Opening Sequence, Alley Nightmare & Cafe 5to2
 
 * [x] **Opening & Cheryl chase:** Wire New Game into the opening crash/awakening and Old Town approach to the alley using existing `movie.c`, `cinematic.c`, `environment.c`, and sector streaming.
-* [ ] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
+* [x] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
 * [ ] **Cafe 5to2:** Implement Cybil's dialogue via `cinematic.c`, natural acquisition of the **Flashlight**, **Pocket Radio**, **Kitchen Knife**, **Handgun**, and **Old Town Map** (removing the temporary Midwich-piano seeding for normal New Game), and the first **Air Screamer** (flyer) fight.
 
 **Done when:** New Game plays continuously from the opening through Cafe 5to2, Harry acquires his starting gear authentically, and the Air Screamer validates flying movement, 3D vertical hit queries, and `EnemySpecies` in real play.

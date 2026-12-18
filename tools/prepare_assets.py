@@ -25,7 +25,7 @@ from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, s
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
-from enemy import courtyard_enemies
+from enemy import alley_enemies, courtyard_enemies
 from split_head import split_head_data
 from xa import dialogue, restroom_stall_audio
 
@@ -364,6 +364,7 @@ def prepare(cue):
         equipment = school_room(disc, 35)
         courtyard = school_room(disc, 23)
         courtyard_encounter = courtyard_enemies(disc)
+        ambush = alley_enemies(disc)
         infirmary = school_room(disc, 9)
         basement = school_room(disc, 3)
         boiler = school_room(disc, 2)
@@ -470,6 +471,7 @@ def prepare(cue):
         "equipment.dat": equipment,
         "courtyard.dat": courtyard,
         "courtyardenemies.dat": courtyard_encounter,
+        "alleyenemies.dat": ambush,
         "infirmary.dat": infirmary,
         "basement.dat": basement,
         "boiler.dat": boiler,

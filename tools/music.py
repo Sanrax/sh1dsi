@@ -162,7 +162,8 @@ def field_music(disc, body):
     routes = bytearray(len(MAP_NAMES))
     for overlay, name in ROUTE_OVERLAYS:
         data = disc.read(f"VIN/{name}.BIN")
-        song = data[24]
+        # MAP0_S01 uses BgmCmd_UpdateTrack and selects Track9 for the wake-up.
+        song = 9 if name == "MAP0_S01" else data[24]
         routes[overlay] = song
         index = struct.unpack_from("<H", body, 0x800a9804-0x80024b60+2*song)[0]-32
         kdt = sequences[index]

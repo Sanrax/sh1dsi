@@ -62,7 +62,7 @@ static const Cinematic opening = {
     .advance = advance, .view = view, .projection = lens, .finish = finish
 };
 
-enum { FirstPoint = 5, LastPoint = 70 };
+enum { FirstPoint = 4, LastPoint = 70 };
 static MapPoint points[LastPoint-FirstPoint+1];
 static unsigned exclusivePoint;
 
@@ -127,6 +127,20 @@ void openingAlleyTick(const GameState *state)
 
 static int streetAmbience;
 
+// MAP0_S00 events 32 and 33 run after the last frame of Harry's fall.
+void openingWake(GameState *state)
+{
+    const MapPoint *arrival = point(4);
+    gameSetEvent(state,25,true);
+    gameSetEvent(state,26,true);
+    state->room = Cafe;
+    state->x = arrival->x;
+    state->z = arrival->z;
+    state->yaw = arrival->a*16;
+    state->playerHealth = MaxPlayerHealth;
+    state->healthSaturation = 0;
+}
+
 void openingStopAmbience(void)
 {
     audioStop(streetAmbience);
@@ -139,11 +153,11 @@ bool openingStart(SceneOpen open)
     FILE *file = open("opening");
     if (!file) return false;
     char magic[4];
-    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO5", 4) &&
+    bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHO6", 4) &&
               fread(origin, sizeof origin, 1, file) == 1 && fread(track, sizeof track, 1, file) == 1 &&
               playerLoadGesture(file, 47, 40, 2) && readDarkness(file) &&
               fread(points, sizeof points, 1, file) == 1 &&
-              point(5)->a%64 == 0 && point(18)->a%64 == 0 && fgetc(file) == EOF && !ferror(file);
+              point(4)->a%64 == 0 && point(5)->a%64 == 0 && point(18)->a%64 == 0 && fgetc(file) == EOF && !ferror(file);
     fclose(file);
     if (!ok || !cinematicStart(&opening, open)) return false;
     exclusivePoint = 0;

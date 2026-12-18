@@ -6,6 +6,7 @@
 
 bool openingStart(SceneOpen open);
 void openingStopAmbience(void);
+void openingWake(GameState *state);
 const Cinematic *openingInspect(const GameState *state);
 bool openingInsideEdge(const GameState *state, unsigned index);
 bool openingInsideBox(const GameState *state, unsigned index);

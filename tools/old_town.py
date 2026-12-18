@@ -516,6 +516,13 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                         resident.add(key[0])
                         groups[key].append(quad)
 
+    if room == 83:
+        # MAP0_S01 CutsceneObjects_Add(0) supplies the intact Cafe walls.
+        _, models, materials = chunks[coordinates.index((0, 6))]
+        pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, 0, 0, 280*256)
+        for name in (b"IN1_HIDE", b"IN_BLD1_"):
+            append_model(groups, models[name], materials, cluts, pose, (-origin[0], 0, -origin[1]), lit=lit)
+
     if room == 81:
         # MAP0_S00 WorldObjects_Add draws two meshes on one inclined axle.
         _, models, materials = chunks[coordinates.index((-7, 6))]

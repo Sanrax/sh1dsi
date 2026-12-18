@@ -29,6 +29,10 @@ void fieldMusicUpdate(const GameState *state, bool piano, bool menu)
                 if (gameEvent(state, flags[i])) mask |= 2u << i;
             break;
         }
+        case Map0S01:
+            mask = gameEvent(state,39) ? 2 : Silence;
+            speed = 240*4096;
+            break;
         case MapSchoolGround:
             if (room == Courtyard) mask = towerFlags() == TowerFlags ? AllLayers|KeepAlive : 32;
             break;
