@@ -30,6 +30,7 @@ int main(void)
             used[map] = true;
             assert(roomAudioBank(i) == (alt ? alt->audio : info->audio));
             present(roomAssetName(i));
+            if (info->pickups) present(info->pickups);
             for (unsigned slot = 0; slot < EnemyTextureSlots; slot++) {
                 const char *asset = roomEnemyAsset(i, slot);
                 if (asset) present(asset);

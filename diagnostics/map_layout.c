@@ -37,7 +37,7 @@ int main(void)
         assert(map.pages[i].below == (level ? i-1 : 0));
     }
     for (unsigned i=0; i<roomIdLimit; i++) {
-        bool mapped = roomDescription(i) && i != ClockTower && i != FarClockTower &&
+        bool mapped = roomDescription(i) && roomOverlay(i) != Map0S00 && i != ClockTower && i != FarClockTower &&
                       i != TowerPassage && i != SplitHeadArena;
         assert(mapOwned(&map, game.paperMapFlags, mapRoomPage(i)) == mapped);
     }
@@ -47,6 +47,7 @@ int main(void)
     check(&map, MusicRoom, -409605,81765,159,202,1024);
     check(&map, BridgeControl, -60*4096,340*4096,276,167,1024);
     check(&map, GordonHouse, 140*4096,300*4096,102,193,1024);
+    check(&map, Cafe, 18784,1094800,193,92,1024);
     check(&map, BalkanChurch, 0,0,198,170,3072);
     check(&map, SchoolStreet, -240*4096,20*4096,59,111,1024);
     check(&map, SchoolCorridor, -40*4096,20*4096,132,200,3072);
