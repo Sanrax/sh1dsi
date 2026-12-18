@@ -55,7 +55,7 @@ static void tick(void)
 
 int main(void)
 {
-    actor.storage=&actor;
+    model.actor.storage=&model.actor;
     for (unsigned i=0;i<3;i++) {
         player=(GameState){.x=-29*4096,.z=125*4096,.yaw=2560};
         gameSetEvent(&player,4,true);
