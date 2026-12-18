@@ -12,6 +12,15 @@
 #include "room_catalog.h"
 #include "split_head.h"
 
+bool fieldMusicSelect(MapOverlay overlay, const GameState *state, FieldAudioOpen open)
+{
+    if (overlay == Map0S01) {
+        if (gameEvent(state,48)) return musicSelectSong(6, open);
+        if (gameEvent(state,49)) return musicSelectSong(30, open);
+    }
+    return musicSelect(overlay, open);
+}
+
 void fieldMusicUpdate(const GameState *state, bool piano, bool menu)
 {
     enum { Silence = 1, AllLayers = 254, KeepAlive = 256 };
@@ -30,9 +39,16 @@ void fieldMusicUpdate(const GameState *state, bool piano, bool menu)
             break;
         }
         case Map0S01:
-            // Map_RoomBgmInit fades out the wake-up theme when Cybil leaves.
-            mask = gameEvent(state,39) && !gameEvent(state,49) ? 2 : Silence;
-            speed = gameEvent(state,49) ? 1363 : 240*4096;
+            mask = Silence;
+            if (gameEvent(state,48)) speed = 512;
+            else if (gameEvent(state,47)) {
+                mask = KeepAlive;
+                speed = 240*4096;
+            } else if (gameEvent(state,49)) speed = 1363;
+            else {
+                if (gameEvent(state,39)) mask = 2;
+                speed = 240*4096;
+            }
             break;
         case MapSchoolGround:
             if (room == Courtyard) mask = towerFlags() == TowerFlags ? AllLayers|KeepAlive : 32;

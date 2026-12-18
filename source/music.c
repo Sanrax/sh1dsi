@@ -109,7 +109,12 @@ static bool readScore(FILE *file)
 bool musicSelect(MapOverlay overlay, FieldAudioOpen open)
 {
     unsigned song = (unsigned)overlay < MapOverlayCount ? catalog.songs[overlay] : 0;
-    if (!song) return false;
+    return musicSelectSong(song, open);
+}
+
+bool musicSelectSong(unsigned song, FieldAudioOpen open)
+{
+    if (!song || song > 255) return false;
     if (song == score.id) return true;
     musicStop();
     char name[12];

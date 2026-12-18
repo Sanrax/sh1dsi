@@ -128,11 +128,11 @@ static void playDrainSound(void)
 
 static int waterChannel = -1, boilerChannel = -1;
 
-static void selectRoomAudio(RoomId room)
+static void selectRoomAudio(RoomId room, const GameState *state)
 {
     FieldBank bank = roomAudioBank(room);
     if (!fieldAudioSelect(bank, openAsset)) stop("Missing or invalid field sound bank.");
-    if (!musicSelect(roomOverlay(room), openAsset)) stop("Missing or invalid music bank.");
+    if (!fieldMusicSelect(roomOverlay(room), state, openAsset)) stop("Missing or invalid music bank.");
     if (bank != FxRoof) waterChannel = -1;
     if (bank != FxBoiler) boilerChannel = -1;
 }
@@ -210,7 +210,7 @@ static void changeRoom(RoomExit exit, GameState *point)
     setBrightness(1, -16);
     bgHide(0);
     swiWaitForVBlank();
-    selectRoomAudio(next);
+    selectRoomAudio(next, point);
     // A scripted scenery change keeps the player's current sector.
     bool ok = roomLoad(file, next, exit.arrival ? exit.arrival->x : point->x,
                        exit.arrival ? exit.arrival->z : point->z);
@@ -278,7 +278,7 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
     if (!roomLoad(roomFile, point->room, point->x, point->z)) stop("Invalid starting room data.");
     piano->solved = (point->flags & PianoSolved) != 0;
     medal->phase = piano->solved ? MedalFinished : MedalHanging;
-    selectRoomAudio(roomCurrent());
+    selectRoomAudio(roomCurrent(), point);
     playerStart(point);
     loadRoomEnemies(roomCurrent());
     schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;

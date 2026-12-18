@@ -112,14 +112,21 @@ def score(kdt, vab, layers):
         cc = control[channel]
         if cmd >= 128:
             if cmd == 0xc8:
-                for (ch, key), (index, tone) in held.items():
+                for (ch, key), voices in held.items():
                     if ch == channel:
-                        bends.append((time, index, rate(tone, key, arg)))
+                        for index, tone in voices:
+                            bends.append([time, index, rate(tone, key, arg)])
             elif cmd not in (0x81, 0x86, 0x87, 0x8a, 0x8b, 0x8f, 0xc6, 0xc7, 0xc9, 0xdb, 0xe2, 0xe3, 0xf6):
                 raise ValueError(f"unsupported music command {cmd:#x}")
             cc[cmd] = arg
         elif not arg:
-            index, _ = held.pop((channel, cmd))
+            # T2 retriggers a key on the same channel before releasing it.
+            voices = held.get((channel, cmd))
+            if not voices:
+                raise ValueError("unmatched field score note off")
+            index, _ = voices.pop(0)
+            if not voices:
+                del held[channel, cmd]
             notes[index][1] = max(1, time-notes[index][0])
         else:
             program = cc[0xc9]
@@ -134,7 +141,7 @@ def score(kdt, vab, layers):
             gain = gain*vab[33+program*16]*vab[tone+2] >> 14
             pan = cc[0x8a] + vab[25] + vab[36+program*16] + vab[tone+3] - 192
             gain = round((gain*arg >> 7) * 40/16384 * (128-abs(pan-64))/64)
-            held[channel, cmd] = len(notes), tone
+            held.setdefault((channel, cmd), []).append((len(notes), tone))
             notes.append([time, 0, rate(tone, cmd, cc[0xc8]), samples[tone], layer, gain, pan])
     if any(n[0] < start or not n[1] for n in notes) or any(b[0] < start for b in bends):
         raise ValueError("expected a loop with a silent lead-in")
@@ -163,8 +170,9 @@ def field_music(disc, body):
     for overlay, name in ROUTE_OVERLAYS:
         data = disc.read(f"VIN/{name}.BIN")
         # MAP0_S01 uses BgmCmd_UpdateTrack and selects Track9 for the wake-up.
-        song = 9 if name == "MAP0_S01" else data[24]
-        routes[overlay] = song
+        routes[overlay] = 9 if name == "MAP0_S01" else data[24]
+    # Map_RoomBgmInit also selects the attack and post-fight scores.
+    for song in sorted((set(routes) - {0}) | {30, 6}):
         index = struct.unpack_from("<H", body, 0x800a9804-0x80024b60+2*song)[0]-32
         kdt = sequences[index]
         lba, = struct.unpack_from("<I", body, 0x800a9fec-0x80024b60+12*(86+index)+8)
@@ -172,8 +180,7 @@ def field_music(disc, body):
             raise ValueError("music file order disagrees with g_AudioData")
         base = 0x800aa604-0x80024b60+16*(index+1)
         asset = f"song{song}.dat"
-        if asset not in assets:
-            assets[asset] = score(disc.read(kdt), disc.read(kdt[:-3]+"VAB"), body[base:base+16])
+        assets[asset] = score(disc.read(kdt), disc.read(kdt[:-3]+"VAB"), body[base:base+16])
 
     # Map_RoomIdxGet uses an 8 x 7 grid. Runtime ids also distinguish
     # alternate versions of a room, so translate through the actual IPD cell.
