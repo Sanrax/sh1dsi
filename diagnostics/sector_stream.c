@@ -119,7 +119,7 @@ int main(void)
     assert(roomOverlay(BoilerRoom) == MapSchoolRestored);
     assert(!strcmp(roomAssetName(BoilerRoom), "restoredboiler"));
     const int entries[][3] = {
-        {AlleyAmbush, -251, 218},
+        {Cafe, 2, 271}, {AlleyAmbush, -251, 218},
         {NightmareAlley, -270, 255}, {AlleyDeadEnd, -190, 225},
         {AlleyEntrance, -96, 247}, {GordonHouse, 115, 298}, {BridgeControl, -45, 346}, {BalkanChurch, 18, 14}, {GordonYard, 56, 382}
     };

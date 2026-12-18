@@ -105,7 +105,7 @@ int main(void)
     uint8_t data[1024];
     assert(file);
     size_t size = fread(data, 1, sizeof data, file);
-    assert(size == 393);
+    assert(size == 398);
     for (unsigned n=0; n<size; n++) {
         FILE *f = tmpfile();
         assert(f && fwrite(data, 1, n, f) == n);
@@ -120,8 +120,8 @@ int main(void)
     for (unsigned map = 0; map < MapOverlayCount; map++) {
         const RoomEnvironment *env = environmentForMap(map);
         if (!env) continue;
-        assert(environmentInterior(env) == (map != MapOldTown && map != Map0S00));
-        assert(env->weather == ((map == Map0S00 || map == MapOldTown || map == MapSchoolRestored) ? 2 : 0));
+        assert(environmentInterior(env) == (map != MapOldTown && map != Map0S00 && map != Map0S01));
+        assert(env->weather == ((map == Map0S00 || map == Map0S01 || map == MapOldTown || map == MapSchoolRestored) ? 2 : 0));
         if (map >= 3 && map <= 6) assert(env->presets.off==7 && env->presets.on==4);
     }
     for (unsigned i=0; i<roomIdLimit; i++) {

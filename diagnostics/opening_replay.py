@@ -1,8 +1,8 @@
 """New Game segments for school_replay.py. Only send game inputs and read ARM9 state."""
 import time
 
-ROOMS = {"sighting": 78, "first_gate": 78, "alley": 79, "second_gate": 79, "match": 81, "corpse": 82}
-FORMATS = {"playback": "2I", "cherylX": "i", "sceneLevel": "i"}
+ROOMS = {"sighting": 78, "first_gate": 78, "alley": 79, "second_gate": 79, "match": 81, "corpse": 82, "wake": 83}
+FORMATS = {"actorCount": "I", "roadIndex": "i", "playback": "2I", "cherylX": "i", "sceneLevel": "i"}
 
 
 def run_until(r, predicate, timeout):
@@ -91,12 +91,24 @@ def play(r, name):
                 run_until(r, lambda f: f.z <= target*4096, 7)
             else:
                 run_until(r, lambda f: f.x >= target*4096, 5)
+        assert r.read("actorCount") == (0,)
         r.turn(2048)
         run_until(r, active, 5)
         r.wait(finished, 12)
         r.wait_room(82)
         time.sleep(.4)
         r.assert_state(82, (-1028587, 895221, 1280))
+        assert r.read("actorCount") == (3,)
+    elif name == "wake":
+        r.wait(lambda f: f.room == 82 and 0 < f.health < 100*4096, 20)
+        r.wait(lambda f: f.room == 82 and not f.health, 25)
+        r.wait_room(83, 12)
+        r.wait(lambda f: f.health == 100*4096 and not r.read("actorCount")[0])
+        time.sleep(1.1)
+        r.press("Return")
+        time.sleep(1.2)
+        r.assert_state(83, (8192, 1111654, 3072))
+        assert r.read("roadIndex") == (74,)
     else:
         raise ValueError(name)
     r.assert_state(ROOMS[name], items={})

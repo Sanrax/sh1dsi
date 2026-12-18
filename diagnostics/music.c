@@ -80,7 +80,7 @@ int main(void)
     damage = true;
     assert(!musicSelect(MapSchoolUpper,openScore));
     damage = false;
-    const int maps[] = {Map0S00,3,4,5,6,8,9,10,11};
+    const int maps[] = {Map0S00,Map0S01,3,4,5,6,8,9,10,11};
     for (unsigned i=0; i<sizeof maps/sizeof *maps; i++) {
         peak = starts = bends = 0;
         assert(musicSelect(maps[i],openScore));
@@ -90,7 +90,7 @@ int main(void)
         unsigned before = starts;
         advance(5300,false);
         assert(peak && peak <= 10 && starts > before);
-        assert((maps[i] == MapSchoolBoss) == (bends != 0));
+        assert((maps[i] == MapSchoolBoss || maps[i] == Map0S01) == (bends != 0));
         printf("overlay %d peak %u starts %u bends %u\n",maps[i],peak,starts,bends);
         unsigned old = fences;
         musicStop();

@@ -19,7 +19,7 @@ with open_disc(args.cue) as disc:
     interactions = map_interactions(disc) if args.interactions else None
 assert data == args.asset.read_bytes()
 magic, version, count = struct.unpack_from("<4sHH", data)
-assert (magic, version, count) == (b"SHTR", 5, 251)
+assert (magic, version, count) == (b"SHTR", 5, 254)
 transitions = {}
 marks = {}
 offset = 8 + count*24
@@ -52,6 +52,7 @@ assert marks[6, -197427, 294502] == (1301, 1300)
 assert marks[5, 443187, 194764] == (1201, 1200)
 assert len(transitions) == count and sum(flags & 1 for flags, _, _ in transitions.values()) == 99
 # MAP0_S00 points 18 and 20 are one-way gates. Point 22 returns to the dark layout.
+assert transitions[0, 1, -25395, 657408, 8192, 1111654] == (0, 192, 0)
 assert transitions[0, 0, -233472, 192512, -396492, 1011712] == (2, 64, 4)
 assert transitions[0, 0, -450560, 918323, -1105920, 1048576] == (2, 128, 4)
 assert transitions[0, 0, -1105920, 1048576, -778240, 919142] == (2, 0, 4)
