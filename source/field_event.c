@@ -418,7 +418,7 @@ static void fieldMovie(const char *directory, FieldEventAsset open, const char *
 const char *fieldEventStartRoom(RoomId room, RoomId from, const char *directory, FieldEventAsset open)
 {
     RoomEntryScene entry = roomEntryScene(from, room);
-    if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd) &&
+    if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd || room == AlleyAmbush) &&
         !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
     if (entry == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
@@ -454,6 +454,11 @@ static void updateCinematic(FieldEventUpdate *event)
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
     if (opening) gameSetEvent(event->state, opening, true);
+    if (opening == 24) {
+        event->result->destination = AlleyAmbush;
+        event->result->revealRoom = true;
+        event->result->resetClock = true;
+    }
     if (opening == 7) {
         gameSetEvent(event->state, 6, true);
         gameSetEvent(event->state, 8, true);

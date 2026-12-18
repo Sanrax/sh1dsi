@@ -195,7 +195,7 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
 };
 
-static void changeRoom(RoomExit exit)
+static void changeRoom(RoomExit exit, const GameState *point)
 {
     paperMapClose();
     radioSilence();
@@ -211,7 +211,9 @@ static void changeRoom(RoomExit exit)
     bgHide(0);
     swiWaitForVBlank();
     selectRoomAudio(next);
-    bool ok = roomLoad(file, next, exit.arrival ? exit.arrival->x : 0, exit.arrival ? exit.arrival->z : 0);
+    // A scripted scenery change keeps the player's current sector.
+    bool ok = roomLoad(file, next, exit.arrival ? exit.arrival->x : point->x,
+                       exit.arrival ? exit.arrival->z : point->z);
     if (!ok) {
         setBrightness(1, 0);
         stop("Invalid room data.");
@@ -521,7 +523,8 @@ int main(void)
                 weaponSilence();
                 if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {
-                    changeRoom((RoomExit){.room = event.destination});
+                    playerSavePose(&point);
+                    changeRoom((RoomExit){.room = event.destination}, &point);
                     enteringRoom = event.revealRoom;
                 }
                 if (event.fade) inspectionFadeLength = inspectionFade = event.fade;
@@ -590,7 +593,7 @@ int main(void)
                     if (interaction.error) stop(interaction.error);
                     schoolDirectoryFlags |= interaction.townFlags;
                     if (interaction.exit.room) {
-                        changeRoom(interaction.exit);
+                        changeRoom(interaction.exit, &point);
                         enteringRoom = !fieldEventOwnsEntry();
                     } else if (interaction.notebook) {
                         radioSilence();

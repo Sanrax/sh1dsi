@@ -17,6 +17,8 @@ static const RoomDescription roomDescriptions[] = {
         .audio = FxOpening, .entryScene = RoomSceneOpening, .snow = {0,0,0,0,5,6}, .paperPage = PaperUnavailable},
     [AlleyDeadEnd] = {"alleyend", Map0S00, .storage = RoomIndexed, .audio = FxOpening,
         .environment = {PresetAlleyDark,PresetLighter}, .paperPage = PaperUnavailable},
+    [AlleyAmbush] = {"ambush", Map0S00, .storage = RoomIndexed, .audio = FxOpening,
+        .environment = {PresetAlleyDark,PresetLighter}, .paperPage = PaperUnavailable},
     [NightmareAlley] = {"nightmare", Map0S00, .storage = RoomIndexed, .audio = FxOpening,
         .environment = {PresetAlleyDark,PresetLighter}, .paperPage = PaperUnavailable},
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},

@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates to the corpse scene in the nightmare alley. Harry still has empty pockets. The rest of the nightmare and route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 59. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 60. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -29,7 +29,7 @@
 
 - The host replay covers 40 inspection edges, including rotated objects and the car. A melonDS replay walked from the match scene to the corpse on road 71. The score mask advanced from 3 to 63 through all four alley triggers. The wheelchair inspection showed the original text. The tilted wheel turned and its audio channel started within eight metres. Check the positional mix on hardware.
 
-- The corpse scene uses two original XA lines resolved through the USA sound table. The host fixture checked the 390-tick sequence and cancellation. In melonDS both captions appeared in the first-person view. The road camera resumed at (-251.12, 218.56) on road 71 with music mask 127. The approach and camera timing are approximate.
+- The corpse scene uses two original XA lines resolved through the USA sound table. The host fixture checked the 390-tick sequence and cancellation. In melonDS both captions appeared in the first-person view. The road camera resumed at (-251.12, 218.56) on road 71 with music mask 127. The approach and camera timing are approximate. THRF908 replaces the wheelchair block after the close-up. A host collision trace verified the return path closes at the fence.
 
 ## Engine work
 

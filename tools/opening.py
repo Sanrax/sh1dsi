@@ -94,6 +94,9 @@ def opening_assets(disc, body):
 
     return {
         "nightmare.dat": old_town(disc, 81, [((-7, 5), (-7, 6))], lit=True),
+        # MapEvent_CutsceneAlleyNightmare closes the way back with THRF908.
+        "ambush.dat": old_town(disc, 82, [((-7, 5), (-7, 6))], lit=True,
+                               replacements={(-7, 6): (-7, 8)}),
         "alleyend.dat": old_town(disc, 80, [((-5, 5),)], lit=True),
         "alley.dat": b"SHA2" + strike,
         "matchtext.dat": silent_line(25, 30),

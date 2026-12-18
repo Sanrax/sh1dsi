@@ -439,7 +439,7 @@ def pack_tiles(tiles, occupancy, remapped, textures, cluts, source_textures=None
     return remapped
 
 
-def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False):
+def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None):
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
     bx, bz = coordinates[-1]
@@ -472,9 +472,13 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
 
     chunks = []
     for cx, cz in (*coordinates, *scenery):
-        data = disc.read(f"BG/{prefix}{cx&255:02X}{cz&255:02X}.IPD")
-        if data[:4] != bytes((20, 0, cx&255, cz&255)):
+        sx, sz = replacements.get((cx, cz), (cx, cz)) if replacements else (cx, cz)
+        data = disc.read(f"BG/{prefix}{sx&255:02X}{sz&255:02X}.IPD")
+        if data[:4] != bytes((20, 0, sx&255, sz&255)):
             raise ValueError("unexpected Old Town chunk")
+        if (sx, sz) != (cx, cz):
+            # WorldMap_ChunkSet relocates both local geometry and collision.
+            struct.pack_into("<ii", data, 0x54, cx*CHUNK_SIZE, cz*CHUNK_SIZE)
         lm, = struct.unpack_from("<I", data, 4)
         chunks.append((data, model_directory(data[lm:]), tuple(materials(data[lm:]))))
     external_materials = tuple(materials(external)) if external else ()
@@ -635,11 +639,12 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     return bounds, result + prop_table(pivots) + geometry
 
 
-def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False):
+def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None):
     external = disc.read("BG/THR_GLB.PLM") if prefix == "THR" else None
     models = model_directory(external) if external else {}
     sectors = [street_sector(disc, room, prefix, tiles, external, models,
-                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit) for tiles in coordinates]
+                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements)
+               for tiles in coordinates]
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:
