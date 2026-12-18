@@ -119,6 +119,7 @@ int main(void)
     assert(roomOverlay(BoilerRoom) == MapSchoolRestored);
     assert(!strcmp(roomAssetName(BoilerRoom), "restoredboiler"));
     const int entries[][3] = {
+        {AlleyAmbush, -251, 218},
         {NightmareAlley, -270, 255}, {AlleyDeadEnd, -190, 225},
         {AlleyEntrance, -96, 247}, {GordonHouse, 115, 298}, {BridgeControl, -45, 346}, {BalkanChurch, 18, 14}, {GordonYard, 56, 382}
     };
@@ -129,6 +130,11 @@ int main(void)
         stream.buffer=malloc(stream.read);
         assert(stream.buffer && fread(stream.buffer,stream.read,1,stream.file)==1);
         checkCollision(&stream);
+        if (loadedRoom == NightmareAlley || loadedRoom == AlleyAmbush) {
+            CombatPoint from = {-259*4096, -4096, 239*4096}, to = from;
+            to.z = 243*4096;
+            assert(collisionBlocksLine(from,to) == (loadedRoom == AlleyAmbush));
+        }
         sectorStreamClose(&stream);
     }
     assert(openStream(&stream, SchoolStreet, 0, 0) < 0);
