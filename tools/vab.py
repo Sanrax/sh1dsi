@@ -97,7 +97,7 @@ def append_field_loop(vab, note, level, tones, samples):
     return starts[0]
 
 
-def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, town_vab, opening_vab):
+def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, town_vab, opening_vab, cafe_vab):
     # MAP1_S01 and g_Vab_InfoTable: SFX_PAIRS[1, 2] use BASE.VAB.
     samples = bytearray()
     notes = [(1, n, 127) for n in (48, 51, 52, 53, 54, 56, 59, 61)]
@@ -150,6 +150,8 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     alley = append_field_loop(opening_vab, 58, 27, tones, samples)
     tones.extend(convert_tones(opening_vab, [(0, 53, 127), (0, 52, 127)], samples))
     wheel = append_field_loop(opening_vab, 57, 127, tones, samples)
+    # MAP0_S01 door and two glass breaks. USA g_Vab_InfoTable 1357, 1373–1375.
+    tones.extend(convert_tones(cafe_vab, [(0, note, 127) for note in (54, 56, 59, 62)], samples))
     loops = {24: boiler, 38: water, 48: ambience, 49: alley, 52: wheel}
     # Keep the authored tone numbers stable across bank changes. Door pairs
     # straddle loads, so both halves stay in the common bank.
@@ -161,6 +163,7 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
         ("slot", (30, 31)),
         ("roof", range(35, 39)),
         ("opening", range(46, 53)),
+        ("cafe", range(53, 57)),
     )
     row = struct.Struct("<IIHBB")
     if sorted(i for _, ids in groups for i in ids) != list(range(len(tones) // row.size)):

@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cafe.h"
+#include "audio_spatial.h"
+#include "field_audio.h"
 #include "player.h"
 #include "scene_model.h"
 
@@ -101,6 +103,11 @@ static bool advance(unsigned age)
     position = world(officer);
     cybilYaw = officer.yaw;
     actors(age,p.y);
+    if (age == Exit) {
+        SpatialMix mix = audioSpatialMix(&camera,p,(CameraVector){3276,-4915,1103872},
+                                         fieldAudioVolume(CafeDoor),128);
+        fieldAudioPlayMixed(CafeDoor,mix.volume,mix.pan);
+    }
     return true;
 }
 

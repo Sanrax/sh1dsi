@@ -529,7 +529,7 @@ int main(void)
             static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
             if (inRoom && fieldEventTick(pressed, &point, &sounds, &event)) {
-                radioSilence();
+                radioSceneTick(point.x, point.z, playerView());
                 weaponSilence();
                 if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {

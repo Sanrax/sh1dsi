@@ -17,7 +17,7 @@ static const RoomDescription roomDescriptions[] = {
         .audio = FxOpening, .entryScene = RoomSceneOpening, .snow = {0,0,0,0,5,6}, .paperPage = PaperUnavailable},
     [AlleyDeadEnd] = {"alleyend", Map0S00, .storage = RoomIndexed, .audio = FxOpening,
         .environment = {PresetAlleyDark,PresetLighter}, .paperPage = PaperUnavailable},
-    [Cafe] = {"cafe", Map0S01, .storage = RoomIndexed, .sceneFrom = AlleyAmbush,
+    [Cafe] = {"cafe", Map0S01, .audio = FxCafe, .storage = RoomIndexed, .sceneFrom = AlleyAmbush,
         .entryScene = RoomSceneCafeWake, .pickups = "cafeitems", .messages = "cafenotices"},
     [AlleyAmbush] = {"ambush", Map0S00, .storage = RoomIndexed, .audio = FxOpening,
         .enemyAssets = {"alleyenemies"},

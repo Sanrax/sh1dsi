@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include <string.h>
+#include <stdlib.h>
 #include "radio.h"
 #include "audio.h"
 #include "audio_spatial.h"
@@ -13,6 +14,8 @@ static AudioTone tones[Voices];
 static uint16_t repeat[Voices];
 static uint8_t *samples;
 static bool radioOn;
+static CameraVector sourcePosition;
+static unsigned sourceLevel;
 static struct {
     int handle;
     unsigned slot;
@@ -57,15 +60,9 @@ void radioSetEnabled(bool on)
     if (!radioOn) radioSilence();
 }
 
-static void updateVoice(unsigned i, const EnemyRadioSource *source, const CameraPose *camera, bool interior)
+static void playVoice(unsigned i, SpatialMix mix)
 {
-    unsigned distance = sqrt32(source->distanceSquared << 8);
-    if (!interior) distance /= 2;
-    if (distance > 255) distance = 255;
     const AudioTone *tone = &tones[i];
-    unsigned volume = tone->volume - tone->volume*distance/255;
-    CameraVector position = {source->x, 0, source->z};
-    SpatialMix mix = audioStereoMix(camera, position, volume, 255);
     int handle = noise[i].handle;
     if (!audioOwnsChannel(handle)) {
         noise[i].handle = audioPlayPriority(AudioRadio, samples, samples+tone->offset,
@@ -75,12 +72,53 @@ static void updateVoice(unsigned i, const EnemyRadioSource *source, const Camera
         if (mix.volume != noise[i].mix.volume) audioSetVolume(handle, mix.volume);
         if (mix.pan != noise[i].mix.pan) audioSetPan(handle, mix.pan);
     }
-    noise[i].slot = source->slot;
     noise[i].mix = mix;
+}
+
+// Sfx_WithFalloffAndPitchPlay. An uncollected radio emits both loops
+// from one position and keeps playing while a scene controls the camera.
+void radioPlace(CameraVector position, unsigned level)
+{
+    sourcePosition = position;
+    sourceLevel = level > 255 ? 255 : level;
+    if (!sourceLevel) radioSilence();
+}
+
+void radioSceneTick(int x, int z, const CameraPose *camera)
+{
+    if (!sourceLevel || !samples) {
+        radioSilence();
+        return;
+    }
+    int dx = (sourcePosition.x-x)/16, dz = (sourcePosition.z-z)/16, dy = sourcePosition.y/16;
+    unsigned level = 0;
+    if (abs(dx)<4096 && abs(dy)<4096 && abs(dz)<4096) {
+        unsigned distance = sqrt32(dx*dx+dy*dy+dz*dz);
+        if (distance < 4096) level = sourceLevel - sourceLevel*distance/4096;
+    }
+    for (unsigned i = 0; i < Voices; i++)
+        playVoice(i,audioStereoMix(camera,sourcePosition,tones[i].volume,level));
+}
+
+static void updateVoice(unsigned i, const EnemyRadioSource *source, const CameraPose *camera, bool interior)
+{
+    unsigned distance = sqrt32(source->distanceSquared << 8);
+    if (!interior) distance /= 2;
+    if (distance > 255) distance = 255;
+    const AudioTone *tone = &tones[i];
+    unsigned volume = tone->volume - tone->volume*distance/255;
+    CameraVector position = {source->x, 0, source->z};
+    SpatialMix mix = audioStereoMix(camera, position, volume, 255);
+    playVoice(i,mix);
+    noise[i].slot = source->slot;
 }
 
 void radioTick(int x, int z, const CameraPose *camera, bool interior)
 {
+    if (sourceLevel) {
+        radioSceneTick(x,z,camera);
+        return;
+    }
     if (!radioOn || !samples) return;
     EnemyRadioSource sources[EnemyRadioLimit];
     unsigned count = enemyRadioSources(x, z, interior, sources);
