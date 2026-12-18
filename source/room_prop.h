@@ -11,7 +11,7 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
        BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
        BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
-       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, RoomPartCount };
+       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, WheelchairBatch, RoomPartCount };
 
 enum { PropX, PropY, PropZ };
 typedef struct {
@@ -19,6 +19,7 @@ typedef struct {
     int pivot[3], shift[3];
     int angle; // 32768 units per turn
     unsigned axis;
+    int16_t pitch, yaw; // Mount orientation before local spin.
 } PropPose;
 
 typedef struct {

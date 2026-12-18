@@ -14,7 +14,7 @@ static const BankInfo banks[] = {
     [FxBoiler] = {"fxboiler", 80*1024, 3},
     [FxSlot] = {"fxslot", 20*1024, 2},
     [FxRoof] = {"fxroof", 112*1024, 4},
-    [FxOpening] = {"fxopening", 260*1024, 6},
+    [FxOpening] = {"fxopening", 284*1024, 7},
     [FxCommon] = {"fxcommon", 320*1024, 25}
 };
 
@@ -35,7 +35,7 @@ static FieldBank toneBank(unsigned id)
     if (id == BoilerSwitchSound || id == BoilerStartSound || id == BoilerHum) return FxBoiler;
     if (id == CardSlide || id == CardUnlock) return FxSlot;
     if (id >= DrainBallSound && id <= ValveWaterSound) return FxRoof;
-    if (id >= CherylFootstep && id <= AlleyRattle) return FxOpening;
+    if (id >= CherylFootstep && id <= WheelCreak) return FxOpening;
     return FxCommon;
 }
 
@@ -61,7 +61,8 @@ static uint8_t *loadBank(FieldBank bank, FieldAudioOpen open)
     bool valid = fgetc(file) == EOF && !ferror(file);
     for (unsigned i = 0; i < header.count; i++) {
         unsigned id = ids[i];
-        bool loop = id == BoilerHum || id == ValveWaterSound || id == OpeningAmbience || id == AlleyAmbience;
+        bool loop = id == BoilerHum || id == ValveWaterSound || id == OpeningAmbience ||
+                    id == AlleyAmbience || id == WheelCreak;
         if (!!repeats[i] != loop || (repeats[i]&1) || 2u*repeats[i] >= rows[i].bytes) valid = false;
     }
     if (!valid) {

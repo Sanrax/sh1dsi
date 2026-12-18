@@ -11,7 +11,7 @@
 #include "statue.h"
 #include "valve.h"
 
-static unsigned fanAngle[2];
+static unsigned fanAngle[2], wheelAngle;
 
 const PropGlow *roomPropGlow(unsigned state)
 {
@@ -22,8 +22,12 @@ const PropGlow *roomPropGlow(unsigned state)
 
 void roomPropTick(void)
 {
-    // The two MAP1_S02 fans vary their angular speeds independently.
     static uint32_t rng;
+    // MAP0_S00 Map_WorldObjectsUpdate varies the angular velocity.
+    rng = rng*1664525u + 1013904223u;
+    unsigned wheelSpeed = 1024 + ((rng >> 17) & 511);
+    wheelAngle = (wheelAngle + ((wheelSpeed*136) >> 12)) & 4095;
+    // The two MAP1_S02 fans vary their angular speeds independently.
     for (unsigned fan = 0; fan < 2; fan++) {
         rng = rng*1664525u + 1013904223u;
         unsigned speed = (fan ? 2332 : 2048) + ((rng >> 17) & 511);
@@ -106,6 +110,12 @@ bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int
     case GordonKeyBatch: return !pickupHidden(GordonKey);
     case FlaurosBatch: return !pickupHidden(Flauros);
     case DrawbridgeKeyBatch: return !pickupHidden(DrawbridgeKey);
+    case WheelchairBatch:
+        pose->axis = PropZ;
+        pose->angle = wheelAngle*8;
+        pose->pitch = -489*8;
+        pose->yaw = 1308*8;
+        break;
     case DrawbridgeSpanBatch:
         pose->axis = PropZ;
         pose->angle = -drawbridgeAngle()*8;

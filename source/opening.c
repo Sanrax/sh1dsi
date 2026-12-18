@@ -4,6 +4,7 @@
 #include "opening.h"
 #include "field_audio.h"
 #include "audio_spatial.h"
+#include "audio.h"
 #include "fixed_angle.h"
 #include "map_trigger.h"
 #include <stdlib.h>
@@ -119,6 +120,14 @@ void openingAlleyTick(const GameState *state)
     lightingTransition((EnvironmentPair){1,PresetAlleyDark},percent/100);
 }
 
+static int streetAmbience;
+
+void openingStopAmbience(void)
+{
+    audioStop(streetAmbience);
+    streetAmbience = 0;
+}
+
 bool openingStart(SceneOpen open)
 {
     if (cinematicActive()) return false;
@@ -133,7 +142,7 @@ bool openingStart(SceneOpen open)
     fclose(file);
     if (!ok || !cinematicStart(&opening, open)) return false;
     exclusivePoint = 0;
-    fieldAudioLoop(OpeningAmbience, fieldAudioVolume(OpeningAmbience));
+    streetAmbience = fieldAudioLoop(OpeningAmbience, fieldAudioVolume(OpeningAmbience));
     playerStopMovement();
     pose(0);
     return true;

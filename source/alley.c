@@ -4,12 +4,13 @@
 #include <string.h>
 #include "alley.h"
 #include "audio.h"
+#include "audio_spatial.h"
 #include "field_audio.h"
 #include "opening.h"
 #include "player.h"
 
 enum { Blackout = 134, Strike = Blackout+86, Lit = Strike+30 };
-static int ambience, darkness;
+static int ambience, darkness, wheel;
 static bool lit;
 
 static void shade(void)
@@ -33,10 +34,13 @@ bool alleyEnter(RoomId room, RoomId from, SceneOpen open)
                   fgetc(file) == EOF && !ferror(file);
         fclose(file);
         if (!ok) return false;
+        openingStopAmbience();
         audioSetVolume(ambience, fieldAudioVolume(AlleyAmbience)*3/4);
         darkness = 60*4096;
         lit = false;
     }
+    audioStop(wheel);
+    wheel = 0;
     shade();
     return true;
 }
@@ -92,8 +96,29 @@ unsigned alleySceneFlag(GameState *state)
     return 0; // Set during playback, before the last caption.
 }
 
+static void wheelSound(const GameState *state)
+{
+    // MAP0_S00 Sfx_WithFalloffAndPitchPlay, 1358 at a quarter level.
+    const CameraVector source = {-1099038,-1802,1006469};
+    int dx = (state->x-source.x)>>4, dz = (state->z-source.z)>>4;
+    if (gameEvent(state, 24) || state->room != NightmareAlley ||
+        (int64_t)dx*dx+(int64_t)dz*dz >= (8*256)*(8*256)) {
+        if (wheel) audioStop(wheel);
+        wheel = 0;
+        return;
+    }
+    SpatialMix mix = audioSpatialMix(playerView(), (CameraVector){state->x,0,state->z},
+                                    source, fieldAudioVolume(WheelCreak), 64);
+    if (!audioOwnsChannel(wheel)) wheel = fieldAudioLoop(WheelCreak, mix.volume);
+    if (wheel > 0) {
+        audioSetVolume(wheel, mix.volume);
+        audioSetPan(wheel, mix.pan);
+    }
+}
+
 const Cinematic *alleyTrigger(GameState *state)
 {
+    wheelSound(state);
     if (!gameEvent(state, 15) && state->x < -200*4096) {
         // D_800DFB28 projects one metre south from the gate. Turning
         // back cannot undo the fade or restore the previous street.

@@ -5,6 +5,7 @@
 #include "game_state.h"
 
 bool openingStart(SceneOpen open);
+void openingStopAmbience(void);
 const Cinematic *openingInspect(const GameState *state);
 bool openingInsideBox(const GameState *state, unsigned index);
 unsigned openingSceneFlag(void);

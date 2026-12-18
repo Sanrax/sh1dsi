@@ -349,6 +349,20 @@ static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
     return table[light < 255 ? light : 255];
 }
 
+static void unrotate(int p[3], int d[3], unsigned axis, int angle)
+{
+    unsigned a = axis == PropZ ? 0 : axis+1;
+    unsigned b = a == 2 ? 0 : a+1;
+    int c = cosLerp(angle), s = sinLerp(angle);
+    int x = p[a], y = p[b];
+    p[a] = (c*x+s*y) >> 12;
+    p[b] = (c*y-s*x) >> 12;
+    x = d[a];
+    y = d[b];
+    d[a] = (c*x+s*y) >> 12;
+    d[b] = (c*y-s*x) >> 12;
+}
+
 // Apply the inverse of the hardware model transform to the source once
 // per prop. Light positions and normals use the PS1 basis (+Y down, +Z
 // forward). The hardware vertex basis negates Y and Z.
@@ -358,18 +372,9 @@ static void localLight(Flashlight *source, unsigned positionShift, const PropPos
     int d[3] = {source->dx, -source->dy, -source->dz};
     for (int i = 0; i < 3; i++)
         p[i] -= (pose->pivot[i]+pose->shift[i]) >> positionShift;
-    if (pose->angle) {
-        unsigned a = pose->axis == PropZ ? 0 : pose->axis+1;
-        unsigned b = a == 2 ? 0 : a+1;
-        int c = cosLerp(pose->angle), s = sinLerp(pose->angle);
-        int x = p[a], y = p[b];
-        p[a] = (c*x+s*y) >> 12;
-        p[b] = (c*y-s*x) >> 12;
-        x = d[a];
-        y = d[b];
-        d[a] = (c*x+s*y) >> 12;
-        d[b] = (c*y-s*x) >> 12;
-    }
+    if (pose->yaw) unrotate(p,d,PropY,pose->yaw);
+    if (pose->pitch) unrotate(p,d,PropX,pose->pitch);
+    if (pose->angle) unrotate(p,d,pose->axis,pose->angle);
     for (int i = 0; i < 3; i++) p[i] += pose->pivot[i] >> positionShift;
     *source = (Flashlight){p[0],-p[1],-p[2],d[0],-d[1],-d[2]};
 }

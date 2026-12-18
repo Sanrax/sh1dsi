@@ -149,7 +149,8 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     # MAP0_S00 runs 1359 alongside 1361 after the first alley gate.
     alley = append_field_loop(opening_vab, 58, 27, tones, samples)
     tones.extend(convert_tones(opening_vab, [(0, 53, 127), (0, 52, 127)], samples))
-    loops = {24: boiler, 38: water, 48: ambience, 49: alley}
+    wheel = append_field_loop(opening_vab, 57, 127, tones, samples)
+    loops = {24: boiler, 38: water, 48: ambience, 49: alley, 52: wheel}
     # Keep the authored tone numbers stable across bank changes. Door pairs
     # straddle loads, so both halves stay in the common bank.
     groups = (
@@ -159,7 +160,7 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
         ("boiler", (20, 21, 24)),
         ("slot", (30, 31)),
         ("roof", range(35, 39)),
-        ("opening", range(46, 52)),
+        ("opening", range(46, 53)),
     )
     row = struct.Struct("<IIHBB")
     if sorted(i for _, ids in groups for i in ids) != list(range(len(tones) // row.size)):

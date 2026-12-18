@@ -325,13 +325,13 @@ bool roomDoorAvailable(const Door *door)
 RoomId roomCurrent(void) { return current; }
 RoomOrigin roomOrigin(void) { return currentOrigin; }
 
-static bool hasFans;
+static bool hasRotors;
 
 void roomTick(void)
 {
     if (current == OtherworldCourtyard && (roofDrainFlags() & RoofKeyFlushed))
         gutterFrame++;
-    if (hasFans) roomPropTick();
+    if (hasRotors) roomPropTick();
 }
 
 static RoomOrigin fixedRoomOrigin(RoomId room)
@@ -397,7 +397,7 @@ static bool loadParts(RoomInput *input)
         part->emissive = prop.mode == 2;
         for (int j = 0; j < 3; j++) part->pose.pivot[j] = prop.pivot[j];
     }
-    hasFans = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present;
+    hasRotors = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present || parts[WheelchairBatch].present;
     return true;
 }
 
@@ -761,7 +761,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     free(litGeometry);
     litGeometry = malloc(total*sizeof *litGeometry);
     if (!litGeometry) return false;
-    unsigned maxState = restoredBoiler ? GordonKeyBatch : arena ? ArenaWheelBatch :
+    unsigned maxState = street ? RoomPartCount-1 : restoredBoiler ? GordonKeyBatch : arena ? ArenaWheelBatch :
                         boilerGate ? BoilerLiftBatch : shotgun ? RestroomShotgunBatch :
                         basementItems ? BasementSpareShellsBatch : locker ? LibraryReserveKeyBatch :
                         classroomKey ? ClassroomKeyBatch : roof ? RoofValveBatch :
@@ -973,9 +973,11 @@ static const PropGlow *prepareParts(const Medallion *medal, int scale, const Fla
 static bool pushPose(const PropPose *pose)
 {
     const int *p = pose->pivot, *d = pose->shift;
-    if (!(pose->angle | d[0] | d[1] | d[2])) return false;
+    if (!(pose->angle | pose->pitch | pose->yaw | d[0] | d[1] | d[2])) return false;
     glPushMatrix();
     glTranslatef32(p[0]+d[0], p[1]+d[1], p[2]+d[2]);
+    if (pose->yaw) glRotateYi(pose->yaw);
+    if (pose->pitch) glRotateXi(pose->pitch);
     if (pose->angle) {
         if (pose->axis == PropX) glRotateXi(pose->angle);
         else if (pose->axis == PropY) glRotateYi(pose->angle);

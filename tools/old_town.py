@@ -13,7 +13,7 @@ MAX_STEP_HEIGHT = 115
 TEXTURE_CAPACITY = (80+128)*1024
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
 FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 38, 39  # Batch states in room.c.
-DRAWBRIDGE_SPAN_BATCH = 40
+DRAWBRIDGE_SPAN_BATCH, WHEELCHAIR_BATCH = 40, 41
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
 OLD_TOWN_ROUTE = (
     (-8, -5), (-7, -5), (-7, -6), (-6, -6), (-5, -6), (-5, -5), (-5, -4), (-4, -4),
@@ -511,6 +511,16 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                     if any(abs(x) <= width+reach and abs(z) <= depth+reach for x, _, z, *_ in quad):
                         resident.add(key[0])
                         groups[key].append(quad)
+
+    if room == 81:
+        # MAP0_S00 WorldObjects_Add draws two meshes on one inclined axle.
+        _, models, materials = chunks[coordinates.index((-7, 6))]
+        x, y, z = (int(p*4096) >> 4 for p in (-268.32, -0.44, 245.72))
+        pivots[WHEELCHAIR_BATCH] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
+        pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, x, y, z)
+        for name in (b"WHEEL1_H", b"WHEEL2_H"):
+            append_model(groups, models[name], materials, cluts, pose, (-origin[0], 0, -origin[1]),
+                         state=WHEELCHAIR_BATCH, lit=lit)
 
     if room in (55, 56, 57):
         # Map_WorldObjectsInit places the same save pad in these interiors.
