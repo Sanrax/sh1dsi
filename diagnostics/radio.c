@@ -55,6 +55,18 @@ int main(void)
     count = 3;
     radioTick(0, 0, &camera, true);
     assert(!queries && !active);
+    radioPlace((CameraVector){0,0,8*4096},224);
+    radioSceneTick(0,0,&camera);
+    assert(!radioEnabled() && !queries && active==3 && volumes[0] && volumes[1]);
+    unsigned near=volumes[0];
+    radioPlace((CameraVector){0,0,8*4096},128);
+    radioTick(0,0,&camera,true);
+    assert(!queries && active==3 && volumes[0]<near && starts==2);
+    radioSceneTick(0,-8*4096,&camera);
+    assert(!volumes[0] && !volumes[1]);
+    radioPlace((CameraVector){0},0);
+    assert(!active);
+    starts=0;
     radioSetEnabled(true);
     interior = true;
     radioTick(0, 0, &camera, interior);

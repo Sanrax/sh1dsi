@@ -5,7 +5,18 @@
 #include "player.h"
 #include "cafe.h"
 #include "field_message.h"
+#include "field_audio.h"
+#include <math.h>
 #include "scene_model.h"
+
+static unsigned door;
+unsigned sqrt32(unsigned value) { return (unsigned)sqrt(value); }
+unsigned fieldAudioVolume(unsigned id) { assert(id==CafeDoor); return 127; }
+void fieldAudioPlayMixed(unsigned id, unsigned volume, unsigned pan)
+{
+    assert(id==CafeDoor && cinematicAge()==8805 && volume && volume<=127 && pan<=127);
+    door++;
+}
 
 static unsigned draws, restored, meshes, motion, age;
 unsigned GFX_TEX_FORMAT;
@@ -159,6 +170,7 @@ void checkCafe(SceneOpen open)
     assert(cafeStart(open));
     for (unsigned i=1; i<22; i++) assert(cinematicTick(true)==SceneChanged);
     assert(cinematicTick(true)==SceneFinished && restored==2);
+    assert(door==1);
     checkWindow(open);
     checkNotices(open);
 }
