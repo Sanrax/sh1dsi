@@ -76,7 +76,7 @@ def map_dialogue(disc, body, pages, commands):
         lba = sector & 0xffffff
         # The table includes padding. Stop at the selected channel's
         # EOF marker, bounded by the runtime's largest voice buffer.
-        for i in range(98):
+        for i in range(113):
             disc.track.seek((XA_START[bank]+lba+8*i)*2352+16)
             header = disc.track.read(4)
             if header == bytes((file_number, channel, 0xe4, 1)):

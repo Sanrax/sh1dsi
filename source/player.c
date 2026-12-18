@@ -1701,6 +1701,15 @@ int playerSetCamera(void)
     return setCameraPose(&view, origin, originZ);
 }
 
+static ActorFrame sceneMotion;
+static int sceneHeight;
+
+void playerSceneMotion(ActorFrame motion, int height)
+{
+    sceneMotion = motion;
+    sceneHeight = height;
+}
+
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root)
 {
     unsigned index = frameQ12 >> 12;
@@ -1714,6 +1723,10 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
     }
     WeaponPose weapon = weaponPose();
     const ActorRig rig = {bones, count, 3, 2, 255};
+    if (sceneMotion.first) {
+        actorBuildPoseFrom(pose, &rig, sceneMotion, NULL, root);
+        return;
+    }
     if (weaponLocksMovement()) {
         actorBuildPoseFrom(pose, &rig, (ActorFrame){weapon.first, weapon.next, weapon.fraction}, NULL, root);
         return;
@@ -1807,7 +1820,8 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, 
 
     // PS1 bone coordinates are in Q8. Convert root pose to room-local DS units.
     RoomOrigin origin = roomOrigin();
-    int height = onLadder() ? ladderHeight : collisionFloor(x, z).height + jumpOffset + arenaLiftDepth();
+    int height = sceneMotion.first ? sceneHeight : onLadder() ? ladderHeight :
+                 collisionFloor(x, z).height + jumpOffset + arenaLiftDepth();
     if (lamp) {
         // Game_FlashlightAttribsSet attaches the light origin to the torso
         // and aims it from Harry's root heading, pitched down 15 degrees.

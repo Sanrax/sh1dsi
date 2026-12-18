@@ -7,7 +7,7 @@
 #include "cinematic.h"
 #include "glyph.h"
 
-enum { MaxPages = 20, MaxLetters = 80, MaxChannelBytes = 98*4032, ReadBudget = 16*1024 };
+enum { MaxPages = 44, MaxLetters = 80, MaxChannelBytes = 113*4032, ReadBudget = 16*1024 };
 typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;

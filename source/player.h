@@ -1,6 +1,7 @@
 #ifndef SH1_PLAYER_H
 #define SH1_PLAYER_H
 #include "camera.h"
+#include "actor.h"
 #include "combat.h"
 #include "room.h"
 #include "lighting.h"
@@ -18,6 +19,7 @@ bool playerLoadGesture(FILE *file, unsigned count, unsigned rateTenths, unsigned
 bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
 void playerChurchFinish(CameraPose scene);
+void playerSceneMotion(ActorFrame motion, int height);
 void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(const CameraMotion *scene);
 void playerEnterChurchBell(void);

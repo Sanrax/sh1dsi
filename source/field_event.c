@@ -11,6 +11,8 @@
 #include "cinematic.h"
 #include "dahlia.h"
 #include "cheryl.h"
+#include "cafe.h"
+#include "firearm.h"
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
@@ -432,6 +434,8 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
         playerStart(state);
         fieldMovie(directory, open, "cafefilm");
         gameSetEvent(state,39,true);
+        if (!cafeStart(open)) return "Missing or invalid Cafe scene.";
+        gameSetEvent(state,40,true);
     }
     if (entry == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
@@ -458,7 +462,7 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
 
 static void updateCinematic(FieldEventUpdate *event)
 {
-    bool church = dahliaActive();
+    bool church = dahliaActive(), cafe = cafeActive();
     unsigned opening = cherylSceneFlag();
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
@@ -466,6 +470,11 @@ static void updateCinematic(FieldEventUpdate *event)
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
+    if (cafe) {
+        // The skip branch rejoins step 48 before the handgun is given.
+        if (inventoryAdd(ItemHandgun,1)) firearmCollect(ItemHandgun);
+        gameSetEvent(event->state,49,true);
+    }
     if (opening) gameSetEvent(event->state, opening, true);
     if (opening == 24) {
         event->result->destination = AlleyAmbush;
