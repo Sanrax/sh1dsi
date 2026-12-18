@@ -96,4 +96,21 @@ int main(void)
         musicStop();
         assert(!active && fences==old+1);
     }
+    peak = starts = bends = 0;
+    assert(musicSelectSong(30,openScore));
+    unsigned files = reads;
+    musicTarget(1,1363,0);
+    advance(30,false);
+    assert(!active);
+    assert(musicSelectSong(30,openScore) && reads == files);
+    musicTarget(256,240*4096,0);
+    advance(1615,false);
+    unsigned first = starts;
+    advance(1615,false);
+    assert(first && starts > first && peak <= 10 && !bends);
+    printf("Cafe attack peak %u starts %u\n",peak,starts);
+    musicTarget(1,512,0);
+    advance(480,false);
+    assert(!active);
+    musicStop();
 }
