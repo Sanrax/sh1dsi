@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdlib.h>
+#include <math.h>
 #include "room_catalog.h"
 #include "sector_index.h"
 #include "collision.h"
@@ -11,6 +12,8 @@ unsigned roomDoorCount;
 RoomId roomCurrent(void) { return loadedRoom; }
 RoomOrigin roomOrigin(void) { return loadedOrigin; }
 const Door *roomDoor(unsigned i) { (void)i; assert(0); return NULL; }
+unsigned sqrt32(unsigned value) { return (unsigned)sqrt(value); }
+unsigned lockerFlags(void) { return 0; }
 bool shotgunStallOpened(void) { return false; }
 bool boilerGateOpened(void) { return false; }
 bool drawbridgeLowered(void) { return false; }
@@ -130,6 +133,14 @@ int main(void)
         stream.buffer=malloc(stream.read);
         assert(stream.buffer && fread(stream.buffer,stream.read,1,stream.file)==1);
         checkCollision(&stream);
+        if (loadedRoom == Cafe) {
+            // The flush mat sits between the aisle and point 6.
+            int x=3*4096, z=1103872;
+            for (int step=0; step<120; step++)
+                collisionMove(&x,&z,-96,0,collisionFloor(x,z).height);
+            assert(x>=3276 && x<=3276+2048 && abs(z-1103872)<2048);
+            puts("Verified Cafe door reach across the mat.");
+        }
         if (loadedRoom == NightmareAlley || loadedRoom == AlleyAmbush) {
             CombatPoint from = {-259*4096, -4096, 239*4096}, to = from;
             to.z = 243*4096;

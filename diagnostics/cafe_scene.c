@@ -1,9 +1,10 @@
-// Link with diagnostics/cinematic.c, cafe.c, cafe_window.c, actor_asset.c and actor_pose.c.
+// Link with diagnostics/cinematic.c, cafe.c, cafe_window.c, field_message.c, actor_asset.c and actor_pose.c.
 // Use -DTEST_CINEMATIC -DTEST_CAFE and section GC.
 #include <assert.h>
 #include <nds.h>
 #include "player.h"
 #include "cafe.h"
+#include "field_message.h"
 #include "scene_model.h"
 
 static unsigned draws, restored, meshes, motion, age;
@@ -102,6 +103,43 @@ static void checkWindow(SceneOpen open)
     puts("Verified Cafe map camera, delayed and immediate takeoff and distance cutoff.");
 }
 
+static int facing;
+bool playerFacingPoint(int x, int z) { return x==facing && z==1121894; }
+bool playerFacingMapEdge(int x, int z, unsigned axis, unsigned width)
+{
+    assert(z>260*4096 && z<280*4096 && axis<4 && width);
+    return x==facing;
+}
+void playerStopMovement(void) {}
+
+static void checkNotices(SceneOpen open)
+{
+    FieldInteraction response;
+    GameState state={0};
+    assert(fieldMessageLoad("cafenotices",open));
+    const int edges[]={3276,9420,20070,14745,15974,13516,19660};
+    unsigned shown=0;
+    for (unsigned phase=0;phase<3;phase++) {
+        gameSetEvent(&state,49,phase<2);
+        gameSetEvent(&state,50,phase==1);
+        gameSetEvent(&state,48,phase==2);
+        for (unsigned i=0;i<sizeof edges/sizeof *edges;i++) {
+            facing=edges[i];
+            bool found=fieldMessageInspect(open,&state,&response);
+            assert(found==!((i==1 && phase==2) || (i==2 && phase!=1)));
+            if (!found) continue;
+            assert(!response.error && response.handled && cinematicReading());
+            for (unsigned j=1;j<=9;j++) assert(cinematicTick(true)==SceneChanged);
+            cinematicDraw(3);
+            assert(cinematicTick(true)==SceneFinished && !cinematicReading());
+            shown++;
+        }
+    }
+    assert(fieldMessageLoad(NULL,open) && !fieldMessageInspect(open,&state,&response));
+    assert(shown==18);
+    puts("Verified Cafe notices before, during and after the attack.");
+}
+
 void checkCafe(SceneOpen open)
 {
     assert(cafeStart(open) && cafeActive() && !cafeStart(open));
@@ -122,4 +160,5 @@ void checkCafe(SceneOpen open)
     for (unsigned i=1; i<22; i++) assert(cinematicTick(true)==SceneChanged);
     assert(cinematicTick(true)==SceneFinished && restored==2);
     checkWindow(open);
+    checkNotices(open);
 }
