@@ -20,7 +20,7 @@ void collisionMove(int *x,int *z,int dx,int dz,int floor)
 { assert(floor==0); *x+=dx; *z+=dz; }
 void playerSavePose(GameState *state) { *state=player; }
 const CameraPose *playerView(void) { return &eye; }
-void playerSetMapCamera(const CameraPose *p) { if (p) eye=*p; }
+void playerSetMapCamera(const CameraPose *p,int lens) { assert(lens==(p ? 224 : 0)); if (p) eye=*p; }
 int playerSpeedAlong(int direction) { return speed*cosLerp((player.yaw-direction)*8)>>12; }
 void playerScriptedPose(int x,int z,int yaw) { player.x=x; player.z=z; player.yaw=yaw; }
 void playerStopMovement(void) { speed=0; }

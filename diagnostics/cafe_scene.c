@@ -1,4 +1,4 @@
-// Link with diagnostics/cinematic.c, cafe.c, actor_asset.c and actor_pose.c.
+// Link with diagnostics/cinematic.c, cafe.c, cafe_window.c, actor_asset.c and actor_pose.c.
 // Use -DTEST_CINEMATIC -DTEST_CAFE and section GC.
 #include <assert.h>
 #include <nds.h>
@@ -8,7 +8,7 @@
 
 static unsigned draws, restored, meshes, motion, age;
 unsigned GFX_TEX_FORMAT;
-enum { TEXTURE_SIZE_256, TEXTURE_SIZE_128, GL_RGB16 };
+enum { TEXTURE_SIZE_256, TEXTURE_SIZE_128, GL_RGB16, GL_TEXTURE_COLOR0_TRANSPARENT };
 void glPushMatrix(void) {}
 void glTranslatef32(int x,int y,int z) { (void)x;(void)y;(void)z; }
 void glRotateYi(int yaw) { (void)yaw; }
@@ -19,14 +19,16 @@ void glPopMatrix(int n) { assert(n==1); }
 bool uploadEnemyTexture(unsigned slot, const void *data, size_t length,
                         const void *palette, size_t bytes, ActorTextureRegion *region)
 {
-    assert(!slot && data && length==16384 && palette && bytes==320);
+    assert(!slot && data && palette && ((length==16384 && bytes==320) || (length==8192 && bytes==192)));
     *region=(ActorTextureRegion){EnemyTextureOffset,EnemyFirstPalette};
     return true;
 }
 void actorSubmitMesh(const ActorPosition *p, const ActorCorner *c, const ActorBatch *b, unsigned count,
                      unsigned palette, unsigned mask, unsigned hidden)
 {
-    assert(p && c && b && count==27 && palette==EnemyFirstPalette && mask==15);
+    assert(p && c && b && palette==EnemyFirstPalette && mask==15);
+    if (!hidden) { assert(count==10); draws++; return; }
+    assert(count==27);
     assert(hidden==144 || hidden==96 || hidden==160);
     meshes |= 1u << (hidden/16);
     draws++;
@@ -60,6 +62,46 @@ bool playerTick(int turn, int walk, PlayerAction action)
     return true;
 }
 
+static int lens;
+void playerSetMapCamera(const CameraPose *view, int projection)
+{
+    if (view) assert(projection==263 && view->x==24032 && view->z==1095968);
+    else assert(!projection);
+    lens=projection;
+}
+
+static void checkWindow(SceneOpen open)
+{
+    for (int mode=0; mode<3; mode++) {
+        GameState state={.x=18784,.z=1094800,.yaw=1024};
+        gameSetEvent(&state,38,true);
+        assert(cafeWindowLoad(open));
+        draws=0;
+        for (int i=0;i<(mode==0?451:3);i++) {
+            cafeWindowTick(&state);
+            assert(lens==263 && !gameEvent(&state,41));
+            cafeWindowDraw(0,0);
+        }
+        assert(draws==(mode==0?451:3));
+        if (mode) state.yaw--;
+        for (int i=0;i<50;i++) {
+            if (mode==2 && i==15) state.x-=2868;
+            cafeWindowTick(&state);
+            assert(gameEvent(&state,41));
+            if (gameEvent(&state,42)) { assert(mode==2 && i==15); break; }
+            assert(lens==263);
+            cafeWindowDraw(0,0);
+        }
+        cafeWindowTick(&state);
+        assert(gameEvent(&state,42) && !lens);
+        unsigned before=draws;
+        cafeWindowDraw(0,0);
+        assert(before==draws);
+        cafeWindowUnload();
+    }
+    puts("Verified Cafe map camera, delayed and immediate takeoff and distance cutoff.");
+}
+
 void checkCafe(SceneOpen open)
 {
     assert(cafeStart(open) && cafeActive() && !cafeStart(open));
@@ -79,4 +121,5 @@ void checkCafe(SceneOpen open)
     assert(cafeStart(open));
     for (unsigned i=1; i<22; i++) assert(cinematicTick(true)==SceneChanged);
     assert(cinematicTick(true)==SceneFinished && restored==2);
+    checkWindow(open);
 }
