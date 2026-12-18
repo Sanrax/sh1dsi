@@ -33,7 +33,7 @@
 
 - A production melonDS replay reached Cafe 5to2 from New Game. All three Grey Children activate together after the close-up. The encounter uses the opening damage multiplier, attack mix, map animations and sound bank. Pursuit around corners approximates the PS1 and lacks the off-camera instant turn. The scripted defeat restores 100 HP and loads Cafe point 4 on road 74. Host and focused emulator checks covered the 257-frame M3 movie. The production run skipped it and saved a checkpoint with no items. Check both paths on DSpico.
 
-- The Cafe conversation plays 44 captions and 43 XA clips over 8,835 ticks. The two speech buffers use 1,524,096 bytes. The seated animation uses the DMS height so booth collision cannot lift Harry above the table. Check voice sync, the stand cue and the handoff on DSpico. The approach and handoff timing still need a PS1 comparison.
+- The Cafe conversation plays 44 captions and 43 XA clips over 8,835 ticks. The two speech buffers use 1,524,096 bytes. The production replay reached a checkpoint with one handgun and 15 rounds after skipping. Full playback in a focused replay gave the same result. The music gain fell from 4096 to 2506 and then zero after Cybil left. The seated animation uses the DMS height so booth collision cannot lift Harry above the table. Check voice sync, the stand cue and the handoff on DSpico. The approach and handoff timing still need a PS1 comparison.
 
 ## Engine work
 
@@ -64,8 +64,8 @@
 
 ## Next work
 
-1. Switch the Cafe score when Cybil leaves and when the Air Screamer dies.
-2. Add the Cafe pickups, map and notebook.
+1. Add the Cafe pickups and the Old Town map.
+2. Test the Cafe notebook, including the restored room and inventory.
 3. Stage the Air Screamer encounter and collect the Pocket Radio before opening Old Town.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

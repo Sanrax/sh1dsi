@@ -30,8 +30,9 @@ void fieldMusicUpdate(const GameState *state, bool piano, bool menu)
             break;
         }
         case Map0S01:
-            mask = gameEvent(state,39) ? 2 : Silence;
-            speed = 240*4096;
+            // Map_RoomBgmInit fades out the wake-up theme when Cybil leaves.
+            mask = gameEvent(state,39) && !gameEvent(state,49) ? 2 : Silence;
+            speed = gameEvent(state,49) ? 1363 : 240*4096;
             break;
         case MapSchoolGround:
             if (room == Courtyard) mask = towerFlags() == TowerFlags ? AllLayers|KeepAlive : 32;
