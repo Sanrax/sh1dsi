@@ -39,10 +39,13 @@ def stereo_xa(track, lba, sectors, file_number, channel):
     return pcm[0].tobytes() + pcm[1].tobytes()
 
 
+# USA 1.1 g_FileXaLoc entries for the first two voice banks.
+XA_START = {1: 0x99bf, 2: 0xa227}
+
+
 def dialogue(disc, pages, ranges, *, bank=2):
     """Pack subtitle pages and independent stereo XA cues for one timeline."""
-    # USA 1.1 g_FileXaLoc entries for the first two voice banks.
-    start = {1: 0x99bf, 2: 0xa227}[bank]
+    start = XA_START[bank]
     clips = [stereo_xa(disc.track, start+lba, sectors, file, channel)
              for lba, sectors, file, channel in ranges]
     header = struct.pack("<4sHH", b"SHDL", len(pages), len(clips))
@@ -55,3 +58,32 @@ def restroom_stall_audio(disc):
     # The table's range includes padding after the EOF on sector 144.
     audio = stereo_xa(disc.track, 0xa227+3, 144, 10, 3)
     return struct.pack("<4sI", b"SHRS", len(audio)//2) + audio
+
+
+def map_dialogue(disc, body, pages, commands):
+    """Resolve the USA map script's SD_Call commands through gSDXATable."""
+    ranges = []
+    bank = None
+    for command in commands:
+        if command & 0xf000 != 0x1000:
+            raise ValueError("expected XA voice command")
+        entry = 0x800aa894-0x80024b60 + (command & 0xfff)*12
+        number, sector, length = struct.unpack_from("<3I", body, entry)
+        if number not in XA_START or (bank is not None and bank != number):
+            raise ValueError("unsupported or mixed XA bank")
+        bank = number
+        file_number, channel = length >> 24, sector >> 24
+        lba = sector & 0xffffff
+        # The table includes padding. Stop at the selected channel's
+        # EOF marker, bounded by the runtime's largest voice buffer.
+        for i in range(98):
+            disc.track.seek((XA_START[bank]+lba+8*i)*2352+16)
+            header = disc.track.read(4)
+            if header == bytes((file_number, channel, 0xe4, 1)):
+                ranges.append((lba, i+1, file_number, channel))
+                break
+            if header != bytes((file_number, channel, 0x64, 1)):
+                raise ValueError("unexpected XA voice channel")
+        else:
+            raise ValueError("missing XA voice end marker")
+    return dialogue(disc, pages, ranges, bank=bank)

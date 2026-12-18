@@ -72,6 +72,7 @@ bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 int playerRoadHeading(void);
 const CameraPose *playerView(void);
+CameraVector playerHeadPosition(int offsetQ8);
 void playerSetMapCamera(const CameraPose *view);
 int playerSpeedAlong(int direction);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);

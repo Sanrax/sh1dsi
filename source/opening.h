@@ -7,6 +7,7 @@
 bool openingStart(SceneOpen open);
 void openingStopAmbience(void);
 const Cinematic *openingInspect(const GameState *state);
+bool openingInsideEdge(const GameState *state, unsigned index);
 bool openingInsideBox(const GameState *state, unsigned index);
 unsigned openingSceneFlag(void);
 int openingFootstepRoute(const GameState *state, bool action);

@@ -83,8 +83,55 @@ static const Cinematic deadEnd = {
     .advance = idle, .finish = finish
 };
 
+// MapEvent_CutsceneAlleyNightmare follows two waypoints, then cuts
+// to Harry's view. The USA message timers are 1.6 and 2.5 seconds.
+enum { Corner = 102, Reveal = Corner+42, SecondLine = Reveal+96, End = SecondLine+150 };
+static SceneWaypoint approach[] = {
+    {0,0,0}, {Corner,-252*4096,219*4096}, {Reveal,-251*4096,218*4096+2048}
+};
+static CameraPose camera;
+static int startHeading;
+
+static CameraPose view(void) { return camera; }
+
+static bool approachBody(unsigned age)
+{
+    if (age < Reveal) {
+        int x,z;
+        cinematicPosition(approach,3,age,&x,&z);
+        int yaw = age < 18 ? startHeading+(2048-startHeading)*(int)age/18 :
+                  age < Corner ? 2048 : 2048-768*(int)(age-Corner)/(Reveal-Corner);
+        playerScriptedPose(x,z,yaw&4095);
+        playerTick(0,0,PlayerScriptedWalk);
+        camera = (CameraPose){-1042964,-3153,899317,x,-2457,z};
+        return true;
+    }
+    playerScriptedPose(-1028587,895221,1280);
+    playerTick(0,0,PlayerMove);
+    CameraVector head = playerHeadPosition(-38);
+    int t = age >= Reveal+30 ? 4096 : (age-Reveal)*4096/30;
+    camera = (CameraPose){
+        cinematicLerp(-1027317,head.x,t), cinematicLerp(-1310,head.y,t), cinematicLerp(895344,head.z,t),
+        cinematicLerp(-1012244,-1013473,t), cinematicLerp(-2293,-4218,t), cinematicLerp(888995,890224,t)
+    };
+    return true;
+}
+
+static void resume(bool skipped)
+{
+    finish(skipped);
+    playerResumeSceneCamera(camera,playerRoadHeading(),4096/20,4096);
+}
+
+static const SceneCue bodyLines[] = {{Reveal,SecondLine,Reveal},{SecondLine,End,SecondLine}};
+static const Cinematic body = {
+    .asset = "corpse", .cues = bodyLines, .count = 2, .duration = End,
+    .advance = approachBody, .view = view, .hidePlayerFrom = Reveal, .finish = resume
+};
+
 unsigned alleySceneFlag(GameState *state)
 {
+    if (cinematicPlaying(&body)) return 24;
     if (cinematicPlaying(&deadEnd)) return 19;
     if (!cinematicPlaying(&match)) return 0;
     unsigned next = cinematicAge()+1;
@@ -135,6 +182,15 @@ const Cinematic *alleyTrigger(GameState *state)
         }
     }
     if (!gameEvent(state, 19) && openingInsideBox(state, 27)) return &deadEnd;
+    if (gameEvent(state,16) && !gameEvent(state,24) && openingInsideEdge(state,26)) {
+        approach[0] = (SceneWaypoint){0,state->x,state->z};
+        startHeading = state->yaw;
+        camera = (CameraPose){-1042964,-3153,899317,state->x,-2457,state->z};
+        audioStop(wheel);
+        wheel = 0;
+        audioSetVolume(ambience,fieldAudioVolume(AlleyAmbience)*13/16);
+        return &body;
+    }
     // Map_RoomBgmInit uses these four flags for separate score layers.
     for (unsigned i = 0; i < 4; i++)
         if (!gameEvent(state, 20+i) && openingInsideBox(state, 32+i))

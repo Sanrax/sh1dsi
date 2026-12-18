@@ -332,7 +332,7 @@ def prepare(cue):
         notebook = notebook_data(disc, background)
         boot = boot_screens(disc)
         intro_film = movie_data(disc, "C1_20670")
-        opening = opening_assets(disc)
+        opening = opening_assets(disc, body)
         title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))
         game_over = game_over_data(disc)

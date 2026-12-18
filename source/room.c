@@ -1072,7 +1072,7 @@ void roomDraw(const Medallion *medal)
             receiverPalette = receiver->firstPalette;
         }
         showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, &held, receiverTexture,
-                              receiverPalette, !lockerBodyActive() && !stall);
+                              receiverPalette, !lockerBodyActive() && !stall && !cinematicHidesPlayer());
     }
     if (arena) splitHeadDraw();
     enemyDraw(fog, &lamp);

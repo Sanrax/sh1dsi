@@ -8,7 +8,7 @@ from movie import movie_data
 from old_town import old_town
 from pickup import prompt_data
 from room import map_point_tables
-from xa import dialogue
+from xa import dialogue, map_dialogue
 
 
 def cheryl_actor(disc):
@@ -38,17 +38,26 @@ def cheryl_actor(disc):
             b"".join(struct.pack("<3hH", *v) for v in unique) + batches + tim[20:340] + tim[352:16736])
 
 
-def cheryl_dialogue(disc, overlay):
+def cheryl_dialogue(disc, body, overlay):
     # MAP0_S00 g_Cutscene_MapMsgAudioCmds, followed through gSDXATable to the XA end markers.
     commands = struct.unpack_from("<3H", overlay, 0x800dfabc-0x800c9578)
     if commands != (0x100d, 0x1023, 0x1024):
         raise ValueError("unexpected Cheryl voice commands")
     pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
              for i in (21, 22, 23)]
-    return dialogue(disc, pages, ((619, 55, 2, 3), (1691, 28, 5, 3), (1693, 27, 5, 5)), bank=1)
+    return map_dialogue(disc, body, pages, commands)
 
 
-def opening_assets(disc):
+def nightmare_dialogue(disc, body, overlay):
+    commands = struct.unpack_from("<2H", overlay, 0x800dfac8-0x800c9578)
+    if commands != (0x101e, 0x1017):
+        raise ValueError("unexpected nightmare voice commands")
+    pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, map_name="MAP0_S00")
+             for i in (27, 28)]
+    return map_dialogue(disc, body, pages, commands)
+
+
+def opening_assets(disc, body):
     route = ((-1, 4), (-1, 3), (-2, 3), (-2, 2), (-2, 1))
     pairs = [tuple(sorted(pair)) for pair in pairwise(route)]
     pairs.extend([((-1, 3), (0, 3)), ((0, 3), (0, 4)), ((-1, 4), (0, 4))])
@@ -101,7 +110,8 @@ def opening_assets(disc):
         "openingfilm.dat": movie_data(disc, "M1_03500"),
         "opening.dat": struct.pack("<4s3i", b"SHO5", *origin) + track + look + darkness + triggers,
         "cheryl.dat": cheryl_actor(disc),
-        "cheryltext.dat": cheryl_dialogue(disc, data),
+        "cheryltext.dat": cheryl_dialogue(disc, body, data),
+        "corpse.dat": nightmare_dialogue(disc, body, data),
         "sighting.dat": movie_data(disc, "M2_01190"),
         "footsteps.dat": silent_line(20),
         "redirect.dat": silent_line(24),

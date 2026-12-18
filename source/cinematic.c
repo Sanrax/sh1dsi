@@ -102,6 +102,11 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
 }
 
 bool cinematicActive(void) { return playback.scene != NULL; }
+bool cinematicHidesPlayer(void)
+{
+    const Cinematic *scene = playback.scene;
+    return scene && scene->hidePlayerFrom && playback.age >= scene->hidePlayerFrom;
+}
 bool cinematicOwnsCamera(void)
 {
     const Cinematic *scene = playback.scene;

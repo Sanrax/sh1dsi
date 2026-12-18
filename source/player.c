@@ -179,30 +179,46 @@ static CameraSubject roadSubject(int dt, int yawDelta)
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root);
 static const ActorMatrix *rightHand(ActorMatrix pose[11], int sine, int cosine, int floor);
 
-static CameraHead playerCameraHead(const CameraSubject *subject)
+static ActorMatrix headMatrix(CameraVector p)
 {
     int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
-    CameraVector p = subject->position;
     ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
                         .t = {p.x>>4,p.y>>4,p.z>>4}};
     ActorMatrix pose[3];
     buildPlayerPose(pose, 3, &root);
-    const ActorMatrix *head = &pose[2];
+    return pose[2];
+}
+
+static CameraVector headPoint(const ActorMatrix *head, int offsetQ8)
+{
+    int16_t offset[3] = {0,offsetQ8,0};
+    return (CameraVector){16*(head->t[0]+actorDot(head->r[0],offset)),
+                          16*(head->t[1]+actorDot(head->r[1],offset)),
+                          16*(head->t[2]+actorDot(head->r[2],offset))};
+}
+
+CameraVector playerHeadPosition(int offsetQ8)
+{
+    ActorMatrix head = headMatrix(roadSubject(0,0).position);
+    return headPoint(&head,offsetQ8);
+}
+
+static CameraHead playerCameraHead(const CameraSubject *subject)
+{
+    ActorMatrix head = headMatrix(subject->position);
     // vcMakeHeroHeadPos samples 0.1 m above the head bone and raises that point another 0.3 m.
-    static const int16_t offset[3] = {0,-25,0};
     static const CameraHeadMotion animations[RunForward+1] = {
         [Idle] = CameraHeadIdle, [WalkForward] = CameraHeadWalk, [RunForward] = CameraHeadRun,
         [TurnLeft] = CameraHeadTurn, [TurnRight] = CameraHeadTurn, [Gesture] = CameraHeadLook
     };
     CameraHead result = {
-        .position = {16*(head->t[0]+actorDot(head->r[0],offset)),
-                     16*(head->t[1]+actorDot(head->r[1],offset))-1228,
-                     16*(head->t[2]+actorDot(head->r[2],offset))},
+        .position = headPoint(&head,-25),
         .heading = yaw,
         .motion = clip == RestLook ? CameraHeadLook : clip == Exhausted ? CameraHeadIdle :
                   clip <= RunForward ? animations[clip] : CameraHeadOther
     };
-    memcpy(result.rotation, head->r, sizeof result.rotation);
+    result.position.y -= 1228;
+    memcpy(result.rotation, head.r, sizeof result.rotation);
     return result;
 }
 

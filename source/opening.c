@@ -78,6 +78,11 @@ static bool inside(const GameState *state, unsigned index, unsigned type)
     return mapTriggerContains(state, p->x, p->z, type, p->a, p->b);
 }
 
+bool openingInsideEdge(const GameState *state, unsigned index)
+{
+    return inside(state, index, MapTriggerOriented);
+}
+
 bool openingInsideBox(const GameState *state, unsigned index)
 {
     return inside(state, index, MapTriggerBox);
