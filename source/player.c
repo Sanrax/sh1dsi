@@ -124,7 +124,7 @@ static int quickTurnTarget;
 
 static CameraPose renderedView;
 static CameraPose mapView;
-static bool mapViewActive;
+static int mapProjection;
 static bool chancelView;
 static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
 
@@ -396,9 +396,11 @@ static void advanceRoadCamera(int dt, int yawDelta)
 
 const CameraPose *playerView(void) { return &renderedView; }
 
-void playerSetMapCamera(const CameraPose *view)
+int playerMapProjection(void) { return mapProjection ? mapProjection : 224; }
+
+void playerSetMapCamera(const CameraPose *view, int projection)
 {
-    mapViewActive = view != NULL;
+    mapProjection = view ? projection : 0;
     if (view) mapView = *view;
 }
 
@@ -1662,7 +1664,7 @@ int playerSetCamera(void)
         CameraPose view = cinematicView();
         return setCameraPose(&view, origin, originZ);
     }
-    if (mapViewActive) return setCameraPose(&mapView, origin, originZ);
+    if (mapProjection) return setCameraPose(&mapView, origin, originZ);
     CameraPose bell;
     if (churchBellView(&bell)) return setCameraPose(&bell, origin, originZ);
     if (slotActive()) return setCameraPose(&slotView, origin, originZ);

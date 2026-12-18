@@ -70,3 +70,9 @@ def cafe_pickups(disc):
             models[model] = struct.pack("<H", len(corners)//12) + tile + corners + prompt
         entries.extend(struct.pack("<iiHH4B", x, z, required, flag, reward, 1, page, list(models).index(model)))
     return struct.pack("<4sHH", b"SHPI", len(items), len(models)) + entries + b"".join(models.values())
+
+
+def cafe_window(disc):
+    origin, frames = transforms(disc, "ANIM/CAFE2.DMS", (b"HERO", b"BIRD"), [(0, 155)], local=True)
+    track = b"".join(struct.pack("<15h", *camera, *hero, *bird) for camera, hero, bird in frames)
+    return struct.pack("<4s3i", b"SHCW", *origin) + track

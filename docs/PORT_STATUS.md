@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The remaining Cafe events and the route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 65. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 66. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -39,6 +39,7 @@
 - A focused melonDS replay skipped Cybil, collected two drinks and the flashlight, declined then accepted the map, and picked up the knife. The handgun retained 15 rounds and the equipped slot stayed empty. Four inspection tiles use 8 KiB of bank C. The host fixture checked six independent flags, restored visibility and the radio lock. The map preview uses the paper map palette. The window encounter has yet to start.
 
 - The Cafe notebook uses USA point 10. A focused melonDS save followed by a cold production Continue restored the pose, 100 HP, handgun with 15 rounds, one drink, flashlight and map. The map opened on the lower screen. Host checks covered 11 slots, 540 interrupted write lengths, the fight lock and the post-fight save flags.
+- The map pickup uses the CAFE2 camera while movement stays live. The 17-bone Air Screamer occupies 8 KiB and six palettes in bank B after Cybil leaves. The host checked the 7.5-second wait, turn and distance cutoff. A focused melonDS run showed wings through the blinds and returned to road 73. Both counter pickups still worked.
 
 ## Engine work
 
@@ -69,7 +70,7 @@
 
 ## Next work
 
-1. Load the Air Screamer after map collection and play the radio and window scenes.
+1. Play the radio and window attack at the Cafe exit.
 2. Validate aerial combat, the death message and Pocket Radio pickup.
 3. Connect the Cafe to the pre-school Old Town streets.
 

@@ -16,7 +16,7 @@ from notebook import notebook_data
 from paper_map import paper_map_data
 from inventory import inventory_data
 from movie import movie_data
-from cafe import cafe_assets, cafe_pickups
+from cafe import cafe_assets, cafe_pickups, cafe_window
 from opening import opening_assets
 from phone import phone_data
 from pickup import church_pickups, prompt_data
@@ -26,7 +26,7 @@ from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, s
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
-from enemy import alley_enemies, courtyard_enemies
+from enemy import air_screamer, alley_enemies, courtyard_enemies
 from split_head import split_head_data
 from xa import dialogue, restroom_stall_audio
 
@@ -335,6 +335,8 @@ def prepare(cue):
         intro_film = movie_data(disc, "C1_20670")
         opening = opening_assets(disc, body)
         opening.update(cafe_assets(disc, body))
+        opening["bird.dat"] = air_screamer(disc)
+        opening["cafewindow.dat"] = cafe_window(disc)
         opening["cafeitems.dat"] = cafe_pickups(disc)
         title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))

@@ -8,8 +8,11 @@
 typedef struct {
     ActorAsset actor;
     ActorTextureRegion texture;
+    unsigned textureFormat;
 } SceneModel;
 
+bool sceneModelRead(SceneModel *model, FILE *file, const char tag[4], const ActorAssetFormat *format,
+                    unsigned paletteCount, unsigned slot, bool transparent);
 bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants);
 void sceneModelRelease(SceneModel *model);
 void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsigned frame,

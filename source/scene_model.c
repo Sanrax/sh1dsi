@@ -5,7 +5,7 @@
 #include "scene_model.h"
 #include "room.h"
 
-enum { Bones = 18, Skin = 16384, Palettes = 10 };
+enum { MaxBones = 18 };
 
 void sceneModelRelease(SceneModel *model)
 {
@@ -14,26 +14,38 @@ void sceneModelRelease(SceneModel *model)
 
 bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants)
 {
-    const ActorAssetFormat format = {Bones,17,1,2,frames,156,255,256,128,15,variants};
+    const ActorAssetFormat format = {18,17,1,2,frames,156,255,256,128,15,variants};
+    return sceneModelRead(model,file,tag,&format,10,0,false);
+}
+
+bool sceneModelRead(SceneModel *model, FILE *file, const char tag[4], const ActorAssetFormat *format,
+                    unsigned paletteCount, unsigned slot, bool transparent)
+{
+    if (format->boneCount > MaxBones || !paletteCount || paletteCount > EnemyPaletteSlotRows ||
+        format->paletteMask != 15 || format->textureHeight != 128 ||
+        (format->textureWidth != 128 && format->textureWidth != 256)) return false;
     struct { char magic[4]; uint16_t vertices, batches; uint32_t corners; } h;
     if (fread(&h, sizeof h, 1, file) != 1 || memcmp(h.magic,tag,4) ||
-        !actorReadAsset(file, &model->actor, &format, h.vertices, h.batches, h.corners)) return false;
+        !actorReadAsset(file, &model->actor, format, h.vertices, h.batches, h.corners)) return false;
     for (unsigned i = 0; i < model->actor.batchCount; i++)
-        if ((model->actor.batches[i].palette & 15) >= Palettes) return false;
-    // The first enemy slot is free during these scenes. Scenery can use all of D.
-    uint16_t palettes[Palettes*16];
-    uint8_t *skin = malloc(Skin);
-    bool ok = skin && fread(palettes,sizeof palettes,1,file) == 1 && fread(skin,Skin,1,file) == 1 &&
-              fgetc(file) == EOF && !ferror(file) &&
-              uploadEnemyTexture(0,skin,Skin,palettes,sizeof palettes,&model->texture);
+        if ((model->actor.batches[i].palette & 15) >= paletteCount) return false;
+    unsigned bytes = format->textureWidth*64;
+    uint16_t palettes[EnemyPaletteSlotRows*16];
+    uint8_t *skin = malloc(bytes);
+    bool ok = skin && fread(palettes,TexturePaletteBytes,paletteCount,file) == paletteCount &&
+              fread(skin,bytes,1,file) == 1 && fgetc(file) == EOF && !ferror(file) &&
+              uploadEnemyTexture(slot,skin,bytes,palettes,paletteCount*TexturePaletteBytes,&model->texture);
     free(skin);
+    unsigned width = format->textureWidth == 128 ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
+    model->textureFormat = (width<<20) | (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26) |
+                           (transparent ? GL_TEXTURE_COLOR0_TRANSPARENT : 0);
     return ok;
 }
 
 void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsigned frame,
                     unsigned next, unsigned hidden, unsigned fog, unsigned color)
 {
-    ActorMatrix matrices[Bones];
+    ActorMatrix matrices[MaxBones];
     static ActorPosition positions[ActorVertexLimit];
     ActorFrame motion = {actorKeyframe(&model->actor,frame>>12), actorKeyframe(&model->actor,next), frame&4095};
     actorBuildPose(matrices, &model->actor.rig, motion, NULL);
@@ -42,7 +54,7 @@ void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsign
     glPushMatrix();
     glTranslatef32((p.x-origin.x)/2, -p.y/2, (origin.z-p.z)/2);
     glRotateYi(-8*heading);
-    GFX_TEX_FORMAT = (model->texture.offset>>3) | (TEXTURE_SIZE_256<<20) | (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26);
+    GFX_TEX_FORMAT = (model->texture.offset>>3) | model->textureFormat;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
     glColor(color);
     actorSubmitMesh(positions,model->actor.corners,model->actor.batches,model->actor.batchCount,model->texture.firstPalette,15,hidden);

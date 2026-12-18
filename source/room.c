@@ -1023,7 +1023,7 @@ void roomDraw(const Medallion *medal)
     const int distance = cinematicOwnsCamera() ? cinematicProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || roofValveCloseCamera() ? 376 :
-                         arena ? playerCameraEventProjection() : gameplay ? 224 :
+                         arena ? playerCameraEventProjection() : gameplay ? playerMapProjection() :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = playerDoorCameraActive() ? 512 : 1024; // Q12 scene units.
     int horizontal = 160 * near / distance;
@@ -1081,6 +1081,7 @@ void roomDraw(const Medallion *medal)
     enemyDraw(fog, &lamp);
     cherylDraw(fog, color);
     cafeDraw(fog, color);
+    cafeWindowDraw(fog, color);
     if (dahlia) dahliaDraw(fog, color);
     if (lit && roofValveHidePlayer()) {
         CameraPose camera;

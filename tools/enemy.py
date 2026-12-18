@@ -1,4 +1,4 @@
-"""Convert Grey Child encounters from the USA 1.1 disc."""
+"""Convert enemy encounters from the USA 1.1 disc."""
 import struct
 
 from arena import damage_frames
@@ -112,3 +112,8 @@ def stalker_encounter(disc, map_id, spawn, overlay, animation, bank, death_start
         raise ValueError("incomplete Harry leg-grab animations")
     damage = damage_frames(overlay, harry, death_start=death_start)
     return data + tim[20:148] + tim[160:8352] + damage + struggle + tones + samples + keys + indices
+
+
+def air_screamer(disc):
+    from scene_model import animated_model
+    return animated_model(disc, "BIRD", "BIRD", "REBIRD", b"SHAS", 524, lambda *_: 0, 17, 1, 0, 128, 6)

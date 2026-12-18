@@ -293,6 +293,10 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
             return started(cinematicStart(scene, open), "Missing or invalid street dialogue.");
         }
     }
+    if (roomCurrent() == Cafe && gameEvent(state,38) && !gameEvent(state,42)) {
+        if (!cafeWindowLoad(open)) return started(false,"Missing or invalid window scene.");
+        cafeWindowTick(state);
+    }
     FieldInteraction result = trigger();
     if (result.handled) return result;
     if (pressed & KEY_SELECT) {
@@ -375,6 +379,7 @@ void fieldEventLeaveRoom(RoomId from)
 {
     pickupUnloadField();
     cherylUnload();
+    cafeWindowUnload();
     statueUnload();
     if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
 }
@@ -678,6 +683,7 @@ void fieldEventAbandon(int bg)
     pickupCancel();
     pickupUnloadField();
     cherylUnload();
+    cafeWindowUnload();
     statueUnload();
     weaponInterrupt();
     bgHide(bg);

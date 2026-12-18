@@ -20,7 +20,7 @@ static bool visible;
 
 void cherylUnload(void)
 {
-    playerSetMapCamera(NULL);
+    playerSetMapCamera(NULL, 0);
     visible = false;
     sceneModelRelease(&model);
 }
@@ -148,10 +148,10 @@ static const CameraPose *chaseCamera(int x, int z, int yaw)
     } else if (z < 100*4096 || (z < 121*4096 && x < -58*4096)) {
         camera = alleyView(x,z,yaw,false);
     } else {
-        playerSetMapCamera(NULL);
+        playerSetMapCamera(NULL, 0);
         return playerView();
     }
-    playerSetMapCamera(&camera);
+    playerSetMapCamera(&camera, 224);
     return &camera;
 }
 
