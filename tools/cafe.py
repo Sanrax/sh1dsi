@@ -29,7 +29,9 @@ def cafe_assets(disc, body):
     # Message 43 uses Event_DisplayMapMsg, so it consumes no XA command.
     pages = [prompt_data(disc, n, map_name="MAP0_S01", choices=False, map_bearings=True, subtitle=True)
              for n in range(15, 59)]
-    return {"cybil.dat": struct.pack("<4s3i", b"SHCF", *origin) + track + motion + actor,
+    from room import field_messages
+    return {"cafenotices.dat": field_messages(disc, "MAP0_S01", (7, 8, 9, *range(14, 17), *range(18, 22))),
+            "cybil.dat": struct.pack("<4s3i", b"SHCF", *origin) + track + motion + actor,
             "cybiltext.dat": map_dialogue(disc, body, pages, commands[:-1])}
 
 

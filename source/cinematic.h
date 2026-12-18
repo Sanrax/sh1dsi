@@ -21,6 +21,8 @@ typedef struct {
 
 typedef FILE *(*SceneOpen)(const char *name);
 bool cinematicStart(const Cinematic *scene, SceneOpen open);
+bool cinematicMessage(FILE *file);
+bool cinematicReading(void);
 bool cinematicActive(void);
 bool cinematicOwnsCamera(void);
 bool cinematicHidesPlayer(void);

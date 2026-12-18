@@ -228,6 +228,29 @@ def map_transitions(disc):
     return result
 
 
+def field_messages(disc, name, indices):
+    """Keep overlay order so conditional notices override their fallbacks."""
+    data, points, count, offset = map_point_tables(disc, name)
+    records, pages, locations = bytearray(), bytearray(), {}
+    for i, (trigger, point, item, action, required, complete) in enumerate(map_events(data, offset, name)):
+        if i not in indices:
+            continue
+        if trigger not in (0x22, 0x23) or item or action & 31 != 7 or point >= count:
+            raise ValueError(f"unsupported inspection event {i} in {name}")
+        x, params, z = struct.unpack_from("<iIi", data, points+12*point)
+        angle, width = ((params >> 16) & 255, params >> 24) if trigger == 0x23 else (0, 0)
+        if angle % 64 or (trigger == 0x23 and not width):
+            raise ValueError(f"unsupported notice angle at {name} point {point}")
+        message = (action >> 5) & 255
+        if message not in locations:
+            locations[message] = 8 + 20*len(indices) + len(pages)
+            pages.extend(prompt_data(disc, message, choices=False, map_bearings=True, subtitle=True, map_name=name))
+        records.extend(struct.pack("<iiIHHBB2x", x, z, locations[message], required, complete, angle//64, width))
+    if not 0 < len(indices) <= 32 or len(records) != len(indices)*20:
+        raise ValueError(f"incomplete notice bank for {name}")
+    return struct.pack("<4sI", b"SHNT", len(indices)) + records + pages
+
+
 def map_interactions(disc):
     # Keep this order aligned with Interaction in field_event.c. The
     # callbacks there retain the live port's inventory and puzzle state.

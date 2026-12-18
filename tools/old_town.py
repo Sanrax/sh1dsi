@@ -38,7 +38,8 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
         raise ValueError("unexpected Old Town collision grid")
     vertices = [struct.unpack_from("<3h", data, vp+6*i) for i in range(nv)]
     planes = [struct.unpack_from("<3hH2h", data, sp+12*i) for i in range(ns)]
-    splits = []
+    splits, walls = [], []
+    connected = set()
     ox, oz = x-origin[0], z-origin[1]
     for i in range(ne):
         tx, tz, length, a, b, left, right = struct.unpack_from("<HHh4B", data, ep+10*i)
@@ -53,22 +54,18 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
         ax, ay, az = vertices[a]
         bx, by, bz = vertices[b]
         splits.append((tx, tz, length, bx, bz, left, right, planes[left][3] >> 8 & 7))
+        if right != 255:
+            connected.update((left, right))
         # Keep boundaries of surfaces that are too tall to step onto, plus
         # solid shapes that have no walkable height.
         if right == 255 or any(planes[i][3] & 0xe0 for i in (left, right)):
-            walls = True
+            blocked = True
         else:
-            walls = any(abs(plane_height(planes[left], px, pz) -
+            blocked = any(abs(plane_height(planes[left], px, pz) -
                             plane_height(planes[right], px, pz)) > MAX_STEP_HEIGHT
                         for px, pz in ((ax, az), (bx, bz)))
-        if walls and (ax, az) != (bx, bz):
-            edge = (ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by)
-            if right == 255 and ay == by and not planes[left][3] & 0xe0:
-                if ax == bx and ax in (0, CHUNK_SIZE):
-                    seams[len(edges)] = ((ox, oz), 0, ax)
-                elif az == bz and az in (0, CHUNK_SIZE):
-                    seams[len(edges)] = ((ox, oz), 1, az)
-            edges.append(edge)
+        if blocked and (ax, az) != (bx, bz):
+            walls.append((ax, ay, az, bx, by, bz, tx, tz, left, right))
     for i in range(nc):
         flags, px, py, pz, radius = struct.unpack_from("<H4h", data, cp+10*i)
         if (flags & 0xe0) or radius <= 0:
@@ -76,37 +73,66 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
         if collision_flags & (1 << ((flags >> 8) & 15)):
             cylinders.append((px+ox, pz+oz, radius, py))
 
+    def ground_at(px, pz):
+        cell = pz//size*w + px//size
+        si, ui, sj, uj = struct.unpack_from("<4h", data, ap+4*cell)
+        candidates = set(data[up+ui:up+uj])
+        cache = {}
+        for i in data[hp+si:hp+sj]:
+            if i >= ne or splits[i] is None:
+                continue
+            tx, tz, length, bx, bz, left, right, key = splits[i]
+            dx, dz = px-bx, pz-bz
+            along = (tx*dx+tz*dz) >> 12
+            side = (-tz*dx+tx*dz) >> 12
+            off = max(0, -along, along-length)
+            dist = isqrt(off*off+side*side)
+            if key in cache:
+                prev_dist, prev_off, _ = cache[key]
+                if off:
+                    if not (dist < prev_dist-6 or
+                            (prev_off and dist < prev_dist+6 and off < prev_off)):
+                        continue
+                elif dist >= prev_dist+(6 if prev_off else 0):
+                    continue
+            cache[key] = dist, off, left if side >= 0 else right
+        candidates.update(entry[2] for entry in cache.values())
+        ground = (i for i in candidates if i != 255 and not planes[i][3] & 0xe0 and
+                  collision_flags & (1 << ((planes[i][3] >> 11) & 15)))
+        return ground
+
+    # A missing right surface only ends the current collision layer. A
+    # flush patch such as a mat can have continuous support underneath.
+    def level_patch(ax, az, bx, bz, height, left):
+        if left in connected or planes[left][4:] != (0, 0) or planes[left][1] != height:
+            return False
+        step_count = 1 + max(abs(ax-bx), abs(az-bz))//FLOOR_STEP
+        for i in range(step_count+1):
+            px, pz = ax+(bx-ax)*i//step_count, az+(bz-az)*i//step_count
+            if not (0 < px < CHUNK_SIZE and 0 < pz < CHUNK_SIZE):
+                return False
+            if not any(j != left and planes[j][1] == height and planes[j][4:] == (0, 0)
+                       for j in ground_at(px, pz)):
+                return False
+        return True
+
+    for ax, ay, az, bx, by, bz, tx, tz, left, right in walls:
+        edge = (ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by)
+        if right == 255 and ay == by and not planes[left][3] & 0xe0:
+            if ax == bx and ax in (0, CHUNK_SIZE):
+                seams[len(edges)] = ((ox, oz), 0, ax)
+            elif az == bz and az in (0, CHUNK_SIZE):
+                seams[len(edges)] = ((ox, oz), 1, az)
+            elif level_patch(ax, az, bx, bz, ay, left):
+                continue
+        edges.append(edge)
+
     # Sample the original cell query at quarter-metre intervals. The selected
     # surface keeps its source slope and reference point for runtime evaluation.
     samples = bytearray()
     for pz in range(FLOOR_STEP//2, CHUNK_SIZE, FLOOR_STEP):
         for px in range(FLOOR_STEP//2, CHUNK_SIZE, FLOOR_STEP):
-            cell = pz//size*w + px//size
-            si, ui, sj, uj = struct.unpack_from("<4h", data, ap+4*cell)
-            candidates = set(data[up+ui:up+uj])
-            cache = {}
-            for i in data[hp+si:hp+sj]:
-                if i >= ne or splits[i] is None:
-                    continue
-                tx, tz, length, bx, bz, left, right, key = splits[i]
-                dx, dz = px-bx, pz-bz
-                along = (tx*dx+tz*dz) >> 12
-                side = (-tz*dx+tx*dz) >> 12
-                off = max(0, -along, along-length)
-                dist = isqrt(off*off+side*side)
-                if key in cache:
-                    prev_dist, prev_off, _ = cache[key]
-                    if off:
-                        if not (dist < prev_dist-6 or
-                                (prev_off and dist < prev_dist+6 and off < prev_off)):
-                            continue
-                    elif dist >= prev_dist+(6 if prev_off else 0):
-                        continue
-                cache[key] = dist, off, left if side >= 0 else right
-            candidates.update(entry[2] for entry in cache.values())
-            ground = (i for i in candidates if i != 255 and not planes[i][3] & 0xe0 and
-                      collision_flags & (1 << ((planes[i][3] >> 11) & 15)))
-            samples.append(min(ground, key=lambda i: (plane_height(planes[i], px, pz), i), default=255))
+            samples.append(min(ground_at(px, pz), key=lambda i: (plane_height(planes[i], px, pz), i), default=255))
     return (ox, oz), planes, samples
 
 

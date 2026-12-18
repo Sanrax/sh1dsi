@@ -3,6 +3,7 @@
 #include "field_event.h"
 #include "field_audio.h"
 #include "field_door.h"
+#include "field_message.h"
 #include "map_discovery.h"
 #include "arena.h"
 #include "boiler_gate.h"
@@ -326,6 +327,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
     }
     if (!action) return result;
     if (playerStartAscent()) return (FieldInteraction){.handled = true, .changed = true};
+    if (fieldMessageInspect(open,state,&result)) return result;
     result = inspect(directory, tower);
     if (result.handled) return result;
     result.handled = true;
@@ -454,6 +456,7 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
     RoomEntryScene entry = roomEntryScene(from, room);
     if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd || room == AlleyAmbush) &&
         !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
+    if (!fieldMessageLoad(roomDescription(room)->messages,open)) return "Invalid field messages.";
     const char *pickups = roomDescription(room)->pickups;
     if (pickups) {
         FILE *file = open(pickups);
@@ -497,7 +500,7 @@ static void updateCinematic(FieldEventUpdate *event)
     unsigned opening = cherylSceneFlag();
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
-    SceneStep step = cinematicTick(event->pressed & KEY_START);
+    SceneStep step = cinematicTick(event->pressed & (cinematicReading() ? KEY_A | KEY_START : KEY_START));
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
