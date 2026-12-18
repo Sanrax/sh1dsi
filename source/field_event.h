@@ -37,6 +37,7 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
 
 // Prepare resources before positioning Harry, then start the arrival scene.
 void fieldEventLeaveRoom(RoomId from);
+void fieldEventCollect(GameState *state, unsigned flag);
 bool fieldEventDefeat(GameState *state);
 const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
 const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);

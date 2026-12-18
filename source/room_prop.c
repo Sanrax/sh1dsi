@@ -52,6 +52,7 @@ bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int
     // The loader owns the pivot. Update only the live part of the pose.
     pose->angle = 0;
     pose->shift[0] = pose->shift[1] = pose->shift[2] = 0;
+    if (state >= FieldPickupBatch) return pickupFieldVisible(state-FieldPickupBatch);
     switch (state) {
     case StaticBatch: return true;
     case HangingSilverBatch:

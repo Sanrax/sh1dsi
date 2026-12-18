@@ -12,7 +12,6 @@
 #include "dahlia.h"
 #include "cheryl.h"
 #include "cafe.h"
-#include "firearm.h"
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
@@ -25,6 +24,7 @@
 #include "alley.h"
 #include "phone.h"
 #include "pickup.h"
+#include "room_catalog.h"
 #include "weapon.h"
 #include "shotgun_stall.h"
 #include "split_head.h"
@@ -326,7 +326,10 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
     if (result.handled) return result;
     result.handled = true;
     bool piano = roomFeatures(roomCurrent()) & RoomFeaturePiano;
-    if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) pickupStart();
+    if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) {
+        pickupStart();
+        if (!pickupPreviewMap(open)) result.error = "Missing or invalid map preview.";
+    }
     return result;
 }
 
@@ -353,8 +356,24 @@ bool fieldEventDefeat(GameState *state)
     return true;
 }
 
+void fieldEventCollect(GameState *state, unsigned flag)
+{
+    gameSetEvent(state,flag,true);
+    if (roomCurrent() == Cafe) {
+        // MAP0_S01 MapEvent_MapItemTake and Map_WorldObjectsUpdate.
+        if (flag == 38) {
+            state->x = 18784;
+            state->z = 1094800;
+            state->yaw = 1024;
+            playerRestorePose(state);
+        }
+        if (gameEvent(state,35) && gameEvent(state,38)) gameSetEvent(state,43,true);
+    }
+}
+
 void fieldEventLeaveRoom(RoomId from)
 {
+    pickupUnloadField();
     cherylUnload();
     statueUnload();
     if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
@@ -430,6 +449,13 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
     RoomEntryScene entry = roomEntryScene(from, room);
     if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd || room == AlleyAmbush) &&
         !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
+    const char *pickups = roomDescription(room)->pickups;
+    if (pickups) {
+        FILE *file = open(pickups);
+        bool ok = file && pickupLoadField(file,state);
+        if (file) fclose(file);
+        if (!ok) return "Missing or invalid pickup data.";
+    }
     if (entry == RoomSceneCafeWake) {
         playerStart(state);
         fieldMovie(directory, open, "cafefilm");
@@ -472,7 +498,7 @@ static void updateCinematic(FieldEventUpdate *event)
     if (step != SceneFinished) return;
     if (cafe) {
         // The skip branch rejoins step 48 before the handgun is given.
-        if (inventoryAdd(ItemHandgun,1)) firearmCollect(ItemHandgun);
+        if (inventoryAdd(ItemHandgun,1)) weaponCollect(ItemHandgun);
         gameSetEvent(event->state,49,true);
     }
     if (opening) gameSetEvent(event->state, opening, true);
@@ -650,6 +676,7 @@ void fieldEventAbandon(int bg)
     for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
+    pickupUnloadField();
     cherylUnload();
     statueUnload();
     weaponInterrupt();

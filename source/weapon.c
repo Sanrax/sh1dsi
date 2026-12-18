@@ -154,8 +154,8 @@ void weaponCollect(ItemId item)
 {
     if (item == ItemHyperBlaster && !firearmBlasterUnlocked()) return;
     if (!firearmModel(item) && !meleeModel(item)) return;
+    // Inventory_AddSpecialItem leaves the equipped weapon unchanged.
     firearmCollect(item);
-    selectWeapon(item);
 }
 
 ItemId weaponEquipped(void) { return equipped; }

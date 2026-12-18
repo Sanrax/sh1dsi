@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The remaining Cafe events and the route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 62. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 63. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -35,11 +35,13 @@
 
 - The Cafe conversation plays 44 captions and 43 XA clips over 8,835 ticks. The two speech buffers use 1,524,096 bytes. The production replay reached a checkpoint with one handgun and 15 rounds after skipping. Full playback in a focused replay gave the same result. The music gain fell from 4096 to 2506 and then zero after Cybil left. The seated animation uses the DMS height so booth collision cannot lift Harry above the table. Check voice sync, the stand cue and the handoff on DSpico. The approach and handoff timing still need a PS1 comparison.
 
+- A focused melonDS replay skipped Cybil, collected two drinks and the flashlight, declined then accepted the map, and picked up the knife. The handgun retained 15 rounds and the equipped slot stayed empty. Four inspection tiles use 8 KiB of bank C. The host fixture checked six independent flags, restored visibility and the radio lock. The map preview uses the paper map palette. The window encounter has yet to start.
+
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. The ten packaged overlays share duplicate camera road tables. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The current production build verified 174 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The current production build verified 175 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
@@ -64,8 +66,8 @@
 
 ## Next work
 
-1. Add the Cafe pickups and the Old Town map.
-2. Test the Cafe notebook, including the restored room and inventory.
-3. Stage the Air Screamer encounter and collect the Pocket Radio before opening Old Town.
+1. Test saving and continuing at the Cafe notebook.
+2. Trigger the Air Screamer scene and validate the fight and radio pickup.
+3. Connect the Cafe to the pre-school Old Town streets.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

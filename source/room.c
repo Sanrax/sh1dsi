@@ -594,6 +594,8 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         header.paletteBytes > EffectFirstPalette*TexturePaletteBytes || (header.paletteBytes % TexturePaletteBytes) ||
         roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
+    if (info->pickups &&
+        (itemPages || skin.offset + 256*256/2 + 2048 > FieldItemOffset)) return false;
     unsigned bankSplit = layout.pageSplit ? pages[layout.pageSplit].offset : sceneBytes;
     if (layout.pageSplit && (bankSplit > skin.offset || bankSplit > sceneBytes ||
                    sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : TextureBankBytes))) return false;

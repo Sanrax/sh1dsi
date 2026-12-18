@@ -31,3 +31,42 @@ def cafe_assets(disc, body):
              for n in range(15, 59)]
     return {"cybil.dat": struct.pack("<4s3i", b"SHCF", *origin) + track + motion + actor,
             "cybiltext.dat": map_dialogue(disc, body, pages, commands[:-1])}
+
+
+def cafe_pickups(disc):
+    """Keep MAP_EVENTS order, including the flashlight and map at the same counter."""
+    from room import map_events, map_point_tables
+    from pickup import model_corners, tim00_tile
+
+    name = "MAP0_S01"
+    data, points, count, events = map_point_tables(disc, name)
+    rows = list(map_events(data, events, name))
+    # Event, inspection model, TMD counts, CLUT, message and paperMapIdx.
+    items = (
+        (0, 0x21, (64, 66, 124), 1, 6, 0),
+        (1, 0x21, (64, 66, 124), 1, 6, 0),
+        (10, 0x80, (41, 47, 74), 4, 60, 0),
+        (11, 0xe0, (89, 80, 178), 11, 61, 0),
+        (12, 0, None, 0, 59, 1),
+        (13, 0xe1, (36, 47, 64), 15, 64, 0),
+    )
+    entries, models = bytearray(), {}
+    for index, model, counts, clut, message, page in items:
+        trigger, point, _, _, required, flag = rows[index]
+        if trigger != 0x22 or point >= count or not flag:
+            raise ValueError("unexpected Cafe item trigger")
+        x, _, z = struct.unpack_from("<iIi", data, points+12*point)
+        # Health drinks use UNQ21 for inspection and item 32 in inventory.
+        reward = 32 if model == 0x21 else model
+        if model not in models:
+            tile = corners = b""
+            if model:
+                u, v = (clut//4)*64, (clut%4)*64
+                pixels, palette = tim00_tile(disc, u, v, clut)
+                tile = pixels + palette
+                corners = model_corners(disc.read(f"ITEM/UNQ{model:02X}.TMD"), counts,
+                                        (11+64*clut, 15), v, v, u_offset=u)
+            prompt = prompt_data(disc, message, map_name=name, map_bearings=True)
+            models[model] = struct.pack("<H", len(corners)//12) + tile + corners + prompt
+        entries.extend(struct.pack("<iiHH4B", x, z, required, flag, reward, 1, page, list(models).index(model)))
+    return struct.pack("<4sHH", b"SHPI", len(items), len(models)) + entries + b"".join(models.values())

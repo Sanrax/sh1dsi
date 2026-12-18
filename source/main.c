@@ -592,7 +592,6 @@ int main(void)
                 playerSavePose(&point);
                 mapDiscover(&point);
                 PickupSound pickupSound = pickupTick(pressed);
-                if (pickupSound == PickupConfirm) prepareWeapon();
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
                     sound = 9;

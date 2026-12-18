@@ -12,6 +12,7 @@ enum {
     ActorFirstPalette = HarryFirstPalette + HarryPaletteRows,
     ChurchActorPaletteRows = 11, ChurchFirstItemPalette = ActorFirstPalette + ChurchActorPaletteRows,
     ChurchItemOffset = 108*1024, ChurchItemTileBytes = 2048, ChurchItemCount = 2, ChurchSkinOffset = 112*1024,
+    FieldTileBytes = 2048, FieldTiles = 4, FieldItemOffset = TextureBankBytes-FieldTiles*FieldTileBytes,
     SharedActorTextureOffset = 0,
     EnemyTextureOffset = 2*TextureBankBytes, EnemyFirstPalette = ChurchFirstItemPalette+ChurchItemCount,
     EnemyTextureSlots = 3, EnemyTextureSlotBytes = 32*1024, EnemyPaletteSlotRows = 16,
@@ -26,6 +27,7 @@ _Static_assert((EffectFirstPalette+2)*TexturePaletteBytes <=
 
 typedef struct { unsigned offset, firstPalette; } ActorTextureRegion;
 
+bool uploadFieldTile(unsigned slot, const void *tile, const void *palette);
 bool uploadEffectTexture(FILE *file);
 bool uploadTextureBankD(unsigned offset, const void *texture, size_t textureBytes,
                         unsigned firstPalette, const void *palettes, size_t paletteBytes);

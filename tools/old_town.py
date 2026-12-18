@@ -518,10 +518,39 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
 
     if room == 83:
         # MAP0_S01 CutsceneObjects_Add(0) supplies the intact Cafe walls.
-        _, models, materials = chunks[coordinates.index((0, 6))]
+        _, models, room_pages = chunks[coordinates.index((0, 6))]
         pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, 0, 0, 280*256)
         for name in (b"IN1_HIDE", b"IN_BLD1_"):
-            append_model(groups, models[name], materials, cluts, pose, (-origin[0], 0, -origin[1]), lit=lit)
+            append_model(groups, models[name], room_pages, cluts, pose, (-origin[0], 0, -origin[1]), lit=lit)
+
+        # The four counter props are in the neighboring IPD. Drinks share BG_ITEM.
+        other = disc.read("BG/THRFF06.IPD")
+        items = other[struct.unpack_from("<I", other, 4)[0]:]
+        models = model_directory(items)
+        pages = tuple(materials(items))
+        drinks = model_directory(disc.read("BG/BG_ITEM.PLM"))
+        drink_pages = (0, material_page("TIM/BG_ETC.TIM"))
+        overlay = disc.read("VIN/MAP0_S01.BIN")
+        poses = []
+        for address in (0x800de12c, 0x800de140):
+            x, y, z, pitch, yaw, _ = struct.unpack_from("<3i3h", overlay, address-0x800c9578)
+            poses.append((drinks[b"DRINK_NE"], drink_pages, (x, y, z), pitch, yaw))
+        for name, location, pitch, yaw in (
+                (b"KNIFE_HI", (5.09, -1.01, 274.12), 0, 32),
+                (b"FLASH_HI", (5.18, -1.0, 267.28), -3, 111),
+                (b"MAP_HIDE", (5.24, -1.0, 267.21), 0, 57),
+                (b"RADIO_HI", (2.31, -0.6, 273.95), 0, 147)):
+            poses.append((models[name], pages, tuple(int(p*4096) for p in location),
+                          int(pitch*4096/360), int(yaw*4096/360)))
+        # FieldPickupBatch + event slot, in the order stored by cafe_pickups.
+        for state, (model, pages, location, pitch, yaw) in enumerate(poses, 42):
+            x, y, z = (p >> 4 for p in location)
+            a, b = radians(yaw*360/4096), radians(pitch*360/4096)
+            c, s, t, u = cos(a), sin(a), cos(b), sin(b)
+            rot = tuple(round(4096*k) for k in (c, s*u, s*t, 0, t, -u, -s, c*u, c*t))
+            pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
+            append_model(groups, model, pages, cluts, (*rot, x, y, z), (-origin[0], 0, -origin[1]),
+                         state=state, lit=lit)
 
     if room == 81:
         # MAP0_S00 WorldObjects_Add draws two meshes on one inclined axle.

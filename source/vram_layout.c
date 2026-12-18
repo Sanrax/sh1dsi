@@ -20,6 +20,17 @@ static void upload(void *destination, const void *texture, size_t textureBytes,
     vramSetBankE(VRAM_E_TEX_PALETTE);
 }
 
+// Use the end of C above Harry and the silver medallion. D stays available to the street.
+bool uploadFieldTile(unsigned slot, const void *tile, const void *palette)
+{
+    if (!tile || !palette || slot >= FieldTiles) return false;
+    vramSetBankC(VRAM_C_LCD);
+    upload((uint8_t *)VRAM_C+FieldItemOffset+slot*FieldTileBytes, tile, FieldTileBytes,
+           ActorFirstPalette+slot, palette, TexturePaletteBytes);
+    vramSetBankC(VRAM_C_TEXTURE_SLOT0);
+    return true;
+}
+
 bool uploadTextureBankD(unsigned offset, const void *texture, size_t textureBytes,
                         unsigned firstPalette, const void *palettes, size_t paletteBytes)
 {

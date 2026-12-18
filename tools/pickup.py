@@ -64,11 +64,13 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
             widths.append(x)
             x = 0
             row += 1
+        elif token == "~H":
+            continue
         elif token == "~M":
             middle = True
         elif token == "~L4":
             page = True
-        elif token == "~C2":
+        elif token in ("~C2", "~C5"):
             color = 1
         elif token == "~C3" and not choices:
             color = 2

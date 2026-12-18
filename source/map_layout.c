@@ -36,6 +36,7 @@ static const Projection projections[MapOverlayCount] = {
     [MapOtherworldGround] = SCHOOL(PaperAltGround),
     [MapOtherworldUpper] = SCHOOL(PaperAltUpper),
     [MapSchoolRestored] = SCHOOL(PaperGround),
+    [Map0S01] = {.page=PaperTown, .originU=33, .originV=-28},
     [MapOldTown] = {.page=PaperTown, .originU=19, .originV=1, .divisor=8192,
                     .outdoorEndZ=4, .extensionX=-1, .extensionWidth=2, .extensionEndZ=6,
                     .fixed=townInteriors, .fixedCount=sizeof townInteriors/sizeof townInteriors[0]},
