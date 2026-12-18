@@ -4,18 +4,15 @@
 #include <nds.h>
 #include <stdlib.h>
 #include <string.h>
-#include "actor_asset.h"
+#include "scene_model.h"
 #include "audio_spatial.h"
 #include "cheryl.h"
 #include "collision.h"
 #include "fixed_angle.h"
 #include "field_audio.h"
 #include "player.h"
-#include "vram_layout.h"
 
-enum { Bones = 18, Skin = 16384, Palettes = 10 };
-static ActorAsset actor;
-static ActorTextureRegion texture;
+static SceneModel model;
 static CameraPose camera;
 static int cherylX, cherylZ, heading;
 static unsigned frame, next;
@@ -25,32 +22,13 @@ void cherylUnload(void)
 {
     playerSetMapCamera(NULL);
     visible = false;
-    actorReleaseAsset(&actor);
-}
-
-static bool load(FILE *file)
-{
-    static const ActorAssetFormat format = {Bones,17,1,2,56,156,255,256,128,15,0};
-    struct { char magic[4]; uint16_t vertices, batches; uint32_t corners; } h;
-    if (fread(&h, sizeof h, 1, file) != 1 || memcmp(h.magic,"SHCH",4) ||
-        !actorReadAsset(file, &actor, &format, h.vertices, h.batches, h.corners)) return false;
-    for (unsigned i = 0; i < actor.batchCount; i++)
-        if (actor.batches[i].palette >= Palettes) return false;
-    // The opening street has no enemies. Keep the skin in B across street
-    // swaps so that scenery can continue to use the whole of bank D.
-    uint16_t palettes[Palettes*16];
-    uint8_t *skin = malloc(Skin);
-    bool ok = skin && fread(palettes,sizeof palettes,1,file) == 1 && fread(skin,Skin,1,file) == 1 &&
-              fgetc(file) == EOF && !ferror(file) &&
-              uploadEnemyTexture(0,skin,Skin,palettes,sizeof palettes,&texture);
-    free(skin);
-    return ok;
+    sceneModelRelease(&model);
 }
 
 bool cherylLoad(SceneOpen open)
 {
     FILE *file = open("cheryl");
-    bool ok = file && load(file);
+    bool ok = file && sceneModelLoad(&model,file,"SHCH",56,0);
     if (file) fclose(file);
     if (!ok) cherylUnload();
     cherylX = -120832;
@@ -139,7 +117,7 @@ static const Cinematic sighting = {
 
 bool cherylStart(SceneOpen open)
 {
-    if (!actor.storage || !cinematicStart(&sighting, open)) return false;
+    if (!model.actor.storage || !cinematicStart(&sighting, open)) return false;
     playerStopMovement();
     visible = true;
     pose(0);
@@ -227,7 +205,7 @@ unsigned cherylSceneFlag(void)
 
 bool cherylEnterAlley(const GameState *hero, bool side)
 {
-    if (!actor.storage || cinematicActive()) return false;
+    if (!model.actor.storage || cinematicActive()) return false;
     int x = hero->x, z = hero->z;
     startAngle = hero->yaw;
     sideEntry = side;
@@ -335,21 +313,9 @@ void cherylChaseTick(GameState *hero)
 
 void cherylDraw(unsigned fog, unsigned color)
 {
-    if (!actor.storage || !visible) return;
+    if (!model.actor.storage || !visible) return;
     const CameraPose *view = playerView();
     if (abs(cherylX-view->x) > 18*4096 || abs(cherylZ-view->z) > 18*4096) return;
-    ActorMatrix matrices[Bones];
-    static ActorPosition positions[ActorVertexLimit];
-    ActorFrame motion = {actorKeyframe(&actor,frame>>12), actorKeyframe(&actor,next), frame&4095};
-    actorBuildPose(matrices, &actor.rig, motion, NULL);
-    actorSkinVertices(positions, matrices, actor.vertices, actor.vertexCount);
-    RoomOrigin origin = roomOrigin();
-    glPushMatrix();
-    glTranslatef32((cherylX-origin.x)/2, -collisionFloor(cherylX,cherylZ).height/2, (origin.z-cherylZ)/2);
-    glRotateYi(-8*heading);
-    GFX_TEX_FORMAT = (texture.offset>>3) | (TEXTURE_SIZE_256<<20) | (TEXTURE_SIZE_128<<23) | (GL_RGB16<<26);
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | fog);
-    glColor(color);
-    actorSubmitMesh(positions,actor.corners,actor.batches,actor.batchCount,texture.firstPalette,15,0);
-    glPopMatrix(1);
+    CameraVector position = {cherylX,collisionFloor(cherylX,cherylZ).height,cherylZ};
+    sceneModelDraw(&model,position,heading,frame,next,0,fog,color);
 }

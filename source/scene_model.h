@@ -1,0 +1,18 @@
+#ifndef SH1_SCENE_MODEL_H
+#define SH1_SCENE_MODEL_H
+
+#include "actor_asset.h"
+#include "camera.h"
+#include "vram_layout.h"
+
+typedef struct {
+    ActorAsset actor;
+    ActorTextureRegion texture;
+} SceneModel;
+
+bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants);
+void sceneModelRelease(SceneModel *model);
+void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsigned frame,
+                    unsigned next, unsigned hidden, unsigned fog, unsigned color);
+
+#endif

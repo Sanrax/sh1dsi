@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include "actor.h"
 
-enum { ActorVertexLimit = 384 };
+enum { ActorVertexLimit = 416 };
 typedef struct {
     unsigned boneCount, rotationCount, translationCount, translationShift;
     unsigned frameCount, frameBytes;
