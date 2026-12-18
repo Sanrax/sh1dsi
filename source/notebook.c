@@ -192,11 +192,12 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
     int bg = bgInitHidden(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bg, 0);
     uint16_t *screen = bgGetGfxPtr(bg);
-    if (!loading && point->room == Infirmary && !(point->flags & NotebookRead)) {
+    if (!loading && !gameIsClearSave(point) && !(point->flags & NotebookRead)) {
         dmaFillHalfWords(0, screen, 256*192*2);
         bgShow(bg);
         showIntro(a, screen);
         point->flags |= NotebookRead;
+        gameSetEvent(point,186,true);
     }
     bgHide(0);
     NotebookResult result = NotebookClosed;
@@ -213,11 +214,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
                 unsigned id = entries[i];
                 char line[32];
                 if (states[id] == SlotReady)
-                    snprintf(line, sizeof line, "%u  %s", id+1,
-                             gameIsClearSave(&slots[id]) ? "Next Fear" :
-                             slots[id].room == BridgeControl ? "Orridge Bridge" :
-                             slots[id].room == BalkanChurch ? "Balkan Church" :
-                             slots[id].room == GordonHouse ? "Gordon house" : "Infirmary");
+                    snprintf(line, sizeof line, "%u  %s", id+1, checkpointLocation(&slots[id]));
                 else snprintf(line, sizeof line, "%s", states[id] == SlotEmpty ? "New save" :
                               states[id] == SlotObsolete ? "Old save version" :
                               states[id] == SlotDamaged ? "Damaged data" : "Card unavailable");

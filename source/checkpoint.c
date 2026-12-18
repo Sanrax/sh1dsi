@@ -96,6 +96,33 @@ bool checkpointNextFear(GameState *state, unsigned ending, unsigned score, unsig
     return true;
 }
 
+// Save menu labels and accepted notebook locations share the same bounds.
+const char *checkpointLocation(const GameState *p)
+{
+    static const struct {
+        RoomId room;
+        int16_t left, right, nearZ, farZ;
+        const char *label;
+    } sites[] = {
+        {Cafe, 4, 5, 265, 267, "Cafe 5to2"},
+        {Infirmary, 52, 66, 133, 147, "Infirmary"},
+        {GordonHouse, 114, 117, 297, 300, "Gordon house"},
+        {BalkanChurch, 17, 20, 13, 15, "Balkan Church"},
+        {BridgeControl, -46, -42, 345, 347, "Orridge Bridge"}
+    };
+    if (gameIsClearSave(p)) return "Next Fear";
+    // MAP0_S01 clears both the conversation and battle flags when the flyer dies.
+    if (p->room == Cafe && (gameEvent(p,50) || !(gameEvent(p,49) || gameEvent(p,48)))) return NULL;
+    if ((p->room == GordonHouse || p->room == BridgeControl) && !(p->campaignFlags & SplitHeadCleared))
+        return NULL;
+    if (p->room == BalkanChurch && !(p->schoolFlags & ChurchFilmSeen)) return NULL;
+    for (unsigned i = 0; i < sizeof sites/sizeof *sites; i++) {
+        if (p->room == sites[i].room && p->x >= sites[i].left*4096 && p->x <= sites[i].right*4096 &&
+            p->z >= sites[i].nearZ*4096 && p->z <= sites[i].farZ*4096) return sites[i].label;
+    }
+    return NULL;
+}
+
 static bool validGame(const GameState *p)
 {
     if (!validCompletion(p->completion) || p->kills.fighting > KillLimit || p->kills.shooting > KillLimit ||
@@ -118,19 +145,7 @@ static bool validGame(const GameState *p)
         return !memcmp(&p->inventory, &(Inventory){0}, sizeof p->inventory);
     }
     unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
-    bool atInfirmary = p->room == Infirmary &&
-                       p->x >= 52*4096 && p->x <= 66*4096 &&
-                       p->z >= 133*4096 && p->z <= 147*4096;
-    bool atGordon = p->room == GordonHouse && (p->campaignFlags & SplitHeadCleared) &&
-                    p->x >= 114*4096 && p->x <= 117*4096 &&
-                    p->z >= 297*4096 && p->z <= 300*4096;
-    bool atChurch = p->room == BalkanChurch && (p->schoolFlags & ChurchFilmSeen) &&
-                    p->x >= 17*4096 && p->x <= 20*4096 &&
-                    p->z >= 13*4096 && p->z <= 15*4096;
-    bool atBridge = p->room == BridgeControl && (p->campaignFlags & SplitHeadCleared) &&
-                    p->x >= -46*4096 && p->x <= -42*4096 &&
-                    p->z >= 345*4096 && p->z <= 347*4096;
-    return (atInfirmary || atGordon || atChurch || atBridge) && p->yaw < 4096 && p->saves &&
+    return checkpointLocation(p) && p->yaw < 4096 && p->saves &&
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
            p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
            (p->equippedWeapon == ItemNone ||

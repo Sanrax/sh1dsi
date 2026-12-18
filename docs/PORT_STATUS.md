@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The remaining Cafe events and the route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 63. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 64. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -37,6 +37,8 @@
 
 - A focused melonDS replay skipped Cybil, collected two drinks and the flashlight, declined then accepted the map, and picked up the knife. The handgun retained 15 rounds and the equipped slot stayed empty. Four inspection tiles use 8 KiB of bank C. The host fixture checked six independent flags, restored visibility and the radio lock. The map preview uses the paper map palette. The window encounter has yet to start.
 
+- The Cafe notebook uses USA point 10. A focused melonDS save followed by a cold production Continue restored the pose, 100 HP, handgun with 15 rounds, one drink, flashlight and map. The map opened on the lower screen. Host checks covered 11 slots, 540 interrupted write lengths, the fight lock and the post-fight save flags.
+
 ## Engine work
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. The ten packaged overlays share duplicate camera road tables. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
@@ -45,7 +47,7 @@
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
-- Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 24 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
+- Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 25 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
 - A 323,848-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 231,616 PCM bytes in the current package. Bridge and lab effects are room-owned.
 - Eight scores cover ten packaged overlays. MAP0_S00 uses 2,982 notes and nine samples. Its highest instrument uses half-rate PCM. The all-layers host fixture reached the ten-channel music cap. One buffered sequence and PCM bank uses at most 462,240 heap bytes. Room changes adjust layers, and Status lowers the music while the game is paused. Hardware audio balance and timing need review.
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
@@ -66,8 +68,8 @@
 
 ## Next work
 
-1. Test saving and continuing at the Cafe notebook.
-2. Trigger the Air Screamer scene and validate the fight and radio pickup.
+1. Load the Air Screamer after map collection and play the radio and window scenes.
+2. Validate aerial combat, the death message and Pocket Radio pickup.
 3. Connect the Cafe to the pre-school Old Town streets.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

@@ -262,6 +262,7 @@ def map_interactions(disc):
         ("MAP1_S03", 38, ((76, locker, ((button, 0, callback, 11), (button, 0, callback, 12))),)),
         ("MAP1_S00", 13, ((91, directory, ((button, 0, callback, 21),)),)),
         ("MAP2_S00", 57, ((54, bridge, ((item, 72, callback, 21), (button, 0, callback, 22))),)),
+        ("MAP0_S01", 83, ((10, notebook, ((button, 0, 8, 1),)),)),
         ("MAP1_S00", 9, ((89, notebook, ((button, 0, save, 4),)),)),
         ("MAP2_S00", 55, ((109, notebook, ((button, 0, save, 6),)),
                           (110, notebook, ((button, 0, save, 6),)))),
