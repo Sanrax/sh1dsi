@@ -2,7 +2,7 @@
 import time
 
 ROOMS = {"sighting": 78, "first_gate": 78, "alley": 79, "second_gate": 79, "match": 81, "corpse": 82, "wake": 83}
-FORMATS = {"actorCount": "I", "roadIndex": "i", "playback": "2I", "cherylX": "i", "sceneLevel": "i"}
+FORMATS = {"actorCount": "I", "roadIndex": "i", "playback": "2I", "cherylX": "i", "sceneLevel": "i", "magazines": "4I"}
 
 
 def run_until(r, predicate, timeout):
@@ -106,9 +106,15 @@ def play(r, name):
         r.wait(lambda f: f.health == 100*4096 and not r.read("actorCount")[0])
         time.sleep(1.1)
         r.press("Return")
-        time.sleep(1.2)
-        r.assert_state(83, (8192, 1111654, 3072))
+        r.wait(lambda f: active(f) and r.read("playback")[1] >= 50, 10)
+        r.assert_state(83, (8400, 1111648, 1024), items={})
+        r.press("Return")
+        r.wait(finished)
+        time.sleep(.5)
+        r.assert_state(83, (7824, 1106176, 2162), items={160: 1})
+        assert r.read("magazines") == (15, 0, 0, 0)
         assert r.read("roadIndex") == (74,)
+        return
     else:
         raise ValueError(name)
     r.assert_state(ROOMS[name], items={})

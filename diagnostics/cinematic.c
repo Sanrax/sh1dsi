@@ -169,5 +169,12 @@ int main(void)
     assert(cinematicFrame(clips,3,3033,&next)==110*4096 && next==111);
     assert(cinematicFrame(clips,3,4445,&next)==175*4096 && next==175);
     assert(cinematicFrame(clips,3,4558,&next)==44*4096 && next==16);
+#ifdef TEST_CAFE
+    extern void checkCafe(SceneOpen open);
+    unsigned oldStarts=starts, oldPages=subtitles;
+    checkCafe(asset);
+    assert(starts-oldStarts==2*(43+3) && subtitles-oldPages==44 && !playing);
+    puts("Verified 8,835 Cafe ticks, 44 captions, 43 voices, both hand swaps, cancellation and skip.");
+#endif
     puts("Verified fade, skip guard, camera clock, clip boundaries, release and cancellation");
 }
