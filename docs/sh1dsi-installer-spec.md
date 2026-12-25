@@ -138,6 +138,7 @@ Trigger on `release.published` for any tag and `workflow_dispatch`. Only publish
 
 * Set `permissions: contents: write`.
 * Attach `sh1dsi.nds`, `SHA256SUMS.txt`, and all five platform installers to the triggering release using `${{ github.ref_name }}`.
+* Generate the Downloads table from that release's five installer URLs after upload. On reruns, replace only the marked table and preserve the surrounding notes.
 
 ## 4. Verification and acceptance
 

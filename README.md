@@ -64,7 +64,7 @@ python3 -m venv .venv-installer
 .venv-installer/bin/python -m installer.app --rom sh1dsi.nds
 ```
 
-The **Release** workflow runs a build-only check on manual dispatch. Publishing a GitHub release with any tag triggers a build that attaches the five installers, `sh1dsi.nds` and `SHA256SUMS.txt` to that release. Tagged installers fetch the corresponding release by default. Use `--rom` with a manual build.
+The **Release** workflow runs a build-only check on manual dispatch. To publish, write your changelog and publish a GitHub release with any tag. The workflow attaches the five installers, `sh1dsi.nds` and `SHA256SUMS.txt`, then adds a Downloads table to the release notes. Tagged installers fetch the corresponding release by default. Use `--rom` with a manual build.
 
 See the [port status](docs/PORT_STATUS.md) and [Act 1 plan](docs/sh1dsi-act1-completion-plan.md).
 The port uses the [Silent Hill decompilation](https://github.com/shdecompilations/silent-hill-decomp) as its gameplay reference.

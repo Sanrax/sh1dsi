@@ -171,3 +171,41 @@ jobs:
                  sh1dsi-installer-macos-{arm64,x86_64}.dmg sh1dsi-installer-linux-{amd64,arm64}.AppImage)
           for file in "${files[@]}"; do test -s "$file"; done
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+      - name: Add installer downloads to the release notes
+        shell: python3 {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/releases/{os.environ['RELEASE_ID']}"
+          release = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+          urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
+          start = "<!-- sh1dsi-downloads -->"
+          end = "<!-- /sh1dsi-downloads -->"
+          table = [start, "## Downloads", "", "| Platform | Architecture | Download |", "|---|---|---|"]
+          for platform, arch, filename in [
+              ("Windows", "x64 (x86_64)", "windows-x64.exe"),
+              ("Linux", "AMD64 (x86_64)", "linux-amd64.AppImage"),
+              ("Linux", "ARM64", "linux-arm64.AppImage"),
+              ("macOS", "Apple Silicon (ARM64)", "macos-arm64.dmg"),
+              ("macOS", "Intel (x86_64)", "macos-x86_64.dmg"),
+          ]:
+              url = urls["sh1dsi-installer-" + filename]
+              ext = filename.rsplit(".", 1)[1]
+              table.append(f"| {platform} | {arch} | [Installer (.{ext})]({url}) |")
+          block = "\n".join([*table, end])
+
+          notes = release["body"] or ""
+          if start in notes:
+              before, rest = notes.split(start, 1)
+              _, after = rest.split(end, 1)
+              updated = before + block + after
+          else:
+              updated = notes + ("\n\n" if notes else "") + block
+          if updated != notes:
+              subprocess.run(["gh", "api", endpoint, "--method", "PATCH", "--input", "-", "--silent"],
+                             input=json.dumps({"body": updated}).encode(), check=True)
