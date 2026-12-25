@@ -7,6 +7,10 @@
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
 - Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 69. Regenerate older packages locally.
 
+## Installer
+
+The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages separately from campaign work. System Python and the Linux wizard verified 182 assets at manifest version 69. The local ROM copy matched SHA-256. The frozen Linux converter with minimal FFmpeg 7.1.1 reproduced all assets byte for byte. The [manual release build](https://github.com/Sanrax/sh1dsi/actions/runs/51735377229) launched all five installers and skipped publishing. Live tagged downloads and physical SD cards remain untested.
+
 ## Boot and title
 
 - Cold boot shows the USA warning, Konami and KCET, followed by the 2,067-frame C1 film. A or a tap skips directly to the title. Auto Load can resume a notebook after the logos. The touch screen shows the skip prompt, then blue menu selections and the build commit.
@@ -49,7 +53,7 @@
 
 - Room descriptors select flat, indexed or streaming assets. The sector reader owns its file and buffers. The ten packaged overlays share duplicate camera road tables. The catalog, converter and enemy masks share all 45 USA 1.1 overlay IDs.
 - The converter pairs 76 ordinary school doors from IPD cells and event points. Seven one-sided latches share their map and travel flags. Scripted exits and the directed restroom route retain their own rules. Additional school interiors have geometry, collision and camera roads. Room-specific pickups, enemies and events remain incomplete.
-- The current production build verified 175 assets. It saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
+- The earlier 175-asset production build saved and restored a new infirmary notebook in melonDS 1.1 DSi mode. Host checks covered 21 school exit and 11 opening street sectors and four indexed interiors. The room inspector crossed from sector 0 to 1 in DSi mode.
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
