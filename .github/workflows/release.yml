@@ -41,18 +41,20 @@ jobs:
       matrix:
         include:
           - { id: windows-x64, runner: windows-latest, ext: exe }
-          - { id: macos-arm64, runner: macos-15, ext: dmg }
-          - { id: macos-x86_64, runner: macos-15-intel, ext: dmg }
+          - { id: macos-arm64, runner: macos-26, ext: dmg, deployment: "14.0" }
+          - { id: macos-x86_64, runner: macos-15-intel, ext: dmg, deployment: "15.0" }
           - { id: linux-amd64, runner: ubuntu-22.04, ext: AppImage }
           - { id: linux-arm64, runner: ubuntu-22.04-arm, ext: AppImage }
     runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/cache@v5
         id: cache
         with:
           path: build/ffmpeg
-          key: ffmpeg-${{ matrix.id }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('installer/ffmpeg.flags', 'installer/build_ffmpeg.sh') }}
+          key: ffmpeg-${{ matrix.id }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('installer/ffmpeg.flags', 'installer/build_ffmpeg.sh') }}${{ matrix.deployment }}
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
@@ -70,6 +72,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: bash installer/build_ffmpeg.sh
+      - name: Check the macOS deployment target
+        if: matrix.deployment != ''
+        run: |
+          minimum=$(otool -l build/ffmpeg/ffmpeg | awk '$1 == "minos" {print $2}')
+          test "$minimum" = "$MACOSX_DEPLOYMENT_TARGET" || test "$minimum" = "$MACOSX_DEPLOYMENT_TARGET.0"
       - uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-${{ matrix.id }}
@@ -82,6 +89,7 @@ jobs:
     strategy: *targets
     runs-on: ${{ matrix.runner }}
     env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment }}
       OUTPUT: sh1dsi-installer-${{ matrix.id }}.${{ matrix.ext }}
     steps:
       - uses: actions/checkout@v6
