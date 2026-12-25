@@ -19,8 +19,13 @@ jobs:
       - uses: actions/checkout@v6
       - name: Build the ROM without disc data
         run: |
+          # The slim image may have no Git. Keep the title's build ID.
+          revision=$(git rev-parse --short HEAD)
+          mkdir -p build
+          printf '#define BUILD_ID "%s"\n' "$revision" > build/revision.h
           docker run --rm -v "$PWD:/project" -w /project --entrypoint bash \
-            skylyrac/blocksds:slim-latest -c 'make -j4'
+            skylyrac/blocksds:slim-latest -c 'make -j4 -o build/revision.h'
+          grep -aFq "SH1DSi Build $revision" sh1dsi.nds
           sha256sum sh1dsi.nds > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
@@ -127,26 +132,36 @@ jobs:
           exit $process.ExitCode
       - if: runner.os == 'macOS'
         run: |
-          .venv-installer/bin/python - <<'PY'
-          from pathlib import Path
-          import tempfile
-          from installer.install import clean_metadata
-          with tempfile.TemporaryDirectory() as folder:
-              target = Path(folder)
-              (target / "sh1dsi").mkdir()
-              for file in (target / "sh1dsi.nds", target / "sh1dsi/example.dat"):
-                  file.write_bytes(b"check")
-                  file.with_name("._" + file.name).touch()
-              assert clean_metadata(target, print)
-              assert not list(target.rglob("._*"))
-              assert (target / "sh1dsi/example.dat").read_bytes() == b"check"
-          PY
           mkdir build/dmg
           cp -R "build/installer/dist/SH1DSi Installer.app" build/dmg/
           hdiutil create -volname "SH1DSi Installer" -srcfolder build/dmg -format UDZO "$OUTPUT"
           hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/installer" "$OUTPUT"
           "$RUNNER_TEMP/installer/SH1DSi Installer.app/Contents/MacOS/SH1DSi Installer" --check
           hdiutil detach "$RUNNER_TEMP/installer"
+      - name: Verify AppleDouble cleanup
+        if: runner.os == 'macOS'
+        run: |
+          mkdir build/sample
+          echo check >build/sample/example
+          xattr -w com.sh1dsi.check sample build/sample/example
+          ditto -c -k --sequesterRsrc build/sample build/sample.zip
+          .venv-installer/bin/python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from installer.install import clean_metadata
+          with ZipFile("build/sample.zip") as archive:
+              metadata = archive.read("__MACOSX/._example")
+          assert metadata.startswith(bytes.fromhex("00051607"))
+          target = Path("build/card").resolve()
+          (target / "sh1dsi").mkdir(parents=True)
+          files = (target / "sh1dsi.nds", target / "sh1dsi/example.dat")
+          for file in files:
+              file.write_bytes(b"check")
+              file.with_name("._" + file.name).write_bytes(metadata)
+          clean_metadata(target, print)
+          assert not list(target.rglob("._*"))
+          assert all(file.read_bytes() == b"check" for file in files)
+          PY
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
