@@ -7,7 +7,7 @@ flags=()
 while IFS= read -r flag; do
     flags+=("${flag%$'\r'}")
 done < installer/ffmpeg.flags
-if [[ ${MSYSTEM:-} == MINGW64 ]]; then
+if [[ ${MSYSTEM:-} == UCRT64 ]]; then
     exe=ffmpeg.exe
     flags+=(--extra-ldflags=-static)
 fi

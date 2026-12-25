@@ -57,12 +57,12 @@ jobs:
         with:
           path: build/ffmpeg
           key: ffmpeg-${{ matrix.id }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('installer/ffmpeg.flags', 'installer/build_ffmpeg.sh') }}${{ matrix.deployment }}
-      - name: Set up MinGW
+      - name: Set up MSYS2 UCRT64
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc make nasm diffutils tar xz curl
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc make nasm diffutils tar xz curl
       - if: matrix.id == 'linux-amd64' && steps.cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y nasm
       - if: matrix.id == 'macos-x86_64' && steps.cache.outputs.cache-hit != 'true'
@@ -71,7 +71,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: bash installer/build_ffmpeg.sh
-      - name: Build and verify FFmpeg with MinGW
+      - name: Build and verify FFmpeg with UCRT64
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: bash installer/build_ffmpeg.sh
