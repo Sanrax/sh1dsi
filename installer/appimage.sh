@@ -13,14 +13,16 @@ case "$ARCH" in
     *) exit 1 ;;
 esac
 cd build/installer
-mkdir -p AppDir/usr
+id=io.github.sanrax.sh1dsi
+mkdir -p AppDir/usr/share/{applications,metainfo}
+cp ../../installer/sh1dsi.appdata.xml "AppDir/usr/share/metainfo/$id.appdata.xml"
 cp -a dist/sh1dsi-installer AppDir/usr/bin
 cp ../../assets/launcher-icon.png AppDir/sh1dsi.png
 cat >AppDir/AppRun <<'EOF'
 #!/bin/sh
 exec "$APPDIR/usr/bin/sh1dsi-installer" "$@"
 EOF
-cat >AppDir/sh1dsi.desktop <<'EOF'
+cat >"AppDir/$id.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=SH1DSi Installer
@@ -29,6 +31,7 @@ Icon=sh1dsi
 Categories=Utility;
 Terminal=false
 EOF
+cp "AppDir/$id.desktop" AppDir/usr/share/applications/
 curl -fsSL --retry 3 "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage" -o appimagetool
 curl -fsSL --retry 3 "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$ARCH" -o runtime
 echo "$tool  appimagetool" | sha256sum -c -

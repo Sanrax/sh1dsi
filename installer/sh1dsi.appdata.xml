@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.sanrax.sh1dsi</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>SH1DSi Installer</name>
+  <developer id="io.github.sanrax">
+    <name>Sanrax</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <summary>Prepare a DSi or flashcart SD for SH1DSi</summary>
+  <description>
+    <p>Install the Nintendo DSi port of Silent Hill on an SD card or in a local folder.
+    Choose the CUE file from your own USA 1.1 PlayStation disc image. The installer
+    converts the game data on your computer and verifies the files it writes.</p>
+    <p>The installer downloads the matching SH1DSi release from GitHub and checks
+    its SHA-256 checksum. Your disc image stays on your computer.</p>
+  </description>
+  <launchable type="desktop-id">io.github.sanrax.sh1dsi.desktop</launchable>
+  <url type="homepage">https://github.com/Sanrax/sh1dsi</url>
+  <url type="bugtracker">https://github.com/Sanrax/sh1dsi/issues</url>
+</component>

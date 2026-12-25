@@ -126,7 +126,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth desktop-file-utils libtk8.6
+          sudo apt-get install -y xvfb xauth desktop-file-utils libtk8.6 appstream
           bash installer/appimage.sh "$OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
