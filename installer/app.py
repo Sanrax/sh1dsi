@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import queue
 import shutil
+import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -289,11 +290,21 @@ class Wizard:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", type=Path, help="use a local ROM instead of downloading the release")
+    parser.add_argument("--check", action="store_true", help="check packaged resources and exit")
     args = parser.parse_args()
     theme.enable_dpi()
     root = tk.Tk()
-    Wizard(root, args.rom)
-    root.mainloop()
+    wizard = Wizard(root, args.rom)
+    if args.check:
+        from movie import ffmpeg_path, lz4_compressor
+        wizard.show(1)
+        root.update()
+        lz4_compressor(4)(b"test")
+        subprocess.run([ffmpeg_path(), "-version"], check=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        root.destroy()
+    else:
+        root.mainloop()
 
 
 if __name__ == "__main__":
