@@ -58,7 +58,7 @@ jobs:
       - if: matrix.id == 'macos-x86_64' && steps.cache.outputs.cache-hit != 'true'
         run: command -v nasm || brew install nasm
       - name: Compile and check minimal LGPL FFmpeg
-        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
+        shell: ${{ matrix.id == 'windows-x64' && 'msys2 {0}' || 'bash' }}
         run: bash installer/build_ffmpeg.sh
       - uses: actions/upload-artifact@v7
         with:
