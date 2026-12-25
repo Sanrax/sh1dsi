@@ -1,0 +1,15 @@
+--disable-everything
+--disable-autodetect
+--disable-doc
+--disable-ffplay
+--disable-ffprobe
+--disable-network
+--disable-debug
+--enable-static
+--disable-shared
+--enable-protocol=file,pipe
+--enable-demuxer=str
+--enable-decoder=mdec,adpcm_xa
+--enable-encoder=rawvideo,pcm_s16le
+--enable-muxer=rawvideo,pcm_s16le
+--enable-filter=scale,pad,crop,format,aresample,aformat,null,anull
