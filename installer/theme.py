@@ -60,10 +60,13 @@ def apply(root):
             f = font.nametofont(name)
             f.configure(size=round(f.cget("size") * scale))
         if dark:
-            root.update_idletasks()
-            hwnd = ctypes.c_void_p(int(root.wm_frame(), 0))
-            enabled = ctypes.c_int(1)
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(enabled), 4)
+            # Let sv-ttk apply its colors and Tk size the window before it maps.
+            def title_bar(event):
+                if event.widget is root:
+                    hwnd = ctypes.c_void_p(int(str(root.wm_frame()), 0))
+                    enabled = ctypes.c_int(1)
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(enabled), 4)
+            root.bind("<Map>", title_bar, add="+")
     if dark:
         colors = dict(header_bg="#2c2c2c", sidebar_bg="#100d0c", text_bg="#191919",
                       text_fg="#f4f4f4", muted_fg="#bfbfbf")

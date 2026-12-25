@@ -95,6 +95,30 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then py=.venv-installer/Scripts/python.exe; fi
           "$py" -m pip install -r installer/requirements.txt
           "$py" -m installer.package "$GITHUB_REF_NAME"
+      - name: Check Windows layout at 150% scaling
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          .venv-installer/Scripts/python.exe - <<'PY'
+          from tkinter import Tk, font
+          from unittest.mock import patch
+          from installer import app, theme
+          theme.enable_dpi()
+          for dark in (False, True):
+              root = Tk()
+              with patch.object(theme, "dark_mode", return_value=dark), patch.object(root, "winfo_fpixels", return_value=144):
+                  wizard = app.Wizard(root, None)
+              root.update()
+              assert (root.winfo_width(), root.winfo_height()) == (870, 660)
+              assert font.nametofont("SunValleyBodyFont").cget("size") == -21
+              assert theme.sv_ttk.get_theme(root) == ("dark" if dark else "light")
+              wizard.show(1)
+              root.update()
+              wizard.show(3)
+              root.update()
+              assert wizard.log.winfo_height() > 100 and wizard.next.winfo_ismapped()
+              root.destroy()
+          PY
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
