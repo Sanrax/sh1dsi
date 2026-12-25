@@ -118,7 +118,7 @@ typedef struct {
 
 static struct {
     GameState *state;
-    FieldEntry entries[RoomPartCount-FieldPickupBatch];
+    FieldEntry entries[FieldPickupEnd-FieldPickupBatch];
     FieldModel *models;
     MapArt *preview;
     unsigned count, modelCount, selected;

@@ -543,17 +543,25 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                         groups[key].append(quad)
 
     if room == 83:
-        # MAP0_S01 CutsceneObjects_Add(0) supplies the intact Cafe walls.
+        # MAP0_S01 CutsceneObjects_Add selects scenery at the two window cuts.
         _, models, room_pages = chunks[coordinates.index((0, 6))]
         pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, 0, 0, 280*256)
-        for name in (b"IN1_HIDE", b"IN_BLD1_"):
-            append_model(groups, models[name], room_pages, cluts, pose, (-origin[0], 0, -origin[1]), lit=lit)
+        def walls(state, names, pages):
+            pivots[state] = (0, 0, 0)
+            for name in names:
+                append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
+                             state=state, lit=lit)
+
+        walls(50, (b"IN1_HIDE",), room_pages)
+        walls(51, (b"IN_BLD1_",), room_pages)
+        walls(52, (b"BRK_BLD1", b"BRK_GLS1", b"BRK_GLS2"), room_pages)
 
         # The four counter props are in the neighboring IPD. Drinks share BG_ITEM.
         other = disc.read("BG/THRFF06.IPD")
         items = other[struct.unpack_from("<I", other, 4)[0]:]
         models = model_directory(items)
         pages = tuple(materials(items))
+        walls(53, (b"OUT1_HID", b"OUT_BLD_"), pages)
         drinks = model_directory(disc.read("BG/BG_ITEM.PLM"))
         drink_pages = (0, material_page("TIM/BG_ETC.TIM"))
         overlay = disc.read("VIN/MAP0_S01.BIN")

@@ -26,7 +26,7 @@ from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, s
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
-from enemy import air_screamer, alley_enemies, courtyard_enemies
+from enemy import cafe_enemy, alley_enemies, courtyard_enemies
 from split_head import split_head_data
 from xa import dialogue, restroom_stall_audio
 
@@ -335,7 +335,7 @@ def prepare(cue):
         intro_film = movie_data(disc, "C1_20670")
         opening = opening_assets(disc, body)
         opening.update(cafe_assets(disc, body))
-        opening["bird.dat"] = air_screamer(disc)
+        opening["bird.dat"] = cafe_enemy(disc)
         opening["cafewindow.dat"] = cafe_window(disc)
         opening["cafeitems.dat"] = cafe_pickups(disc)
         title = title_data(disc)

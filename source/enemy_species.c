@@ -2,7 +2,7 @@
 
 const EnemySpecies *enemySpeciesForType(uint8_t type)
 {
-    static const EnemySpecies *const species[] = {&stalkerSpecies};
+    static const EnemySpecies *const species[] = {&stalkerSpecies, &airScreamerSpecies};
     for (unsigned i = 0; i < sizeof species/sizeof species[0]; i++)
         if (species[i]->type == type) return species[i];
     return NULL;

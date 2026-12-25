@@ -19,6 +19,7 @@
 #include "inventory_ui.h"
 #include "locker_body.h"
 #include "movie.h"
+#include "music.h"
 #include "menu_screen.h"
 #include "otherworld.h"
 #include "opening.h"
@@ -56,7 +57,7 @@ typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
     PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
-    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InteractionCount
+    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit, InteractionCount
 } Interaction;
 
 typedef struct {
@@ -199,6 +200,7 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
         case InspectPiano:
             result.piano = result.resetClock = true;
             return result;
+        case InspectCafeExit: continue; // Handled before overlapping notices.
         case InspectNotebook:
             result.notebook = result.resetClock = true;
             return result;
@@ -294,9 +296,16 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
             return started(cinematicStart(scene, open), "Missing or invalid street dialogue.");
         }
     }
-    if (roomCurrent() == Cafe && gameEvent(state,38) && !gameEvent(state,42)) {
-        if (!cafeWindowLoad(open)) return started(false,"Missing or invalid window scene.");
-        cafeWindowTick(state);
+    if (roomCurrent() == Cafe) {
+        if (gameEvent(state,38) && !gameEvent(state,42)) {
+            if (!cafeWindowLoad(open)) return started(false,"Missing or invalid window scene.");
+            cafeWindowTick(state);
+        }
+        if (gameEvent(state,47) && !gameEvent(state,48) && !gameEnemyAlive(Map0S01,0))
+            return started(cafeStartDeath(open),"Missing or invalid Cafe dialogue.");
+        if ((pressed & KEY_A) && gameEvent(state,43) && !gameEvent(state,45) && facingAction(InspectCafeExit))
+            return started(fieldMusicSelect(Map0S01,state,open) && cafeStartAttack(open),
+                           "Missing or invalid radio scene.");
     }
     FieldInteraction result = trigger();
     if (result.handled) return result;
@@ -464,6 +473,7 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
         if (file) fclose(file);
         if (!ok) return "Missing or invalid pickup data.";
     }
+    if (room == Cafe) cafeWindowRestore(state);
     if (entry == RoomSceneCafeWake) {
         playerStart(state);
         fieldMovie(directory, open, "cafefilm");

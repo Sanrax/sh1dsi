@@ -1,5 +1,6 @@
 #include "room_prop.h"
 #include "arena.h"
+#include "cafe.h"
 #include "boiler_gate.h"
 #include "drawbridge.h"
 #include "game_state.h"
@@ -52,8 +53,12 @@ bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int
     // The loader owns the pivot. Update only the live part of the pose.
     pose->angle = 0;
     pose->shift[0] = pose->shift[1] = pose->shift[2] = 0;
-    if (state >= FieldPickupBatch) return pickupFieldVisible(state-FieldPickupBatch);
+    if (state >= FieldPickupBatch && state < FieldPickupEnd) return pickupFieldVisible(state-FieldPickupBatch);
     switch (state) {
+    case CafeInsideBatch: return !cafeExterior();
+    case CafeIntactBatch: return !cafeExterior() && !cafeBroken();
+    case CafeBrokenBatch: return cafeBroken();
+    case CafeOutsideBatch: return cafeExterior();
     case StaticBatch: return true;
     case HangingSilverBatch:
         if (medal->phase >= MedalLanded) return false;

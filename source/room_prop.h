@@ -12,7 +12,8 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
        BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
        FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, WheelchairBatch, FieldPickupBatch,
-       RoomPartCount = FieldPickupBatch+8 };
+       FieldPickupEnd = FieldPickupBatch+8, CafeInsideBatch = FieldPickupEnd,
+       CafeIntactBatch, CafeBrokenBatch, CafeOutsideBatch, RoomPartCount };
 
 enum { PropX, PropY, PropZ };
 typedef struct {

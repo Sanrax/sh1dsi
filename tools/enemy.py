@@ -2,6 +2,7 @@
 import struct
 
 from arena import damage_frames
+from room import MAP_NAMES
 from harry import mesh_geometry
 from vab import convert_tones
 
@@ -114,6 +115,21 @@ def stalker_encounter(disc, map_id, spawn, overlay, animation, bank, death_start
     return data + tim[20:148] + tim[160:8352] + damage + struggle + tones + samples + keys + indices
 
 
-def air_screamer(disc):
+def air_screamer(disc, map_id, spawn, animation, bank, death_start):
     from scene_model import animated_model
-    return animated_model(disc, "BIRD", "BIRD", "REBIRD", b"SHAS", 524, lambda *_: 0, 17, 1, 0, 128, 6)
+    model = animated_model(disc, "BIRD", "BIRD", "REBIRD", b"SHAS", 524, lambda *_: 0, 17, 1, 0, 128, 6)
+    # USA g_Vab_InfoTable 1376–1383. The original map banks share program 2.
+    samples = bytearray()
+    tones = convert_tones(disc.read(f"SND/{bank}.VAB"),
+                          [(2, note, 97 if note == 53 else 127) for note in (48, 49, 50, 51, 55, 52, 54, 53)],
+                          samples)
+    overlay = disc.read(f"VIN/{MAP_NAMES[map_id]}.BIN")
+    damage = damage_frames(overlay, disc.read(f"ANIM/{animation}.ANM"), death_start=death_start)
+    header = struct.pack("<4sHHIHBBIHH", b"SHEF", 0, 0, 0, len(spawn)//16, map_id, 2, len(samples), 0, 0)
+    return header + spawn + damage + tones + samples + model
+
+
+def cafe_enemy(disc):
+    # MAP0_S01 manually spawns slot zero in step 12, then activates it at the last DMS key.
+    spawn = struct.pack("<iiHBBbBh", 0, 0, 0, 0, 12, -1, 1, 0)
+    return air_screamer(disc, 1, spawn, "HB_M0S01", "MAP001", 678)

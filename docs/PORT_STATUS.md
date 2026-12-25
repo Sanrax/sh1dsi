@@ -2,10 +2,10 @@
 
 ## Playable route
 
-- New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The remaining Cafe events and the route to school are unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
+- New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 68. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 69. Regenerate older packages locally.
 
 ## Boot and title
 
@@ -35,13 +35,15 @@
 
 - The Cafe conversation plays 44 captions and 43 XA clips over 8,835 ticks. The two speech buffers use 1,524,096 bytes. The production replay reached a checkpoint with one handgun and 15 rounds after skipping. Full playback in a focused replay gave the same result. The music gain fell from 4096 to 2506 and then zero after Cybil left. The seated animation uses the DMS height so booth collision cannot lift Harry above the table. Check voice sync, the stand cue and the handoff on DSpico. The approach and handoff timing still need a PS1 comparison.
 - The Cafe sound bank adds 63,000 PCM bytes for Cybil’s exit and the glass effects. The host checked the exit at tick 8,805 and its absence on skip. Both fixed radio loops passed the level change and 16 m range checks.
-- A cold Cafe restore selected the muted attack score in melonDS. The host mixer played both loops of track 30 with 768 note starts, peaked at ten channels and faded to silence in eight seconds. The in-game attack still needs wiring.
+- A cold Cafe restore selected the muted attack score in melonDS. The host mixer played both loops of track 30 with 768 note starts, peaked at ten channels and faded to silence in eight seconds. The full Cybil replay also confirmed the exit sound on channel 3 at tick 8,805.
 
-- A focused melonDS replay skipped Cybil, collected two drinks and the flashlight, declined then accepted the map, and picked up the knife. The handgun retained 15 rounds and the equipped slot stayed empty. Four inspection tiles use 8 KiB of bank C. The host fixture checked six independent flags, restored visibility and the radio lock. The map preview uses the paper map palette. The window encounter has yet to start.
+- A focused melonDS replay skipped Cybil, collected two drinks and the flashlight, declined then accepted the map, and picked up the knife. The handgun retained 15 rounds and the equipped slot stayed empty. Four inspection tiles use 8 KiB of bank C. The host fixture checked six independent flags, restored visibility and the radio lock. The map preview uses the paper map palette.
 
 - The Cafe notebook uses USA point 10. A focused melonDS save followed by a cold production Continue restored the pose, 100 HP, handgun with 15 rounds, one drink, flashlight and map. The map opened on the lower screen. Host checks covered 11 slots, 540 interrupted write lengths, the fight lock and the post-fight save flags.
 - Cafe inspections use ten ordered PS1 events for eight messages. The host checked the radio and notebook gates in three story states. In melonDS the pinball and blocked door prompts displayed correctly. The collision converter now lets Harry cross the level mat at the exit. All other room files stayed byte-identical.
-- The map pickup uses the CAFE2 camera while movement stays live. The 17-bone Air Screamer occupies 8 KiB and six palettes in bank B after Cybil leaves. The host checked the 7.5-second wait, turn and distance cutoff. A focused melonDS run showed wings through the blinds and returned to road 73. Both counter pickups still worked.
+- The map pickup uses the CAFE2 camera while movement stays live. The 17-bone Air Screamer occupies 8 KiB and six palettes in bank B alongside Cybil in a separate slot. The host checked the 7.5-second wait, turn and distance cutoff. A focused melonDS run showed wings through the blinds and returned to road 73. Both counter pickups still worked.
+
+- A focused melonDS 1.1 DSi run started at the exit with the handgun equipped and the knife and map flags set. The 930-tick radio scene triggered track 30. The Air Screamer flew over the table, bit Harry three times and fell after five handgun shots. The defeat flag, score fade and death dialogue followed. Host tests checked the normal and skipped scenes. Flight speed, dialogue timing and recoil approximate the PS1. Flying glass fragments and the street AI are pending.
 
 ## Engine work
 
@@ -51,7 +53,7 @@
 - The music room uses disc interaction points for the blackboard poem and the piano question. Declining or leaving the keyboard returns directly to the room.
 - Enemy slots support optional grab callbacks, distance unloading, animated body separation and the nearest three radio candidates. Courtyard movement passed a short DSi check. Mixed real species remain open.
 - Grounded movement checks support after wall and actor pushes. The east stairs and Orridge ramp passed in melonDS. Ledge sliding approximates the PS1 response.
-- Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 25 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
+- Inventory follows the original menu order and stack limits. Field events handle contextual item use, arrival features and 26 original interaction points. The room inspector verified key use and lowering the drawbridge. IPD passage boundaries now block movement and sight together. Geometry and lighting share object pivots from the room stream.
 - A 323,848-byte common PCM bank stays loaded. Descriptors select one additional field bank of at most 231,616 PCM bytes in the current package. Bridge and lab effects are room-owned.
 - Eight scores cover ten packaged overlays. MAP0_S00 uses 2,982 notes and nine samples. Its highest instrument uses half-rate PCM. The all-layers host fixture reached the ten-channel music cap. One buffered sequence and PCM bank uses at most 462,240 heap bytes. Room changes adjust layers, and Status lowers the music while the game is paused. Hardware audio balance and timing need review.
 - Dialogue and movie audio can reclaim channels from effects. The mixer protects equal priorities and rejects commands to stale handles.
@@ -72,8 +74,8 @@
 
 ## Next work
 
-1. Play the radio and window attack at the Cafe exit.
-2. Validate aerial combat, the death message and Pocket Radio pickup.
+1. Verify the Pocket Radio pickup and post-fight notebook restore from an unmodified Cafe save.
+2. Check the scene timing and add the flying glass effects.
 3. Connect the Cafe to the pre-school Old Town streets.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

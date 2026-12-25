@@ -42,7 +42,7 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
        GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted,
-       StopRight, StopLeft, Stumble, Kick, Stomp };
+       StopRight, StopLeft, Stumble, Kick, Stomp, FallBackward };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
@@ -54,19 +54,20 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames,
                                       [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames,
                                       [StopRight] = 963+ValveFrames, [StopLeft] = 973+ValveFrames,
-                                      [Stumble] = 983+ValveFrames, [Kick] = 993+ValveFrames, [Stomp] = 1021+ValveFrames};
+                                      [Stumble] = 983+ValveFrames, [Kick] = 993+ValveFrames, [Stomp] = 1021+ValveFrames,
+                                      [FallBackward] = 1039+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
                                       20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29,
                                       [RestLook] = 73, [Exhausted] = 25, [StopRight] = 10, [StopLeft] = 10, [Stumble] = 10,
-                                      [Kick] = 28, [Stomp] = 18};
+                                      [Kick] = 28, [Stomp] = 18, [FallBackward] = 39};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
                                     [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18,
                                     [RestLook] = 7, [Exhausted] = 0, [StopRight] = 15, [StopLeft] = 15, [Stumble] = 15,
-                                    [Kick] = 20, [Stomp] = 20};
+                                    [Kick] = 20, [Stomp] = 20, [FallBackward] = 20};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
@@ -74,8 +75,8 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
                                     [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
                                     [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5,
-                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5};
-static int8_t frames[1039+ValveFrames][156];
+                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5, [FallBackward] = 30};
+static int8_t frames[1078+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
     [PlayerGesture] = Gesture, [PlayerScriptedWalk] = WalkForward, [PlayerScriptedRun] = RunForward,
@@ -465,7 +466,7 @@ bool playerLoadMovement(FILE *file)
     char magic[4];
     unsigned count = firstFrame[GrabFront] - firstFrame[RunForward];
     unsigned extra = sizeof frames/sizeof frames[0] - firstFrame[RestLook];
-    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM6", 4) &&
+    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM7", 4) &&
            fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
            fread(frames+firstFrame[RestLook], sizeof frames[0], extra, file) == extra &&
            fgetc(file) == EOF && !ferror(file);
@@ -919,6 +920,23 @@ static bool readRates(FILE *file, uint8_t *rates, unsigned count)
     return true;
 }
 
+bool playerLoadHitReactions(FILE *file)
+{
+    unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
+    return readRates(file,reactionRates,StaggerRates) &&
+           fread(frames+firstFrame[ArenaDeath],sizeof frames[0],count,file) == count;
+}
+
+void playerFallBackward(void)
+{
+    weaponInterrupt();
+    speed = 0;
+    hurtDirection = 2048;
+    hurtVelocity = 9420;
+    clip = FallBackward;
+    blendQ12 = frameQ12 = 0;
+}
+
 bool playerLoadArenaDamage(FILE *file)
 {
     unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
@@ -969,7 +987,7 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 bool playerCombatLocked(void)
 {
     return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) ||
-           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp;
+           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp || clip == FallBackward;
 }
 
 bool playerGameOverReady(void)
@@ -1017,7 +1035,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     int health = playerHealth();
     // Player_ReceiveDamage discards hits while a scene owns control. A
     // staggering player still takes damage, but the reaction cannot restart.
-    bool targetable = health > 0 && !scriptedControl;
+    bool targetable = health > 0 && !scriptedControl && clip != FallBackward;
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
@@ -1040,7 +1058,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         int step = (hurtVelocity*dt) >> 12;
         int direction = hurtDirection*8;
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
-        hurtVelocity = hurtVelocity*3/4;
+        if (clip == FallBackward) hurtVelocity = hurtVelocity > 3*dt ? hurtVelocity-3*dt : 0;
+        else hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && !wasGrabbed && health > 0) {
         next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
         // Waypoints supply the position, but the road camera also needs

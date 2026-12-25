@@ -30,7 +30,14 @@ def cafe_assets(disc, body):
     pages = [prompt_data(disc, n, map_name="MAP0_S01", choices=False, map_bearings=True, subtitle=True)
              for n in range(15, 59)]
     from room import field_messages
-    return {"cafenotices.dat": field_messages(disc, "MAP0_S01", (7, 8, 9, *range(14, 17), *range(18, 22))),
+    alert, radio, dream = struct.unpack_from("<3H", overlay, 0x800de124-0x800c9578)
+    def captions(*ids):
+        return [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True,
+                            map_name="MAP0_S01") for n in ids]
+
+    return {"radioalert.dat": map_dialogue(disc, body, captions(62, 63), [alert, radio]),
+            "dream.dat": map_dialogue(disc, body, captions(68), [dream]),
+            "cafenotices.dat": field_messages(disc, "MAP0_S01", (7, 8, 9, *range(14, 17), *range(18, 22))),
             "cybil.dat": struct.pack("<4s3i", b"SHCF", *origin) + track + motion + actor,
             "cybiltext.dat": map_dialogue(disc, body, pages, commands[:-1])}
 
@@ -77,4 +84,7 @@ def cafe_pickups(disc):
 def cafe_window(disc):
     origin, frames = transforms(disc, "ANIM/CAFE2.DMS", (b"HERO", b"BIRD"), [(0, 155)], local=True)
     track = b"".join(struct.pack("<15h", *camera, *hero, *bird) for camera, hero, bird in frames)
-    return struct.pack("<4s3i", b"SHCW", *origin) + track
+    motion = disc.read("ANIM/HB_M0S01.ANM")[(948-676)*156:(1055-676)*156]
+    if len(motion) != 107*156:
+        raise ValueError("incomplete Cafe window motions")
+    return struct.pack("<4s3i", b"SHCW", *origin) + track + motion
