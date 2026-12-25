@@ -15,16 +15,16 @@ env:
 jobs:
   build-nds:
     runs-on: ubuntu-latest
+    container: skylyrac/blocksds:slim-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Build the ROM without disc data
         run: |
           # The slim image may have no Git. Keep the title's build ID.
-          revision=$(git rev-parse --short HEAD)
+          revision=$(printf '%.7s' "$GITHUB_SHA")
           mkdir -p build
           printf '#define BUILD_ID "%s"\n' "$revision" > build/revision.h
-          docker run --rm -v "$PWD:/project" -w /project --entrypoint bash \
-            skylyrac/blocksds:slim-latest -c 'make -j4 -o build/revision.h'
+          make -j4 -o build/revision.h
           grep -aFq "SH1DSi Build $revision" sh1dsi.nds
           sha256sum sh1dsi.nds > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
