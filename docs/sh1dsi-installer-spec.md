@@ -83,7 +83,7 @@ Never list system/boot volumes (`/`, `C:\`, `/System`, `/boot`):
 
 ## 3. Minimal LGPL FFmpeg & GitHub Actions Release Workflow (`.github/workflows/release.yml`)
 
-Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish. Manual builds use `--rom`. Apple Silicon uses `macos-26` with a macOS 14 deployment target after [macOS 14 retirement](https://blog.github.com/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/).
+Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish. Manual builds use `--rom`. Both Mac builds use macOS 26 runners and target macOS 11 after [macOS 14 retirement](https://blog.github.com/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/).
 
 ### Target Matrix
 
@@ -146,4 +146,4 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 * [x] **Windows layout** — Windows CI rendered both themes at simulated 150% DPI and checked font size, window dimensions, log height and navigation visibility. A Linux fixture exercised the Windows dark title bar call. Its appearance on a physical Windows display remains unconfirmed.
 * [x] **Local install** — Drove `.venv-installer/bin/python -m installer.app --rom sh1dsi.nds` and the frozen Linux build through Finish in test folders. Manifest verification and ROM SHA-256 passed. The release reader verified the CI ROM and checksum with simulated release URLs. Fixture checks covered checksum failure, rollback, cancellation and save preservation.
 * [x] **macOS cleanup** — Both macOS runners used `ditto` to generate AppleDouble metadata. `dot_clean -m` left zero `._*` files and preserved both companion files in a test folder.
-* [x] **CI dry run** — [Run 51735377229](https://github.com/Sanrax/sh1dsi/actions/runs/51735377229) at `fb2fa72` verified the ROM build ID, all five FFmpeg license gates and all five packaged launches. The downloaded workflow ROM matched `SHA256SUMS.txt`. Publishing was skipped. Test a live release download after the first tag.
+* [x] **CI dry run** — [Run 51818394190](https://github.com/Sanrax/sh1dsi/actions/runs/51818394190) at `c20a604` verified the ROM build ID, all five FFmpeg license gates and all five packaged launches. The downloaded workflow ROM matched `SHA256SUMS.txt`. Publishing was skipped. Test a live release download after the first tag.

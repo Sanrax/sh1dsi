@@ -9,7 +9,7 @@
 
 ## Installer
 
-The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages separately from campaign work. System Python and the Linux wizard verified 182 assets at manifest version 69. The local ROM copy matched SHA-256. The frozen Linux converter with minimal FFmpeg 7.1.1 reproduced all assets byte for byte. The [manual release build](https://github.com/Sanrax/sh1dsi/actions/runs/51735377229) launched all five installers and skipped publishing. Live tagged downloads and physical SD cards remain untested.
+The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages separately from campaign work. System Python and the Linux wizard verified 182 assets at manifest version 69. The local ROM copy matched SHA-256. The Linux converter with minimal FFmpeg 9.1 reproduced all assets byte for byte. The [manual release build](https://github.com/Sanrax/sh1dsi/actions/runs/51818394190) launched all five installers and skipped publishing. Both Mac builds launched on macOS 26 and report a minimum of macOS 11. Runtime compatibility with macOS 11, live tagged downloads and physical SD cards remain untested.
 
 ## Boot and title
 
