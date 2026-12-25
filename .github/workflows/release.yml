@@ -73,6 +73,7 @@ jobs:
 
   build-installer:
     needs: [build-ffmpeg]
+    timeout-minutes: 15
     strategy: *targets
     runs-on: ${{ matrix.runner }}
     env:
@@ -102,6 +103,20 @@ jobs:
           exit $process.ExitCode
       - if: runner.os == 'macOS'
         run: |
+          .venv-installer/bin/python - <<'PY'
+          from pathlib import Path
+          import tempfile
+          from installer.install import clean_metadata
+          with tempfile.TemporaryDirectory() as folder:
+              target = Path(folder)
+              (target / "sh1dsi").mkdir()
+              for file in (target / "sh1dsi.nds", target / "sh1dsi/example.dat"):
+                  file.write_bytes(b"check")
+                  file.with_name("._" + file.name).touch()
+              assert clean_metadata(target, print)
+              assert not list(target.rglob("._*"))
+              assert (target / "sh1dsi/example.dat").read_bytes() == b"check"
+          PY
           mkdir build/dmg
           cp -R "build/installer/dist/SH1DSi Installer.app" build/dmg/
           hdiutil create -volname "SH1DSi Installer" -srcfolder build/dmg -format UDZO "$OUTPUT"

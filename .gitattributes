@@ -1,0 +1,3 @@
+# MSYS2 passes carriage returns in configure arguments through to FFmpeg.
+installer/*.sh text eol=lf
+installer/ffmpeg.flags text eol=lf
