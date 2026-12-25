@@ -97,7 +97,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 
 ### Job 1: `build-nds` (`ubuntu-latest`)
 
-* Build `sh1dsi.nds` using the BlocksDS container/toolchain (`make`).
+* Build `sh1dsi.nds` in the `skylyrac/blocksds:slim-latest` job container. Stamp the first seven characters of `GITHUB_SHA` and verify the title string before checksumming the ROM.
 * Generate `SHA256SUMS.txt` (`sha256sum sh1dsi.nds > SHA256SUMS.txt`).
 * Upload `sh1dsi.nds` and `SHA256SUMS.txt` as workflow artifacts.
 
@@ -146,4 +146,4 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 * [x] **Windows layout** — Windows CI rendered both themes at simulated 150% DPI and checked font size, window dimensions, log height and navigation visibility. A Linux fixture exercised the Windows dark title bar call. Its appearance on a physical Windows display remains unconfirmed.
 * [x] **Local install** — Drove `.venv-installer/bin/python -m installer.app --rom sh1dsi.nds` and the frozen Linux build through Finish in test folders. Manifest verification and ROM SHA-256 passed. The release reader verified the CI ROM and checksum with simulated release URLs. Fixture checks covered checksum failure, rollback, cancellation and save preservation.
 * [x] **macOS cleanup** — Both macOS runners used `ditto` to generate AppleDouble metadata. `dot_clean -m` left zero `._*` files and preserved both companion files in a test folder.
-* [x] **CI dry run** — [Run 51818394190](https://github.com/Sanrax/sh1dsi/actions/runs/51818394190) at `c20a604` verified the ROM build ID, all five FFmpeg license gates and all five packaged launches. The downloaded workflow ROM matched `SHA256SUMS.txt`. Publishing was skipped. Test a live release download after the first tag.
+* [x] **CI dry run** — [Run 51826852481](https://github.com/Sanrax/sh1dsi/actions/runs/51826852481) at `333f6de` verified the ROM build ID, all five FFmpeg license gates and all five packaged launches. The downloaded workflow ROM matched `SHA256SUMS.txt`. Publishing was skipped. Test a live release download after the first tag.
