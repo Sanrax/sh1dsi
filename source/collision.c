@@ -403,6 +403,12 @@ static bool tryStep(int *worldX, int *worldZ, int dx, int dz, int floorHeight, i
     return true;
 }
 
+void collisionMoveFlying(int *worldX, int *worldZ, int dx, int dz, int bottom, int radius)
+{
+    // Keep height-tested walls and props, but a flyer does not need walkable ground.
+    tryStep(worldX, worldZ, dx, dz, bottom, radius, INT_MAX);
+}
+
 void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius)
 {
     // An animated cylinder's bottom can differ from the supporting floor.

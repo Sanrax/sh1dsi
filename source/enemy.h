@@ -8,6 +8,8 @@
 // Load a room's species assets into an empty encounter.
 bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map);
 void enemyUnload(void);
+// Hand an actor back to simulation at the end of a scripted track.
+bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw);
 void enemyDraw(unsigned fog, const Flashlight *lamp);
 CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool struggle);
 void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt);

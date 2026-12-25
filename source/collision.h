@@ -11,6 +11,7 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
 typedef struct { int height, slopeX, slopeZ; } Floor;
 Floor collisionFloor(int x, int z);
 void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight);
+void collisionMoveFlying(int *worldX, int *worldZ, int dx, int dz, int bottom, int radius);
 void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius);
 typedef enum { RunClear, RunLowObstacle, RunHighObstacle } RunObstacle;
 RunObstacle collisionRunObstacle(CombatPoint feet, int sine, int cosine, int speed, bool *close);
