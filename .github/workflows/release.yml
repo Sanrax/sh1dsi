@@ -99,7 +99,7 @@ jobs:
           path: build/ffmpeg
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Freeze installer in an isolated environment
         shell: bash
         run: |
