@@ -30,12 +30,14 @@ Use the [upstream decompilation](https://github.com/shdecompilations/silent-hill
 
 For implementation and test runs, verify the tools and inputs you use. Documentation-only edits require document and Git checks. Recheck dependencies after environment changes.
 
+Use dependencies installed or supplied by the owner. If one is missing or incompatible, tell the owner what to install and why, then wait for installation before running dependent steps. Do not download, extract, install or reuse agent-cached binaries or libraries without explicit permission. Continue independent work where possible.
+
 1. Locate the repo root and identify the OS, shell, source tree, git status, compiler and tools. Check normal Downloads locations such as `%USERPROFILE%\\Downloads`, `$HOME/Downloads`, and, under WSL, `/mnt/c/Users/*/Downloads` as appropriate. Never hardcode a username.
 2. Find the `.cue` and its referenced `.bin` tracks. Resolve each path from the CUE. Check file sizes, names, CUE references, and hashes **without modifying the originals**.
 3. The upstream US 1.1 setup documents a **616,494,480-byte raw BIN** with SHA-1 **`34278d31d9b9b12b3b5db5e45bcbe548991ecbc7`** and expects `rom/image/SLUS-00707.bin`. Verify this before running that version-specific extraction. If the hash differs, determine the disc revision and appropriate supported configuration. **Never silently substitute versions or claim they match**. Stop only the incompatible extraction step if necessary and continue other independent port work.
 4. Locate the melonDS executable in Downloads (including extracted folders) and inspect its version and supported command-line options. Use the installed version's actual interface. Check supported flags before use.
 5. Verify melonDS is configured to run **DSi mode** with the owner's own required BIOS/firmware/NAND setup, and that any virtual SD or DSi homebrew boot configuration works. Do not source or download copyrighted BIOS/NAND files. If setup is missing, document the exact blocker and continue with builds/static tests.
-6. Use the README build procedure and verify the generated package with `make -j4 sdcard`. Clean rebuild after SDK changes. Use a minimal TWL example to isolate toolchain failures when needed. Install only legitimate development dependencies when allowed.
+6. Use the README build procedure and verify the generated package with `make -j4 sdcard`. Clean rebuild after SDK changes. Use a minimal TWL example to isolate toolchain failures when needed.
 
 Keep a small local-only configuration for discovered tool paths, if needed. Do not commit absolute personal paths, ROM paths, emulator firmware paths, or local machine identifiers. The original BIN/CUE **must remain in Downloads**. Any local extraction or copy must be kept outside version control and removed when no longer needed.
 
