@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 
+from installer import system_env
+
 
 def windows():
     kernel = ctypes.windll.kernel32
@@ -35,7 +37,7 @@ def macos():
 def linux():
     data = subprocess.check_output(
         ["lsblk", "-J", "-o", "NAME,RM,HOTPLUG,MOUNTPOINT,LABEL,SIZE,TRAN"],
-        stderr=subprocess.DEVNULL, timeout=5)
+        stderr=subprocess.DEVNULL, timeout=5, env=system_env())
 
     def partitions(device, removable=False):
         removable = (removable or device.get("rm") in (True, "1", "true")
@@ -43,7 +45,9 @@ def linux():
         mount = device.get("mountpoint")
         if removable and mount and mount.startswith("/"):
             path = Path(mount)
-            if path != Path("/") and path != Path("/home") and not path.is_relative_to("/boot"):
+            if (path not in (Path("/"), Path("/home"))
+                    and not any(path.is_relative_to(root) for root in
+                                ("/boot", "/efi", "/System", "/usr", "/var", "/etc"))):
                 yield path, device.get("label")
         for child in device.get("children", []):
             yield from partitions(child, removable)

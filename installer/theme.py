@@ -8,11 +8,13 @@ from tkinter import font
 
 import sv_ttk
 
+from installer import system_env
+
 
 def query(*args):
     try:
         return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL,
-                                       timeout=2).strip().lower()
+                                       timeout=2, env=system_env()).strip().lower()
     except (OSError, subprocess.SubprocessError):
         return ""
 

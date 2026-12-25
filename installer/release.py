@@ -1,6 +1,9 @@
 """Read the exact ROM for this installer and verify it on the destination."""
 import hashlib
+from pathlib import Path
 import re
+import ssl
+import sys
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -14,7 +17,14 @@ def download(name):
     if not build_meta.RELEASE_TAG:
         raise ValueError("This source build needs --rom pointing to a local sh1dsi.nds.")
     url = f"{BASE}/{quote(build_meta.RELEASE_TAG, safe='')}/{name}"
-    return urlopen(Request(url, headers={"User-Agent": "sh1dsi-installer"}), timeout=30)
+    request = Request(url, headers={"User-Agent": "sh1dsi-installer"})
+    # A frozen OpenSSL can point at certificates on the build runner.
+    if getattr(sys, "frozen", False) and sys.platform != "win32":
+        for bundle in ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt",
+                       "/etc/pki/tls/certs/ca-bundle.crt"):
+            if Path(bundle).is_file():
+                return urlopen(request, timeout=30, context=ssl.create_default_context(cafile=bundle))
+    return urlopen(request, timeout=30)
 
 
 def checksum():

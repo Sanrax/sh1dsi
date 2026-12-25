@@ -194,7 +194,9 @@ class Wizard:
             selection = self.destination.get()
             if not selection:
                 raise ValueError("Select a drive or choose a folder with at least 250 MB free.")
-            self.target = self.choices.get(selection, Path(selection)).resolve()
+            if selection in self.choices and not self.choices[selection].is_mount():
+                raise ValueError("Drive disconnected. Refresh the list and select your card again.")
+            self.target = self.choices.get(selection, Path(selection)).resolve(strict=True)
             self.overwrite = check_target(self.target)
             free = shutil.disk_usage(self.target).free
             if free < 250_000_000:
