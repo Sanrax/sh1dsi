@@ -37,23 +37,26 @@ class Wizard:
         root.title("SH1DSi Installer")
         root.resizable(False, False)
         self.scale, self.colors = theme.apply(root)
-        root.geometry(f"{self.px(580)}x{self.px(440)}")
+        root.geometry(f"{self.px(580)}x{self.px(420)}")
         root.protocol("WM_DELETE_WINDOW", self.cancel)
         self.icon = tk.PhotoImage(file=ROOT / "assets/launcher-icon.png")
         self.sidebar = tk.PhotoImage(file=ROOT / "assets/installer_sidebar.png")
         root.iconphoto(True, self.icon)
         if self.scale > 1:
-            factor = round(self.scale * 4)
-            self.sidebar = self.sidebar.zoom(factor).subsample(4)
-            self.icon = self.icon.zoom(factor).subsample(4)
+            self.sidebar = self.scale_image(self.sidebar)
+            self.icon = self.scale_image(self.icon)
         self.cue = tk.StringVar()
         self.destination = tk.StringVar()
         self.target = self.folder_path = None
         self.busy = False
         self.messages = queue.Queue()
         self.cancelled = threading.Event()
-        nav = ttk.Frame(root, padding=(self.px(16), self.px(13)))
-        nav.pack(side="bottom", fill="x")
+        self.body = ttk.Frame(root, height=self.px(360))
+        self.body.pack(fill="x")
+        self.body.pack_propagate(False)
+        ttk.Separator(root).pack(fill="x")
+        nav = ttk.Frame(root, padding=(self.px(16), 0))
+        nav.pack(fill="both", expand=True)
         self.close = ttk.Button(nav, text="Cancel", command=self.cancel)
         self.close.pack(side="right", padx=(self.px(14), 0))
         self.next = ttk.Button(nav, style="Accent.TButton", command=self.advance)
@@ -62,13 +65,23 @@ class Wizard:
         self.back.pack(side="right", padx=self.px(6))
         self.step = ttk.Label(nav, foreground=self.colors["muted_fg"])
         self.step.pack(side="left")
-        ttk.Separator(root).pack(side="bottom", fill="x")
-        self.body = ttk.Frame(root)
-        self.body.pack(fill="both", expand=True)
         self.show(0)
 
     def px(self, value):
         return round(value * self.scale)
+
+    def scale_image(self, image):
+        # Map each pixel boundary through px() so custom DPI matches the layout.
+        width, height = image.width(), image.height()
+        columns = tk.PhotoImage(width=self.px(width), height=height)
+        for x in range(width):
+            columns.copy_replace(image, from_coords=(x, 0, x + 1, height),
+                                 to=(self.px(x), 0, self.px(x + 1), height))
+        scaled = tk.PhotoImage(width=columns.width(), height=self.px(height))
+        for y in range(height):
+            scaled.copy_replace(columns, from_coords=(0, y, columns.width(), y + 1),
+                                to=(0, self.px(y), columns.width(), self.px(y + 1)))
+        return scaled
 
     def show(self, page):
         self.page = page
@@ -98,7 +111,8 @@ class Wizard:
             self.root.destroy()
 
     def welcome(self):
-        sidebar = tk.Label(self.body, image=self.sidebar, bg=self.colors["sidebar_bg"], bd=0)
+        sidebar = tk.Label(self.body, image=self.sidebar, bg=self.colors["sidebar_bg"],
+                           bd=0, highlightthickness=0, padx=0, pady=0)
         sidebar.pack(side="left", fill="y")
         panel = ttk.Frame(self.body, padding=self.px(26))
         panel.pack(fill="both", expand=True)

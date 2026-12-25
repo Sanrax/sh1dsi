@@ -48,9 +48,9 @@
 
 ### 5-Step NSIS-Style Wizard (`installer/app.py`)
 
-Fixed-size window (`580×440`, `resizable(False, False)`) with a persistent bottom navigation bar (`< Back`, `Next >` / `Install`, `Cancel`) separated by `ttk.Separator`:
+The fixed 580×420 window has a 580×360 content area. The bottom 60 pixels contain a `ttk.Separator` and persistent navigation controls (`< Back`, `Next >` / `Install`, `Cancel`). Dimensions scale with DPI.
 
-1. **Welcome:** Left vertical sidebar displaying the user-provided `assets/installer_sidebar.png` via native `tk.PhotoImage` + right-hand title, short description of what will be written (`sh1dsi/` + `sh1dsi.nds`), and `SH1DSi Build <seven-character commit hash>`.
+1. **Welcome:** 164×360 left sidebar displaying the user-provided `assets/installer_sidebar.png` via native `tk.PhotoImage` + right-hand title, short description of what will be written (`sh1dsi/` + `sh1dsi.nds`), and `SH1DSi Build <seven-character commit hash>`.
 2. **Third-Party Licenses & Notices:** Informational screen (normal `Next >` button—**not** an "I Agree" EULA gate). Header bar + scrollable read-only `tk.Text` (with tab/selector or combined view) displaying:
    * `sh1dsi` (`GPL-3.0-only`)
    * `FFmpeg` (`COPYING.LGPLv2.1` full text, pinned `FFMPEG_SOURCE_URL` pointing to `ffmpeg.org/releases/ffmpeg-<ver>.tar.xz`, and the exact `FFMPEG_CONFIGURE_FLAGS` used in CI)
