@@ -42,7 +42,7 @@ jobs:
         include:
           - { id: windows-x64, runner: windows-latest, ext: exe }
           - { id: macos-arm64, runner: macos-26, ext: dmg, deployment: "14.0" }
-          - { id: macos-x86_64, runner: macos-15-intel, ext: dmg, deployment: "15.0" }
+          - { id: macos-x86_64, runner: macos-26-intel, ext: dmg, deployment: "15.0" }
           - { id: linux-amd64, runner: ubuntu-22.04, ext: AppImage }
           - { id: linux-arm64, runner: ubuntu-22.04-arm, ext: AppImage }
     runs-on: ${{ matrix.runner }}

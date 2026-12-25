@@ -91,7 +91,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 | :--- | :--- | :--- |
 | Windows x64 | `windows-latest` | `sh1dsi-installer-windows-x64.exe` |
 | macOS Apple Silicon | `macos-26` | `sh1dsi-installer-macos-arm64.dmg` |
-| macOS Intel | `macos-15-intel` | `sh1dsi-installer-macos-x86_64.dmg` |
+| macOS Intel | `macos-26-intel` | `sh1dsi-installer-macos-x86_64.dmg` |
 | Linux amd64 | `ubuntu-22.04` | `sh1dsi-installer-linux-amd64.AppImage` |
 | Linux arm64 | `ubuntu-22.04-arm` | `sh1dsi-installer-linux-arm64.AppImage` |
 
@@ -103,7 +103,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 
 ### Job 2: `build-ffmpeg` (5-target matrix above)
 
-* Pin `FFMPEG_VERSION` to `7.1.1` and verify the downloaded `https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz` against a hardcoded `FFMPEG_SHA256`.
+* Pin `FFMPEG_VERSION` to `9.1` and verify the downloaded `https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz` against a hardcoded `FFMPEG_SHA256`.
 * Cache the compiled binary + `COPYING.LGPLv2.1` via `actions/cache` keyed on `(target_id, FFMPEG_VERSION, flags-hash)`.
 * Configure with minimal LGPL flags (note: the `psxstr` demuxer's configure name is **`str`**):
 
@@ -141,7 +141,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 ## 4. Verification and acceptance
 
 * [x] **Local workflow** — Unchanged Makefile. System Python 3.14.11, FFmpeg 9.1, liblz4, BlocksDS 2.1.0 and Wonderful GCC 16.2.0 passed conversion, manifest verification, `make`, `make sdcard` and `make -j4 sdcard` without installer packages.
-* [x] **Converter parity** — Minimal FFmpeg 7.1.1 passed the license check and reproduced all six SMV3 files byte for byte. SHA-256 matched for all 182 assets and the manifest.
+* [x] **Converter parity** — Minimal FFmpeg 9.1 passed the license check and reproduced all six SMV3 files byte for byte. SHA-256 matched for all 182 assets and the manifest.
 * [x] **Linux appearance** — Checked light and dark wizard screens, including the notices and log. The light check simulated the portal preference.
 * [x] **Windows layout** — Windows CI rendered both themes at simulated 150% DPI and checked font size, window dimensions, log height and navigation visibility. A Linux fixture exercised the Windows dark title bar call. Its appearance on a physical Windows display remains unconfirmed.
 * [x] **Local install** — Drove `.venv-installer/bin/python -m installer.app --rom sh1dsi.nds` and the frozen Linux build through Finish in test folders. Manifest verification and ROM SHA-256 passed. The release reader verified the CI ROM and checksum with simulated release URLs. Fixture checks covered checksum failure, rollback, cancellation and save preservation.
