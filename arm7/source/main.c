@@ -18,11 +18,18 @@ int main(void)
     touchInit();
     irqInit();
     fifoInit();
+#ifndef LIBNDS_DEFAULT_TIMER_RTC
+    systemCounterSetup();
+#endif
     installSoundFIFO();
     installSystemFIFO();
     if (isDSiMode()) installCameraFIFO();
     setPowerButtonCB(requestReboot);
+#ifdef LIBNDS_DEFAULT_TIMER_RTC
     initClockIRQTimer(LIBNDS_DEFAULT_TIMER_RTC);
+#else
+    initClockIRQSystemTask();
+#endif
     irqSet(IRQ_VBLANK, inputGetAndSend);
     irqEnable(IRQ_VBLANK);
 
