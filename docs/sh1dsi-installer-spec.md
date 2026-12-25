@@ -84,6 +84,7 @@ Never list system/boot volumes (`/`, `C:\`, `/System`, `/boot`):
 ## 3. Minimal LGPL FFmpeg & GitHub Actions Release Workflow (`.github/workflows/release.yml`)
 
 Trigger on `release.published` for any tag and `workflow_dispatch`. Only published releases receive uploads. Manual builds use `--rom`. Both Mac builds use macOS 26 runners and target macOS 11 after [macOS 14 retirement](https://blog.github.com/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/).
+The companion `retry.yml` retries failed Release runs only when every unsuccessful, non-skipped job failed to acquire a hosted runner. It stops after four total attempts, including manual reruns. Successful jobs are retained.
 
 ### Target Matrix
 
