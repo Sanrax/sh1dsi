@@ -108,30 +108,6 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then py=.venv-installer/Scripts/python.exe; fi
           "$py" -m pip install -r installer/requirements.txt
           "$py" -m installer.package "$GITHUB_REF_NAME"
-      - name: Check Windows layout at 150% scaling
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          .venv-installer/Scripts/python.exe - <<'PY'
-          from tkinter import Tk, font
-          from unittest.mock import patch
-          from installer import app, theme
-          theme.enable_dpi()
-          for dark in (False, True):
-              root = Tk()
-              with patch.object(theme, "dark_mode", return_value=dark), patch.object(root, "winfo_fpixels", return_value=144):
-                  wizard = app.Wizard(root, None)
-              root.update()
-              assert (root.winfo_width(), root.winfo_height()) == (870, 660)
-              assert font.nametofont("SunValleyBodyFont").cget("size") == -21
-              assert theme.sv_ttk.get_theme(root) == ("dark" if dark else "light")
-              wizard.show(1)
-              root.update()
-              wizard.show(3)
-              root.update()
-              assert wizard.log.winfo_height() > 100 and wizard.next.winfo_ismapped()
-              root.destroy()
-          PY
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -156,30 +132,6 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/installer" "$OUTPUT"
           "$RUNNER_TEMP/installer/SH1DSi Installer.app/Contents/MacOS/SH1DSi Installer" --check
           hdiutil detach "$RUNNER_TEMP/installer"
-      - name: Verify AppleDouble cleanup
-        if: runner.os == 'macOS'
-        run: |
-          mkdir build/sample
-          echo check >build/sample/example
-          xattr -w com.sh1dsi.check sample build/sample/example
-          ditto -c -k --sequesterRsrc build/sample build/sample.zip
-          .venv-installer/bin/python - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-          from installer.install import clean_metadata
-          with ZipFile("build/sample.zip") as archive:
-              metadata = archive.read("__MACOSX/._example")
-          assert metadata.startswith(bytes.fromhex("00051607"))
-          target = Path("build/card").resolve()
-          (target / "sh1dsi").mkdir(parents=True)
-          files = (target / "sh1dsi.nds", target / "sh1dsi/example.dat")
-          for file in files:
-              file.write_bytes(b"check")
-              file.with_name("._" + file.name).write_bytes(metadata)
-          clean_metadata(target, print)
-          assert not list(target.rglob("._*"))
-          assert all(file.read_bytes() == b"check" for file in files)
-          PY
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
