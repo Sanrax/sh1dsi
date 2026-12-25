@@ -6,7 +6,7 @@ The game runs at 256 × 192 on the top screen, with keypad and touch controls fo
 
 ## Build and install
 
-- [BlocksDS](https://blocksds.skylyrac.net/) and the Wonderful Toolchain with GNU Make. The build is verified with BlocksDS 2.0.2 and Wonderful GCC 16.2.0.
+- [BlocksDS](https://blocksds.skylyrac.net/) and the Wonderful Toolchain with GNU Make. The build is verified with BlocksDS 2.1.0 and Wonderful GCC 16.2.0.
 - Python 3.11 or newer, FFmpeg on your PATH, and the LZ4 shared library.
 - Your own **USA 1.1** PlayStation disc dump in BIN/CUE format. Keep the BIN referenced by the CUE beside it.
 
