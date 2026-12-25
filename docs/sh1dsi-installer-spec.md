@@ -83,7 +83,7 @@ Never list system/boot volumes (`/`, `C:\`, `/System`, `/boot`):
 
 ## 3. Minimal LGPL FFmpeg & GitHub Actions Release Workflow (`.github/workflows/release.yml`)
 
-Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish. Manual builds use `--rom`. Both Mac builds use macOS 26 runners and target macOS 11 after [macOS 14 retirement](https://blog.github.com/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/).
+Trigger on `release.published` for any tag and `workflow_dispatch`. Only published releases receive uploads. Manual builds use `--rom`. Both Mac builds use macOS 26 runners and target macOS 11 after [macOS 14 retirement](https://blog.github.com/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/).
 
 ### Target Matrix
 
@@ -137,7 +137,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 ### Job 4: `publish-release` (`needs: [build-nds, build-installer]`)
 
 * Set `permissions: contents: write`.
-* Create/update the GitHub Release for `${{ github.ref_name }}` with `sh1dsi.nds`, `SHA256SUMS.txt`, and all 5 platform installers.
+* Attach `sh1dsi.nds`, `SHA256SUMS.txt`, and all five platform installers to the triggering release using `${{ github.ref_name }}`.
 
 ## 4. Verification and acceptance
 

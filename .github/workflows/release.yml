@@ -1,8 +1,8 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -151,7 +151,7 @@ jobs:
   publish-release:
     name: Publish release
     # Manual runs build artifacts only.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release'
     needs: [build-nds, build-installer]
     permissions:
       contents: write
@@ -170,8 +170,4 @@ jobs:
           files=(sh1dsi.nds SHA256SUMS.txt sh1dsi-installer-windows-x64.exe
                  sh1dsi-installer-macos-{arm64,x86_64}.dmg sh1dsi-installer-linux-{amd64,arm64}.AppImage)
           for file in "${files[@]}"; do test -s "$file"; done
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${files[@]}"
-          fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
