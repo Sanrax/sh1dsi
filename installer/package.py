@@ -58,7 +58,7 @@ def freeze(tag):
     package.mkdir(parents=True, exist_ok=True)
     for name in ("__init__", "app", "drives", "install", "release", "theme"):
         shutil.copyfile(f"installer/{name}.py", package / f"{name}.py")
-    fields = ("MANIFEST_VERSION", "FFMPEG_VERSION", "FFMPEG_SOURCE_URL", "FFMPEG_CONFIGURE_FLAGS")
+    fields = ("BUILD_ID", "MANIFEST_VERSION", "FFMPEG_VERSION", "FFMPEG_SOURCE_URL", "FFMPEG_CONFIGURE_FLAGS")
     meta = f"RELEASE_TAG = {tag!r}\n" + "".join(
         f"{key} = {getattr(build_meta, key)!r}\n" for key in fields)
     (package / "build_meta.py").write_text(meta, encoding="utf-8")

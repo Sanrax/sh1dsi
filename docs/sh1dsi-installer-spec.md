@@ -32,7 +32,7 @@
 * `installer/theme.py` — OS light/dark detection + `sv-ttk` / `ttk.Style` theming + Windows DPI & dark title bar.
 * `installer/drives.py` — Safe per-OS removable drive enumeration (zero third-party deps).
 * `installer/release.py` — Pinned GitHub Release `sh1dsi.nds` + `SHA256SUMS.txt` download & SHA-256 verification.
-* `installer/build_meta.py` — Generated/populated at CI build time (`RELEASE_TAG`, `MANIFEST_VERSION`, `FFMPEG_VERSION`, `FFMPEG_SOURCE_URL`, `FFMPEG_CONFIGURE_FLAGS`).
+* `installer/build_meta.py` — Generated/populated at CI build time (`RELEASE_TAG`, `BUILD_ID`, `MANIFEST_VERSION`, `FFMPEG_VERSION`, `FFMPEG_SOURCE_URL`, `FFMPEG_CONFIGURE_FLAGS`).
 * `assets/installer_sidebar.png` (user-provided welcome sidebar image) & `assets/launcher-icon.png` (window/header/AppImage icon) — both PNG, loaded natively via `tk.PhotoImage` (no Pillow required), bundled alongside license texts (`LICENSE`, `COPYING.LGPLv2.1`, `LZ4_LICENSE`).
 
 ### OS Light/Dark Mode & NSIS Styling (`installer/theme.py`)
@@ -50,7 +50,7 @@
 
 Fixed-size window (`580×440`, `resizable(False, False)`) with a persistent bottom navigation bar (`< Back`, `Next >` / `Install`, `Cancel`) separated by `ttk.Separator`:
 
-1. **Welcome:** Left vertical sidebar displaying the user-provided `assets/installer_sidebar.png` via native `tk.PhotoImage` + right-hand title, short description of what will be written (`sh1dsi/` + `sh1dsi.nds`), and the bundled release tag.
+1. **Welcome:** Left vertical sidebar displaying the user-provided `assets/installer_sidebar.png` via native `tk.PhotoImage` + right-hand title, short description of what will be written (`sh1dsi/` + `sh1dsi.nds`), and `SH1DSi Build <seven-character commit hash>`.
 2. **Third-Party Licenses & Notices:** Informational screen (normal `Next >` button—**not** an "I Agree" EULA gate). Header bar + scrollable read-only `tk.Text` (with tab/selector or combined view) displaying:
    * `sh1dsi` (`GPL-3.0-only`)
    * `FFmpeg` (`COPYING.LGPLv2.1` full text, pinned `FFMPEG_SOURCE_URL` pointing to `ffmpeg.org/releases/ffmpeg-<ver>.tar.xz`, and the exact `FFMPEG_CONFIGURE_FLAGS` used in CI)
@@ -127,7 +127,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 ### Job 3: `build-installer` (5-target matrix above; `needs: [build-ffmpeg]`)
 
 * Install pinned Python build deps: `pyinstaller`, `lz4`, `sv-ttk`.
-* Generate `installer/build_meta.py` with `RELEASE_TAG=${{ github.ref_name }}`, `FFMPEG_VERSION`, `FFMPEG_SOURCE_URL`, and `FFMPEG_CONFIGURE_FLAGS`.
+* Generate `installer/build_meta.py` with `RELEASE_TAG=${{ github.ref_name }}`, `BUILD_ID` from the first seven characters of `GITHUB_SHA`, `FFMPEG_VERSION`, `FFMPEG_SOURCE_URL`, and `FFMPEG_CONFIGURE_FLAGS`.
 * Bundle `tools/`, `assets/installer_sidebar.png`, `assets/launcher-icon.png`, `COPYING.LGPLv2.1`, `LICENSE`, `lz4` license text, and the target's minimal `ffmpeg` binary under `bin/`.
 * **Packaging**:
   * **Windows (`x64`):** Generate a multi-size ICO from `assets/launcher-icon.png` with Tk and embed it in the EXE using PyInstaller `--onefile --windowed --name sh1dsi-installer-windows-x64 --icon launcher.ico`.

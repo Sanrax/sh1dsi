@@ -110,7 +110,7 @@ class Wizard:
                        "PlayStation disc image in BIN/CUE format.\n\n"
                        "The installer writes sh1dsi.nds and the sh1dsi/ data folder. "
                        "Your disc image stays on this computer.").pack(anchor="w")
-        version = build_meta.RELEASE_TAG or "Development build"
+        version = f"SH1DSi Build {build_meta.BUILD_ID}" if build_meta.BUILD_ID else "Development build"
         if self.rom:
             version += "  •  Local ROM"
         ttk.Label(panel, text=version, foreground=self.colors["muted_fg"]).pack(anchor="w", side="bottom")
