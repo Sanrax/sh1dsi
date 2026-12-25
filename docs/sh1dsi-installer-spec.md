@@ -119,6 +119,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
     --enable-muxer=rawvideo,pcm_s16le \
     --enable-filter=scale,pad,crop,format,aresample,aformat,null,anull
   ```
+* **Intel macOS:** On an FFmpeg cache miss, verify the NASM 3.02 source archive against its pinned SHA-256 and build the assembler in the runner's temporary directory. Include the NASM version in the Intel FFmpeg cache key.
 * **Windows:** Build inside MSYS2 UCRT64 (`msys2/setup-msys2` with `mingw-w64-ucrt-x86_64-gcc`, `make`, `nasm`) with `--extra-ldflags="-static"` so `ffmpeg.exe` has zero external MinGW DLL dependencies.
 * **License safety gate:** Run `./ffmpeg -version` and fail the job if output contains `--enable-gpl` or `--enable-nonfree`.
 * Upload `ffmpeg` (or `ffmpeg.exe`) + `COPYING.LGPLv2.1` as per-target artifacts.
