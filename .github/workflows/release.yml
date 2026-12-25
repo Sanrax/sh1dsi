@@ -41,8 +41,8 @@ jobs:
       matrix:
         include:
           - { id: windows-x64, runner: windows-latest, ext: exe }
-          - { id: macos-arm64, runner: macos-26, ext: dmg, deployment: "14.0" }
-          - { id: macos-x86_64, runner: macos-26-intel, ext: dmg, deployment: "15.0" }
+          - { id: macos-arm64, runner: macos-26, ext: dmg, deployment: "11.0" }
+          - { id: macos-x86_64, runner: macos-26-intel, ext: dmg, deployment: "11.0" }
           - { id: linux-amd64, runner: ubuntu-22.04, ext: AppImage }
           - { id: linux-arm64, runner: ubuntu-22.04-arm, ext: AppImage }
     runs-on: ${{ matrix.runner }}
@@ -140,6 +140,16 @@ jobs:
           exit $process.ExitCode
       - if: runner.os == 'macOS'
         run: |
+          # Wheels and bundled frameworks can require a newer OS than FFmpeg.
+          app="build/installer/dist/SH1DSi Installer.app"
+          find "$app" -type f -exec file {} + | awk -F ': ' '/Mach-O/ {print $1}' |
+            while IFS= read -r binary; do
+              otool -arch "$(uname -m)" -l "$binary" | awk -v file="$binary" '
+                $1 == "cmd" { legacy = ($2 == "LC_VERSION_MIN_MACOSX") }
+                $1 == "minos" || (legacy && $1 == "version") { print $2, file }'
+            done > build/deployment.txt
+          test -s build/deployment.txt
+          sort -rn build/deployment.txt | sed -n '1,10p'
           mkdir build/dmg
           cp -R "build/installer/dist/SH1DSi Installer.app" build/dmg/
           hdiutil create -volname "SH1DSi Installer" -srcfolder build/dmg -format UDZO "$OUTPUT"
