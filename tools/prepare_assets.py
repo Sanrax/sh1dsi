@@ -1,4 +1,4 @@
-"""Prepare the local SD data used by the school piano event."""
+"""Prepare the local SD data used by the DSi port."""
 import argparse
 import os
 import struct
@@ -297,8 +297,16 @@ def boiler_return_data(disc):
     return dialogue(disc, pages, ((1162, 48, 11, 2), (1555, 42, 12, 3)))
 
 
-def prepare(cue):
+def prepare(cue, output_dir=OUTPUT, progress=None):
+    output_dir = Path(output_dir)
+
+    def report(step, label):
+        if progress is not None:
+            progress(step, 12, label)
+
+    report(0, "Checking the USA 1.1 disc image")
     with open_disc(cue) as disc:
+        report(1, "Reading cameras, music and maps")
         cameras = camera_roads(disc)
         particles = particle_atlas(disc)
         body = body_program(disc)
@@ -324,6 +332,7 @@ def prepare(cue):
         piano_text = b"SHP1" + b"".join(map(music_text, (47, 27, 28, 29)))
         score = (b"SHS1" + background(disc.read("TIM/SCORE.TIM"), uv_height=239)
                  + b"".join(map(music_text, (31, 23, 24, 25))))
+        report(2, "Converting sound banks and boot screens")
         sounds = field_banks(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                              disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"),
@@ -332,8 +341,11 @@ def prepare(cue):
         notices = school_door_notices(disc)
         notebook = notebook_data(disc, background)
         boot = boot_screens(disc)
+        report(3, "Encoding the title movie")
         intro_film = movie_data(disc, "C1_20670")
+        report(4, "Preparing Old Town and the opening movies")
         opening = opening_assets(disc, body)
+        report(5, "Preparing the Cafe")
         opening.update(cafe_assets(disc, body))
         opening["bird.dat"] = cafe_enemy(disc)
         opening["cafewindow.dat"] = cafe_window(disc)
@@ -344,6 +356,7 @@ def prepare(cue):
         tower = tower_data(disc)
         hand = (b"SHV1" + background(disc.read("TIM/HAND.TIM"), uv_height=239)
                 + prompt_data(disc, 15, choices=False, map_bearings=True))
+        report(6, "Converting Midwich and the school streets")
         room = school_room(disc)
         corridor = school_room(disc, 32)
         east = school_room(disc, 31)
@@ -354,6 +367,7 @@ def prepare(cue):
         yard = gordon_yard(disc)
         house = gordon_house(disc)
         church = balkan_church(disc)
+        report(7, "Preparing the church and drawbridge")
         church_film = movie_data(disc, "M6_02112")
         church_scene = dahlia_data(disc)
         church_voices = dahlia_voices(disc)
@@ -363,6 +377,7 @@ def prepare(cue):
         gordon_door = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, old_town=True)
                                for n in (39, 41))
         directory = teacher_directory_data(disc)
+        report(8, "Converting the courtyard and boiler room")
         north = school_room(disc, 16)
         upper_north = school_room(disc, 33)
         laboratory = school_room(disc, 34)
@@ -379,6 +394,7 @@ def prepare(cue):
         clock_room = school_room(disc, 20)
         passage = school_room(disc, 22)
         far_tower = school_room(disc, 21)
+        report(9, "Converting the Otherworld school")
         otherworld = school_room(disc, 24)
         intro = courtyard_intro(disc)
         otherworld_north = school_room(disc, 25)
@@ -416,6 +432,7 @@ def prepare(cue):
         otherworld_boiler = school_room(disc, 49)
         split_head_arena = school_room(disc, 51)
         split_head = split_head_data(disc)
+        report(10, "Preparing the final movie and equipment")
         alessa = movie_data(disc, "M4_02490")
         mens_restroom = school_room(disc, 50)
         stall_audio = restroom_stall_audio(disc)
@@ -536,10 +553,12 @@ def prepare(cue):
         "pianotext.dat": piano_text,
         "score.dat": score,
     }
+    report(11, "Writing assets to the destination")
     manifest = manifest_bytes(assets)
     for name, content in assets.items():
-        write_asset(OUTPUT / name, content)
-    write_asset(OUTPUT / MANIFEST_NAME, manifest)
+        write_asset(output_dir / name, content)
+    write_asset(output_dir / MANIFEST_NAME, manifest)
+    report(12, "Wrote the asset manifest")
 
 
 def write_asset(output, data):
@@ -551,13 +570,15 @@ def write_asset(output, data):
             os.replace(tmp.name, output)
         finally:
             Path(tmp.name).unlink(missing_ok=True)
-    print(f"Prepared {output.name} ({len(data)} bytes) in dist/sh1dsi/")
+    print(f"Prepared {output.name} ({len(data)} bytes) in {output.parent}{os.sep}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cue", type=Path)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
     try:
-        prepare(parser.parse_args().cue)
+        prepare(args.cue, output_dir=args.output)
     except (KeyError, OSError, ValueError, struct.error) as error:
         parser.exit(1, f"Asset preparation failed: {error}\n")

@@ -32,3 +32,12 @@ __pycache__/
 
 *.ml8
 *.ml8.json
+
+# Standalone installer environment and packaging outputs.
+/.venv-installer/
+/installer/*.spec
+/installer/AppDir/
+/installer/vendor/
+*.AppImage
+*.dmg
+/sh1dsi-installer-*.exe
