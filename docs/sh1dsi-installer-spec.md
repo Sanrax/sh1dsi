@@ -130,7 +130,7 @@ Trigger on `push.tags: ["v*"]` and `workflow_dispatch`. Only tag pushes publish.
 * Generate `installer/build_meta.py` with `RELEASE_TAG=${{ github.ref_name }}`, `FFMPEG_VERSION`, `FFMPEG_SOURCE_URL`, and `FFMPEG_CONFIGURE_FLAGS`.
 * Bundle `tools/`, `assets/installer_sidebar.png`, `assets/launcher-icon.png`, `COPYING.LGPLv2.1`, `LICENSE`, `lz4` license text, and the target's minimal `ffmpeg` binary under `bin/`.
 * **Packaging**:
-  * **Windows (`x64`):** PyInstaller `--onefile --windowed --name sh1dsi-installer-windows-x64` → `.exe`.
+  * **Windows (`x64`):** Generate a multi-size ICO from `assets/launcher-icon.png` with Tk and embed it in the EXE using PyInstaller `--onefile --windowed --name sh1dsi-installer-windows-x64 --icon launcher.ico`.
   * **macOS (`arm64` & `x86_64`):** PyInstaller `--onedir --windowed --name "SH1DSi Installer"` → wrap `.app` into `sh1dsi-installer-macos-<arch>.dmg` via `hdiutil create`.
   * **Linux (`amd64` & `arm64`):** PyInstaller `--onedir` → populate `AppDir` (`AppRun`, `.desktop`, icon) → pack `sh1dsi-installer-linux-amd64.AppImage` (via `appimagetool-x86_64.AppImage`) and `sh1dsi-installer-linux-arm64.AppImage` (via `appimagetool-aarch64.AppImage`).
 

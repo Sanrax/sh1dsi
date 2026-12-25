@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -11,6 +12,34 @@ from installer import build_meta
 ROOT = Path.cwd()
 BUILD = ROOT / "build/installer"
 OUTPUT = BUILD / "dist"
+
+
+def windows_icon():
+    """Pack integer-scaled copies of the launcher art into a PNG-based ICO."""
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        art = tk.PhotoImage(master=root, file=str(ROOT / "assets/launcher-icon.png"))
+        if (art.width(), art.height()) != (32, 32):
+            raise ValueError("Expected a 32×32 launcher icon")
+        images = [art.zoom(scale).data(format="png") for scale in (1, 2, 3, 4, 8)]
+    finally:
+        root.destroy()
+
+    icon = BUILD / "launcher.ico"
+    with icon.open("wb") as out:
+        out.write(struct.pack("<HHH", 0, 1, len(images)))
+        offset = 6 + 16 * len(images)
+        for png in images:
+            width, height = struct.unpack_from(">II", png, 16)
+            # ICO uses a zero dimension to represent 256 pixels.
+            out.write(struct.pack("<BBBBHHII", width & 255, height & 255, 0, 0,
+                                  1, 32, len(png), offset))
+            offset += len(png)
+        out.writelines(images)
+    return icon
 
 
 def freeze(tag):
@@ -40,7 +69,8 @@ def freeze(tag):
             "build/ffmpeg/COPYING.LGPLv2.1:installer/licenses"]
     options = ["--onedir", "--name", "sh1dsi-installer"]
     if sys.platform == "win32":
-        options = ["--onefile", "--windowed", "--name", "sh1dsi-installer-windows-x64"]
+        options = ["--onefile", "--windowed", "--name", "sh1dsi-installer-windows-x64",
+                   "--icon", str(windows_icon())]
     elif sys.platform == "darwin":
         options = ["--onedir", "--windowed", "--name", "SH1DSi Installer"]
     # tools/*.py run directly from the bundle so their relative catalog paths
