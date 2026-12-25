@@ -50,6 +50,35 @@ def enable_dpi():
             ctypes.windll.user32.SetProcessDPIAware()
 
 
+def style_file_lists(root, colors):
+    """Match the classic Tk icon lists in the Linux file and directory dialogs."""
+    tk = root.tk
+
+    def on_map(event):
+        canvas = str(event.widget)
+        if not canvas.endswith(".contents.icons.cHull.canvas"):
+            return
+        icons = canvas.removesuffix(".cHull.canvas")
+        if not tk.call("info", "object", "isa", "object", icons):
+            return
+        # Tk 8.6 hardcodes a white canvas. IconList caches the foreground
+        # separately for entries added when the user changes directories.
+        namespace = tk.call("info", "object", "namespace", icons)
+        tk.setvar(f"{namespace}::fill", colors["text_fg"])
+        tk.call(canvas, "configure", "-background", colors["text_bg"])
+        tk.call(canvas, "itemconfigure", "text", "-fill", colors["text_fg"])
+        # Older Tk restores black on deselection. Clear the old selection
+        # with the theme color before Tk draws the new highlight.
+        tk.call("oo::objdefine", icons, "method", "DrawSelection", "", """
+            my variable canvas fill
+            $canvas itemconfigure selectionText -fill $fill
+            $canvas dtag selectionText
+            next
+        """)
+
+    root.bind_class("Canvas", "<Map>", on_map, add="+")
+
+
 def apply(root):
     dark = dark_mode()
     sv_ttk.set_theme("dark" if dark else "light", root=root)
@@ -73,4 +102,6 @@ def apply(root):
     else:
         colors = dict(header_bg="#ffffff", sidebar_bg="#100d0c", text_bg="#ffffff",
                       text_fg="#181818", muted_fg="#565656")
+    if dark and sys.platform.startswith("linux"):
+        style_file_lists(root, colors)
     return scale, colors
