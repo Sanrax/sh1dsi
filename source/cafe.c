@@ -146,7 +146,7 @@ bool cafeStart(SceneOpen open)
               !memcmp(track->origin,(int[]){883,0,69030},sizeof track->origin) &&
               fread(track->frames,sizeof track->frames,1,file) &&
               fread(track->motion,sizeof track->motion,1,file) &&
-              sceneModelLoad(&cybil,file,"SHCY",404,240);
+              sceneModelLoad(&cybil,file,"SHCY",404,240,1);
     fclose(file);
     for (unsigned i = 0; ok && i < Frames; i++)
         ok = track->frames[i].camera[6] >= 128 && track->frames[i].camera[6] <= 512;

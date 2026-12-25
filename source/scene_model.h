@@ -13,7 +13,7 @@ typedef struct {
 
 bool sceneModelRead(SceneModel *model, FILE *file, const char tag[4], const ActorAssetFormat *format,
                     unsigned paletteCount, unsigned slot, bool transparent);
-bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants);
+bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants, unsigned slot);
 void sceneModelRelease(SceneModel *model);
 void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsigned frame,
                     unsigned next, unsigned hidden, unsigned fog, unsigned color);

@@ -12,10 +12,10 @@ void sceneModelRelease(SceneModel *model)
     actorReleaseAsset(&model->actor);
 }
 
-bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants)
+bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned frames, unsigned variants, unsigned slot)
 {
     const ActorAssetFormat format = {18,17,1,2,frames,156,255,256,128,15,variants};
-    return sceneModelRead(model,file,tag,&format,10,0,false);
+    return sceneModelRead(model,file,tag,&format,10,slot,false);
 }
 
 bool sceneModelRead(SceneModel *model, FILE *file, const char tag[4], const ActorAssetFormat *format,

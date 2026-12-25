@@ -28,7 +28,7 @@ void cherylUnload(void)
 bool cherylLoad(SceneOpen open)
 {
     FILE *file = open("cheryl");
-    bool ok = file && sceneModelLoad(&model,file,"SHCH",56,0);
+    bool ok = file && sceneModelLoad(&model,file,"SHCH",56,0,0);
     if (file) fclose(file);
     if (!ok) cherylUnload();
     cherylX = -120832;
