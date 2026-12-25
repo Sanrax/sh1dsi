@@ -173,7 +173,7 @@ int main(void)
     extern void checkCafe(SceneOpen open);
     unsigned oldStarts=starts, oldPages=subtitles;
     checkCafe(asset);
-    assert(starts-oldStarts==2*(43+3) && subtitles-oldPages==44+18 && !playing);
+    assert(starts-oldStarts==2*(43+3+3) && subtitles-oldPages==44+18+3 && !playing);
     puts("Verified 8,835 Cafe ticks, 44 captions, 43 voices, both hand swaps, cancellation and skip.");
 #endif
     puts("Verified fade, skip guard, camera clock, clip boundaries, release and cancellation");

@@ -1,4 +1,4 @@
-// Link with diagnostics/cinematic.c, cafe.c, cafe_window.c, field_message.c, actor_asset.c and actor_pose.c.
+// Link with diagnostics/cinematic.c, cafe.c, cafe_window.c, field_message.c, actor_asset.c and actor_pose.c, audio_spatial.c, enemy.c, enemy_air.c and combat.c.
 // Use -DTEST_CINEMATIC -DTEST_CAFE and section GC.
 #include <assert.h>
 #include <nds.h>
@@ -8,12 +8,19 @@
 #include "field_audio.h"
 #include <math.h>
 #include "scene_model.h"
+#include "collision.h"
+#include "enemy_internal.h"
 
-static unsigned door;
+static unsigned door, glass;
 unsigned sqrt32(unsigned value) { return (unsigned)sqrt(value); }
-unsigned fieldAudioVolume(unsigned id) { assert(id==CafeDoor); return 127; }
+unsigned fieldAudioVolume(unsigned id) { assert(id>=CafeDoor && id<=CafeShards); return 127; }
 void fieldAudioPlayMixed(unsigned id, unsigned volume, unsigned pan)
 {
+    if (id!=CafeDoor) {
+        assert(id==CafeGlass+glass && cinematicAge()==(glass?904:800));
+        glass++;
+        return;
+    }
     assert(id==CafeDoor && cinematicAge()==8805 && volume && volume<=127 && pan<=127);
     door++;
 }
@@ -31,7 +38,7 @@ void glPopMatrix(int n) { assert(n==1); }
 bool uploadEnemyTexture(unsigned slot, const void *data, size_t length,
                         const void *palette, size_t bytes, ActorTextureRegion *region)
 {
-    assert(!slot && data && palette && ((length==16384 && bytes==320) || (length==8192 && bytes==192)));
+    assert(slot==(length==16384) && data && palette && ((length==16384 && bytes==320) || (length==8192 && bytes==192)));
     *region=(ActorTextureRegion){EnemyTextureOffset,EnemyFirstPalette};
     return true;
 }
@@ -65,6 +72,7 @@ void playerScriptedPose(int x, int z, int yaw)
 }
 void playerRestorePose(const GameState *state)
 {
+    if (state->x==10592) { assert(state->z==1118608 && state->yaw==30); return; }
     assert(state->x==7824 && state->z==1106176 && state->yaw==2162);
     restored++;
 }
@@ -151,8 +159,93 @@ static void checkNotices(SceneOpen open)
     puts("Verified Cafe notices before, during and after the attack.");
 }
 
+static unsigned radioLevel, falls, kills;
+static bool defeated;
+
+int sinLerp(int angle) { return lround(4096*sin(angle*(2*3.141592653589793/32768))); }
+int cosLerp(int angle) { return sinLerp(angle+8192); }
+int gameDifficulty(void) { return DifficultyNormal; }
+bool gameEnemyAlive(unsigned map, unsigned slot) { assert(map==Map0S01 && !slot); return !defeated; }
+void gameEnemyDefeat(unsigned map, unsigned slot) { assert(gameEnemyAlive(map,slot)); defeated=true; }
+void gameRecordKill(KillType type) { assert(type==ShootingKill); kills++; }
+Floor collisionFloor(int x, int z) { (void)x; (void)z; return (Floor){0}; }
+bool collisionBlocksLine(CombatPoint a, CombatPoint b) { (void)a; (void)b; return false; }
+void collisionMoveFlying(int *x, int *z, int dx, int dz, int bottom, int radius)
+{
+    assert(bottom<0 && radius==2662);
+    *x+=dx;
+    *z+=dz;
+}
+void collisionMoveActor(int *x, int *z, int dx, int dz, int bottom, int radius)
+{
+    (void)x;(void)z;(void)dx;(void)dz;(void)bottom;(void)radius;
+    assert(0);
+}
+bool playerLoadHitReactions(FILE *f) { return !fseek(f,4+92*156,SEEK_CUR); }
+void playerFallBackward(void) { falls++; }
+void radioPlace(CameraVector pos, unsigned level)
+{
+    assert(pos.x==9420 && pos.y==-2457 && pos.z==1121894);
+    radioLevel=level;
+}
+const EnemySpecies *enemySpeciesForType(uint8_t type) { assert(type==2); return &airScreamerSpecies; }
+
+static void loadBird(SceneOpen open)
+{
+    FILE *f=open("bird");
+    assert(enemyLoad(&f,1,Map0S01));
+    fclose(f);
+}
+
+static void checkAttack(SceneOpen open)
+{
+    for (unsigned skip=0;skip<2;skip++) {
+        GameState state={0};
+        gameSetEvent(&state,49,true);
+        cafeWindowRestore(&state);
+        assert(cafeStartAttack(open));
+        assert(gameEvent(&state,50) && gameEvent(&state,52));
+        assert(!cafeExterior() && !cafeBroken());
+        if (!skip) for (unsigned t=1;t<930;t++) {
+            assert(cinematicTick(false)==SceneChanged);
+            assert(cafeExterior()==(t>=492 && t<670));
+            assert(radioLevel==(cafeExterior()?128:224));
+            cinematicDraw(3);
+            cafeWindowDraw(0,0);
+        }
+        assert(cinematicTick(skip)==SceneFinished && falls==skip+1);
+        assert(glass==3 && !cafeExterior() && cafeBroken() && radioLevel==224);
+        int x=8298,z=1122626-3250;
+        bool bitten=false;
+        for (int i=0;i<230;i++) {
+            CombatContact hit=enemyTick(&x,&z,0,137,true,false);
+            if (hit.damage) { assert(hit.stagger && !bitten); bitten=true; }
+        }
+        assert(bitten);
+        CombatFirearm gun={.range=12*4096,.aimAngle=1024,.aimRange=8*4096,.muzzleY=-4915,
+                           .pellets=1,.pelletDamage=1000};
+        CombatPoint impact;
+        assert(enemyShot(&gun,x,z,0,&impact) && kills==skip+1 && !defeated);
+        assert(!enemyShot(&gun,x,z,0,&impact));
+        for (int i=0;i<90;i++) enemyTick(&x,&z,0,137,true,false);
+        assert(defeated && cafeStartDeath(open));
+        assert(!radioLevel && gameEvent(&state,48) && !gameEvent(&state,49));
+        assert(!gameEvent(&state,50) && !gameEvent(&state,52));
+        if (!skip) for (unsigned t=1;t<295;t++) {
+            assert(cinematicTick(false)==SceneChanged);
+            cinematicDraw(3);
+        }
+        assert(cinematicTick(skip)==SceneFinished && gameEvent(&state,51));
+        cafeWindowUnload();
+        enemyUnload();
+        if (!skip) { defeated=false; loadBird(open); }
+    }
+    puts("Verified radio, glass, scripted handoff, bite, shot, death, dialogue and skip.");
+}
+
 void checkCafe(SceneOpen open)
 {
+    loadBird(open);
     assert(cafeStart(open) && cafeActive() && !cafeStart(open));
     for (unsigned t=1; t<8835; t++) {
         age=t;
@@ -173,4 +266,5 @@ void checkCafe(SceneOpen open)
     assert(door==1);
     checkWindow(open);
     checkNotices(open);
+    checkAttack(open);
 }

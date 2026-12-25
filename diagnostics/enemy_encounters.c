@@ -139,6 +139,10 @@ void collisionMoveActor(int *x, int *z, int dx, int dz, int floor, int radius)
     *x += dx;
     *z += dz;
 }
+void collisionMoveFlying(int *x, int *z, int dx, int dz, int bottom, int radius)
+{
+    collisionMoveActor(x,z,dx,dz,bottom,radius);
+}
 Floor collisionFloor(int x, int z) { (void)x; (void)z; return (Floor){0}; }
 bool collisionBlocksLine(CombatPoint from, CombatPoint to)
 {
