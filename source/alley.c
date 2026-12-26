@@ -80,7 +80,7 @@ static const Cinematic match = {
 };
 static const Cinematic deadEnd = {
     .asset = "deadend", .cues = lines, .count = 1, .duration = 121,
-    .advance = idle, .finish = finish
+    .advance = idle, .finish = finish, .inspection = true
 };
 
 // MapEvent_CutsceneAlleyNightmare follows two waypoints, then cuts

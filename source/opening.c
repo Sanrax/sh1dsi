@@ -348,7 +348,7 @@ bool openingGateReminder(SceneOpen open)
     static const SceneCue line = {1,121,0};
     static const Cinematic gate = {
         .asset = "redirect", .cues = &line, .count = 1, .duration = 121,
-        .advance = idle, .finish = stop
+        .advance = idle, .finish = stop, .inspection = true
     };
     if (!cinematicStart(&gate,open)) return false;
     playerStopMovement();
@@ -371,7 +371,8 @@ const Cinematic *openingInspect(const GameState *state)
         for (unsigned j = groups[i].first; j <= groups[i].last; j++) {
             const MapPoint *p = point(j);
             if (!(j == 69 ? openingInsideBox(state,j) : mapTriggerFacing(state,p))) continue;
-            scene = (Cinematic){.duration = 6, .advance = idle, .finish = stop};
+            // MAP0_S00 func_800D9610 freezes movement for 0.1 s.
+            scene = (Cinematic){.duration = 6, .advance = idle, .finish = stop, .inspection = true};
             if (groups[i].asset) {
                 scene.asset = groups[i].asset;
                 scene.cues = &line;

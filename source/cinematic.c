@@ -44,7 +44,7 @@ static bool readPage(FILE *file, Page *page, unsigned first, unsigned remaining)
 
 static const SceneCue messageCue = {1,121,0};
 static const Cinematic message = {
-    .cues=&messageCue, .count=1, .duration=121, .skipFrom=10, .skipUntil=121
+    .inspection=true, .cues=&messageCue, .count=1, .duration=121, .skipFrom=10, .skipUntil=121
 };
 
 bool cinematicMessage(FILE *file)
@@ -59,6 +59,7 @@ bool cinematicMessage(FILE *file)
     return true;
 }
 
+bool cinematicInspecting(void) { return playback.scene && playback.scene->inspection; }
 bool cinematicReading(void) { return playback.scene == &message; }
 
 static bool readDialogue(const Cinematic *scene, FILE *file)

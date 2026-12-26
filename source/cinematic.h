@@ -22,12 +22,14 @@ typedef struct {
     int (*projection)(void);
     void (*finish)(bool skipped);
     void (*release)(void);
+    bool inspection; // Freeze input while leaving field shortcuts visible.
 } Cinematic;
 
 typedef FILE *(*SceneOpen)(const char *name);
 bool cinematicStart(const Cinematic *scene, SceneOpen open);
 bool cinematicMessage(FILE *file);
 bool cinematicReading(void);
+bool cinematicInspecting(void);
 bool cinematicActive(void);
 bool cinematicOwnsCamera(void);
 bool cinematicHidesPlayer(void);

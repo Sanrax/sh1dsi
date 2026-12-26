@@ -23,6 +23,7 @@
 #include "game_menu.h"
 #include "church_bell.h"
 #include "field_event.h"
+#include "cinematic.h"
 #include "field_door.h"
 #include "inventory_ui.h"
 #include "paper_map.h"
@@ -456,7 +457,9 @@ int main(void)
         };
         bool resumeMap = followMap && !paperMapActive() && inventoryAvailable;
         InventoryIntent intent = {0};
-        if (!followMap) intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
+        // Short inspections own input but leave the two buttons in sub VRAM.
+        if (!followMap && !cinematicInspecting())
+            intent = inventoryUiUpdate(&inventoryView, down, inventoryAvailable);
         if (intent.action == InventoryFailed) stop("Invalid inventory data.");
         if (intent.action == InventoryMap || resumeMap) {
             inventoryUiHide();
