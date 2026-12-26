@@ -469,8 +469,10 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
     bx, bz = coordinates[-1]
-    if (bx-ax, bz-az) not in ((0, 0), (1, 0), (0, 1)):
-        raise ValueError("Old Town sectors require one chunk or two adjacent chunks")
+    junction = (bx-ax, bz-az) == (1, 1)
+    if (bx-ax, bz-az) not in ((0, 0), (1, 0), (0, 1), (1, 1)) or tuple(coordinates) != tuple(
+            (x, z) for x in range(ax, bx+1) for z in range(az, bz+1)):
+        raise ValueError("Old Town sectors require a complete rectangle of up to four chunks")
     width, depth = (bx-ax+1)*CHUNK_SIZE, (bz-az+1)*CHUNK_SIZE
     origin = (ax*CHUNK_SIZE + width//2, az*CHUNK_SIZE + depth//2)
     groups = defaultdict(list)
@@ -648,11 +650,25 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                                    (dx, -dz, -dx, -dz, 4096, 0)):
         edges.append((ax, az, bx, bz, tx, tz, -8192, -8192))
 
+    if junction:
+        # Keep the full collision of all four IPDs across a corner. The
+        # DSi can display the central 20 m square plus the 16 m view
+        # without dropping any material or exceeding the page budget.
+        dx = dz = 10*256
+        reach = (10+16)*512  # Geometry uses local Q9 coordinates.
+        for key in list(groups):
+            groups[key] = [quad for quad in groups[key]
+                           if all(min(v[axis] for v in quad) <= reach and
+                                  max(v[axis] for v in quad) >= -reach for axis in (0, 2))]
+            if not groups[key]:
+                del groups[key]
+
     resize_texture_pages(groups, textures)
     groups = normalize_cutouts(groups, textures, cluts)
     resident = {key[0] for key in groups}
-    if len(resident) > 7 or sum(len(textures[i]) for i in resident) > TEXTURE_CAPACITY:
+    while len(resident) > 7 or sum(len(textures[i]) for i in resident) > TEXTURE_CAPACITY:
         groups = compact_pages(groups, textures, cluts)
+        resident = {key[0] for key in groups}
     used = defaultdict(set)
     for page, row, _, _ in groups:
         used[page].add(row)
@@ -712,9 +728,20 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
 def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None):
     external = disc.read("BG/THR_GLB.PLM") if prefix == "THR" else None
     models = model_directory(external) if external else {}
+    # WorldMap_ChunkLoad samples neighboring exterior IPDs. Where all
+    # four links exist, provide the collision and scenery for crossing
+    # both seams in a single swap, even on a diagonal.
+    pairs = {tuple(pair) for pair in coordinates if len(pair) == 2}
+    junctions = []
+    for a, b in sorted(pairs):
+        if b != (a[0], a[1]+1):
+            continue
+        c, d = (a[0]+1, a[1]), (b[0]+1, b[1])
+        if (a, c) in pairs and (b, d) in pairs and (c, d) in pairs:
+            junctions.append((a, b, c, d))
     sectors = [street_sector(disc, room, prefix, tiles, external, models,
                              scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements)
-               for tiles in coordinates]
+               for tiles in (*coordinates, *junctions)]
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:

@@ -53,7 +53,7 @@ static struct {
     int x, z; // Q8, relative to the sector origin.
     FloorEquation planes[StreetPlanes];
     uint8_t cells[StreetCells*StreetCells];
-} streetFloor[2];
+} streetFloor[4]; // Four neighboring IPDs at an exterior intersection.
 static unsigned streetFloorCount;
 enum { Radius = 1228 }; // Harry's 0.3-metre outer cylinder, Q12.
 

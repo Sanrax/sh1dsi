@@ -14,6 +14,7 @@
 
 * [x] **Opening & Cheryl chase:** Wire New Game into the opening crash/awakening and Old Town approach to the alley using existing `movie.c`, `cinematic.c`, `environment.c`, and sector streaming.
 * [x] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
+* [ ] **Opening presentation and traversal** — Verify title selection alignment, notebook lettering, animated dialogue and the post-sighting diagonal run on DSpico. Compare the street fog transition, scripted borders, alley takeover, weather, flies at both bodies, closed-gate touch controls and wall fixtures including the Cafe poster against USA 1.1.
 * [ ] **Alley camera fidelity** — Reproduce the reported missing tilt and angle changes against USA 1.1. Compare turns, both gates, the match, corpse approach, reveal and return to play at matched positions, headings and ticks. Trace MAP0_S00 road selection, `MapEvent_CutsceneAlleyNightmare`, waypoint execution and the shared camera transforms. Fix the first divergence and verify framing, roll and timing in melonDS against PS1.
 * [ ] **Cafe 5to2:** Implement Cybil's dialogue via `cinematic.c`, natural acquisition of the **Flashlight**, **Pocket Radio**, **Kitchen Knife**, **Handgun**, and **Old Town Map** (removing the temporary Midwich-piano seeding for normal New Game), and the first **Air Screamer** (flyer) fight.
 

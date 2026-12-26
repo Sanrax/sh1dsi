@@ -13,10 +13,27 @@ int sectorMargin(const WorldSector *sector, int x, int z)
     return spanX < spanZ ? spanX : spanZ;
 }
 
+static bool junction(const WorldSector *sector)
+{
+    return sector->maxX-sector->minX == 20*4096 && sector->maxZ-sector->minZ == 20*4096;
+}
+
+// WorldMap_NextChunkLoadCheck uses a 4.5 m guard near a pending IPD.
+// When the path crosses both guard strips at once, stream the four
+// adjoining IPDs together. Project only within the 16 m view.
+static bool approachingJunction(const WorldSector *sector, int x, int z, int dx, int dz)
+{
+    if (!junction(sector)) return false;
+    int rx = sector->minX+10*4096-x, rz = sector->minZ+10*4096-z;
+    if (abs(rx) > 16*4096 || abs(rz) > 16*4096 || rx*dx+rz*dz <= 0) return false;
+    return abs(rx*dz-rz*dx) <= (abs(dx)+abs(dz))*18432;
+}
+
 static bool validSector(const WorldSector *sector)
 {
     int64_t width = (int64_t)sector->maxX-sector->minX, depth = (int64_t)sector->maxZ-sector->minZ;
-    bool shape = (width == 40*4096 && (depth == 40*4096 || depth == 80*4096)) ||
+    bool shape = (width == 20*4096 && depth == 20*4096) ||
+                 (width == 40*4096 && (depth == 40*4096 || depth == 80*4096)) ||
                  (width == 80*4096 && depth == 40*4096);
     return shape && sector->minX >= -1024*4096 && sector->minZ >= -1024*4096 &&
            sector->maxX <= 1024*4096 && sector->maxZ <= 1024*4096;
@@ -140,7 +157,7 @@ int sectorStreamRead(SectorStream *s, int x, int z)
     int margin;
     unsigned next = sectorIndexNeighbor(&s->index, x, z, &margin);
     int activeMargin = sectorMargin(&s->index.sectors[s->index.active], x, z);
-    if (next == NoSector && activeMargin < 0) {
+    if (activeMargin < 0) {
         // Scripted warps can land beyond all of the loaded sector's neighbors.
         next = sectorIndexFind(&s->index, x, z);
         if (next != NoSector) margin = sectorMargin(&s->index.sectors[next], x, z);
@@ -153,9 +170,10 @@ int sectorStreamRead(SectorStream *s, int x, int z)
     // Rank the entire approach so a distant block cannot displace the
     // overlapping pair that still covers the player at a junction.
     int size = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
-    if (size && size <= 4096 && (!canSwitch || activeMargin >= 2*4096)) {
+    if (size && size <= 4096 && activeMargin >= 0) {
         canSwitch = false;
         const WorldSector *active = &s->index.sectors[s->index.active];
+        if (approachingJunction(active, x, z, dx, dz)) return 0;
         int aheadX = x+dx*(28*4096)/size, aheadZ = z+dz*(28*4096)/size;
         int best = sectorMargin(active, aheadX, aheadZ);
         next = NoSector;
@@ -163,6 +181,17 @@ int sectorStreamRead(SectorStream *s, int x, int z)
             unsigned id = s->index.neighbors[i];
             const WorldSector *candidate = &s->index.sectors[id];
             int here = sectorMargin(candidate, x, z);
+            if (approachingJunction(candidate, x, z, dx, dz)) {
+                next = id;
+                margin = here;
+                break;
+            }
+            if (junction(candidate)) continue;
+            // WorldMap_ChunkLoad considers both current and projected
+            // chunks. A DSi pair must cover the current position before
+            // it can replace collision. A farther pair that only touches
+            // the edge cannot take us across it, even if the view fits.
+            if (here < 0) continue;
             int there = sectorMargin(candidate, aheadX, aheadZ);
             int score = here < there ? here : there;
             if (score > best || (score == best && next != NoSector && id == s->pending)) {
@@ -173,9 +202,9 @@ int sectorStreamRead(SectorStream *s, int x, int z)
         }
         if (next != NoSector) {
             int viewX = x+dx*(16*4096)/size, viewZ = z+dz*(16*4096)/size;
-            canSwitch = margin >= 0 &&
-                        sectorMargin(&s->index.sectors[next], viewX, viewZ) >
-                        sectorMargin(active, viewX, viewZ)+4096;
+            const WorldSector *candidate = &s->index.sectors[next];
+            canSwitch = margin >= 0 && (junction(candidate) ||
+                        sectorMargin(candidate, viewX, viewZ) > sectorMargin(active, viewX, viewZ)+4096);
         }
     } else if (!canSwitch || (!size && activeMargin >= 2*4096)) {
         canSwitch = false;
@@ -194,7 +223,19 @@ int sectorStreamRead(SectorStream *s, int x, int z)
     }
     unsigned n = target->size-s->read;
     if (n) {
-        if (n > 8192) n = 8192;
+        // The DSi advances up to four simulation ticks between reads.
+        // Spread the remaining 8 KiB pages over the approach, finishing
+        // before the 2 m switch threshold and the run obstacle probes.
+        enum { Page = 8192, MaxPages = 4 };
+        unsigned pages = 1;
+        if ((canSwitch || junction(target)) && size && size <= 4096) {
+            int distance = activeMargin-2*4096;
+            unsigned frames = distance > size ? distance/size : 1;
+            unsigned remaining = (n+Page-1)/Page;
+            pages = (remaining+frames-1)/frames;
+            if (pages > MaxPages) pages = MaxPages;
+        }
+        if (n > pages*Page) n = pages*Page;
         if (fread(s->buffer+s->read, 1, n, s->file) != n) return -1;
         s->read += n;
     }
