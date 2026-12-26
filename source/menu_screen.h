@@ -22,6 +22,9 @@ typedef struct {
     int bg;
 } MenuScreen;
 
+// ASCII 39..122, 8 or 10 columns and 10..13 rows.
+typedef uint8_t MenuGlyph[13][10];
+void menuGlyphMask(const MenuFont *font, unsigned c, int w, int h, MenuGlyph mask);
 bool menuFontRead(const char *dir, MenuFont *font);
 MenuScreen *menuOpen(const char *dir, int mainBg); // -1 for the touch screen
 void menuClose(MenuScreen *screen);

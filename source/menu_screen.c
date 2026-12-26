@@ -135,8 +135,33 @@ static int ink(const uint8_t *row, int column)
     return (row[column/2] >> (4*(column&1))) & 15;
 }
 
-// Area sample the 12x16 originals. Inventory headings have the wider
-// proportions of the interlaced menu, while long descriptions stay compact.
+// Area sample FONT16 at a fixed phase so stems keep the same weight
+// wherever the original variable-width bearings put the character.
+void menuGlyphMask(const MenuFont *font, unsigned c, int w, int h, MenuGlyph mask)
+{
+    // Carry the source position across samples to avoid ARM9 divides.
+    int row = 0, bottom = h;
+    for (int v = 0; v < h; v++) {
+        int column[12] = {0};
+        for (int top = v*16; top < (v+1)*16;) {
+            int end = bottom < (v+1)*16 ? bottom : (v+1)*16;
+            const uint8_t *src = font->glyphs[c-39][row];
+            for (int i = 0; i < 12; i++) column[i] += ink(src, i)*(end-top);
+            if (end == bottom) { row++; bottom += h; }
+            top = end;
+        }
+        uint8_t *dest = mask[v];
+        int col = 0, weight = w;
+        for (int u = 0; u < w; u++) {
+            int value = column[col]*weight+column[col+1]*(12-weight);
+            int intensity = (value+96)/192;
+            dest[u] = intensity;
+            weight -= 12;
+            while (weight <= 0) { col++; weight += w; }
+        }
+    }
+}
+
 static void drawText(MenuScreen *screen, int x, int y, unsigned color, const char *s, int w, int h)
 {
     int pos = 0;
@@ -146,26 +171,12 @@ static void drawText(MenuScreen *screen, int x, int y, unsigned color, const cha
         int left = x+(pos*w+6)/12;
         pos += advance(screen, c);
         if (c < 39 || c > 122 || left < 0 || left+w > 256 || y < 0 || y+h > 192) continue;
-        // Carry the source position across samples to avoid ARM9 divides.
-        int row = 0, bottom = h;
+        MenuGlyph mask;
+        menuGlyphMask(&screen->font, c, w, h, mask);
         for (int v = 0; v < h; v++) {
-            int column[12] = {0};
-            for (int top = v*16; top < (v+1)*16;) {
-                int end = bottom < (v+1)*16 ? bottom : (v+1)*16;
-                const uint8_t *src = screen->font.glyphs[c-39][row];
-                for (int i = 0; i < 12; i++) column[i] += ink(src, i)*(end-top);
-                if (end == bottom) { row++; bottom += h; }
-                top = end;
-            }
             uint8_t *dest = screen->pixels+(y+v)*256+left;
-            int col = 0, weight = w;
-            for (int u = 0; u < w; u++) {
-                int value = column[col]*weight+column[col+1]*(12-weight);
-                int intensity = (value+96)/192;
-                if (intensity) dest[u] = color+intensity;
-                weight -= 12;
-                while (weight <= 0) { col++; weight += w; }
-            }
+            for (int u = 0; u < w; u++)
+                if (mask[v][u]) dest[u] = color+mask[v][u];
         }
     }
 }

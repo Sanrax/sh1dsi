@@ -56,25 +56,23 @@ static unsigned advance(const Art *a, unsigned c)
     return (c >= 39 && c <= 122) ? a->type.widths[c-39] : 6;
 }
 
-// Coordinates are in the original 320x240 image. Sample each LCD pixel's
-// center so moving a glyph by one PS1 pixel preserves the correct bearing.
+// Keep bearings on the 320x240 grid and round only the glyph origin.
 typedef enum { NormalInk, SelectedInk, GoldInk } NotebookInk;
 
 static void glyph(const Art *a, uint16_t *screen, unsigned c, int x, int y, NotebookInk style)
 {
     if (c < 39 || c > 122 || x < 0 || y < 0 || x+12 > 320 || y+16 > 240) return;
-    for (int v = 4*y/5; v < (4*(y+16)+4)/5; v++) {
-        int sy = (2*v+1)*5/8-y;
-        if ((unsigned)sy >= 16) continue;
-        for (int u = 4*x/5; u < (4*(x+12)+4)/5; u++) {
-            int sx = (2*u+1)*5/8-x;
-            if ((unsigned)sx >= 12) continue;
-            unsigned ink = (a->type.glyphs[c-39][sy][sx/2] >> (4*(sx&1))) & 15;
+    MenuGlyph mask;
+    menuGlyphMask(&a->type, c, 10, 13, mask);
+    int left = (4*x+2)/5, top = (4*y+2)/5;
+    for (int v = 0; v < 13; v++) {
+        for (int u = 0; u < 10; u++) {
+            unsigned ink = mask[v][u];
             if (!ink) continue;
             unsigned color = a->type.ink[ink], level = color & 31;
             if (style == SelectedInk) color = level;
             if (style == GoldInk) color = RGB15(level, 3*level/4, level/4);
-            screen[v*256+u] = BIT(15) | color;
+            screen[(top+v)*256+left+u] = BIT(15) | color;
         }
     }
 }
