@@ -36,17 +36,20 @@ static int choose(MenuScreen *screen, const char *const *labels, int first, int 
         if (difficulty) menuCenter(screen, 128, 7, MenuWhite, "Difficulty");
         for (int i = first; i < TitleEntries; i++) {
             int y = top+(i-first)*Row;
+            // FONT16 capitals occupy nine full LCD rows. Align the
+            // selection to their ink, excluding the descender space.
+            int center = y+(Row-1)/2;
             if (i == cursor) {
-                menuGradientBar(screen, Left, y+2, Width, Row-4);
+                menuGradientBar(screen, Left, center-13, Width, 27);
                 // FONT16 uses the ASCII bracket slots for punctuation.
                 for (int side = 0; side < 2; side++) {
                     int x = side ? Left+Width-14 : Left+9;
-                    menuBar(screen, x+4*side, y+10, 1, 12, MenuWhite+13);
-                    menuBar(screen, x, y+10, 5, 1, MenuWhite+13);
-                    menuBar(screen, x, y+21, 5, 1, MenuWhite+13);
+                    menuBar(screen, x+4*side, center-5, 1, 11, MenuWhite+13);
+                    menuBar(screen, x, center-5, 5, 1, MenuWhite+13);
+                    menuBar(screen, x, center+5, 5, 1, MenuWhite+13);
                 }
             }
-            menuCenter(screen, 128, y+10, MenuWhite, labels[i]);
+            menuCenter(screen, 128, center-4, MenuWhite, labels[i]);
         }
         menuCompact(screen, 6, 176, "SH1DSi Build " BUILD_ID);
         menuPresent(screen);
