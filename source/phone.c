@@ -43,8 +43,9 @@ static PhonePage pages[PhonePages];
 static uint8_t *phoneSamples;
 static int voiceChannels[2] = {-1, -1};
 static int effectChannel = -1;
-static int phoneAge = -1, skipAge, recoveryAge = -1, previousText = -1;
-static unsigned shown, previousCount;
+static int phoneAge = -1, skipAge, recoveryAge = -1;
+static unsigned shown;
+static Caption caption;
 static bool phoneCompleted;
 static GameState launch;
 static int preSceneHeading;
@@ -98,8 +99,9 @@ void phoneUnload(void)
     audioFree(phoneSamples);
     voiceChannels[0] = voiceChannels[1] = effectChannel = -1;
     phoneSamples = NULL;
-    phoneAge = recoveryAge = previousText = -1;
-    skipAge = shown = previousCount = 0;
+    phoneAge = recoveryAge = -1;
+    skipAge = shown = 0;
+    caption = (Caption){0};
 }
 
 static void stopVoice(void)
@@ -303,24 +305,13 @@ void phoneDrawText(int bg)
     if (!skipAge && phoneAge >= FirstLine && phoneAge < VoiceTextEnd) {
         page = phoneAge < SecondLine ? 0 : phoneAge < ThirdLine ? 1 : 2;
         static const unsigned lineStart[] = {FirstLine, SecondLine, ThirdLine};
-        count = page == 2 ? pages[page].count : ((phoneAge-lineStart[page])/2)*2;
-        if (count > pages[page].count) count = pages[page].count;
+        count = glyphsVisible(pages[page].glyphs, pages[page].count, phoneAge-lineStart[page]);
     } else if (!skipAge && recoveryAge < 0 && phoneAge >= Reply) {
         page = phoneAge < ReplyEnd ? 3 : 4;
         count = shown;
     }
-    if (page == previousText && count == previousCount) return;
-    previousText = page;
-    previousCount = count;
-    if (page < 0) {
-        bgHide(bg);
-        return;
-    }
-    uint16_t *pixels = bgGetGfxPtr(bg);
-    dmaFillHalfWords(0, pixels, 256*192);
-    for (unsigned i = 1; i < 16; i++) BG_PALETTE[i] = pages[page].palette[i] & 0x7fff;
-    glyphsDraw(pixels, pages[page].glyphs, count);
-    bgShow(bg);
+    if (page < 0) captionDraw(&caption, bg, NULL, NULL, 0);
+    else captionDraw(&caption, bg, pages[page].glyphs, pages[page].palette, count);
 }
 
 void phoneDrawReceiver(unsigned texture, unsigned palette, unsigned fog)

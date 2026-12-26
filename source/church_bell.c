@@ -7,7 +7,7 @@
 #include "boiler_return.h"
 #include "church_bell.h"
 #include "collision.h"
-#include "glyph.h"
+#include "cinematic.h"
 #include "player.h"
 
 enum { MapStride = 512, MapHeight = 192, MapBytes = 2*MapStride*MapHeight, MaxMarker = 32*32,
@@ -24,6 +24,7 @@ _Static_assert(sizeof bell == 12, "bell sound layout");
 static uint8_t *bellSamples;
 static int bellChannel = -1, bellVolume, bellPan;
 static unsigned lobbyAge;
+static Caption caption;
 
 static struct {
     uint16_t palette[16];
@@ -33,7 +34,7 @@ static struct {
 static struct { uint16_t x, y, width, height; } marker;
 static uint16_t markerInk[MaxMarker], markerBase[MaxMarker], *mapPixels;
 static const CameraPose landingView = {436551, -14827, 185262, 447242, -5611, 176947};
-static int bellAge = -1, bellLine, fadeStart, fadeDuration, fadeDarkness, landingHeading;
+static int bellAge = -1, fadeStart, fadeDuration, fadeDarkness, landingHeading;
 static bool markedChurch, mapShown;
 static uint8_t savedBank;
 
@@ -136,7 +137,7 @@ bool churchBellStart(FILE *file)
         return false;
     }
     bellAge = 0;
-    bellLine = -1;
+    caption = (Caption){0};
     fadeStart = MapFade;
     fadeDuration = 31;
     fadeDarkness = 0;
@@ -254,15 +255,11 @@ void churchBellDraw(int bg)
         return;
     }
     int line = bellAge < FirstLine || bellAge >= TextEnd ? -1 : bellAge >= SecondLine;
-    if (line == bellLine) return;
-    bellLine = line;
     if (line < 0) {
-        bgHide(bg);
+        captionDraw(&caption, bg, NULL, NULL, 0);
         return;
     }
-    uint16_t *pixels = bgGetGfxPtr(bg);
-    dmaFillHalfWords(0, pixels, 256*192);
-    glyphsDraw(pixels, dialogue[line].glyphs, dialogue[line].count);
-    for (unsigned i = 1; i < 16; i++) BG_PALETTE[i] = dialogue[line].palette[i] & 0x7fff;
-    bgShow(bg);
+    const Glyph *text = dialogue[line].glyphs;
+    unsigned count = glyphsVisible(text, dialogue[line].count, bellAge-(line ? SecondLine : FirstLine));
+    captionDraw(&caption, bg, text, dialogue[line].palette, count);
 }

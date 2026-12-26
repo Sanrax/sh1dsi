@@ -57,8 +57,16 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
     x = row = color = 0
     text = message(number)
     middle = page = False
+    instant = False
     if subtitle:
-        text = re.sub(r"~D|~J[012]\([0-9.]+\)", "", text)
+        text = re.sub(r"~J[012]\([0-9.]+\)", "", text)
+        # USA Gfx_MapMsg_StringDraw handles ~D before the first glyph.
+        # Keep this per page, including silent dialogue (Cafe message 43).
+        instant = text.lstrip().startswith("~D")
+        if instant:
+            text = text.lstrip()[2:]
+        if "~D" in text:
+            raise ValueError(f"unexpected mid-line display command in {map_name} message {number}")
     for token in re.findall(r"~[A-Z][0-9]?|[^\s]", text):
         if token == "~N":
             widths.append(x)
@@ -100,10 +108,10 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
             x += advance(c, mask)
 
     output = bytearray(struct.pack("<HH", len(commands), prompt_length)+palette)
-    for x,y,ink,mask in commands:
+    for index, (x,y,ink,mask) in enumerate(commands):
         # Sample glyphs on the same 4:3 pixel grid as the PS1 backgrounds.
         left, top = (4*x)//5, (4*y)//5
-        output.extend(struct.pack("4B", left, top, ink, 0))
+        output.extend(struct.pack("4B", left, top, ink, instant and index == 0))
         for v in range(14):
             y0 = 5*(top+v)-4*y
             for u in range(11):

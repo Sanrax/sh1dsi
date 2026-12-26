@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 69. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 70 for instant subtitle commands. Regenerate older packages locally.
 
 ## Installer
 
@@ -19,7 +19,11 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 - The earlier staged DSpico probe skipped 136 of 2,067 intro frames despite no individual read exceeding 66 ms. The player now aligns packet copies, decodes pixel pairs and reads ahead during spare time into an optional 1 MiB ring (8 KiB fallback). All 3,244 frames across six films matched liblz4 on host. On melonDS 1.1 virtual DLDI, mean intro preparation including read-ahead fell from 25.3 to 19.5 ms, excluding wait and display DMA. Both runs showed every frame.
 - On DSpico, IO 6 stereo playback without retries or page CRC checks showed 2,067 frames with read-ahead and 2,060 with one page. Mean blocking preparation fell from 45.795 to 23.076 ms, with 22.717 ms moved into read-ahead. Display gaps over 75 ms fell from 20 to 2, with a worst gap of 83.577 ms. Check staged playback with CRC enabled separately.
 
+- The title brackets and highlight now share the capital-letter center. Notebook text uses the same area filter as menu text. The title, difficulty and Load screens were checked in melonDS 1.1 and the host checked coverage for all 84 glyphs. Check small lettering on a physical DSi.
+
 ## Opening
+
+- USA 1.1 display length advanced from 0 to 2 to 4 on opening VBlanks 3000, 3002 and 3004. The shared caption renderer follows that cadence and respects explicit instant lines in the Cafe and phone scripts. The five opening pages rolled out in melonDS. Host checks covered the Cafe, courtyard, boiler, church, Cheryl and corpse dialogue. Full voice synchronization remains open.
 
 - The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The largest opening sector reads 501,544 bytes. The first sector includes scenery across the eastern edge for the camera pan.
 - Reproduced corrupt frames during sector changes in melonDS. The renderer now holds the previous frame while replacing textures. A 60 Hz screen capture of the south-to-west run showed no corrupt frames. Each of the two new sectors finished reading before activation, with over 20 m to the previous boundary. Check residual side-street pop-in and swap pauses on DSpico.

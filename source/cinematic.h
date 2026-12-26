@@ -2,6 +2,11 @@
 #define SH1_CINEMATIC_H
 
 #include "camera.h"
+#include "glyph.h"
+
+// A page is identified by its first glyph for the lifetime of the scene.
+typedef struct { const Glyph *page; unsigned drawn; } Caption;
+void captionDraw(Caption *caption, int bg, const Glyph *page, const uint16_t *palette, unsigned count);
 
 // Times are ticks on the field's NTSC clock. The voice can precede or
 // follow the subtitle. A zero voice tick denotes a silent page.

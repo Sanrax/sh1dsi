@@ -5,14 +5,13 @@
 #include <string.h>
 #include "audio.h"
 #include "cinematic.h"
-#include "glyph.h"
 
 enum { MaxPages = 44, MaxLetters = 80, MaxChannelBytes = 113*4032, ReadBudget = 16*1024 };
 typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;
     unsigned age, page;
-    int displayed;
+    Caption caption;
     Page pages[MaxPages];
     Glyph *letters;
     FILE *speech;
@@ -57,7 +56,6 @@ bool cinematicMessage(FILE *file)
         return false;
     }
     playback.scene = &message;
-    playback.displayed = -1;
     return true;
 }
 
@@ -122,7 +120,6 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
         }
     } else if (scene->count) return false;
     playback.scene = scene;
-    playback.displayed = -1;
     if (scene->reveal) setBrightness(1, -16);
     return true;
 }
@@ -195,23 +192,39 @@ SceneStep cinematicTick(bool skip)
     return !scene->advance || scene->advance(age) ? SceneChanged : SceneHeld;
 }
 
+// Clear bitmap VRAM once per page and append only newly visible letters.
+// The field may advance several ticks between two draws.
+void captionDraw(Caption *caption, int bg, const Glyph *page, const uint16_t *palette, unsigned count)
+{
+    if (!page) {
+        if (caption->page) bgHide(bg);
+        *caption = (Caption){0};
+        return;
+    }
+    if (page != caption->page || count < caption->drawn) {
+        *caption = (Caption){.page = page};
+        dmaFillHalfWords(0, bgGetGfxPtr(bg), 256*192);
+        for (unsigned ink = 1; ink < 16; ink++) BG_PALETTE[ink] = palette[ink]&0x7fff;
+        bgShow(bg);
+    }
+    if (count > caption->drawn) {
+        glyphsDraw(bgGetGfxPtr(bg), page+caption->drawn, count-caption->drawn);
+        caption->drawn = count;
+    }
+}
+
 void cinematicDraw(int bg)
 {
     const Cinematic *scene = playback.scene;
     unsigned i = playback.page;
-    int line = i < scene->count && playback.age >= scene->cues[i].begin ? (int)i : -1;
-    if (line == playback.displayed) return;
-    playback.displayed = line;
-    if (line < 0) {
-        bgHide(bg);
+    if (i >= scene->count || playback.age < scene->cues[i].begin) {
+        captionDraw(&playback.caption, bg, NULL, NULL, 0);
         return;
     }
     const Page *page = &playback.pages[i];
-    uint16_t *pixels = bgGetGfxPtr(bg);
-    dmaFillHalfWords(0, pixels, 256*192);
-    glyphsDraw(pixels, playback.letters+page->first, page->count);
-    for (unsigned ink = 1; ink < 16; ink++) BG_PALETTE[ink] = page->palette[ink]&0x7fff;
-    bgShow(bg);
+    const Glyph *text = playback.letters+page->first;
+    unsigned count = glyphsVisible(text, page->count, playback.age-scene->cues[i].begin);
+    captionDraw(&playback.caption, bg, text, page->palette, count);
 }
 
 void cinematicPosition(const SceneWaypoint *path, unsigned count, int age, int *x, int *z)
