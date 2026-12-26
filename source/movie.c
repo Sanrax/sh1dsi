@@ -86,11 +86,14 @@ static bool waitFrame(uint32_t time, unsigned skip, void (*onVBlank)(void))
 
 // Keep FAT transfers on sector boundaries. SMV3 packet lengths vary by
 // frame and the PCM ring must never double as a disk transfer buffer.
-enum { ReadBytes = 8192, Attempts = 3 };
+enum { ReadBytes = 8192, CacheBytes = 128*ReadBytes, Attempts = 3 };
+_Static_assert(!(CacheBytes & (CacheBytes-1)) && !(ReadBytes & (ReadBytes-1)),
+               "Movie ring capacities must be powers of two");
 typedef struct {
     FILE *file;
     uint8_t *page;
-    unsigned offset, used, available;
+    unsigned offset, end, capacity;
+    bool stopped;
 } Reader;
 
 static char failure[48];
@@ -99,26 +102,53 @@ const char *movieError(void) { return failure; }
 static bool seekPacket(Reader *r, unsigned offset)
 {
     clearerr(r->file);
-    r->used = r->available = 0;
     r->offset = offset;
-    return !fseek(r->file, offset-offset%ReadBytes, SEEK_SET);
+    r->end = offset-offset%ReadBytes;
+    r->stopped = false;
+    return !fseek(r->file, r->end, SEEK_SET);
+}
+
+// offset is the next byte to consume. end tracks the file cursor, which
+// may be ahead by up to one ring. Discard queued pages on a packet retry.
+static void readPage(Reader *r)
+{
+    uint8_t *dest = r->page + (r->end & (r->capacity-1));
+    unsigned n = fread(dest, 1, ReadBytes, r->file);
+    // Keep earlier pages usable on speculative failure. The first packet
+    // needing the missing page will use the normal retry path.
+    bool error = ferror(r->file);
+    r->stopped = n != ReadBytes || error;
+    if (!error && (n == ReadBytes || feof(r->file))) r->end += n;
+}
+
+static bool readAhead(Reader *r, uint32_t due, unsigned skip)
+{
+    // Leave half a display interval for the last 8 KiB transfer. Never
+    // start another when the picture is close to its deadline.
+    const int32_t guard = systemCounterUsecsToTicks(1000000/(MovieRate*8));
+    while (!r->stopped && r->end-r->offset <= r->capacity-ReadBytes &&
+           (int32_t)(due-systemCounterGetTicks()) > guard) {
+        scanKeys();
+        if (keysDown() & skip) return false;
+        readPage(r);
+    }
+    return true;
 }
 
 static bool readBytes(Reader *r, void *out, unsigned size)
 {
     uint8_t *dest = out;
     while (size) {
-        if (r->used == r->available) {
-            if (r->available && r->available < ReadBytes) return false;
-            r->used = r->offset%ReadBytes;
-            r->available = fread(r->page, 1, ReadBytes, r->file);
-            if (r->available <= r->used || ferror(r->file) ||
-                (r->available != ReadBytes && !feof(r->file))) return false;
+        if (r->offset >= r->end) {
+            if (r->stopped) return false;
+            readPage(r);
+            if (r->offset >= r->end) return false;
         }
-        unsigned n = r->available-r->used;
+        unsigned pos = r->offset & (r->capacity-1);
+        unsigned n = r->end-r->offset;
+        if (n > r->capacity-pos) n = r->capacity-pos;
         if (n > size) n = size;
-        memcpy(dest, r->page+r->used, n);
-        r->used += n;
+        memcpy(dest, r->page+pos, n);
         r->offset += n;
         dest += n;
         size -= n;
@@ -141,10 +171,16 @@ static bool readAudio(Reader *reader, uint8_t *audio, unsigned index)
 static bool play(FILE *file, unsigned skip, void (*onVBlank)(void))
 {
     struct { char magic[4]; uint32_t frames, lead; } info;
-    Reader reader = {.file = file, .page = aligned_alloc(32, ReadBytes)};
+    Reader reader = {.file = file, .capacity = CacheBytes};
     uint8_t *audio = aligned_alloc(32, 2*RingBytes);
     uint8_t *storage = malloc(PacketBytes+3);
     uint8_t *pixels = aligned_alloc(32, FrameBytes);
+    // The larger buffer is optional. Allocate required movie data first.
+    reader.page = aligned_alloc(32, reader.capacity);
+    if (!reader.page && reader.capacity > ReadBytes) {
+        reader.capacity = ReadBytes;
+        reader.page = aligned_alloc(32, ReadBytes);
+    }
     bool ok = false;
     if (!reader.page || !audio || !storage || !pixels) {
         strcpy(failure, "Movie memory full");
@@ -203,7 +239,9 @@ static bool play(FILE *file, unsigned skip, void (*onVBlank)(void))
                 continue;
             }
             DC_FlushRange(pixels,FrameBytes);
-            if (!waitFrame(index ? due : systemCounterGetTicks(), skip, onVBlank)) break;
+            bool ahead = index && index+1 < info.frames && reader.capacity > ReadBytes;
+            bool present = !ahead || readAhead(&reader, due, skip);
+            if (!present || !waitFrame(index ? due : systemCounterGetTicks(), skip, onVBlank)) break;
             dmaCopyWords(3,pixels,screen,FrameBytes);
             if (!index) {
                 start = systemCounterGetTicks();
