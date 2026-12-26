@@ -29,7 +29,7 @@ ROOM_NORMALS = 128
 MAP_NAMES = tuple(f"MAP{area}_S{scene:02d}"
                   for area, count in enumerate((3, 7, 5, 7, 7, 4, 6, 4))
                   for scene in range(count)) + ("MAPT_S00", "MAPX_S00")
-ROUTE_OVERLAYS = tuple((index, MAP_NAMES[index]) for index in (3, 4, 5, 6, 8, 9, 10, 11))
+ROUTE_OVERLAYS = tuple((index, MAP_NAMES[index]) for index in (0, 1, 3, 4, 5, 6, 8, 9, 10, 11))
 
 
 SCHOOL_IPDS = {
@@ -228,13 +228,36 @@ def map_transitions(disc):
     return result
 
 
+def field_messages(disc, name, indices):
+    """Keep overlay order so conditional notices override their fallbacks."""
+    data, points, count, offset = map_point_tables(disc, name)
+    records, pages, locations = bytearray(), bytearray(), {}
+    for i, (trigger, point, item, action, required, complete) in enumerate(map_events(data, offset, name)):
+        if i not in indices:
+            continue
+        if trigger not in (0x22, 0x23) or item or action & 31 != 7 or point >= count:
+            raise ValueError(f"unsupported inspection event {i} in {name}")
+        x, params, z = struct.unpack_from("<iIi", data, points+12*point)
+        angle, width = ((params >> 16) & 255, params >> 24) if trigger == 0x23 else (0, 0)
+        if angle % 64 or (trigger == 0x23 and not width):
+            raise ValueError(f"unsupported notice angle at {name} point {point}")
+        message = (action >> 5) & 255
+        if message not in locations:
+            locations[message] = 8 + 20*len(indices) + len(pages)
+            pages.extend(prompt_data(disc, message, choices=False, map_bearings=True, subtitle=True, map_name=name))
+        records.extend(struct.pack("<iiIHHBB2x", x, z, locations[message], required, complete, angle//64, width))
+    if not 0 < len(indices) <= 32 or len(records) != len(indices)*20:
+        raise ValueError(f"incomplete notice bank for {name}")
+    return struct.pack("<4sI", b"SHNT", len(indices)) + records + pages
+
+
 def map_interactions(disc):
     # Keep this order aligned with Interaction in field_event.c. The
     # callbacks there retain the live port's inventory and puzzle state.
     key_drain, ball_drain, roof_valve, north_valve, south_valve = range(5)
     boiler_switch, tower_inside, lobby_fan = range(5, 8)
     hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
-    score, piano = 16, 17
+    score, piano, cafe_exit = 16, 17, 18
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -262,6 +285,8 @@ def map_interactions(disc):
         ("MAP1_S03", 38, ((76, locker, ((button, 0, callback, 11), (button, 0, callback, 12))),)),
         ("MAP1_S00", 13, ((91, directory, ((button, 0, callback, 21),)),)),
         ("MAP2_S00", 57, ((54, bridge, ((item, 72, callback, 21), (button, 0, callback, 22))),)),
+        ("MAP0_S01", 83, ((10, notebook, ((button, 0, 8, 1),)),
+                          (6, cafe_exit, ((button, 0, callback, 5),)))),
         ("MAP1_S00", 9, ((89, notebook, ((button, 0, save, 4),)),)),
         ("MAP2_S00", 55, ((109, notebook, ((button, 0, save, 6),)),
                           (110, notebook, ((button, 0, save, 6),)))),
@@ -420,6 +445,9 @@ def edge_stream(edges, stride, controller=0, perimeter=b""):
     # Conditional edges form a prefix. An open passage skips the whole
     # prefix without checking event bits inside the per-edge loop.
     count = (len(perimeter)+len(edges))//stride
+    # Match the collision buffer in source/collision.c, including the controlled prefix.
+    if not 0 < count <= 288:
+        raise ValueError(f"collision stream has {count} edges, expected 1 to 288")
     if not controller:
         return struct.pack("<H", count) + edges
     return struct.pack("<HBB", count | 0x8000, controller, len(perimeter)//stride) + perimeter + edges
@@ -847,6 +875,51 @@ def rekey_tiles(page, page_info, cluts, groups, pages, palettes):
         pages[index] = (pages[index] & ~(15 << shift)) | (value << shift)
 
 
+def mesh_normals(model_data, matrix, state, normal_count, ref_count, normal_ptr):
+    # The LM maps every corner to a normal and the vertex
+    # used for the PS1 lighting query.
+    corner_normals = []
+    for i in range(normal_count):
+        *normal, count = struct.unpack_from("<3bB", model_data, normal_ptr+4*i)
+        rotated = [sum(matrix[3*a+k]*normal[k] for k in range(3)) >> 12 for a in range(3)]
+        encoded = struct.pack("<3bB", *(max(-128, min(127, n)) for n in rotated), state)
+        corner_normals.extend([encoded] * count)
+    if len(corner_normals) != ref_count:
+        raise ValueError("unexpected LM normal map")
+    return corner_normals
+
+
+def corner_normal(data, refs, normals, face, corner):
+    index = face[16+corner]
+    if index >= len(normals) or data[refs+index] != face[12+corner]:
+        raise ValueError("LM normal refers to a different lighting vertex")
+    return normals[index]
+
+
+def lit_geometry(groups, normals):
+    result = bytearray()
+    batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
+    # Share points across texture seams within one object's local frame.
+    # Keep each object's lighting contiguous even when translucent faces
+    # are submitted in a later pass.
+    points = {}
+    corners = {}
+    for key, quads in sorted(groups.items()):
+        batch = bytearray()
+        for vertex, normal in zip(struct.iter_unpack("<6s2s", quads),
+                                  struct.iter_unpack("<4s", normals[key]), strict=True):
+            position, uv = vertex
+            point = points.setdefault(position + normal[0], len(points))
+            batch.extend(struct.pack("<H2s", point, uv))
+        corners[key] = batch
+    result.extend(struct.pack("<H", len(points)))
+    result.extend(b"".join(points))
+    for key, quads in batches:
+        result.extend(struct.pack("<4BI", *key, len(quads)//32))
+        result.extend(corners[key])
+    return result
+
+
 def school_room(disc, room=39, *, boiler_return=False):
     prefix, cx, cz = SCHOOL_IPDS[room]
     cx, cz = cx & 255, cz & 255
@@ -1043,16 +1116,7 @@ def school_room(disc, room=39, *, boiler_return=False):
             faces, nverts, normal_count, ref_count, prim, xy, z, normal_ptr, refs = struct.unpack_from(
                 "<4B5I", model_data, ptr + 24*j
             )
-            # The LM maps every corner to a normal and the vertex
-            # used for the PS1 lighting query.
-            corner_normals = []
-            for i in range(normal_count):
-                *normal, count = struct.unpack_from("<3bB", model_data, normal_ptr+4*i)
-                rotated = [sum(matrix[3*a+k]*normal[k] for k in range(3)) >> 12 for a in range(3)]
-                encoded = struct.pack("<3bB", *(max(-128, min(127, n)) for n in rotated), state)
-                corner_normals.extend([encoded] * count)
-            if len(corner_normals) != ref_count:
-                raise ValueError("unexpected LM normal map")
+            corner_normals = mesh_normals(model_data, matrix, state, normal_count, ref_count, normal_ptr)
             vertices = []
             for v in range(nverts):
                 coord = (*struct.unpack_from("<hh", model_data, xy+4*v),
@@ -1131,10 +1195,7 @@ def school_room(disc, room=39, *, boiler_return=False):
                             raise ValueError("common item UV outside atlas")
                     point = vertices[idx]
                     group.extend(struct.pack("<3hBB", *point, u-u_offset, v+v_offset))
-                    index = face[16+corner]
-                    if index >= ref_count or model_data[refs+index] != face[12+corner]:
-                        raise ValueError("LM normal refers to a different lighting vertex")
-                    normals[key].extend(corner_normals[index])
+                    normals[key].extend(corner_normal(model_data, refs, corner_normals, face, corner))
 
     infos, buffers = struct.unpack_from("<II", data, 20)
     for i in range(data[9]):
@@ -1508,23 +1569,5 @@ def school_room(disc, room=39, *, boiler_return=False):
     result.extend(collision_edges(data, room))
     result.extend(extra)
     result.extend(prop_table(pivots, modes))
-    batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
-    # Share points across texture seams within one object's local frame.
-    # Keep each object's lighting contiguous even when translucent faces
-    # are submitted in a later pass.
-    points = {}
-    corners = {}
-    for key, quads in sorted(groups.items()):
-        batch = bytearray()
-        for vertex, normal in zip(struct.iter_unpack("<6s2s", quads),
-                                  struct.iter_unpack("<4s", normals[key]), strict=True):
-            position, uv = vertex
-            point = points.setdefault(position + normal[0], len(points))
-            batch.extend(struct.pack("<H2s", point, uv))
-        corners[key] = batch
-    result.extend(struct.pack("<H", len(points)))
-    result.extend(b"".join(points))
-    for key, quads in batches:
-        result.extend(struct.pack("<4BI", *key, len(quads)//32))
-        result.extend(corners[key])
+    result.extend(lit_geometry(groups, normals))
     return result

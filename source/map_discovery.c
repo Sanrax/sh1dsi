@@ -3,6 +3,7 @@
 #include <nds.h>
 #include <stdlib.h>
 #include "map_discovery.h"
+#include "map_trigger.h"
 #include "room.h"
 
 // USA e_EventFlag values referenced by map-specific scripts.
@@ -22,7 +23,7 @@ typedef struct {
 } Visit;
 _Static_assert(sizeof(Visit) == 16, "map visit layout");
 
-enum { VisitBox = 1, VisitOriented = 4, MaxVisits = 48 };
+enum { MaxVisits = 48 };
 static Visit visits[MaxVisits];
 static unsigned visitCount;
 
@@ -33,24 +34,11 @@ bool mapLoadVisits(FILE *file, unsigned count)
     for (unsigned i = 0; i < count; i++) {
         const Visit *v = &visits[i];
         if (!mapMarkValid(v->flag) || v->required >= GameEventWords*32 ||
-            v->overlay >= MapOverlayCount || (v->trigger != VisitBox && v->trigger != VisitOriented) ||
+            v->overlay >= MapOverlayCount || (v->trigger != MapTriggerBox && v->trigger != MapTriggerOriented) ||
             !v->param1) return false;
     }
     visitCount = count;
     return true;
-}
-
-static bool inside(const Visit *v, int x, int z)
-{
-    // Subtract after widening in case an invalid position reaches the test.
-    int64_t dx = (int64_t)x-v->x, dz = (int64_t)z-v->z;
-    if (v->trigger == VisitBox)
-        return llabs(dx) <= v->param0*1024 && llabs(dz) <= v->param1*1024;
-    int width = v->param1*256;
-    if (llabs(dx) > 2*width || llabs(dz) > 2*width) return false;
-    int s = sinLerp(-128*v->param0), c = cosLerp(-128*v->param0);
-    int depth = (-dx*s+dz*c)>>12;
-    return (unsigned)depth <= 4*4096 && llabs((dx*c+dz*s)>>12) <= width;
 }
 
 void mapDiscover(GameState *state)
@@ -66,7 +54,7 @@ void mapDiscover(GameState *state)
         const Visit *v = &visits[i];
         if (v->overlay != overlay || gameEvent(state, v->flag) ||
             (v->required && !gameEvent(state, v->required))) continue;
-        if (inside(v, state->x, state->z)) {
+        if (mapTriggerContains(state, v->x, v->z, v->trigger, v->param0, v->param1)) {
             gameSetEvent(state, v->flag, true);
             break; // One SysState_EventSetFlag per update.
         }

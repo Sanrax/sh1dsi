@@ -7,7 +7,7 @@
 #include "audio.h"
 #include "music.h"
 
-enum { MaxSamples = 8, MaxEvents = 2048, MaxPCM = 512*1024, MusicChannels = 10, MaxVoices = 24 };
+enum { MaxSamples = 9, MaxEvents = 3072, MaxPCM = 512*1024, MusicChannels = 10, MaxVoices = 24 };
 typedef struct {
     char magic[4];
     uint32_t bytes;
@@ -15,7 +15,7 @@ typedef struct {
 } Header;
 typedef struct {
     uint32_t offset, bytes;
-    uint16_t repeat, attack, decay, reserved;
+    uint16_t repeat, attack, decay, subtract;
 } Sample;
 typedef struct {
     uint16_t time, length, rate;
@@ -27,7 +27,7 @@ _Static_assert(sizeof(Header)==20 && sizeof(Sample)==16 && sizeof(Note)==10 && s
 
 static struct {
     char magic[4];
-    struct { uint8_t overlay, song; } routes[8];
+    uint8_t songs[MapOverlayCount];
     uint8_t masks[80];
 } catalog;
 
@@ -56,7 +56,8 @@ bool musicInit(FieldAudioOpen open)
 {
     FILE *file = open("music");
     if (!file) return false;
-    bool ok = fread(&catalog, sizeof catalog, 1, file) == 1 && !memcmp(catalog.magic,"SHMR",4);
+    bool ok = fread(&catalog, sizeof catalog, 1, file) == 1 && !memcmp(catalog.magic,"SHM2",4) &&
+              fgetc(file) == EOF && !ferror(file);
     fclose(file);
     return ok;
 }
@@ -88,7 +89,8 @@ static bool readScore(FILE *file)
     for (unsigned i = 0; i < h->samples; i++) {
         const Sample *s = &score.bank[i];
         if (((s->offset|s->bytes)&3) || s->offset > h->bytes || s->bytes > h->bytes-s->offset ||
-            s->repeat*4u >= s->bytes || !s->attack || s->attack > 32768 || s->decay >= 32768) return false;
+            s->repeat*4u >= s->bytes || !s->attack || s->attack > 32768 || s->decay >= 32768 ||
+            s->subtract > 32768 || (s->subtract && s->decay)) return false;
     }
     for (unsigned i = 0; i < h->notes; i++) {
         const Note *n = &score.notes[i];
@@ -106,10 +108,13 @@ static bool readScore(FILE *file)
 
 bool musicSelect(MapOverlay overlay, FieldAudioOpen open)
 {
-    unsigned song = 0;
-    for (unsigned i = 0; i < sizeof catalog.routes/sizeof *catalog.routes; i++)
-        if (catalog.routes[i].overlay == overlay) song = catalog.routes[i].song;
-    if (!song) return false;
+    unsigned song = (unsigned)overlay < MapOverlayCount ? catalog.songs[overlay] : 0;
+    return musicSelectSong(song, open);
+}
+
+bool musicSelectSong(unsigned song, FieldAudioOpen open)
+{
+    if (!song || song > 255) return false;
     if (song == score.id) return true;
     musicStop();
     char name[12];
@@ -171,6 +176,8 @@ static void updateVoice(Voice *v, unsigned master, unsigned *playing)
     if (v->age < n->length) {
         v->envelope += v->envelope < 24576 ? s->attack : (s->attack+3)/4;
         if (v->envelope > 32768) v->envelope = 32768;
+    } else if (s->subtract) {
+        v->envelope = v->envelope > s->subtract ? v->envelope-s->subtract : 0;
     } else v->envelope = (v->envelope*s->decay)>>15;
 
     unsigned gain = n->layer ? master*score.gain[n->layer]>>12 : master;

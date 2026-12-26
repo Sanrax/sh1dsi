@@ -5,7 +5,7 @@
 typedef enum { SilverMedallion, HealthDrink, FirstAidKit, Chemical, GoldMedallion,
                LobbyKit, LobbyBullets, PictureCard, RubberBall, ClassroomKey, LibraryReserveKey,
                BasementAmpoule, BasementShells, BasementSpareShells, RestroomShotgun, GordonKey,
-               Flauros, DrawbridgeKey } PickupItem;
+               Flauros, DrawbridgeKey, FieldPickup } PickupItem;
 typedef enum { PickupQuiet, PickupMove, PickupCancel, PickupConfirm,
                PickupBoilerSwitch, PickupBoilerStart } PickupSound;
 
@@ -46,6 +46,10 @@ void pickupRestoreChurch(unsigned flags);
 bool pickupLoadChurchItems(FILE *file);
 bool latchUnlocked(void);
 bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette);
+bool pickupLoadField(FILE *file, GameState *state);
+void pickupUnloadField(void);
+bool pickupPreviewMap(FILE *(*open)(const char *));
+bool pickupFieldVisible(unsigned slot);
 void pickupStart(void);
 bool pickupActive(void);
 void pickupCancel(void);

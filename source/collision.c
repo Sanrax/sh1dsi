@@ -14,7 +14,7 @@ typedef struct {
     int ax, az, bx, bz;
     int16_t tx, tz, ay, by;
 } Edge;
-static Edge edges[272]; // Exterior boundaries and obstacles, plus door planes.
+static Edge edges[288]; // 283 for the alley approach. See edge_stream in tools/room.py.
 static unsigned edgeCount, heightEdgeCount;
 // Controller IDs in tools/room.py. Controlled IPD splits precede the
 // static walls, so a state change needs no reload or per-wall dispatch.
@@ -134,7 +134,7 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
     } else {
         count = fixedEdgeCount(room);
     }
-    if (!count || count >= sizeof edges/sizeof edges[0]) return false;
+    if (!count || count > sizeof edges/sizeof edges[0]) return false;
     edgeCount = count;
     heightEdgeCount = edgeLayout >= HeightEdges ? count : 0;
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
@@ -401,6 +401,12 @@ static bool tryStep(int *worldX, int *worldZ, int dx, int dz, int floorHeight, i
     *worldX = x;
     *worldZ = z;
     return true;
+}
+
+void collisionMoveFlying(int *worldX, int *worldZ, int dx, int dz, int bottom, int radius)
+{
+    // Keep height-tested walls and props, but a flyer does not need walkable ground.
+    tryStep(worldX, worldZ, dx, dz, bottom, radius, INT_MAX);
 }
 
 void collisionMoveActor(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius)

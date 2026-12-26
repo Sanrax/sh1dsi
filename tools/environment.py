@@ -6,9 +6,9 @@ from room import ROUTE_OVERLAYS
 
 def room_environments(disc, body):
     base = 0x80024B60
-    # Preset 8 is the muzzle flash. Maps 1:06, 2:00 and 2:01 also select
+    # Preset 8 is the muzzle flash. Maps 0:00, 1:06, 2:00 and 2:01 also select
     # explicit room and event overrides in their world object callbacks.
-    used = {1, 4, 7, 8, 13, 19}
+    used = {1, 4, 6, 7, 8, 10, 13, 19}
     overlays = bytearray()
     for overlay, name in ROUTE_OVERLAYS:
         data = disc.read(f"VIN/{name}.BIN")

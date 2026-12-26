@@ -83,7 +83,21 @@ def statue_sound(vab):
                        volume, vab[tone+3]) + pcm
 
 
-def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, town_vab):
+def append_field_loop(vab, note, level, tones, samples):
+    tone = tone_row(vab, 0, note)
+    raw = sample_data(vab, struct.unpack_from("<H", vab, tone+22)[0])
+    pcm = decode_vag(raw, looping=True)
+    starts = [i*28 for i, flags in enumerate(raw[1:len(pcm)//56*16:16]) if flags & 4]
+    if len(starts) != 1 or not 0 < 2*starts[0] < len(pcm):
+        raise ValueError(f"unexpected field loop at note {note}")
+    volume = vab[tone+2] * vab[33] * level // (127*127)
+    tones.extend(struct.pack("<IIHBB", len(samples), len(pcm), tone_rate(vab, tone, note),
+                             volume, vab[tone+3]))
+    samples.extend(pcm)
+    return starts[0]
+
+
+def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, town_vab, opening_vab, cafe_vab):
     # MAP1_S01 and g_Vab_InfoTable: SFX_PAIRS[1, 2] use BASE.VAB.
     samples = bytearray()
     notes = [(1, n, 127) for n in (48, 51, 52, 53, 54, 56, 59, 61)]
@@ -99,16 +113,7 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
                                                  (0, 55, 64), (0, 38, 64),
                                                  (1, 82, 107), (1, 83, 107)], samples))
     # Sfx 1430 is the boiler hum. Preserve the VAG repeat point for ARM7.
-    tone = tone_row(first_floor_vab, 0, 56)
-    raw = sample_data(first_floor_vab, struct.unpack_from("<H", first_floor_vab, tone+22)[0])
-    pcm = decode_vag(raw, looping=True)
-    starts = [i*28 for i, flags in enumerate(raw[1:len(pcm)//56*16:16]) if flags & 4]
-    if len(starts) != 1 or not 0 < 2*starts[0] < len(pcm):
-        raise ValueError("unexpected boiler loop")
-    volume = first_floor_vab[tone+2] * first_floor_vab[33] // 127
-    tones.extend(struct.pack("<IIHBB", len(samples), len(pcm), tone_rate(first_floor_vab, tone, 56),
-                             volume, first_floor_vab[tone+3]))
-    samples.extend(pcm)
+    boiler = append_field_loop(first_floor_vab, 56, 127, tones, samples)
     # MAP1_S00's clock entrance uses SFX pair 3, with no closing sample.
     tones.extend(convert_tones(first_floor_vab, [(0, 53, 127)], samples))
     # MAP1_S02's courtyard doors use BASE.VAB effects 1338 and 1339.
@@ -126,16 +131,7 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(roof_vab, [(0, 74, 49)], samples))
     # Sfx 1463 and 1462 are the valve's creak and clicks. Sfx 1465 loops.
     tones.extend(convert_tones(roof_vab, [(0, 73, 49), (0, 72, 44)], samples))
-    tone = tone_row(roof_vab, 0, 52)
-    raw = sample_data(roof_vab, struct.unpack_from("<H", roof_vab, tone+22)[0])
-    water = decode_vag(raw, looping=True)
-    repeat, = (i*28 for i, flags in enumerate(raw[1:len(water)//56*16:16]) if flags & 4)
-    if not 0 < 2*repeat < len(water):
-        raise ValueError("unexpected roof water loop")
-    volume = roof_vab[tone+2] * roof_vab[33] * 107 // (127*127)
-    tones.extend(struct.pack("<IIHBB", len(samples), len(water), tone_rate(roof_vab, tone, 52),
-                             volume, roof_vab[tone+3]))
-    samples.extend(water)
+    water = append_field_loop(roof_vab, 52, 107, tones, samples)
     # MAP1_S03 key use plays BASE.VAB effect 1335 at half volume.
     tones.extend(convert_tones(base_vab, [(1, 73, 64)], samples))
     # MAP1_S02 uses sound pair 8 for the downstairs east stair door.
@@ -146,21 +142,34 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
     tones.extend(convert_tones(base_vab, [(1, 72, 64)], samples))
     # Combat_HitApply plays the kick and stomp impact at 75% volume.
     tones.extend(convert_tones(base_vab, [(0, 62, 95)], samples))
+    # MAP0_S00 program 0 plays Cheryl’s footsteps (note 5) and the gate (SFX 1354).
+    tones.extend(convert_tones(opening_vab, [(0, 5, 67), (0, 51, 107)], samples))
+    # MAP0_S00 starts Sfx 1361 at 9/16 volume after the crash, with a -20 level adjustment.
+    ambience = append_field_loop(opening_vab, 61, 107*9//16, tones, samples)
+    # MAP0_S00 runs 1359 alongside 1361 after the first alley gate.
+    alley = append_field_loop(opening_vab, 58, 27, tones, samples)
+    tones.extend(convert_tones(opening_vab, [(0, 53, 127), (0, 52, 127)], samples))
+    wheel = append_field_loop(opening_vab, 57, 127, tones, samples)
+    # MAP0_S01 door and two glass breaks. USA g_Vab_InfoTable 1357, 1373–1375.
+    tones.extend(convert_tones(cafe_vab, [(0, note, 127) for note in (54, 56, 59, 62)], samples))
+    loops = {24: boiler, 38: water, 48: ambience, 49: alley, 52: wheel}
     # Keep the authored tone numbers stable across bank changes. Door pairs
     # straddle loads, so both halves stay in the common bank.
     groups = (
-        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 46)], 0),
-        ("keys", range(10), 0),
-        ("medals", (18, 19), 0),
-        ("boiler", (20, 21, 24), starts[0]),
-        ("slot", (30, 31), 0),
-        ("roof", range(35, 39), repeat),
+        ("common", [*range(10, 18), 22, 23, *range(25, 30), 32, 33, 34, *range(39, 46)]),
+        ("keys", range(10)),
+        ("medals", (18, 19)),
+        ("boiler", (20, 21, 24)),
+        ("slot", (30, 31)),
+        ("roof", range(35, 39)),
+        ("opening", range(46, 53)),
+        ("cafe", range(53, 57)),
     )
     row = struct.Struct("<IIHBB")
-    if sorted(i for _, ids, _ in groups for i in ids) != list(range(len(tones) // row.size)):
+    if sorted(i for _, ids in groups for i in ids) != list(range(len(tones) // row.size)):
         raise ValueError("field tone assignment mismatch")
     banks = {}
-    for name, ids, loop in groups:
+    for name, ids in groups:
         pcm = bytearray()
         offsets = {}
         rows = bytearray()
@@ -170,8 +179,9 @@ def field_banks(map_vab, base_vab, first_floor_vab, otherworld_vab, roof_vab, to
                 offsets[offset] = len(pcm)
                 pcm.extend(samples[offset:offset + size])
             rows.extend(row.pack(offsets[offset], size, rate, volume, pan))
-        header = struct.pack("<4sIHH", b"SHFX", len(pcm), len(ids), loop)
-        banks[f"fx{name}.dat"] = header + bytes(ids) + rows + pcm
+        header = struct.pack("<4sIHH", b"SHF2", len(pcm), len(ids), 0)
+        repeats = b"".join(struct.pack("<H", loops.get(i, 0)) for i in ids)
+        banks[f"fx{name}.dat"] = header + bytes(ids) + repeats + rows + pcm
     return banks
 
 

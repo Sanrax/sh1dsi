@@ -6,7 +6,8 @@
 #include "movie.h"
 
 enum { Width = 256, Rows = 192, FrameBytes = Width*Rows*2,
-       PacketBytes = FrameBytes+FrameBytes/255+16, MovieRate = 15 };
+       PacketBytes = FrameBytes+FrameBytes/255+16, MovieRate = 15,
+       Lead = 16, BlockBytes = 2*37800/MovieRate, RingBytes = 2*Lead*BlockBytes };
 
 static size_t runLength(const uint8_t **data, const uint8_t *end, unsigned size)
 {
@@ -51,28 +52,92 @@ static bool decode(const uint8_t *packet, size_t size, uint8_t *frame)
     return false;
 }
 
-static bool waitFrame(uint32_t time)
+static bool waitFrame(uint32_t time, unsigned skip, void (*onVBlank)(void))
 {
     do {
         swiWaitForVBlank();
+        if (onVBlank) onVBlank();
         scanKeys();
-        if (keysDown() & KEY_START) return false;
+        if (keysDown() & skip) return false;
     } while ((int32_t)(systemCounterGetTicks()-time) < 0);
     return true;
 }
 
-bool moviePlay(FILE *file)
+// Keep FAT transfers on sector boundaries. SMV3 packet lengths vary by
+// frame and the PCM ring must never double as a disk transfer buffer.
+enum { ReadBytes = 8192, Attempts = 3 };
+typedef struct {
+    FILE *file;
+    uint8_t *page;
+    unsigned offset, used, available;
+} Reader;
+
+static char failure[48];
+const char *movieError(void) { return failure; }
+
+static bool seekPacket(Reader *r, unsigned offset)
 {
-    struct { char magic[4]; uint32_t frames, audioBytes; } info;
-    if (fread(&info,sizeof info,1,file) != 1 || memcmp(info.magic,"SMV2",4) ||
-        !info.frames || info.frames > 3600 || !info.audioBytes ||
-        (info.audioBytes & 3) || info.audioBytes > 4*1024*1024) return false;
-    uint8_t *audio = malloc(2*info.audioBytes);
+    clearerr(r->file);
+    r->used = r->available = 0;
+    r->offset = offset;
+    return !fseek(r->file, offset-offset%ReadBytes, SEEK_SET);
+}
+
+static bool readBytes(Reader *r, void *out, unsigned size)
+{
+    uint8_t *dest = out;
+    while (size) {
+        if (r->used == r->available) {
+            if (r->available && r->available < ReadBytes) return false;
+            r->used = r->offset%ReadBytes;
+            r->available = fread(r->page, 1, ReadBytes, r->file);
+            if (r->available <= r->used || ferror(r->file) ||
+                (r->available != ReadBytes && !feof(r->file))) return false;
+        }
+        unsigned n = r->available-r->used;
+        if (n > size) n = size;
+        memcpy(dest, r->page+r->used, n);
+        r->used += n;
+        r->offset += n;
+        dest += n;
+        size -= n;
+    }
+    return true;
+}
+
+// PCM runs in two looping ARM7 channels. Keep half a ring ahead of the
+// picture without seeking or holding the entire soundtrack in main RAM.
+static bool readAudio(Reader *reader, uint8_t *audio, unsigned index)
+{
+    for (unsigned side = 0; side < 2; side++) {
+        uint8_t *dest = audio+side*RingBytes+(index%(2*Lead))*BlockBytes;
+        if (!readBytes(reader, dest, BlockBytes)) return false;
+        DC_FlushRange(dest, BlockBytes);
+    }
+    return true;
+}
+
+static bool play(FILE *file, unsigned skip, void (*onVBlank)(void))
+{
+    struct { char magic[4]; uint32_t frames, lead; } info;
+    Reader reader = {.file = file, .page = aligned_alloc(32, ReadBytes)};
+    uint8_t *audio = aligned_alloc(32, 2*RingBytes);
     uint8_t *pack = malloc(PacketBytes);
-    uint8_t *pixels = malloc(FrameBytes);
-    bool ok = audio && pack && pixels && fread(audio,info.audioBytes,2,file) == 2;
+    uint8_t *pixels = aligned_alloc(32, FrameBytes);
+    bool ok = false;
+    if (!reader.page || !audio || !pack || !pixels) {
+        strcpy(failure, "Movie memory full");
+    } else {
+        memset(audio, 0, 2*RingBytes);
+        for (unsigned attempt = 0; !ok && attempt < Attempts; attempt++) {
+            if (attempt && !seekPacket(&reader, 0)) break;
+            ok = readBytes(&reader, &info, sizeof info) && !memcmp(info.magic, "SMV3", 4) &&
+                 info.frames >= Lead && info.frames <= 3600 && info.lead == Lead;
+            for (unsigned i = 0; ok && i < Lead; i++) ok = readAudio(&reader, audio, i);
+        }
+        if (!ok) strcpy(failure, "Movie header or audio");
+    }
     if (ok) {
-        DC_FlushRange(audio,2*info.audioBytes);
         lightingScreen(false);
         bgHide(0);
         int bg = bgInitHidden(3,BgType_Bmp16,BgSize_B16_256x256,0,0);
@@ -81,41 +146,72 @@ bool moviePlay(FILE *file)
         uint32_t start = 0;
         const uint32_t frameTicks = systemCounterUsecsToTicks(1000000/MovieRate);
         for (uint32_t index = 0; index < info.frames; index++) {
-            uint32_t size;
-            if (fread(&size,sizeof size,1,file) != 1 || size < 2 || size > PacketBytes ||
-                fread(pack,size,1,file) != 1) {
-                ok = false;
+            unsigned offset = reader.offset;
+            uint32_t due = start+index*frameTicks;
+            bool late = false;
+            const char *problem = "Read";
+            ok = false;
+            for (unsigned attempt = 0; attempt < Attempts; attempt++) {
+                if (attempt && !seekPacket(&reader, offset)) break;
+                uint32_t size;
+                problem = "Read";
+                if (!readBytes(&reader, &size, sizeof size)) continue;
+                if (size < 2 || size > PacketBytes) {
+                    problem = "Size";
+                    continue;
+                }
+                if (!readBytes(&reader, pack, size) || !readAudio(&reader, audio, index+Lead)) continue;
+                late = index && (int32_t)(systemCounterGetTicks()-due) > (int32_t)frameTicks;
+                if (!late && !decode(pack, size, pixels)) {
+                    problem = "Decode";
+                    continue;
+                }
+                ok = true;
                 break;
             }
-            uint32_t due = start+index*frameTicks;
-            if (index && (int32_t)(systemCounterGetTicks()-due) > (int32_t)frameTicks) {
+            if (!ok) {
+                snprintf(failure, sizeof failure, "%s error at frame %u", problem, (unsigned)index);
+                break;
+            }
+            if (late) {
                 scanKeys();
-                if (keysDown() & KEY_START) break;
+                if (keysDown() & skip) break;
+                if (onVBlank) onVBlank();
                 continue;
             }
-            if (!decode(pack,size,pixels)) {
-                ok = false;
-                break;
-            }
             DC_FlushRange(pixels,FrameBytes);
-            if (!waitFrame(index ? due : systemCounterGetTicks())) break;
+            if (!waitFrame(index ? due : systemCounterGetTicks(), skip, onVBlank)) break;
             dmaCopyWords(3,pixels,screen,FrameBytes);
             if (!index) {
                 start = systemCounterGetTicks();
                 bgShow(bg);
                 setBrightness(1,0);
-                for (unsigned side = 0; side < 2; side++)
-                    audioPlayPriority(AudioDialogue, audio, audio+side*info.audioBytes, info.audioBytes,
-                                   37800, 100, 127*side, false, 0);
+                for (unsigned side = 0; side < 2; side++) {
+                    if (audioPlayPriority(AudioDialogue, audio, audio+side*RingBytes, RingBytes,
+                                          37800, 100, 127*side, true, 0) < 0) ok = false;
+                }
+                if (!ok) {
+                    strcpy(failure, "Movie audio unavailable");
+                    break;
+                }
             }
-            if (index+1 == info.frames) waitFrame(start+info.frames*frameTicks);
+            if (index+1 == info.frames) waitFrame(start+info.frames*frameTicks, skip, onVBlank);
         }
         setBrightness(1,-16);
         bgInitHidden(3,BgType_Bmp8,BgSize_B8_256x256,0,0);
         bgSetPriority(bg,0);
     }
+    free(reader.page);
     free(pixels);
     free(pack);
     audioFree(audio);
     return ok;
+}
+
+bool moviePlay(FILE *file) { return play(file, KEY_START, NULL); }
+
+bool moviePlayIntro(FILE *file, void (*onVBlank)(void))
+{
+    return play(file, KEY_A | KEY_B | KEY_X | KEY_Y | KEY_START | KEY_SELECT | KEY_L | KEY_R |
+                      KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_TOUCH, onVBlank);
 }

@@ -14,6 +14,7 @@
 #include "player.h"
 #include "vram_layout.h"
 
+enum { StalkerAmbush = 6 };
 enum { StalkerType = 8, Bones = 16, TextureBytes = 8192, Frames = 507, MaxShapeKeys = 208 };
 enum { PlayerRadius = 1228, PlayerHitRadius = 942, PlayerHitTop = -6553, SwipeHand = 6 };
 typedef enum { AlertVoice, SwipeVoice, PainVoice, GrabVoice, EnemyVoiceCount } VoiceCue;
@@ -119,7 +120,7 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
         return false;
     for (unsigned i = 0; i < encounter->count; i++) {
         unsigned flags = encounter->slots[i].spawn.flags;
-        if (flags != 3 && flags != 11) return false;
+        if (flags != 3 && flags != StalkerAmbush && flags != 11) return false;
     }
     ActorAsset loaded = {0};
     bool valid = actorReadAsset(file, &loaded, &format, header->vertices, header->batches, header->corners);
@@ -318,6 +319,8 @@ static void navigate(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading,
                      bool visible, int dt, bool canAttack, bool grabInProgress)
 {
     int angle = abs(enemyAngleDelta(heading, e->yaw));
+    bool aggressive = s->flags == StalkerAmbush;
+    if (aggressive && visible) e->action = Pursuit;
     if (e->action == Patrol) {
         e->speed = approach(e->speed, 2867, dt/2);
         if (visible) {
@@ -346,7 +349,8 @@ static void navigate(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading,
     e->speed = approach(e->speed, (2048-angle)*2, dt/2);
     turn(e, heading, dt/4, distance < 5632 ? 3+(angle > 1024) : 1);
     if (canAttack && abs(dx) <= 4096 && abs(dz) <= 4096) {
-        bool swipe = grabInProgress || ((roll()&3) != 0) == (s->flags == 11);
+        bool swipe = grabInProgress || (aggressive ? (roll()&1) != 0 :
+                                        ((roll()&3) != 0) == (s->flags == 11));
         if (swipe && distance < 3686 && (distance > 2867 || !(roll()&3)) && angle < 1024) {
             startSwipe(e);
             queueVoice(e, SwipeVoice);
@@ -537,6 +541,7 @@ static void stalkerSpawn(unsigned index, const EnemySpawn *s)
     int health = (gameDifficulty() == DifficultyHard ? 600 : 350)*4096;
     enemies[index] = (Enemy){.x=s->x, .z=s->z, .yaw=s->yaw, .heading=s->yaw,
                             .y=collisionFloor(s->x,s->z).height, .alert=10240, .frame=477*4096,
+                            .action=s->flags == StalkerAmbush ? Pursuit : Patrol,
                             .health=health, .healthLimit=health};
 }
 
@@ -558,15 +563,16 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
     int heading = distance ? combatDirection(dx, dz) : e->yaw;
     if (e->action <= Pursuit) {
         int playerY = collisionFloor(*x,*z).height;
-        // USA 1.1 traces sight at Harry's top extent in the lit school courtyard.
+        const EnemySpawn *spawn = &encounter->slots[index].spawn;
+        // Trace sight at Harry's top extent.
         int sightY = playerY+PlayerHitTop;
         bool visible = distance < 15*4096 &&
                        !collisionBlocksLine((CombatPoint){e->x,sightY,e->z}, (CombatPoint){*x,sightY,*z});
         int range = 30720 + 15*(2048-abs(enemyAngleDelta(heading, e->yaw)));
-        bool noticed = visible && (distance <= range || distance < 4096);
+        bool noticed = visible && (spawn->flags == StalkerAmbush || distance <= range || distance < 4096);
         notice(e, noticed, dt);
         bool canAttack = player->targetable && abs(playerY-e->y) <= 1228;
-        navigate(e, &encounter->slots[index].spawn, dx, dz, heading, distance, noticed, dt,
+        navigate(e, spawn, dx, dz, heading, distance, noticed, dt,
                  canAttack && visible, grabInProgress);
         advance(e, dt);
     } else {

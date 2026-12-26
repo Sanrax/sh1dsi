@@ -1,4 +1,4 @@
-"""Prepare the local SD data used by the school piano event."""
+"""Prepare the local SD data used by the DSi port."""
 import argparse
 import os
 import struct
@@ -16,6 +16,8 @@ from notebook import notebook_data
 from paper_map import paper_map_data
 from inventory import inventory_data
 from movie import movie_data
+from cafe import cafe_assets, cafe_pickups, cafe_window
+from opening import opening_assets
 from phone import phone_data
 from pickup import church_pickups, prompt_data
 from vab import convert_tones, field_banks, radio_bank
@@ -24,7 +26,7 @@ from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, s
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
-from enemy import courtyard_enemies
+from enemy import cafe_enemy, alley_enemies, courtyard_enemies
 from split_head import split_head_data
 from xa import dialogue, restroom_stall_audio
 
@@ -85,6 +87,16 @@ def particle_atlas(disc):
             byte = pixels[y*stride+16+x//2]
             red = clut[byte >> (4*(x & 1)) & 15] & 31
             result[4+y*128+96+x] = min(7, (red+1)//2) << 5
+    # GameFs_FlameGfxLoad. The last free 32-pixel tile is at (96,96).
+    palette, pixels, stride, height = indexed_tim(disc.read("TIM/FLAME.TIM"), 0)
+    if (stride, height) != (32, 64):
+        raise ValueError("unexpected match flame layout")
+    red = [colour & 31 for colour in struct.unpack("<16H", palette)]
+    for y in range(32):
+        for x in range(32):
+            offset = 2*y*stride+x
+            total = sum(red[b & 15]+red[b >> 4] for b in (pixels[offset], pixels[offset+stride]))
+            result[4+(96+y)*128+96+x] = ((7*total+62)//124) << 5
     return result
 
 
@@ -118,6 +130,44 @@ def menu_background(image):
     if len(image) != 512+256*192:
         raise ValueError("unexpected menu dimensions")
     return b"SHUI" + menu_image(image)
+
+
+def boot_screens(disc):
+    # Main and BootScreen_*ScreenDraw in the USA 1.1 executable. The
+    # warning uses a 320x240 frame, both logos a 640x480 white field.
+    data = bytearray(b"SHBT")
+    data.extend(background(disc.read("1ST/2ZANKO_E.TIM")))
+    for name, width, height in (("KONAMI", 384, 384), ("KONAMI2", 416, 160)):
+        palette, pixels, stride, rows = indexed_tim(disc.read(f"1ST/{name}.TIM"), 0)
+        if (stride*2, rows) != (width, height) or palette[-2:] != b"\xff\xff":
+            raise ValueError(f"unexpected {name} boot image")
+        # Each LCD pixel spans 2.5 source pixels in each direction.
+        # Area sampling preserves the thin border on the first logo.
+        colors = [tuple((c >> shift) & 31 for shift in (0, 5, 10))
+                  for c in struct.unpack("<16H", palette)]
+        indexes = {0x7fff: 0}
+        image = bytearray(256*192)
+        for y in range(192):
+            v = y*5//2 - (480-height)//2
+            if v+2 < 0 or v >= height:
+                continue
+            for x in range(256):
+                u = x*5//2 - (640-width)//2
+                if u+2 < 0 or u >= width:
+                    continue
+                total = [0, 0, 0]
+                for sy, wy in enumerate((1, 2, 2) if y%2 else (2, 2, 1), v):
+                    for sx, wx in enumerate((1, 2, 2) if x%2 else (2, 2, 1), u):
+                        ink = 15
+                        if 0 <= sx < width and 0 <= sy < height:
+                            ink = (pixels[sy*stride+sx//2] >> (4*(sx%2))) & 15
+                        for channel, level in enumerate(colors[ink]):
+                            total[channel] += level*wx*wy
+                rgb = sum(((value+12)//25) << (5*i) for i, value in enumerate(total))
+                image[y*256+x] = indexes.setdefault(rgb, len(indexes))
+        data.extend(struct.pack(f"<{len(indexes)}H", *indexes).ljust(512, b"\0"))
+        data.extend(image)
+    return data
 
 
 def title_data(disc):
@@ -247,8 +297,16 @@ def boiler_return_data(disc):
     return dialogue(disc, pages, ((1162, 48, 11, 2), (1555, 42, 12, 3)))
 
 
-def prepare(cue):
+def prepare(cue, output_dir=OUTPUT, progress=None):
+    output_dir = Path(output_dir)
+
+    def report(step, label):
+        if progress is not None:
+            progress(step, 12, label)
+
+    report(0, "Checking the USA 1.1 disc image")
     with open_disc(cue) as disc:
+        report(1, "Reading cameras, music and maps")
         cameras = camera_roads(disc)
         particles = particle_atlas(disc)
         body = body_program(disc)
@@ -274,18 +332,31 @@ def prepare(cue):
         piano_text = b"SHP1" + b"".join(map(music_text, (47, 27, 28, 29)))
         score = (b"SHS1" + background(disc.read("TIM/SCORE.TIM"), uv_height=239)
                  + b"".join(map(music_text, (31, 23, 24, 25))))
+        report(2, "Converting sound banks and boot screens")
         sounds = field_banks(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
-                             disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"))
+                             disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"),
+                             disc.read("SND/MAP000.VAB"), disc.read("SND/MAP001.VAB"))
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
         notices = school_door_notices(disc)
         notebook = notebook_data(disc, background)
+        boot = boot_screens(disc)
+        report(3, "Encoding the title movie")
+        intro_film = movie_data(disc, "C1_20670")
+        report(4, "Preparing Old Town and the opening movies")
+        opening = opening_assets(disc, body)
+        report(5, "Preparing the Cafe")
+        opening.update(cafe_assets(disc, body))
+        opening["bird.dat"] = cafe_enemy(disc)
+        opening["cafewindow.dat"] = cafe_window(disc)
+        opening["cafeitems.dat"] = cafe_pickups(disc)
         title = title_data(disc)
         options = menu_background(background(disc.read("TIM/OPTION.TIM")))
         game_over = game_over_data(disc)
         tower = tower_data(disc)
         hand = (b"SHV1" + background(disc.read("TIM/HAND.TIM"), uv_height=239)
                 + prompt_data(disc, 15, choices=False, map_bearings=True))
+        report(6, "Converting Midwich and the school streets")
         room = school_room(disc)
         corridor = school_room(disc, 32)
         east = school_room(disc, 31)
@@ -296,6 +367,7 @@ def prepare(cue):
         yard = gordon_yard(disc)
         house = gordon_house(disc)
         church = balkan_church(disc)
+        report(7, "Preparing the church and drawbridge")
         church_film = movie_data(disc, "M6_02112")
         church_scene = dahlia_data(disc)
         church_voices = dahlia_voices(disc)
@@ -305,12 +377,14 @@ def prepare(cue):
         gordon_door = b"".join(prompt_data(disc, n, choices=False, map_bearings=True, old_town=True)
                                for n in (39, 41))
         directory = teacher_directory_data(disc)
+        report(8, "Converting the courtyard and boiler room")
         north = school_room(disc, 16)
         upper_north = school_room(disc, 33)
         laboratory = school_room(disc, 34)
         equipment = school_room(disc, 35)
         courtyard = school_room(disc, 23)
         courtyard_encounter = courtyard_enemies(disc)
+        ambush = alley_enemies(disc)
         infirmary = school_room(disc, 9)
         basement = school_room(disc, 3)
         boiler = school_room(disc, 2)
@@ -320,6 +394,7 @@ def prepare(cue):
         clock_room = school_room(disc, 20)
         passage = school_room(disc, 22)
         far_tower = school_room(disc, 21)
+        report(9, "Converting the Otherworld school")
         otherworld = school_room(disc, 24)
         intro = courtyard_intro(disc)
         otherworld_north = school_room(disc, 25)
@@ -357,6 +432,7 @@ def prepare(cue):
         otherworld_boiler = school_room(disc, 49)
         split_head_arena = school_room(disc, 51)
         split_head = split_head_data(disc)
+        report(10, "Preparing the final movie and equipment")
         alessa = movie_data(disc, "M4_02490")
         mens_restroom = school_room(disc, 50)
         stall_audio = restroom_stall_audio(disc)
@@ -374,6 +450,7 @@ def prepare(cue):
         **cells,
         **sounds,
         **music,
+        **opening,
         "radio.dat": radio,
         "camera.dat": cameras,
         "environment.dat": environments,
@@ -384,6 +461,8 @@ def prepare(cue):
         "papermap.dat": maps,
         "notebook.dat": notebook,
         "options.dat": options,
+        "boot.dat": boot,
+        "introfilm.dat": intro_film,
         "title.dat": title,
         "inventory.dat": inventory,
         "gameover.dat": game_over,
@@ -414,6 +493,7 @@ def prepare(cue):
         "equipment.dat": equipment,
         "courtyard.dat": courtyard,
         "courtyardenemies.dat": courtyard_encounter,
+        "alleyenemies.dat": ambush,
         "infirmary.dat": infirmary,
         "basement.dat": basement,
         "boiler.dat": boiler,
@@ -473,10 +553,12 @@ def prepare(cue):
         "pianotext.dat": piano_text,
         "score.dat": score,
     }
+    report(11, "Writing assets to the destination")
     manifest = manifest_bytes(assets)
     for name, content in assets.items():
-        write_asset(OUTPUT / name, content)
-    write_asset(OUTPUT / MANIFEST_NAME, manifest)
+        write_asset(output_dir / name, content)
+    write_asset(output_dir / MANIFEST_NAME, manifest)
+    report(12, "Wrote the asset manifest")
 
 
 def write_asset(output, data):
@@ -488,13 +570,15 @@ def write_asset(output, data):
             os.replace(tmp.name, output)
         finally:
             Path(tmp.name).unlink(missing_ok=True)
-    print(f"Prepared {output.name} ({len(data)} bytes) in dist/sh1dsi/")
+    print(f"Prepared {output.name} ({len(data)} bytes) in {output.parent}{os.sep}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cue", type=Path)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
     try:
-        prepare(parser.parse_args().cue)
+        prepare(args.cue, output_dir=args.output)
     except (KeyError, OSError, ValueError, struct.error) as error:
         parser.exit(1, f"Asset preparation failed: {error}\n")

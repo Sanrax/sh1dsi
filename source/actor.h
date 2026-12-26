@@ -19,10 +19,13 @@ typedef struct {
     const int8_t *first, *next;
     int fraction;
 } ActorFrame;
+// Optional post-rotations in ascending bone order, terminated by bone zero.
+typedef struct { unsigned bone; int16_t column[3][3]; } ActorRotation;
 typedef struct {
     ActorFrame frame;
     unsigned lastBone;
     int weight;
+    const ActorRotation *extra;
 } ActorPoseLayer;
 
 _Static_assert(sizeof(ActorBone) == 6 && sizeof(ActorVertex) == 8 &&

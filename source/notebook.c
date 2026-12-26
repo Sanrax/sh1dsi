@@ -137,6 +137,33 @@ static ARM_CODE void page(const Art *a, uint16_t *screen)
 
 typedef enum { Browse, Confirm, WriteError, Saved } MenuState;
 
+// Mirror the five visible notebook lines on the touch screen. Page controls
+// keep all eleven slots reachable without requiring directional input.
+enum { LoadRow = 30, LoadFooter = 5*LoadRow };
+static void loadControls(MenuScreen *screen, unsigned top, unsigned count)
+{
+    if (top) menuCenter(screen, 42, 166, MenuWhite, "Earlier");
+    menuCenter(screen, 128, 166, MenuWhite, "Back");
+    if (top+5 < count) menuCenter(screen, 214, 166, MenuWhite, "Later");
+    menuPresent(screen);
+}
+
+static unsigned loadTouch(unsigned *cursor, unsigned top, unsigned count)
+{
+    touchPosition touch;
+    touchRead(&touch);
+    if (touch.py < LoadFooter) {
+        unsigned index = top+touch.py/LoadRow;
+        if (index >= count) return 0;
+        *cursor = index;
+        return KEY_A;
+    }
+    if (touch.px < 86) *cursor = top >= 5 ? top-5 : *cursor;
+    else if (touch.px >= 170) *cursor = top+5 < count ? top+5 : *cursor;
+    else return KEY_B;
+    return 0;
+}
+
 NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameState *point)
 {
     GameState slots[SaveSlots];
@@ -157,17 +184,20 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
     if (!n) return NotebookClosed;
     Art *a = readArt(dir);
     if (!a) return NotebookMissingArt;
+    MenuScreen *controls = loading ? menuOpen(dir, -1) : NULL;
+    if (loading && !controls) { free(a); return NotebookMissingArt; }
     // The 16-bit page occupies 96 KiB of bank A. Its last 32 KiB overlap
     // the field brightness mask. Hide it and rebuild it on the next field draw.
     lightingScreen(false);
     int bg = bgInitHidden(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bg, 0);
     uint16_t *screen = bgGetGfxPtr(bg);
-    if (!loading && point->room == Infirmary && !(point->flags & NotebookRead)) {
+    if (!loading && !gameIsClearSave(point) && !(point->flags & NotebookRead)) {
         dmaFillHalfWords(0, screen, 256*192*2);
         bgShow(bg);
         showIntro(a, screen);
         point->flags |= NotebookRead;
+        gameSetEvent(point,186,true);
     }
     bgHide(0);
     NotebookResult result = NotebookClosed;
@@ -175,23 +205,25 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
     bool draw = true, yes = false;
     for (;;) {
         unsigned slot = entries[cursor];
+        unsigned top = loading ? cursor/5*5 : cursor > 4 ? cursor-4 : 0;
         if (draw) {
             page(a, screen);
             text(a, screen, loading ? "Load" : "Save", 24, 16, NormalInk);
-            unsigned top = cursor > 4 ? cursor-4 : 0;
+            if (controls) memset(controls->pixels, 0, sizeof controls->pixels);
             for (unsigned i = top; i < n && i < top+5; i++) {
                 unsigned id = entries[i];
                 char line[32];
                 if (states[id] == SlotReady)
-                    snprintf(line, sizeof line, "%u  %s", id+1,
-                             gameIsClearSave(&slots[id]) ? "Next Fear" :
-                             slots[id].room == BridgeControl ? "Orridge Bridge" :
-                             slots[id].room == BalkanChurch ? "Balkan Church" :
-                             slots[id].room == GordonHouse ? "Gordon house" : "Infirmary");
+                    snprintf(line, sizeof line, "%u  %s", id+1, checkpointLocation(&slots[id]));
                 else snprintf(line, sizeof line, "%s", states[id] == SlotEmpty ? "New save" :
                               states[id] == SlotObsolete ? "Old save version" :
                               states[id] == SlotDamaged ? "Damaged data" : "Card unavailable");
                 bool unlocked = states[id] == SlotReady && slots[id].completion.clears;
+                if (controls) {
+                    int y = (i-top)*LoadRow;
+                    if (i == cursor) menuGradientBar(controls, 20, y+2, 216, LoadRow-4);
+                    menuText(controls, 28, y+9, MenuWhite, line);
+                }
                 text(a, screen, line, 26, 53+20*(i-top),
                      i == cursor ? SelectedInk : unlocked ? GoldInk : NormalInk);
             }
@@ -222,11 +254,16 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
                 text(a, screen, hint, 20, 195, NormalInk);
             }
             bgShow(bg);
+            if (controls) loadControls(controls, top, n);
             draw = false;
         }
         unsigned keys = input();
         if (!keys) continue;
         draw = true;
+        if (controls && (keys & KEY_TOUCH)) {
+            keys = loadTouch(&cursor, top, n);
+            slot = entries[cursor];
+        }
         if (state == WriteError || state == Saved) {
             if (keys & KEY_B) break;
             if (keys & KEY_A) state = Browse;
@@ -264,6 +301,7 @@ NotebookResult notebookMenu(const char *dir, bool loading, int preferred, GameSt
     }
     bgInitHidden(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
     bgSetPriority(bg, 0);
+    if (controls) menuClose(controls);
     free(a);
     return result;
 }

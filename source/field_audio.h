@@ -10,15 +10,18 @@ enum { DoorOpen = 10, DoorClose, HallOpen, HallClose, DoorUnlock,
        BoilerSwitchSound, BoilerStartSound, BoilerDoorOpen, BoilerDoorClose, BoilerHum, TowerOpening,
        OtherworldDoorOpen, OtherworldDoorClose, SideHallOpen, SideHallClose, CardSlide, CardUnlock, DoorLocked,
        RoofDoorOpen, RoofDoorClose, DrainBallSound, ValveCreakSound, ValveClickSound, ValveWaterSound,
-       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, FootImpact, ToneCount };
+       UseKeySound, LandingDoorOpen, LandingDoorClose, AlleyGateOpen, AlleyGateClose, DoorJammed, FootImpact,
+       CherylFootstep, CherylGate, OpeningAmbience, AlleyAmbience, MatchStrike, AlleyRattle, WheelCreak,
+       CafeDoor, CafeGlass, CafePane, CafeShards, ToneCount };
 
-typedef enum { FxNone, FxKeys, FxMedals, FxBoiler, FxSlot, FxRoof, FxCommon } FieldBank;
+typedef enum { FxNone, FxKeys, FxMedals, FxBoiler, FxSlot, FxRoof, FxOpening, FxCafe, FxCommon } FieldBank;
 typedef FILE *(*FieldAudioOpen)(const char *name);
 
 bool fieldAudioInit(FieldAudioOpen open);
 bool fieldAudioSelect(FieldBank bank, FieldAudioOpen open);
 void fieldAudioReset(void);
 void fieldAudioPlay(int id);
+void fieldAudioPlayMixed(unsigned id, unsigned volume, unsigned pan);
 unsigned fieldAudioVolume(unsigned id);
 int fieldAudioLoop(unsigned id, unsigned volume);
 

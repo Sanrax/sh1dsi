@@ -1,6 +1,7 @@
 #include "field_door.h"
 #include "arena.h"
 #include "field_audio.h"
+#include "opening.h"
 #include "pickup.h"
 #include "map_discovery.h"
 
@@ -113,6 +114,11 @@ bool fieldDoorBlocks(FieldEventAsset open, RoomExit exit, GameState *state, Fiel
 {
     const Door *door = exit.source;
     if (!door) return false;
+    if (exit.room == OpeningStreet) {
+        response->changed = response->resetClock = openingGateReminder(open);
+        if (!response->changed) response->error = "Missing or invalid chase dialogue.";
+        return true;
+    }
     const DoorLock *lock = &door->lock;
     if ((lock->options & DoorClosesAfterGordon) && (schoolDoorFlags() & GordonDoorUnlocked)) {
         notice(open, Gordon, SchoolFinishedMessage, 0, response);

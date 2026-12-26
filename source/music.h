@@ -7,6 +7,8 @@
 
 bool musicInit(FieldAudioOpen open);
 bool musicSelect(MapOverlay overlay, FieldAudioOpen open);
+bool musicSelectSong(unsigned song, FieldAudioOpen open);
+bool fieldMusicSelect(MapOverlay overlay, const GameState *state, FieldAudioOpen open);
 void musicStop(void);
 unsigned musicRoomMask(unsigned room);
 void musicTarget(unsigned layers, unsigned speed, unsigned duck);

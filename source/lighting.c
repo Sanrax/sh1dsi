@@ -5,11 +5,12 @@
 #include <nds.h>
 #include "lighting.h"
 
-enum { FullBeam = 15 };
+enum { BeamStep = 256, FullBeam = 15*BeamStep };
 static uint32_t projection[512];
 static uint16_t shading[256], scenery[256];
 static bool expanded;
-static int beam = FullBeam, previousBeam = -1;
+static int lampLevel = FullBeam, sceneLevel = -1, previousBeam = -1;
+static int blendLevel(void) { return sceneLevel >= 0 ? sceneLevel : lampLevel; }
 static bool enabled = true;
 static int intensity, ambient, shadedBeam, levelLimit;
 static Flashlight shadedLamp;
@@ -33,6 +34,7 @@ static void invalidate(void)
 void lightingOverride(EnvironmentPair pair)
 {
     if (!pair.off && !pair.on) pair = roomPair;
+    sceneLevel = -1;
     off = environmentPreset(pair.off);
     on = environmentPreset(pair.on);
     invalidate();
@@ -56,25 +58,36 @@ bool lightingEnter(MapOverlay map, EnvironmentPair override, const int16_t origi
     return true;
 }
 
+// A scripted transition has its own clock, independent of the flashlight.
+void lightingTransition(EnvironmentPair pair, unsigned fraction)
+{
+    const EnvironmentPreset *a = environmentPreset(pair.off), *b = environmentPreset(pair.on);
+    if (!a || !b) return;
+    if (off != a || on != b) invalidate();
+    off = a;
+    on = b;
+    sceneLevel = fraction >= 4096 ? FullBeam : (fraction*FullBeam)>>12;
+}
+
 void lightingReset(bool value)
 {
     enabled = value;
-    beam = value ? FullBeam : 0;
+    lampLevel = value ? FullBeam : 0;
     invalidate();
 }
 
 bool lightingInterior(void) { return environmentInterior(environment); }
-bool lightingDark(void) { return (beam*2 < FullBeam ? off : on)->flags & EnvDark; }
-bool lightingBrightness(void) { return (beam*2 < FullBeam ? off : on)->flags & EnvBrightness; }
-bool lightingAllowsFlashlight(void) { return (off->flags | on->flags) & EnvFlashlight; }
+bool lightingDark(void) { return (blendLevel()*2 < FullBeam ? off : on)->flags & EnvDark; }
+bool lightingBrightness(void) { return (blendLevel()*2 < FullBeam ? off : on)->flags & EnvBrightness; }
+bool lightingAllowsFlashlight(void) { return sceneLevel < 0 && ((off->flags | on->flags) & EnvFlashlight); }
 void lightingFlash(void) { flash = lightingAllowsFlashlight(); }
 
 bool lightingTick(bool toggle)
 {
     if (toggle) enabled = !enabled;
     int target = enabled ? FullBeam : 0;
-    if (beam == target) return flash || previousFlash;
-    beam += enabled ? 1 : -1;
+    if (lampLevel == target) return flash || previousFlash;
+    lampLevel += enabled ? BeamStep : -BeamStep;
     return true;
 }
 
@@ -88,7 +101,7 @@ void lightingEnableFlashlight(void)
 void lightingExtinguishFlashlight(void)
 {
     enabled = false;
-    beam = 0;
+    lampLevel = 0;
 }
 
 static unsigned brightness = 3;
@@ -160,14 +173,14 @@ uint16_t lightingSnowColor(void)
     // PS1 semi-transparent, additive snow over the field backdrop.
     unsigned rgb[3];
     for (unsigned i = 0; i < 3; i++)
-        rgb[i] = component(clearColor[i] + (interpolate(off->snow[i], on->snow[i], beam) >> 2));
+        rgb[i] = component(clearColor[i] + (interpolate(off->snow[i], on->snow[i], blendLevel()) >> 2));
     return RGB15(rgb[0], rgb[1], rgb[2]);
 }
 
 unsigned lightingFlarePower(void)
 {
     if (lightMode != LightSpot || pointLight >= 0) return 0;
-    return interpolate(off->flags & EnvLensFlare ? 256 : 0, on->flags & EnvLensFlare ? 256 : 0, beam);
+    return interpolate(off->flags & EnvLensFlare ? 256 : 0, on->flags & EnvLensFlare ? 256 : 0, blendLevel());
 }
 
 static unsigned sceneComponent(unsigned product)
@@ -177,6 +190,7 @@ static unsigned sceneComponent(unsigned product)
 
 static void updateEnvironment(unsigned roadLight)
 {
+    int beam = blendLevel();
     const EnvironmentPreset *a = off, *b = on;
     // WorldEnv_Update uses preset 8 for one frame in darkness.
     bool dark = lightingDark();
@@ -230,6 +244,7 @@ static void updateEnvironment(unsigned roadLight)
 
 unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight)
 {
+    int beam = blendLevel();
     pointLight = pointIntensity;
     if (on->light != LightDirectional) roadLight = 0;
     if (beam != previousBeam || flash != previousFlash || (int)roadLight != previousDirection) {
@@ -334,6 +349,20 @@ static inline uint16_t vertexColor(const LitPoint *v, const Flashlight *lamp,
     return table[light < 255 ? light : 255];
 }
 
+static void unrotate(int p[3], int d[3], unsigned axis, int angle)
+{
+    unsigned a = axis == PropZ ? 0 : axis+1;
+    unsigned b = a == 2 ? 0 : a+1;
+    int c = cosLerp(angle), s = sinLerp(angle);
+    int x = p[a], y = p[b];
+    p[a] = (c*x+s*y) >> 12;
+    p[b] = (c*y-s*x) >> 12;
+    x = d[a];
+    y = d[b];
+    d[a] = (c*x+s*y) >> 12;
+    d[b] = (c*y-s*x) >> 12;
+}
+
 // Apply the inverse of the hardware model transform to the source once
 // per prop. Light positions and normals use the PS1 basis (+Y down, +Z
 // forward). The hardware vertex basis negates Y and Z.
@@ -343,18 +372,9 @@ static void localLight(Flashlight *source, unsigned positionShift, const PropPos
     int d[3] = {source->dx, -source->dy, -source->dz};
     for (int i = 0; i < 3; i++)
         p[i] -= (pose->pivot[i]+pose->shift[i]) >> positionShift;
-    if (pose->angle) {
-        unsigned a = pose->axis == PropZ ? 0 : pose->axis+1;
-        unsigned b = a == 2 ? 0 : a+1;
-        int c = cosLerp(pose->angle), s = sinLerp(pose->angle);
-        int x = p[a], y = p[b];
-        p[a] = (c*x+s*y) >> 12;
-        p[b] = (c*y-s*x) >> 12;
-        x = d[a];
-        y = d[b];
-        d[a] = (c*x+s*y) >> 12;
-        d[b] = (c*y-s*x) >> 12;
-    }
+    if (pose->yaw) unrotate(p,d,PropY,pose->yaw);
+    if (pose->pitch) unrotate(p,d,PropX,pose->pitch);
+    if (pose->angle) unrotate(p,d,pose->axis,pose->angle);
     for (int i = 0; i < 3; i++) p[i] += pose->pivot[i] >> positionShift;
     *source = (Flashlight){p[0],-p[1],-p[2],d[0],-d[1],-d[2]};
 }
@@ -406,6 +426,7 @@ static ARM_CODE void shade(const LitPoint *points, uint16_t *colors, unsigned co
 void lightingShade(const LitPoint *points, uint16_t *colors, unsigned count,
                    const Flashlight *lamp, unsigned positionShift)
 {
+    int beam = blendLevel();
     if (pointLight >= 0) {
         if (shadedPoint == pointLight) return;
         shadedPoint = pointLight;

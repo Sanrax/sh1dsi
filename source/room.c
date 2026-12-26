@@ -12,6 +12,8 @@
 #include "cinematic.h"
 #include "church_bell.h"
 #include "dahlia.h"
+#include "cheryl.h"
+#include "cafe.h"
 #include "lighting.h"
 #include "phone.h"
 #include "valve.h"
@@ -53,7 +55,10 @@ static unsigned gutterFrame;
 
 // Scripted doors and cross-overlay routes. Ordinary pairs come from SHTR.
 // Normals point into the room.
-static const Door schoolDoors[] = {
+static const Door pairedDoors[] = {
+    // MAP0_S00 points 18 and 19. The return side plays a message.
+    {OpeningStreet, AlleyEntrance, -233472, 192512, -1, 0, 4096},
+    {AlleyEntrance, OpeningStreet, -396492, 1011712, 1, 0, 4096},
     {FirstFloor, SouthHall, 436633, 201113, 1, 0, 3584,
         .lock = {.flag = RestoredEastLatch, .options = DoorUnlatchFromHere | DoorOriginalLatch}},
     {SouthHall, FirstFloor, 612761, 81920, -1, 0, 3584,
@@ -129,34 +134,37 @@ static const Door schoolDoors[] = {
     {OtherworldUpperEastHall, OtherworldUpperNorthHall, -210534, 292864, 1, 0, 3584,
         .lock = {.flag = UpperEastNorthUnlatched, .options = DoorUnlatchFromHere}},
 };
-_Static_assert((sizeof schoolDoors/sizeof schoolDoors[0]) % 2 == 0, "paired room doors");
-enum { PairedDoorCount = sizeof schoolDoors/sizeof schoolDoors[0] };
+_Static_assert((sizeof pairedDoors/sizeof pairedDoors[0]) % 2 == 0, "paired room doors");
+enum { PairedDoorCount = sizeof pairedDoors/sizeof pairedDoors[0] };
 
-// MAP1_S02 and MAP1_S03 points 81, 9, 58 and 10 form a directed
-// route. The restroom uses one chunk on both overlays, but its exit
-// depends on which hall Harry entered from. Each arrival uses the next door.
-static const Door restroomDoors[] = {
-    {OtherworldWestHall, OtherworldUpperRestroom, 242483, 170393, 1, 0, 2304},
-    {OtherworldUpperRestroom, OtherworldUpperWestHall, 95313, 81510, -1, 0, 2304},
-    {OtherworldUpperWestHall, OtherworldRestroom, -408780, 168755, 1, 0, 2304},
-    {OtherworldRestroom, OtherworldWestHall, 95313, 81510, -1, 0, 2304}
+// Some transitions lead back to a different layout. Keep the arrival
+// endpoint explicit so collision and interaction still share one edge.
+static const struct { Door door; unsigned arrival; } directedDoors[] = {
+    // MAP1_S02 and MAP1_S03 points 81, 9, 58 and 10.
+    {{OtherworldWestHall, OtherworldUpperRestroom, 242483, 170393, 1, 0, 2304}, 1},
+    {{OtherworldUpperRestroom, OtherworldUpperWestHall, 95313, 81510, -1, 0, 2304}, 2},
+    {{OtherworldUpperWestHall, OtherworldRestroom, -408780, 168755, 1, 0, 2304}, 3},
+    {{OtherworldRestroom, OtherworldWestHall, 95313, 81510, -1, 0, 2304}, 0},
+    // MAP0_S00 points 20, 22 and 21. The original street is no longer accessible.
+    {{AlleyEntrance, NightmareAlley, -450560, 918323, 0, 1, 4096}, 5},
+    {{NightmareAlley, AlleyDeadEnd, -1105920, 1048576, 0, -1, 4096}, 6},
+    {{AlleyDeadEnd, NightmareAlley, -778240, 919142, 0, 1, 4096}, 5}
 };
-enum { RestroomDoorCount = sizeof restroomDoors/sizeof restroomDoors[0] };
-enum { StaticDoorCount = PairedDoorCount + RestroomDoorCount };
+enum { StaticDoorCount = PairedDoorCount + sizeof directedDoors/sizeof directedDoors[0] };
 static Door mapDoors[160];
 unsigned roomDoorCount = StaticDoorCount;
 
 const Door *roomDoor(unsigned index)
 {
     if (index >= StaticDoorCount) return &mapDoors[index-StaticDoorCount];
-    return index < PairedDoorCount ? &schoolDoors[index] : &restroomDoors[index-PairedDoorCount];
+    return index < PairedDoorCount ? &pairedDoors[index] : &directedDoors[index-PairedDoorCount].door;
 }
 
 const Door *roomDoorArrival(unsigned index)
 {
     if (index >= StaticDoorCount) return &mapDoors[(index-StaticDoorCount) ^ 1];
-    return index < PairedDoorCount ? &schoolDoors[index ^ 1] :
-           &restroomDoors[(index-PairedDoorCount+1)%RestroomDoorCount];
+    return index < PairedDoorCount ? &pairedDoors[index ^ 1] :
+           &directedDoors[directedDoors[index-PairedDoorCount].arrival].door;
 }
 
 typedef struct {
@@ -318,13 +326,13 @@ bool roomDoorAvailable(const Door *door)
 RoomId roomCurrent(void) { return current; }
 RoomOrigin roomOrigin(void) { return currentOrigin; }
 
-static bool hasFans;
+static bool hasRotors;
 
 void roomTick(void)
 {
     if (current == OtherworldCourtyard && (roofDrainFlags() & RoofKeyFlushed))
         gutterFrame++;
-    if (hasFans) roomPropTick();
+    if (hasRotors) roomPropTick();
 }
 
 static RoomOrigin fixedRoomOrigin(RoomId room)
@@ -390,7 +398,7 @@ static bool loadParts(RoomInput *input)
         part->emissive = prop.mode == 2;
         for (int j = 0; j < 3; j++) part->pose.pivot[j] = prop.pivot[j];
     }
-    hasFans = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present;
+    hasRotors = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present || parts[WheelchairBatch].present;
     return true;
 }
 
@@ -528,7 +536,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     struct { uint8_t room, flags; uint16_t pageSplit; } layout = {0};
     if (streamed && (roomRead(&layout, sizeof layout, 1, &input) != 1 ||
                      layout.room != streamRoom || (street && !layout.pageSplit) ||
-                     (street && layout.flags != RoomEdgeHeights) ||
+                     (street && (layout.flags & ~RoomNormals) != RoomEdgeHeights) ||
                      (layout.flags & ~(RoomEdgeHeights | RoomFloorPlanes | RoomWideVertices | RoomGroundPlanes | RoomBoilerEvent | RoomDoorNotice | RoomLadderAscent | RoomNormals)) ||
                      (!street && !(layout.flags & RoomNormals)) ||
                      (restoredBoiler && layout.flags != RoomNormals) ||
@@ -586,6 +594,8 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         header.paletteBytes > EffectFirstPalette*TexturePaletteBytes || (header.paletteBytes % TexturePaletteBytes) ||
         roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
+    if (info->pickups &&
+        (itemPages || skin.offset + 256*256/2 + 2048 > FieldItemOffset)) return false;
     unsigned bankSplit = layout.pageSplit ? pages[layout.pageSplit].offset : sceneBytes;
     if (layout.pageSplit && (bankSplit > skin.offset || bankSplit > sceneBytes ||
                    sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : TextureBankBytes))) return false;
@@ -630,7 +640,8 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         for (unsigned i = scenePages; i < header.pages; i++) pages[i].offset += itemOffset-sceneBytes;
     }
     if (!upload(&input, VRAM_E, header.paletteBytes)) return false;
-    if (scenery && !street) {
+    bool shaded = !street || (layout.flags & RoomNormals);
+    if (scenery && shaded) {
         // Item close-ups, effects and Harry use their original palettes.
         unsigned bytes = scenePages < header.pages ?
                          pages[scenePages].firstPalette*TexturePaletteBytes : header.paletteBytes;
@@ -657,7 +668,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     if (boiler && !boilerLoad(file)) return false;
     if ((layout.flags & RoomDoorNotice) && !towerDoorLoad(file)) return false;
     if (room == TowerPassage && !playerLoadLadder(file, layout.flags & RoomLadderAscent)) return false;
-    if (room == OtherworldCourtyard && !playerLoadCourtyardLook(file)) return false;
+    if (room == OtherworldCourtyard && !playerLoadGesture(file, 47, 89, 10)) return false;
     if (classroomKey && (!playerLoadDrainAnimation(file) ||
         !pickupLoad(file, ClassroomKey, itemOffset, pages[scenePages].firstPalette)))
         return false;
@@ -706,7 +717,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     free(lightColors);
     lightPoints = NULL;
     lightColors = NULL;
-    if (!street) {
+    if (shaded) {
         if (roomRead(&lightCount, sizeof lightCount, 1, &input) != 1 ||
             !lightCount || lightCount > MaxRoomVertices)
             return false;
@@ -730,7 +741,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     long start = memory ? input.next-memory : ftell(file);
     if (start < 0) return false;
     long endOfFile = sectionEnd ? sectionEnd : roomFileSize(file, start);
-    if (street) {
+    if (!shaded) {
         if (!loadStreetGeometry(&input, endOfFile-start, room)) return false;
         free(litGeometry);
         litGeometry = NULL;
@@ -742,7 +753,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     long batchHeaders = header.batches * sizeof(Batch);
     if (endOfFile < start || endOfFile-start < batchHeaders) return false;
     long bytes = endOfFile - start - batchHeaders;
-    unsigned maxVerts = streamed ? MaxRoomVertices :
+    unsigned maxVerts = street ? MaxStreetVertices : streamed ? MaxRoomVertices :
                         music ? 6144 : 8192;
     size_t stride = sizeof(LitCorner);
     if (bytes <= 0 || bytes > maxVerts*(long)stride || bytes % (4*stride))
@@ -753,7 +764,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     free(litGeometry);
     litGeometry = malloc(total*sizeof *litGeometry);
     if (!litGeometry) return false;
-    unsigned maxState = restoredBoiler ? GordonKeyBatch : arena ? ArenaWheelBatch :
+    unsigned maxState = street ? RoomPartCount-1 : restoredBoiler ? GordonKeyBatch : arena ? ArenaWheelBatch :
                         boilerGate ? BoilerLiftBatch : shotgun ? RestroomShotgunBatch :
                         basementItems ? BasementSpareShellsBatch : locker ? LibraryReserveKeyBatch :
                         classroomKey ? ClassroomKeyBatch : roof ? RoofValveBatch :
@@ -819,11 +830,40 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
     return ok;
 }
 
+// The rasterizer keeps drawing the submitted polygons until the next
+// geometry swap. Never let it show them with the next sector's textures.
+static bool holdingFrame;
+
+static void releaseFrame(void)
+{
+    swiWaitForVBlank();
+    REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | DISPLAY_MODE_NORMAL;
+    vramSetBankA(VRAM_A_MAIN_BG);
+    holdingFrame = false;
+}
+
 int roomStreamUpdate(int x, int z)
 {
     int ready = sectorStreamRead(&stream, x, z);
     if (ready <= 0) return ready;
-    if (!loadRoom(NULL, current, true, stream.read, stream.buffer)) return -1;
+    // Bank A is available for display capture between bitmap overlays.
+    if (REG_DISPCNT & (DISPLAY_BG2_ACTIVE | DISPLAY_BG3_ACTIVE)) return 0;
+    if (REG_VCOUNT < 192 || REG_VCOUNT >= 258) swiWaitForVBlank();
+    vramSetBankA(VRAM_A_LCD);
+    REG_DISPCAPCNT = DCAP_ENABLE | DCAP_SIZE(DCAP_SIZE_256x192) |
+                     DCAP_BANK(DCAP_BANK_VRAM_A) | DCAP_SRC_A(DCAP_SRC_A_COMPOSITED);
+    swiWaitForVBlank();
+    if (REG_DISPCAPCNT & DCAP_ENABLE) {
+        REG_DISPCAPCNT = 0;
+        vramSetBankA(VRAM_A_MAIN_BG);
+        return 0;
+    }
+    REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | MODE_VRAM_A;
+    holdingFrame = true;
+    if (!loadRoom(NULL, current, true, stream.read, stream.buffer)) {
+        releaseFrame();
+        return -1;
+    }
     sectorIndexActivate(&stream.index, stream.pending);
     return 1;
 }
@@ -916,7 +956,7 @@ static ARM_CODE void submitVisible(const uint32_t *commands, const GeometryChunk
 static const PropGlow *prepareParts(const Medallion *medal, int scale, const Flashlight *lamp)
 {
     const PropGlow *glow = NULL;
-    unsigned shift = wideGeometry ? 2 : 3;
+    unsigned shift = scale == 4 ? 1 : scale == 2 ? 2 : 3;
     for (unsigned state = 0; state < RoomPartCount; state++) {
         RoomPart *part = &parts[state];
         if (!part->present) continue;
@@ -936,9 +976,11 @@ static const PropGlow *prepareParts(const Medallion *medal, int scale, const Fla
 static bool pushPose(const PropPose *pose)
 {
     const int *p = pose->pivot, *d = pose->shift;
-    if (!(pose->angle | d[0] | d[1] | d[2])) return false;
+    if (!(pose->angle | pose->pitch | pose->yaw | d[0] | d[1] | d[2])) return false;
     glPushMatrix();
     glTranslatef32(p[0]+d[0], p[1]+d[1], p[2]+d[2]);
+    if (pose->yaw) glRotateYi(pose->yaw);
+    if (pose->pitch) glRotateXi(pose->pitch);
     if (pose->angle) {
         if (pose->axis == PropX) glRotateXi(pose->angle);
         else if (pose->axis == PropY) glRotateYi(pose->angle);
@@ -988,10 +1030,10 @@ void roomDraw(const Medallion *medal)
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    const int distance = cinematicActive() ? cinematicProjection() : phone ? phoneProjection() :
+    const int distance = cinematicOwnsCamera() ? cinematicProjection() : phone ? phoneProjection() :
                          descent ? arenaLiftProjection() :
                          statueCamera() || slot || stall || arenaIntro || schoolEvent || roofValveCloseCamera() ? 376 :
-                         arena ? playerCameraEventProjection() : gameplay ? 224 :
+                         arena ? playerCameraEventProjection() : gameplay ? playerMapProjection() :
                          medal->phase == MedalHanging ? 353 : medal->projection;
     const int near = playerDoorCameraActive() ? 512 : 1024; // Q12 scene units.
     int horizontal = 160 * near / distance;
@@ -1022,6 +1064,7 @@ void roomDraw(const Medallion *medal)
     glColor(color);
     Flashlight lamp = {0};
     CombatBeam beam = {0};
+    PropGlow held = {0};
     bool showLamp = false;
     const LitCorner *lit = litGeometry;
     const uint32_t *commands = geometry;
@@ -1041,11 +1084,14 @@ void roomDraw(const Medallion *medal)
                               (TEXTURE_SIZE_64 << 23) | (GL_RGB16 << 26);
             receiverPalette = receiver->firstPalette;
         }
-        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, receiverTexture,
-                              receiverPalette, !lockerBodyActive() && !stall);
+        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, &held, receiverTexture,
+                              receiverPalette, !lockerBodyActive() && !stall && !cinematicHidesPlayer());
     }
     if (arena) splitHeadDraw();
     enemyDraw(fog, &lamp);
+    cherylDraw(fog, color);
+    cafeDraw(fog, color);
+    cafeWindowDraw(fog, color);
     if (dahlia) dahliaDraw(fog, color);
     if (lit && roofValveHidePlayer()) {
         CameraPose camera;
@@ -1060,6 +1106,7 @@ void roomDraw(const Medallion *medal)
         }
     }
     const PropGlow *glow = prepareParts(medal, geometryScale, &lamp);
+    if (held.radius) glow = &held;
     if (roofWater && roofValveHidePlayer()) {
         const Page *water = &pages[header.pages-1];
         roofValveDrawWater((water->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
@@ -1080,7 +1127,7 @@ void roomDraw(const Medallion *medal)
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
         unsigned count = batchWords[i];
-        unsigned block = street ? StreetChunkQuads : ChunkQuads;
+        unsigned block = lit ? ChunkQuads : StreetChunkQuads;
         unsigned chunkCount = (b->quads+block-1)/block;
         const RoomPart *part = &parts[b->state];
         if (count && part->visible) {
@@ -1147,4 +1194,5 @@ void roomDraw(const Medallion *medal)
     };
     geometrySequence++;
     glFlush(GL_WBUFFERING);
+    if (holdingFrame) releaseFrame();
 }

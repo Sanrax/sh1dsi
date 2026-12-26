@@ -7,7 +7,7 @@
 #include "cinematic.h"
 #include "glyph.h"
 
-enum { MaxPages = 20, MaxLetters = 80, MaxChannelBytes = 98*4032, ReadBudget = 16*1024 };
+enum { MaxPages = 44, MaxLetters = 80, MaxChannelBytes = 113*4032, ReadBudget = 16*1024 };
 typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;
@@ -30,6 +30,38 @@ static void releaseDialogue(void)
     free(playback.letters);
     memset(&playback, 0, sizeof playback);
 }
+
+static bool readPage(FILE *file, Page *page, unsigned first, unsigned remaining)
+{
+    uint16_t counts[2];
+    if (fread(counts, sizeof counts, 1, file) != 1 || !counts[0] || counts[0] != counts[1] ||
+        counts[0] > MaxLetters || counts[0] > remaining ||
+        fread(page->palette, sizeof page->palette, 1, file) != 1 ||
+        !glyphsRead(file, playback.letters+first, counts[0])) return false;
+    page->first = first;
+    page->count = counts[0];
+    return true;
+}
+
+static const SceneCue messageCue = {1,121,0};
+static const Cinematic message = {
+    .cues=&messageCue, .count=1, .duration=121, .skipFrom=10, .skipUntil=121
+};
+
+bool cinematicMessage(FILE *file)
+{
+    if (playback.scene) return false;
+    playback.letters = malloc(MaxLetters*sizeof(Glyph));
+    if (!playback.letters || !readPage(file,playback.pages,0,MaxLetters)) {
+        releaseDialogue();
+        return false;
+    }
+    playback.scene = &message;
+    playback.displayed = -1;
+    return true;
+}
+
+bool cinematicReading(void) { return playback.scene == &message; }
 
 static bool readDialogue(const Cinematic *scene, FILE *file)
 {
@@ -69,15 +101,9 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
     unsigned remaining = bytes/sizeof(Glyph), first = 0;
     for (unsigned i = 0; i < h.pages; i++) {
         Page *page = &playback.pages[i];
-        uint16_t counts[2];
-        if (fread(counts, sizeof counts, 1, file) != 1 || !counts[0] || counts[0] != counts[1] ||
-            counts[0] > MaxLetters || counts[0] > remaining ||
-            fread(page->palette, sizeof page->palette, 1, file) != 1 ||
-            !glyphsRead(file, playback.letters+first, counts[0])) return false;
-        page->first = first;
-        page->count = counts[0];
-        first += counts[0];
-        remaining -= counts[0];
+        if (!readPage(file,page,first,remaining)) return false;
+        first += page->count;
+        remaining -= page->count;
     }
     if (remaining) return false;
     for (unsigned i = 0; i < 2; i++)
@@ -88,11 +114,13 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
 bool cinematicStart(const Cinematic *scene, SceneOpen open)
 {
     if (playback.scene) return false;
-    playback.speech = open(scene->asset);
-    if (!playback.speech || !readDialogue(scene, playback.speech)) {
-        releaseDialogue();
-        return false;
-    }
+    if (scene->asset) {
+        playback.speech = open(scene->asset);
+        if (!playback.speech || !readDialogue(scene, playback.speech)) {
+            releaseDialogue();
+            return false;
+        }
+    } else if (scene->count) return false;
     playback.scene = scene;
     playback.displayed = -1;
     if (scene->reveal) setBrightness(1, -16);
@@ -100,6 +128,16 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
 }
 
 bool cinematicActive(void) { return playback.scene != NULL; }
+bool cinematicHidesPlayer(void)
+{
+    const Cinematic *scene = playback.scene;
+    return scene && scene->hidePlayerFrom && playback.age >= scene->hidePlayerFrom;
+}
+bool cinematicOwnsCamera(void)
+{
+    const Cinematic *scene = playback.scene;
+    return scene && scene->view && (!scene->viewUntil || playback.age < scene->viewUntil);
+}
 bool cinematicPlaying(const Cinematic *scene) { return playback.scene == scene; }
 unsigned cinematicAge(void) { return playback.age; }
 CameraPose cinematicView(void) { return playback.scene->view(); }
@@ -145,7 +183,7 @@ SceneStep cinematicTick(bool skip)
     bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
     if (skipped || age >= scene->duration) {
         cinematicCancel();
-        scene->finish(skipped);
+        if (scene->finish) scene->finish(skipped);
         return SceneFinished;
     }
     if (!advanceVoice()) {
@@ -154,7 +192,7 @@ SceneStep cinematicTick(bool skip)
     }
     if (age <= scene->reveal) setBrightness(1, -(int)(16*(scene->reveal-age)/scene->reveal));
     while (playback.page < scene->count && age >= scene->cues[playback.page].end) playback.page++;
-    return scene->advance(age) ? SceneChanged : SceneHeld;
+    return !scene->advance || scene->advance(age) ? SceneChanged : SceneHeld;
 }
 
 void cinematicDraw(int bg)

@@ -1,6 +1,7 @@
 #ifndef SH1_PLAYER_H
 #define SH1_PLAYER_H
 #include "camera.h"
+#include "actor.h"
 #include "combat.h"
 #include "room.h"
 #include "lighting.h"
@@ -10,14 +11,15 @@
 
 bool playerLoad(FILE *file);
 bool playerReady(void);
-typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerLookAround, PlayerScriptedWalk,
+typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerGesture, PlayerScriptedWalk, PlayerScriptedRun,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
 bool playerLoadCameraRoads(FILE *file);
-bool playerLoadCourtyardLook(FILE *file);
+bool playerLoadGesture(FILE *file, unsigned count, unsigned rateTenths, unsigned blend);
 bool playerLoadChurchAnimation(FILE *file);
 void playerChurchFrame(unsigned animation, unsigned frame);
 void playerChurchFinish(CameraPose scene);
+void playerSceneMotion(ActorFrame motion, int height);
 void playerScriptedPose(int worldX, int worldZ, int heading);
 void playerFinishOtherworld(const CameraMotion *scene);
 void playerEnterChurchBell(void);
@@ -33,10 +35,13 @@ void playerMelee(const MeleeStrike *strike);
 void playerFireWeapon(const CombatFirearm *firearm);
 bool playerCombatLocked(void);
 bool playerGameOverReady(void);
+bool playerLoadHitReactions(FILE *file);
+void playerFallBackward(void);
 bool playerLoadArenaDamage(FILE *file);
 uint8_t *playerReadEnemyDamage(FILE *file);
 void playerInstallEnemyDamage(const uint8_t *motion);
-void playerStartSchool(const GameState *point);
+void playerHoldMatch(bool held);
+void playerStart(const GameState *point);
 bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);
@@ -70,6 +75,11 @@ void playerLockerFrame(bool hold, unsigned frame, unsigned blend);
 bool playerLoadPhoneAnimation(FILE *file);
 void playerPhoneFrame(bool hang, unsigned frame, unsigned blend);
 int playerRoadHeading(void);
+const CameraPose *playerView(void);
+CameraVector playerHeadPosition(int offsetQ8);
+void playerSetMapCamera(const CameraPose *view, int projection);
+int playerMapProjection(void);
+int playerSpeedAlong(int direction);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
 void playerContinueSceneCamera(CameraPose scene, int previousHeading, int exclusionRadius, int dt);
@@ -100,7 +110,7 @@ unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);
 int playerSetCamera(void);
-bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam,
+bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam, PropGlow *glow,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);
 
 #endif

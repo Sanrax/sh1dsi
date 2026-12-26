@@ -26,6 +26,7 @@ bool menuFontRead(const char *dir, MenuFont *font);
 MenuScreen *menuOpen(const char *dir, int mainBg); // -1 for the touch screen
 void menuClose(MenuScreen *screen);
 MenuArt *menuArtRead(const char *dir, const char *name);
+void menuMovieNotice(MenuScreen *screen, const char *message);
 void menuPresent(const MenuScreen *screen);
 void menuBar(MenuScreen *screen, int x, int y, int w, int h, uint8_t index);
 void menuCyan(MenuScreen *screen);

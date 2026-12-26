@@ -1,0 +1,211 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FFMPEG_VERSION: "9.1"
+  FFMPEG_SHA256: 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+
+jobs:
+  build-nds:
+    name: Build ROM
+    runs-on: ubuntu-latest
+    container: skylyrac/blocksds:slim-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the ROM without disc data
+        run: |
+          # The slim image may have no Git. Keep the title's build ID.
+          revision=$(printf '%.7s' "$GITHUB_SHA")
+          mkdir -p build
+          printf '#define BUILD_ID "%s"\n' "$revision" > build/revision.h
+          make -j4 -o build/revision.h
+          grep -aFq "SH1DSi Build $revision" sh1dsi.nds
+          sha256sum sh1dsi.nds > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-nds
+          if-no-files-found: error
+          path: |
+            sh1dsi.nds
+            SHA256SUMS.txt
+
+  build-ffmpeg:
+    name: FFmpeg (${{ matrix.id }})
+    strategy: &targets
+      fail-fast: false
+      matrix:
+        include:
+          - { id: windows-x64, runner: windows-latest, ext: exe }
+          - { id: macos-arm64, runner: macos-26, ext: dmg, deployment: "11.0" }
+          - { id: macos-x86_64, runner: macos-26-intel, ext: dmg, deployment: "11.0", nasm: "3.02" }
+          - { id: linux-amd64, runner: ubuntu-22.04, ext: AppImage }
+          - { id: linux-arm64, runner: ubuntu-22.04-arm, ext: AppImage }
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: build/ffmpeg
+          key: ffmpeg-${{ matrix.id }}-${{ env.FFMPEG_VERSION }}-${{ hashFiles('installer/ffmpeg.flags', 'installer/build_ffmpeg.sh') }}${{ matrix.deployment }}${{ matrix.nasm && format('-nasm-{0}', matrix.nasm) || '' }}
+      - name: Set up MSYS2 UCRT64
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc make nasm diffutils tar xz curl
+      - if: matrix.id == 'linux-amd64' && steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y nasm
+      - name: Build NASM for Intel macOS
+        if: matrix.nasm && steps.cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          NASM_VERSION: ${{ matrix.nasm }}
+          NASM_SHA256: 87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d
+        run: |
+          archive="nasm-$NASM_VERSION.tar.xz"
+          curl -fsSL --retry 3 -O "https://www.nasm.us/pub/nasm/releasebuilds/$NASM_VERSION/$archive"
+          echo "$NASM_SHA256  $archive" | shasum -a 256 -c -
+          tar -xf "$archive"
+          cd "nasm-$NASM_VERSION"
+          ./configure
+          make -j4 nasm
+          ./nasm -v
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Build and verify FFmpeg
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash installer/build_ffmpeg.sh
+      - name: Build and verify FFmpeg with UCRT64
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash installer/build_ffmpeg.sh
+      - name: Check the macOS deployment target
+        if: matrix.deployment != ''
+        run: |
+          minimum=$(otool -l build/ffmpeg/ffmpeg | awk '$1 == "minos" {print $2}')
+          test "$minimum" = "$MACOSX_DEPLOYMENT_TARGET" || test "$minimum" = "$MACOSX_DEPLOYMENT_TARGET.0"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-${{ matrix.id }}
+          path: build/ffmpeg/
+          if-no-files-found: error
+
+  build-installer:
+    name: Installer (${{ matrix.id }})
+    needs: build-ffmpeg
+    timeout-minutes: 15
+    strategy: *targets
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment }}
+      OUTPUT: sh1dsi-installer-${{ matrix.id }}.${{ matrix.ext }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-${{ matrix.id }}
+          path: build/ffmpeg
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Freeze installer
+        shell: bash
+        run: |
+          python -m venv .venv-installer
+          py=.venv-installer/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=.venv-installer/Scripts/python.exe; fi
+          "$py" -m pip install -r installer/requirements.txt
+          "$py" -m installer.package "$GITHUB_REF_NAME"
+      - name: Package and check Windows EXE
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item "build/installer/dist/$env:OUTPUT" .
+          $process = Start-Process "./$env:OUTPUT" -ArgumentList '--check' -PassThru -Wait
+          exit $process.ExitCode
+      - name: Package and check macOS DMG
+        if: runner.os == 'macOS'
+        run: bash installer/dmg.sh "$OUTPUT"
+      - name: Package and check Linux AppImage
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth desktop-file-utils libtk8.6 appstream
+          bash installer/appimage.sh "$OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.id }}
+          path: ${{ env.OUTPUT }}
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish release
+    # Manual runs build artifacts only.
+    if: github.event_name == 'release'
+    needs: [build-nds, build-installer]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+      - name: Publish verified release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          files=(sh1dsi.nds SHA256SUMS.txt sh1dsi-installer-windows-x64.exe
+                 sh1dsi-installer-macos-{arm64,x86_64}.dmg sh1dsi-installer-linux-{amd64,arm64}.AppImage)
+          for file in "${files[@]}"; do test -s "$file"; done
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+      - name: Add installer downloads to the release notes
+        shell: python3 {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/releases/{os.environ['RELEASE_ID']}"
+          release = json.loads(subprocess.check_output(["gh", "api", endpoint]))
+          urls = {a["name"]: a["browser_download_url"] for a in release["assets"]}
+          start = "<!-- sh1dsi-downloads -->"
+          end = "<!-- /sh1dsi-downloads -->"
+          table = [start, "## Downloads", "", "| Platform | Architecture | Download |", "|---|---|---|"]
+          for platform, arch, filename in [
+              ("Windows", "x64 (x86_64)", "windows-x64.exe"),
+              ("Linux", "AMD64 (x86_64)", "linux-amd64.AppImage"),
+              ("Linux", "ARM64", "linux-arm64.AppImage"),
+              ("macOS", "Apple Silicon (ARM64)", "macos-arm64.dmg"),
+              ("macOS", "Intel (x86_64)", "macos-x86_64.dmg"),
+          ]:
+              url = urls["sh1dsi-installer-" + filename]
+              ext = filename.rsplit(".", 1)[1]
+              table.append(f"| {platform} | {arch} | [Installer (.{ext})]({url}) |")
+          block = "\n".join([*table, end])
+
+          notes = release["body"] or ""
+          if start in notes:
+              before, rest = notes.split(start, 1)
+              _, after = rest.split(end, 1)
+              updated = before + block + after
+          else:
+              updated = notes + ("\n\n" if notes else "") + block
+          if updated != notes:
+              subprocess.run(["gh", "api", endpoint, "--method", "PATCH", "--input", "-", "--silent"],
+                             input=json.dumps({"body": updated}).encode(), check=True)

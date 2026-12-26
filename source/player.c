@@ -27,6 +27,8 @@
 #include "particles.h"
 #include "valve.h"
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     uint32_t commands;
@@ -36,12 +38,12 @@ enum { RightHandBatch = 128 };
 
 static ActorBone bones[18];
 enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
-       DescendLadder, AscendLadder, LookAround, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
+       DescendLadder, AscendLadder, Gesture, SlotInsert, PhoneReach, PhoneHang, DrainKneel, DrainRise,
        ValveClip, LockerReach, LockerHold, ShotgunReach, ShotgunRise, BoilerDescent,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
        GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted,
-       StopRight, StopLeft, Stumble, Kick, Stomp };
+       StopRight, StopLeft, Stumble, Kick, Stomp, FallBackward };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
@@ -53,19 +55,20 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       [PushBack] = 793+ValveFrames, [PushFront] = 816+ValveFrames,
                                       [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames,
                                       [StopRight] = 963+ValveFrames, [StopLeft] = 973+ValveFrames,
-                                      [Stumble] = 983+ValveFrames, [Kick] = 993+ValveFrames, [Stomp] = 1021+ValveFrames};
+                                      [Stumble] = 983+ValveFrames, [Kick] = 993+ValveFrames, [Stomp] = 1021+ValveFrames,
+                                      [FallBackward] = 1039+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
                                       20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29,
                                       [RestLook] = 73, [Exhausted] = 25, [StopRight] = 10, [StopLeft] = 10, [Stumble] = 10,
-                                      [Kick] = 28, [Stomp] = 18};
+                                      [Kick] = 28, [Stomp] = 18, [FallBackward] = 39};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
                                     [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18,
                                     [RestLook] = 7, [Exhausted] = 0, [StopRight] = 15, [StopLeft] = 15, [Stumble] = 15,
-                                    [Kick] = 20, [Stomp] = 20};
+                                    [Kick] = 20, [Stomp] = 20, [FallBackward] = 20};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
@@ -73,11 +76,11 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
                                     [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
                                     [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5,
-                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5};
-static int8_t frames[1039+ValveFrames][156];
+                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5, [FallBackward] = 30};
+static int8_t frames[1078+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
-    [PlayerLookAround] = LookAround, [PlayerScriptedWalk] = WalkForward,
+    [PlayerGesture] = Gesture, [PlayerScriptedWalk] = WalkForward, [PlayerScriptedRun] = RunForward,
     [PlayerScriptedTurnLeft] = TurnLeft, [PlayerScriptedTurnRight] = TurnRight,
     [PlayerDrainKneel] = DrainKneel, [PlayerDrainRise] = DrainRise,
     [PlayerShotgunReach] = ShotgunReach, [PlayerShotgunRise] = ShotgunRise,
@@ -101,8 +104,6 @@ static int exhaustion;
 static unsigned clip, frameQ12, blendQ12, blendFrom, tickFraction;
 static int x = -409605, z = 81765, yaw = 1024;
 // Reserve roads only for the packaged overlays, independent of their PS1 IDs.
-enum { CameraMapCapacity = 8 };
-static CameraRoads cameraRoads[CameraMapCapacity];
 static const CameraRoads *roadsByMap[MapOverlayCount];
 static int roadIndex = CameraNoRoad;
 static int sampledRoadX, sampledRoadZ, sampledRoadHeading;
@@ -124,6 +125,8 @@ static int jumpOffset, fallSpeed;
 static int quickTurnTarget;
 
 static CameraPose renderedView;
+static CameraPose mapView;
+static int mapProjection;
 static bool chancelView;
 static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
 
@@ -178,30 +181,46 @@ static CameraSubject roadSubject(int dt, int yawDelta)
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root);
 static const ActorMatrix *rightHand(ActorMatrix pose[11], int sine, int cosine, int floor);
 
-static CameraHead playerCameraHead(const CameraSubject *subject)
+static ActorMatrix headMatrix(CameraVector p)
 {
     int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
-    CameraVector p = subject->position;
     ActorMatrix root = {.r = {{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
                         .t = {p.x>>4,p.y>>4,p.z>>4}};
     ActorMatrix pose[3];
     buildPlayerPose(pose, 3, &root);
-    const ActorMatrix *head = &pose[2];
+    return pose[2];
+}
+
+static CameraVector headPoint(const ActorMatrix *head, int offsetQ8)
+{
+    int16_t offset[3] = {0,offsetQ8,0};
+    return (CameraVector){16*(head->t[0]+actorDot(head->r[0],offset)),
+                          16*(head->t[1]+actorDot(head->r[1],offset)),
+                          16*(head->t[2]+actorDot(head->r[2],offset))};
+}
+
+CameraVector playerHeadPosition(int offsetQ8)
+{
+    ActorMatrix head = headMatrix(roadSubject(0,0).position);
+    return headPoint(&head,offsetQ8);
+}
+
+static CameraHead playerCameraHead(const CameraSubject *subject)
+{
+    ActorMatrix head = headMatrix(subject->position);
     // vcMakeHeroHeadPos samples 0.1 m above the head bone and raises that point another 0.3 m.
-    static const int16_t offset[3] = {0,-25,0};
     static const CameraHeadMotion animations[RunForward+1] = {
         [Idle] = CameraHeadIdle, [WalkForward] = CameraHeadWalk, [RunForward] = CameraHeadRun,
-        [TurnLeft] = CameraHeadTurn, [TurnRight] = CameraHeadTurn, [LookAround] = CameraHeadLook
+        [TurnLeft] = CameraHeadTurn, [TurnRight] = CameraHeadTurn, [Gesture] = CameraHeadLook
     };
     CameraHead result = {
-        .position = {16*(head->t[0]+actorDot(head->r[0],offset)),
-                     16*(head->t[1]+actorDot(head->r[1],offset))-1228,
-                     16*(head->t[2]+actorDot(head->r[2],offset))},
+        .position = headPoint(&head,-25),
         .heading = yaw,
         .motion = clip == RestLook ? CameraHeadLook : clip == Exhausted ? CameraHeadIdle :
                   clip <= RunForward ? animations[clip] : CameraHeadOther
     };
-    memcpy(result.rotation, head->r, sizeof result.rotation);
+    result.position.y -= 1228;
+    memcpy(result.rotation, head.r, sizeof result.rotation);
     return result;
 }
 
@@ -358,7 +377,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         sampledRoadHeading = heading;
         sampledNearEnemy = nearEnemy;
     }
-    if (cinematicActive() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
+    if (cinematicOwnsCamera() || statueCamera() || (room == SplitHeadArena && arenaIntroActive())) return;
     if (room == BalkanChurch && tickChancelCamera(dt)) return;
     if (arrivalRail.active) {
         CameraSubject subject = roadSubject(dt, yawDelta);
@@ -375,6 +394,21 @@ static void advanceRoadCamera(int dt, int yawDelta)
         selfAim = previousSelf;
         selfEye = cameraSelfView(&selfAim, roadCamera.road, &subject, &head, nearEnemy ? &focus : NULL, dt);
     }
+}
+
+const CameraPose *playerView(void) { return &renderedView; }
+
+int playerMapProjection(void) { return mapProjection ? mapProjection : 224; }
+
+void playerSetMapCamera(const CameraPose *view, int projection)
+{
+    mapProjection = view ? projection : 0;
+    if (view) mapView = *view;
+}
+
+int playerSpeedAlong(int direction)
+{
+    return speed*cosLerp((moveHeading-direction)*8)>>12;
 }
 
 bool playerReady(void)
@@ -433,7 +467,7 @@ bool playerLoadMovement(FILE *file)
     char magic[4];
     unsigned count = firstFrame[GrabFront] - firstFrame[RunForward];
     unsigned extra = sizeof frames/sizeof frames[0] - firstFrame[RestLook];
-    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM6", 4) &&
+    return fread(magic, 4, 1, file) == 1 && !memcmp(magic, "SHM7", 4) &&
            fread(frames+firstFrame[RunForward], sizeof frames[0], count, file) == count &&
            fread(frames+firstFrame[RestLook], sizeof frames[0], extra, file) == extra &&
            fgetc(file) == EOF && !ferror(file);
@@ -683,10 +717,19 @@ bool playerLoadPour(FILE *file)
     return fread(frames+firstFrame[Pour], sizeof frames[0], frameCount[Pour], file) == frameCount[Pour];
 }
 
-bool playerLoadCourtyardLook(FILE *file)
+static unsigned gestureRate, gestureBlend;
+
+bool playerLoadGesture(FILE *file, unsigned count, unsigned rateTenths, unsigned blend)
 {
-    return fread(frames+firstFrame[LookAround], sizeof frames[0],
-                 frameCount[LookAround], file) == frameCount[LookAround];
+    // Map events share a single animation slot and hold the last key.
+    unsigned first = firstFrame[Gesture], limit = frameCount[Gesture];
+    if (!count || count > limit || fread(frames+first, sizeof frames[0], count, file) != count)
+        return false;
+    for (unsigned i = count; i < limit; ++i)
+        memcpy(frames[first+i], frames[first+count-1], sizeof frames[0]);
+    gestureRate = rateTenths;
+    gestureBlend = blend;
+    return true;
 }
 
 bool playerLoadLadder(FILE *file, bool ascent)
@@ -878,6 +921,23 @@ static bool readRates(FILE *file, uint8_t *rates, unsigned count)
     return true;
 }
 
+bool playerLoadHitReactions(FILE *file)
+{
+    unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
+    return readRates(file,reactionRates,StaggerRates) &&
+           fread(frames+firstFrame[ArenaDeath],sizeof frames[0],count,file) == count;
+}
+
+void playerFallBackward(void)
+{
+    weaponInterrupt();
+    speed = 0;
+    hurtDirection = 2048;
+    hurtVelocity = 9420;
+    clip = FallBackward;
+    blendQ12 = frameQ12 = 0;
+}
+
 bool playerLoadArenaDamage(FILE *file)
 {
     unsigned count = firstFrame[ChurchCall]-firstFrame[ArenaDeath];
@@ -928,7 +988,7 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 bool playerCombatLocked(void)
 {
     return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) ||
-           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp;
+           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp || clip == FallBackward;
 }
 
 bool playerGameOverReady(void)
@@ -976,7 +1036,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     int health = playerHealth();
     // Player_ReceiveDamage discards hits while a scene owns control. A
     // staggering player still takes damage, but the reaction cannot restart.
-    bool targetable = health > 0 && !scriptedControl;
+    bool targetable = health > 0 && !scriptedControl && clip != FallBackward;
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
@@ -999,9 +1059,16 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         int step = (hurtVelocity*dt) >> 12;
         int direction = hurtDirection*8;
         collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
-        hurtVelocity = hurtVelocity*3/4;
+        if (clip == FallBackward) hurtVelocity = hurtVelocity > 3*dt ? hurtVelocity-3*dt : 0;
+        else hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && !wasGrabbed && health > 0) {
         next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
+        // Waypoints supply the position, but the road camera also needs
+        // the runner's speed to follow without falling behind.
+        if (action == PlayerScriptedRun) {
+            moveHeading = yaw;
+            speed = mapRunSpeed(roomOverlay(roomCurrent()), x, z);
+        }
     }
     CombatContact contact = {0};
     if (roomCurrent() == SplitHeadArena && !arenaIntroActive()) {
@@ -1061,7 +1128,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         blendQ12 = 4096;
     }
     if (blendQ12) {
-        unsigned advance = dt * blendRate[clip];
+        unsigned advance = dt * (clip == Gesture ? gestureBlend : blendRate[clip]);
         blendQ12 = advance < blendQ12 ? blendQ12-advance : 0;
     } else {
         unsigned previous = frameQ12 >> 12;
@@ -1070,7 +1137,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             int rate = health < 30*4096 ? 40*4096-health : exhaustion & ~4095;
             frameQ12 += (dt*rate) >> 12;
         } else {
-            frameQ12 += dt * clipRate(clip) - (clip == LookAround ? dt/10 : 0);
+            frameQ12 += clip == Gesture ? dt*gestureRate/10 : dt*clipRate(clip);
         }
         if (clip < Kneel || clip == RestLook || clip == Exhausted ||
             (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
@@ -1563,16 +1630,17 @@ void playerRestorePose(const GameState *point)
     startArrivalCamera(CameraArrivalWarp);
 }
 
-void playerStartSchool(const GameState *point)
+static bool matchHeld;
+
+void playerHoldMatch(bool held) { matchHeld = held; }
+
+void playerStart(const GameState *point)
 {
+    matchHeld = false;
     playerHealthRestore(point);
     exhaustion = 0;
     hurtVelocity = 0;
-    if (point) playerRestorePose(point);
-    else {
-        warp(-409605, 81765, 1024);
-        startArrivalCamera(CameraArrivalWarp);
-    }
+    playerRestorePose(point);
 }
 
 bool playerFacingPoint(int worldX, int worldZ)
@@ -1621,8 +1689,8 @@ int playerCameraEventProjection(void) { return cameraEventProjection(cameraEvent
 
 bool playerLoadCameraRoads(FILE *file)
 {
-    unsigned count = 0;
-    memset(roadsByMap, 0, sizeof roadsByMap);
+    // Loaded once at boot. Floors and story variants often use identical roads.
+    // Keep a single immutable copy per distinct set for the life of the game.
     for (unsigned i = 0; i < roomIdLimit; i++) {
         const RoomDescription *info = roomDescription(i);
         if (!info) continue;
@@ -1631,9 +1699,22 @@ bool playerLoadCameraRoads(FILE *file)
             MapOverlay map = j ? info->restored->overlay : info->overlay;
             if (map >= MapOverlayCount) return false;
             if (roadsByMap[map]) continue;
-            if (count == CameraMapCapacity || fseek(file, 0, SEEK_SET) ||
-                !cameraLoadRoads(file, map, &cameraRoads[count])) return false;
-            roadsByMap[map] = &cameraRoads[count++];
+            CameraRoads *roads = malloc(sizeof *roads);
+            if (!roads || fseek(file, 0, SEEK_SET) || !cameraLoadRoads(file, map, roads)) {
+                free(roads);
+                return false;
+            }
+            roadsByMap[map] = roads;
+            for (unsigned k = 0; k < MapOverlayCount; k++) {
+                if (k == map) continue;
+                const CameraRoads *other = roadsByMap[k];
+                if (other && other->count == roads->count &&
+                    !memcmp(other->roads, roads->roads, roads->count*sizeof roads->roads[0])) {
+                    roadsByMap[map] = other;
+                    free(roads);
+                    break;
+                }
+            }
         }
     }
     return true;
@@ -1644,10 +1725,11 @@ int playerSetCamera(void)
     RoomId room = roomCurrent();
     RoomOrigin roomOffset = roomOrigin();
     int origin = roomOffset.x, originZ = roomOffset.z;
-    if (cinematicActive()) {
+    if (cinematicOwnsCamera()) {
         CameraPose view = cinematicView();
         return setCameraPose(&view, origin, originZ);
     }
+    if (mapProjection) return setCameraPose(&mapView, origin, originZ);
     CameraPose bell;
     if (churchBellView(&bell)) return setCameraPose(&bell, origin, originZ);
     if (slotActive()) return setCameraPose(&slotView, origin, originZ);
@@ -1686,6 +1768,15 @@ int playerSetCamera(void)
     return setCameraPose(&view, origin, originZ);
 }
 
+static ActorFrame sceneMotion;
+static int sceneHeight;
+
+void playerSceneMotion(ActorFrame motion, int height)
+{
+    sceneMotion = motion;
+    sceneHeight = height;
+}
+
 static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix *root)
 {
     unsigned index = frameQ12 >> 12;
@@ -1699,6 +1790,10 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
     }
     WeaponPose weapon = weaponPose();
     const ActorRig rig = {bones, count, 3, 2, 255};
+    if (sceneMotion.first) {
+        actorBuildPoseFrom(pose, &rig, sceneMotion, NULL, root);
+        return;
+    }
     if (weaponLocksMovement()) {
         actorBuildPoseFrom(pose, &rig, (ActorFrame){weapon.first, weapon.next, weapon.fraction}, NULL, root);
         return;
@@ -1706,8 +1801,18 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
     ItemId equipped = weaponEquipped();
     bool twoHanded = equipped == ItemHuntingRifle || equipped == ItemChainsaw || equipped == ItemRockDrill;
     unsigned lastBone = twoHanded ? 17 : 10;
-    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, lastBone, weapon.weight};
-    actorBuildPoseFrom(pose, &rig, (ActorFrame){a, b, alpha}, weapon.weight ? &layer : NULL, root);
+    // Player_Control, right upper arm, forearm and hand. Columns of
+    // Ry Rx Rz in Q12 for (x,y,z) = (720,-100,0), (256,-350,-160), (0,0,150).
+    static const ActorRotation raisedArm[] = {
+        {8, {{4048,0,626}, {-559,1842,3616}, {-281,-3659,1820}}},
+        {9, {{3609,-919,1705}, {78,3671,1816}, {-1936,-1567,3252}}},
+        {10, {{3988,934,0}, {-934,3988,0}, {0,0,4096}}},
+        {0}
+    };
+    bool raise = matchHeld && clip != Gesture && !weapon.weight;
+    ActorPoseLayer layer = {{weapon.first, weapon.next, weapon.fraction}, lastBone, weapon.weight,
+                            raise ? raisedArm : NULL};
+    actorBuildPoseFrom(pose, &rig, (ActorFrame){a,b,alpha}, weapon.weight || raise ? &layer : NULL, root);
 }
 
 int playerValveHandAngle(void)
@@ -1763,7 +1868,7 @@ static CombatBeam playerBeam(const CombatFirearm *source, const ActorMatrix *han
     return beam;
 }
 
-ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam,
+ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam, PropGlow *glow,
                          unsigned receiverTexture, unsigned receiverPalette, bool visible)
 {
     ActorMatrix world[18];
@@ -1782,7 +1887,8 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, 
 
     // PS1 bone coordinates are in Q8. Convert root pose to room-local DS units.
     RoomOrigin origin = roomOrigin();
-    int height = onLadder() ? ladderHeight : collisionFloor(x, z).height + jumpOffset + arenaLiftDepth();
+    int height = sceneMotion.first ? sceneHeight : onLadder() ? ladderHeight :
+                 collisionFloor(x, z).height + jumpOffset + arenaLiftDepth();
     if (lamp) {
         // Game_FlashlightAttribsSet attaches the light origin to the torso
         // and aims it from Harry's root heading, pitched down 15 degrees.
@@ -1802,6 +1908,17 @@ ARM_CODE bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, 
     const CombatFirearm *blaster = weaponBeam();
     if (blaster && visible && !receiverTexture) *beam = playerBeam(blaster,&world[10],height);
     if (!visible || selfAim.active) return false;
+    if (matchHeld) {
+        // USA func_8003E740 attaches FLAME.TIM to the right hand in Q8.
+        static const int16_t tip[] = {1,-7,33};
+        const ActorMatrix *hand = &world[10];
+        int bx = hand->t[0]+actorDot(hand->r[0],tip);
+        int bz = hand->t[2]+actorDot(hand->r[2],tip);
+        int c = cosLerp(yaw*8), s = sinLerp(yaw*8);
+        *glow = (PropGlow){(x>>4)+((c*bx+s*bz)>>12),
+                           (height>>4)+hand->t[1]+actorDot(hand->r[1],tip),
+                           (z>>4)+((c*bz-s*bx)>>12), 51*16, true};
+    }
     glColor(lightingActorColor(lamp, (x-origin.x)>>4, (height>>4)+world[1].t[1],
                                (z-origin.z)>>4, yaw));
     glPushMatrix();

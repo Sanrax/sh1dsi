@@ -7,11 +7,13 @@
 // follow the subtitle. A zero voice tick denotes a silent page.
 typedef struct { uint16_t begin, end, voice; } SceneCue;
 typedef struct {
-    const char *asset;
+    const char *asset; // NULL for a scene without dialogue.
     const SceneCue *cues;
     unsigned count, duration, skipFrom, skipUntil, reveal;
     bool (*advance)(unsigned age);
     CameraPose (*view)(void);
+    unsigned hidePlayerFrom; // Zero keeps the player visible throughout.
+    unsigned viewUntil; // Zero keeps the scripted camera until the end.
     int (*projection)(void);
     void (*finish)(bool skipped);
     void (*release)(void);
@@ -19,7 +21,11 @@ typedef struct {
 
 typedef FILE *(*SceneOpen)(const char *name);
 bool cinematicStart(const Cinematic *scene, SceneOpen open);
+bool cinematicMessage(FILE *file);
+bool cinematicReading(void);
 bool cinematicActive(void);
+bool cinematicOwnsCamera(void);
+bool cinematicHidesPlayer(void);
 bool cinematicPlaying(const Cinematic *scene);
 unsigned cinematicAge(void);
 CameraPose cinematicView(void);

@@ -10,8 +10,8 @@ to the card root and launch it in DSi mode.
 
 The lower screen opens the room list at boot. Up and Down select a room,
 L and R move by a page, A loads the selection, and B closes the list.
-Press Start during free movement to open it again. The top screen
-uses the regular room and movement code. The menu has 60 entries, including both restroom routes. Old Town school
+Press L+R+Start during free movement to open it again. The top screen
+uses the regular room and movement code. The menu has 80 entries, including both restroom routes. Old Town school
 grounds starts just outside the unlatched west door. Gordon alley gate
 starts at the entrance to the final lane along the route. K. Gordon yard
 starts with the key and a locked back door. K. Gordon house starts inside

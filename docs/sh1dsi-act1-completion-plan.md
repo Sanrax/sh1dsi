@@ -1,0 +1,52 @@
+# SH1DSi — Act 1 Completion Plan (Intro to Orridge Bridge)
+
+**Baseline:** `master` (`637b53d`) **Reference:** Pinned PS1 decomp + USA 1.1 disc. **Goal:** Complete the continuous Act 1 campaign from New Game (opening crash → Alley Nightmare → Cafe 5to2 → Old Town → full Midwich Elementary → Orridge Bridge), using real encounters to finish enemy validation and measure real-world DSi budgets before expanding into Central Silent Hill and Alchemilla Hospital.
+
+## Ground Rules & Token Hygiene
+
+* Target Nintendo DSi only; preserve native 256×192 rendering and original PS1 frame pacing.
+* Build strictly on existing shared systems (`room_catalog.c`, `field_door.c`, `field_event.c`, `cinematic.c`, `enemy.c`, `weapon.c`, `environment.c`, `particles.c`, `music.c`, `radio.c`, `inventory_ui.c`). Flag and fix any leftover shared-engine coupling exposed while adding rooms.
+* Move New Game to the real opening sequence while keeping a fast dev quick-entry hook for testing Midwich/later rooms.
+* Use focused host/melonDS fixtures per milestone; do **not** run repeated full-route replays. Use `/proc/<pid>/mem`, savestate checkpoints, and `--quiet` in `diagnostics/school_replay.py`.
+* Keep `docs/PORT_STATUS.md` and active plans under \~150 lines by periodically offloading older verification notes to `docs/VERIFICATION_ARCHIVE.md` (do not read the archive during routine work). Make small, 1-sentence commits.
+
+## 1. Opening Sequence, Alley Nightmare & Cafe 5to2
+
+* [x] **Opening & Cheryl chase:** Wire New Game into the opening crash/awakening and Old Town approach to the alley using existing `movie.c`, `cinematic.c`, `environment.c`, and sector streaming.
+* [x] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
+* [ ] **Alley camera fidelity** — Reproduce the reported missing tilt and angle changes against USA 1.1. Compare turns, both gates, the match, corpse approach, reveal and return to play at matched positions, headings and ticks. Trace MAP0_S00 road selection, `MapEvent_CutsceneAlleyNightmare`, waypoint execution and the shared camera transforms. Fix the first divergence and verify framing, roll and timing in melonDS against PS1.
+* [ ] **Cafe 5to2:** Implement Cybil's dialogue via `cinematic.c`, natural acquisition of the **Flashlight**, **Pocket Radio**, **Kitchen Knife**, **Handgun**, and **Old Town Map** (removing the temporary Midwich-piano seeding for normal New Game), and the first **Air Screamer** (flyer) fight.
+
+**Done when:** New Game plays continuously from the opening through Cafe 5to2, Harry acquires his starting gear authentically, and the Air Screamer validates flying movement, 3D vertical hit queries, and `EnemySpecies` in real play.
+
+## 2. Pre-School Old Town & Mixed Street Encounters
+
+* [ ] **Old Town route & key hunt:** Connect Cafe 5to2 through the Old Town streets, alley (**Steel Pipe**), Levin Street / doghouse / house key puzzle, and Midwich Elementary entrance using `room_catalog.c` and extracted transitions/doors.
+* [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
+* [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
+
+**Done when:** Harry can traverse from Cafe 5to2 to Midwich Elementary through the original key hunt with live mixed Air Screamer/Groaner encounters, snowfall, fog, layered music, and Pocket Radio static.
+
+## 3. Worst-Case DSi Budget & Stress Gate (Replaces Synthetic Section 10 Check)
+
+* [ ] **Measure real worst-case budgets:** Profile streamed Old Town with snow + fog + layered BGM + Pocket Radio + mixed Air Screamer/Groaner encounters (and Split Head arena) for:
+  * Peak Main RAM & heap fragmentation (music bank + field audio + weapon + enemies + sector buffer)
+  * VRAM/palette margins (Banks B/C/D/E/F) and geometry/vertex counts
+  * Audio channel contention and SD sector-swap latency
+  * Frame pacing (median & max render interval in melonDS; list physical DSi/DSpico hardware checks still needed, including DSpico movie playback and live audio mix. The owner confirmed the Power restart).
+
+**Done when:** Budgets are measured, documented concisely in `docs/PORT_STATUS.md`, and any RAM/VRAM/channel spikes are bounded before populating more areas.
+
+## 4. Populate Remaining Midwich & Otherworld School Interiors
+
+* [ ] **School enemies & Creepers:** Add remaining indoor **Grey Child** encounters and validate **Creeper** (small ground enemy) under `EnemySpecies` where authored, completing all non-humanoid enemy archetypes.
+* [ ] **Pickups & interactive props:** Populate missing supplies, ammo, notes, and interactive props/inspections in the already-converted school interiors (`PORT_STATUS.md` notes geometry, collision, and camera roads already exist) using `pickup.c`, `room_prop.c`, `field_door.c`, and `field_event.c`.
+* [ ] **Map marks & progression:** Verify Midwich/Otherworld paper-map acquisition, door/room marks, and notebook cold loads across the full school route.
+
+**Done when:** Midwich and Otherworld Midwich have their complete authored enemies, pickups, and interactions without adding room-specific hacks to shared engine code.
+
+## 5. Optional Polish & Act 1 Acceptance Gate
+
+* [x] Add **Chainsaw** and **Rock Drill** profiles to finish the Next Fear weapon roster.
+* [ ] **One segmented Act 1 regression pass:** Run checkpointed `.ml8`/`.sav` segments from New Game → Cafe 5to2 → Old Town → Midwich → Split Head → Restored School → Gordon House → Balkan Church → Orridge Bridge.
+* [ ] **Stop gate:** Report Act 1 readiness (completed milestones, measured budgets, and physical hardware checks needed) and wait for approval before expanding past Orridge Bridge into Central Silent Hill and Alchemilla Hospital.

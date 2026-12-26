@@ -90,11 +90,11 @@ def movement_data(disc):
     source = disc.read("ANIM/HB_BASE.ANM")
     offset, _, _, stride = struct.unpack_from("<HBBH", source)
     clips = ((26, 46), (70, 95), (95, 120), (206, 218), (240, 248), (248, 321), (543, 568),
-             (150, 180), (457, 503))  # Running stops and stumble, then kick and stomp.
+             (150, 180), (457, 503), (418, 457))  # Stops, stumble, kick, stomp, fall backward.
     frames = b"".join(source[offset+start*stride:offset+end*stride] for start, end in clips)
-    if stride != 156 or len(frames) != (90+73+25+30+46)*156:
+    if stride != 156 or len(frames) != (90+73+25+30+46+39)*156:
         raise ValueError("incomplete movement animations")
-    return b"SHM6" + frames
+    return b"SHM7" + frames
 
 
 def player_data(disc):

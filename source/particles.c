@@ -551,6 +551,17 @@ static void drawGlow(const PropGlow *glow, RoomOrigin origin, const int *clip,
     int bias = depth*4096/w;
     int px = (cx*scaleX>>12)*bias>>12, py = (cy*scaleY>>12)*bias>>12;
     int radius = glow->radius*bias>>13;
+    if (glow->flame) {
+        // A3I5 approximates the PS1 additive quad. Modulate the fringe
+        // independently so the core stays visible against dark walls.
+        unsigned jitter = effectRandom();
+        radius += (int)(jitter & 127)-64;
+        glColor(RGB15(31,19,6));
+        if (budget > 1) flareQuad(px,py,depth,radius,3,12+((jitter>>7)&7),61);
+        glColor(RGB15(31,28,15));
+        flareQuad(px,py,depth,radius/2,3,31,62);
+        return;
+    }
     // Separate the bright center from the dim additive fringe to keep
     // the coarse A3I5 alpha steps from covering the illuminated face.
     if (budget > 1) {

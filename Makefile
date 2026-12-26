@@ -19,3 +19,14 @@ sdcard: $(ROM)
 	@python3 tools/asset_manifest.py dist/sh1dsi
 	@mkdir -p dist
 	cp $(ROM) dist/
+
+# Refresh only the title object when HEAD changes, including worktree builds.
+.PHONY: revision
+build/revision.h: revision
+	@mkdir -p build
+	@printf '#define BUILD_ID "%s"\n' "$$(git rev-parse --short HEAD 2>/dev/null || echo local)" > $@.tmp
+	@cmp -s $@.tmp $@ || mv $@.tmp $@
+	@rm -f $@.tmp
+
+$(BUILDDIR)/source/game_menu.c.o: build/revision.h
+$(BUILDDIR)/source/game_menu.c.o: CFLAGS += -include build/revision.h

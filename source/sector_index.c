@@ -127,7 +127,8 @@ int sectorStreamRead(SectorStream *s, int x, int z)
     s->previousX = x;
     s->previousZ = z;
     s->havePosition = true;
-    if (dx || dz) {
+    // Ignore sub-centimetre collision corrections against walls.
+    if (abs(dx) >= 40 || abs(dz) >= 40) {
         s->directionX = dx;
         s->directionZ = dz;
         s->idle = 0;
@@ -148,22 +149,40 @@ int sectorStreamRead(SectorStream *s, int x, int z)
     bool canSwitch = next != NoSector && margin > activeMargin+threshold;
     dx = s->directionX;
     dz = s->directionZ;
-    if (!canSwitch && (dx || dz)) {
-        // Look ahead along actual movement and keep the current collision
-        // active until the player enters the adjoining sector.
-        int size = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
-        if (size <= 1024) {
-            int aheadX = x+dx*(8*4096)/size, aheadZ = z+dz*(8*4096)/size;
-            int predictedMargin;
-            unsigned predicted = sectorIndexNeighbor(&s->index, aheadX, aheadZ, &predictedMargin);
-            if (predicted != NoSector &&
-                predictedMargin >= sectorMargin(&s->index.sectors[s->index.active], aheadX, aheadZ)) {
-                next = predicted;
-                margin = sectorMargin(&s->index.sectors[next], x, z);
+    // Reserve 12 metres of travel for reads beyond the 16 metre view.
+    // Rank the entire approach so a distant block cannot displace the
+    // overlapping pair that still covers the player at a junction.
+    int size = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
+    if (size && size <= 4096 && (!canSwitch || activeMargin >= 2*4096)) {
+        canSwitch = false;
+        const WorldSector *active = &s->index.sectors[s->index.active];
+        int aheadX = x+dx*(28*4096)/size, aheadZ = z+dz*(28*4096)/size;
+        int best = sectorMargin(active, aheadX, aheadZ);
+        next = NoSector;
+        for (unsigned i = 0; i < s->index.neighborCount; i++) {
+            unsigned id = s->index.neighbors[i];
+            const WorldSector *candidate = &s->index.sectors[id];
+            int here = sectorMargin(candidate, x, z);
+            int there = sectorMargin(candidate, aheadX, aheadZ);
+            int score = here < there ? here : there;
+            if (score > best || (score == best && next != NoSector && id == s->pending)) {
+                next = id;
+                best = score;
+                margin = here;
             }
         }
+        if (next != NoSector) {
+            int viewX = x+dx*(16*4096)/size, viewZ = z+dz*(16*4096)/size;
+            canSwitch = margin >= 0 &&
+                        sectorMargin(&s->index.sectors[next], viewX, viewZ) >
+                        sectorMargin(active, viewX, viewZ)+4096;
+        }
+    } else if (!canSwitch || (!size && activeMargin >= 2*4096)) {
+        canSwitch = false;
+        // Keep the current read across stationary frames.
+        next = s->pending;
     }
-    if (next == NoSector || margin+8*4096 < activeMargin) return 0;
+    if (next == NoSector) return 0;
     const WorldSector *target = &s->index.sectors[next];
     if (next != s->pending) {
         uint8_t *buffer = realloc(s->buffer, target->size);

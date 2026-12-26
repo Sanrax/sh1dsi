@@ -11,7 +11,8 @@ typedef struct {
     uint16_t yaw;
     uint8_t slot, flags;
     int8_t difficulty;
-    uint8_t pad[3];
+    uint8_t scripted;
+    int16_t y;
 } EnemySpawn;
 
 typedef struct {
@@ -53,6 +54,7 @@ typedef struct {
 
 struct EnemySpecies {
     uint8_t type;
+    bool flying;
     bool (*load)(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter, unsigned textureSlot);
     void (*unload)(void);
     void (*spawn)(unsigned index, const EnemySpawn *spawn);
@@ -71,7 +73,7 @@ struct EnemySpecies {
     int (*grabFacing)(unsigned index, int playerYaw);
 };
 
-extern const EnemySpecies stalkerSpecies;
+extern const EnemySpecies stalkerSpecies, airScreamerSpecies;
 extern uint32_t enemyRandomState;
 const EnemySpecies *enemySpeciesForType(uint8_t type);
 

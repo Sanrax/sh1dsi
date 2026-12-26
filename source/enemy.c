@@ -51,7 +51,7 @@ static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *head
     for (unsigned i = 0; i < encounter->count; i++) {
         EnemySpawn *spawn = &encounter->slots[i].spawn;
         if (fread(spawn, sizeof *spawn, 1, file) != 1 || spawn->slot >= 32 ||
-            (*used & (1u << spawn->slot)) || spawn->yaw >= 4096 ||
+            (*used & (1u << spawn->slot)) || spawn->yaw >= 4096 || spawn->scripted > 1 ||
             spawn->difficulty < DifficultyEasy || spawn->difficulty > DifficultyHard ||
             spawn->x <= -4096*1024 || spawn->x >= 4096*1024 ||
             spawn->z <= -4096*1024 || spawn->z >= 4096*1024)
@@ -96,12 +96,29 @@ bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
     return true;
 }
 
+bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw)
+{
+    if (position.y < INT16_MIN || position.y > INT16_MAX) return false;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlot *actor = enemySlot(actors[i]);
+        EnemySpawn *spawn = &actor->spawn;
+        if (spawn->slot != slot || !spawn->scripted) continue;
+        spawn->x = position.x;
+        spawn->y = position.y;
+        spawn->z = position.z;
+        spawn->yaw = yaw&4095;
+        spawn->scripted = 0;
+        return true;
+    }
+    return false;
+}
+
 static void enemyActivateSlot(EnemySlotRef ref, int x, int z)
 {
     EnemySlot *slot = enemySlot(ref);
     const EnemySpawn *spawn = &slot->spawn;
     const int distance = 22*4096;
-    if (spawn->difficulty > gameDifficulty() || !gameEnemyAlive(ref.encounter->map, spawn->slot) ||
+    if (spawn->scripted || spawn->difficulty > gameDifficulty() || !gameEnemyAlive(ref.encounter->map, spawn->slot) ||
         abs(spawn->x-x) > distance || abs(spawn->z-z) > distance ||
         enemyDistance(spawn->x-x, spawn->z-z) > distance)
         return;
@@ -173,7 +190,8 @@ unsigned enemyRadioSources(int x, int z, bool sameChunkOnly, EnemyRadioSource ou
 // Apply corrections through the same wall and prop constraints as regular motion.
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz)
 {
-    collisionMoveActor(&body->x, &body->z, dx, dz, body->bottomY, body->radius);
+    void (*move)(int *, int *, int, int, int, int) = species->flying ? collisionMoveFlying : collisionMoveActor;
+    move(&body->x, &body->z, dx, dz, body->bottomY, body->radius);
     if (!body->radius) return;
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
@@ -189,7 +207,7 @@ void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *
         int depth = radius-(int)distance;
         int pushX = distance ? x*depth/(int)distance : radius;
         int pushZ = distance ? z*depth/(int)distance : 0;
-        collisionMoveActor(&body->x, &body->z, pushX, pushZ, body->bottomY, body->radius);
+        move(&body->x, &body->z, pushX, pushZ, body->bottomY, body->radius);
     }
 }
 

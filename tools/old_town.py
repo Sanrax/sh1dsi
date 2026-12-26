@@ -4,7 +4,8 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
-from room import ROOM_EDGE_HEIGHTS, RAISED_SPAN, controlled_edges, edge_stream, batch_order, model_directory, prop_table
+from room import (ROOM_EDGE_HEIGHTS, ROOM_NORMALS, RAISED_SPAN, controlled_edges, edge_stream,
+                  batch_order, model_directory, prop_table, mesh_normals, corner_normal, lit_geometry)
 
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
@@ -12,7 +13,7 @@ MAX_STEP_HEIGHT = 115
 TEXTURE_CAPACITY = (80+128)*1024
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
 FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 38, 39  # Batch states in room.c.
-DRAWBRIDGE_SPAN_BATCH = 40
+DRAWBRIDGE_SPAN_BATCH, WHEELCHAIR_BATCH = 40, 41
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
 OLD_TOWN_ROUTE = (
     (-8, -5), (-7, -5), (-7, -6), (-6, -6), (-5, -6), (-5, -5), (-5, -4), (-4, -4),
@@ -37,7 +38,8 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
         raise ValueError("unexpected Old Town collision grid")
     vertices = [struct.unpack_from("<3h", data, vp+6*i) for i in range(nv)]
     planes = [struct.unpack_from("<3hH2h", data, sp+12*i) for i in range(ns)]
-    splits = []
+    splits, walls = [], []
+    connected = set()
     ox, oz = x-origin[0], z-origin[1]
     for i in range(ne):
         tx, tz, length, a, b, left, right = struct.unpack_from("<HHh4B", data, ep+10*i)
@@ -52,22 +54,18 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
         ax, ay, az = vertices[a]
         bx, by, bz = vertices[b]
         splits.append((tx, tz, length, bx, bz, left, right, planes[left][3] >> 8 & 7))
+        if right != 255:
+            connected.update((left, right))
         # Keep boundaries of surfaces that are too tall to step onto, plus
         # solid shapes that have no walkable height.
         if right == 255 or any(planes[i][3] & 0xe0 for i in (left, right)):
-            walls = True
+            blocked = True
         else:
-            walls = any(abs(plane_height(planes[left], px, pz) -
+            blocked = any(abs(plane_height(planes[left], px, pz) -
                             plane_height(planes[right], px, pz)) > MAX_STEP_HEIGHT
                         for px, pz in ((ax, az), (bx, bz)))
-        if walls and (ax, az) != (bx, bz):
-            edge = (ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by)
-            if right == 255 and ay == by and not planes[left][3] & 0xe0:
-                if ax == bx and ax in (0, CHUNK_SIZE):
-                    seams[len(edges)] = ((ox, oz), 0, ax)
-                elif az == bz and az in (0, CHUNK_SIZE):
-                    seams[len(edges)] = ((ox, oz), 1, az)
-            edges.append(edge)
+        if blocked and (ax, az) != (bx, bz):
+            walls.append((ax, ay, az, bx, by, bz, tx, tz, left, right))
     for i in range(nc):
         flags, px, py, pz, radius = struct.unpack_from("<H4h", data, cp+10*i)
         if (flags & 0xe0) or radius <= 0:
@@ -75,37 +73,66 @@ def chunk_collision(ipd, edges, cylinders, origin, collision_flags=1, *, seams):
         if collision_flags & (1 << ((flags >> 8) & 15)):
             cylinders.append((px+ox, pz+oz, radius, py))
 
+    def ground_at(px, pz):
+        cell = pz//size*w + px//size
+        si, ui, sj, uj = struct.unpack_from("<4h", data, ap+4*cell)
+        candidates = set(data[up+ui:up+uj])
+        cache = {}
+        for i in data[hp+si:hp+sj]:
+            if i >= ne or splits[i] is None:
+                continue
+            tx, tz, length, bx, bz, left, right, key = splits[i]
+            dx, dz = px-bx, pz-bz
+            along = (tx*dx+tz*dz) >> 12
+            side = (-tz*dx+tx*dz) >> 12
+            off = max(0, -along, along-length)
+            dist = isqrt(off*off+side*side)
+            if key in cache:
+                prev_dist, prev_off, _ = cache[key]
+                if off:
+                    if not (dist < prev_dist-6 or
+                            (prev_off and dist < prev_dist+6 and off < prev_off)):
+                        continue
+                elif dist >= prev_dist+(6 if prev_off else 0):
+                    continue
+            cache[key] = dist, off, left if side >= 0 else right
+        candidates.update(entry[2] for entry in cache.values())
+        ground = (i for i in candidates if i != 255 and not planes[i][3] & 0xe0 and
+                  collision_flags & (1 << ((planes[i][3] >> 11) & 15)))
+        return ground
+
+    # A missing right surface only ends the current collision layer. A
+    # flush patch such as a mat can have continuous support underneath.
+    def level_patch(ax, az, bx, bz, height, left):
+        if left in connected or planes[left][4:] != (0, 0) or planes[left][1] != height:
+            return False
+        step_count = 1 + max(abs(ax-bx), abs(az-bz))//FLOOR_STEP
+        for i in range(step_count+1):
+            px, pz = ax+(bx-ax)*i//step_count, az+(bz-az)*i//step_count
+            if not (0 < px < CHUNK_SIZE and 0 < pz < CHUNK_SIZE):
+                return False
+            if not any(j != left and planes[j][1] == height and planes[j][4:] == (0, 0)
+                       for j in ground_at(px, pz)):
+                return False
+        return True
+
+    for ax, ay, az, bx, by, bz, tx, tz, left, right in walls:
+        edge = (ax+ox, az+oz, bx+ox, bz+oz, tx, tz, ay, by)
+        if right == 255 and ay == by and not planes[left][3] & 0xe0:
+            if ax == bx and ax in (0, CHUNK_SIZE):
+                seams[len(edges)] = ((ox, oz), 0, ax)
+            elif az == bz and az in (0, CHUNK_SIZE):
+                seams[len(edges)] = ((ox, oz), 1, az)
+            elif level_patch(ax, az, bx, bz, ay, left):
+                continue
+        edges.append(edge)
+
     # Sample the original cell query at quarter-metre intervals. The selected
     # surface keeps its source slope and reference point for runtime evaluation.
     samples = bytearray()
     for pz in range(FLOOR_STEP//2, CHUNK_SIZE, FLOOR_STEP):
         for px in range(FLOOR_STEP//2, CHUNK_SIZE, FLOOR_STEP):
-            cell = pz//size*w + px//size
-            si, ui, sj, uj = struct.unpack_from("<4h", data, ap+4*cell)
-            candidates = set(data[up+ui:up+uj])
-            cache = {}
-            for i in data[hp+si:hp+sj]:
-                if i >= ne or splits[i] is None:
-                    continue
-                tx, tz, length, bx, bz, left, right, key = splits[i]
-                dx, dz = px-bx, pz-bz
-                along = (tx*dx+tz*dz) >> 12
-                side = (-tz*dx+tx*dz) >> 12
-                off = max(0, -along, along-length)
-                dist = isqrt(off*off+side*side)
-                if key in cache:
-                    prev_dist, prev_off, _ = cache[key]
-                    if off:
-                        if not (dist < prev_dist-6 or
-                                (prev_off and dist < prev_dist+6 and off < prev_off)):
-                            continue
-                    elif dist >= prev_dist+(6 if prev_off else 0):
-                        continue
-                cache[key] = dist, off, left if side >= 0 else right
-            candidates.update(entry[2] for entry in cache.values())
-            ground = (i for i in candidates if i != 255 and not planes[i][3] & 0xe0 and
-                      collision_flags & (1 << ((planes[i][3] >> 11) & 15)))
-            samples.append(min(ground, key=lambda i: (plane_height(planes[i], px, pz), i), default=255))
+            samples.append(min(ground_at(px, pz), key=lambda i: (plane_height(planes[i], px, pz), i), default=255))
     return (ox, oz), planes, samples
 
 
@@ -165,12 +192,14 @@ def tile_seam_walls(edges, seams, floors):
             yield tuple(segment)
 
 
-def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
+def append_model(groups, model, materials, palettes, pose, offset, *, state=0, lit=False):
     data, meshes, base, ptr, layer, model_flags = model
     if model_flags & 0x30:
         raise ValueError("unsupported fixed-color sector model")
     for j in range(meshes):
-        faces, nverts, _, _, prim, xy, z, _, _ = struct.unpack_from("<4B5I", data, ptr+24*j)
+        faces, nverts, n, count, prim, xy, z, normal_ptr, refs = struct.unpack_from("<4B5I", data, ptr+24*j)
+        if lit:
+            normals = mesh_normals(data, pose, state, n, count, normal_ptr)
         vertices = []
         for v in range(nverts):
             coord = (*struct.unpack_from("<2h", data, xy+4*v),
@@ -194,19 +223,34 @@ def append_model(groups, model, materials, palettes, pose, offset, *, state=0):
                 if not 0 <= index < nverts:
                     raise ValueError("invalid Old Town vertex")
                 uv = (0, 4, 8, 10)[corner]
-                quad.append((*vertices[index], *face[uv:uv+2]))
+                vertex = (*vertices[index], *face[uv:uv+2])
+                if lit:
+                    vertex += (corner_normal(data, refs, normals, face, corner),)
+                quad.append(vertex)
             groups[page, row, flags | layer, state].append(quad)
+
+
+def tile(quad):
+    x = sum(vertex[0] for vertex in quad)//8192
+    z = sum(vertex[2] for vertex in quad)//8192
+    return z, x
+
+
+def shaded_geometry(groups, pages, rows):
+    vertices, normals = defaultdict(bytearray), defaultdict(bytearray)
+    for (page, row, flags, state), quads in groups.items():
+        key = state, pages[page], rows[page, row], flags
+        for quad in sorted(quads, key=tile):
+            for x, y, z, u, v, normal in quad:
+                vertices[key].extend(struct.pack("<3hBB", x, y, z, u, v))
+                normals[key].extend(normal)
+    return lit_geometry(vertices, normals)
 
 
 def packed_geometry(groups, pages, rows):
     """Prepack the same DS vertex commands used by the indoor room loader."""
     batches, chunks, commands = bytearray(), bytearray(), bytearray()
     for (page, row, flags, state), quads in sorted(groups.items(), key=lambda item: (batch_order(item[0][2]), item[0])):
-        def tile(quad):
-            x = sum(vertex[0] for vertex in quad)//8192
-            z = sum(vertex[2] for vertex in quad)//8192
-            return z, x
-
         batches.extend(struct.pack("<4BI", state, pages[page], rows[page, row], flags, len(quads)))
         ordered = sorted(quads, key=tile)
         for start in range(0, len(ordered), QUADS_PER_BLOCK):
@@ -240,7 +284,7 @@ def packed_geometry(groups, pages, rows):
 
 
 def uv_bounds(quad):
-    u, v = zip(*(vertex[3:] for vertex in quad))
+    u, v = zip(*(vertex[3:5] for vertex in quad))
     return min(u), min(v), max(u), max(v)
 
 
@@ -265,7 +309,7 @@ def resize_texture_pages(groups, textures):
         if first:
             for key in groups:
                 if key[0] == page and not key[2] & 4:
-                    groups[key] = [[(x,y,z,u-128,v) for x,y,z,u,v in quad] for quad in groups[key]]
+                    groups[key] = [[(x,y,z,u-128,v,*rest) for x,y,z,u,v,*rest in quad] for quad in groups[key]]
 
 
 def free_rectangle(rows, page_width, width, height):
@@ -301,19 +345,11 @@ def normalize_cutouts(groups, textures, cluts):
     keys = {page: max(counts, key=counts.get) for page, counts in base_keys.items()}
     remapped = defaultdict(list)
     tiles = defaultdict(list)
-    occupancy = {}
     for (page, row, flags, state), quads in groups.items():
         palette = cluts[page][row]
         clear = [i for i, color in enumerate(palette) if color == 0]
         if not flags & 2 or clear == [keys.get(page, 0)]:
             remapped[page, row, flags, state].extend(quads)
-            rows = occupancy.setdefault(page, [0]*256)
-            if not flags & 4:
-                for quad in quads:
-                    left, top, right, bottom = uv_bounds(quad)
-                    mask = ((1 << (right-left+1))-1) << left
-                    for y in range(top, bottom+1):
-                        rows[y] |= mask
         else:
             for quad in quads:
                 tiles[page, row, uv_bounds(quad)].append((flags, state, quad))
@@ -325,6 +361,48 @@ def normalize_cutouts(groups, textures, cluts):
             textures[page] = bytes(value ^ mask for value in textures[page])
             cluts[page] = [tuple(colors[i ^ key] for i in range(16)) for colors in cluts[page]]
 
+    return pack_tiles(tiles, page_occupancy(remapped), remapped, textures, cluts, source_textures, source_cluts)
+
+
+def page_occupancy(groups):
+    occupied = {}
+    for (page, _, flags, _), quads in groups.items():
+        rows = occupied.setdefault(page, [0]*256)
+        if flags & 4:
+            continue
+        for quad in quads:
+            left, top, right, bottom = uv_bounds(quad)
+            mask = ((1 << (right-left+1))-1) << left
+            for y in range(top, bottom+1):
+                rows[y] |= mask
+    return occupied
+
+
+def compact_pages(groups, textures, cluts):
+    # A sparse page can share the unused pixels on the other pages. Move
+    # whole UV rectangles after normalizing transparency, keeping all indices.
+    occupied = page_occupancy(groups)
+    fixed = {page for page, _, flags, _ in groups if flags & 4}
+    candidates = set(occupied)-fixed
+    if not candidates:
+        raise ValueError("no relocatable Old Town texture page")
+    src = min(candidates, key=lambda i: (-len(textures[i]), sum(r.bit_count() for r in occupied[i]), i))
+    del occupied[src]
+    remapped = defaultdict(list)
+    tiles = defaultdict(list)
+    for (page, row, flags, state), quads in groups.items():
+        if page != src:
+            remapped[page, row, flags, state].extend(quads)
+        else:
+            for quad in quads:
+                tiles[page, row, uv_bounds(quad)].append((flags, state, quad))
+    return pack_tiles(tiles, occupied, remapped, textures, cluts)
+
+
+def pack_tiles(tiles, occupancy, remapped, textures, cluts, source_textures=None, source_cluts=None):
+    cutouts = source_textures is not None
+    if not cutouts:
+        source_textures, source_cluts = textures, cluts
     # Group contained rectangles before packing so the same pixels used
     # by multiple faces only occupy one destination rectangle.
     kept = defaultdict(list)
@@ -363,7 +441,7 @@ def normalize_cutouts(groups, textures, cluts):
         for line in range(y, y+height):
             occupancy[dst][line] |= mask
         palette = source_cluts[src][row]
-        clear = {i for i, color in enumerate(palette) if color == 0}
+        clear = {i for i, color in enumerate(palette) if color == 0} if cutouts else {0}
         key = min(clear)
         colors = tuple(palette[i ^ key] for i in range(16))
         if colors not in cluts[dst]:
@@ -382,12 +460,12 @@ def normalize_cutouts(groups, textures, cluts):
                 data[at] = (data[at] & ~(15 << shift)) | (index << shift)
         for flags, state, quad in tiles[src, row, rect]:
             remapped[dst, mapped, flags, state].append(
-                [(px, py, pz, x+u-left, y+v-top) for px, py, pz, u, v in quad])
+                [(px, py, pz, x+u-left, y+v-top, *rest) for px, py, pz, u, v, *rest in quad])
         destinations[src,row].add(dst)
     return remapped
 
 
-def street_sector(disc, room, prefix, coordinates, external, external_models):
+def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None):
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
     bx, bz = coordinates[-1]
@@ -419,10 +497,14 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
             yield material_page(f"BG/{name}.TIM")
 
     chunks = []
-    for cx, cz in coordinates:
-        data = disc.read(f"BG/{prefix}{cx&255:02X}{cz&255:02X}.IPD")
-        if data[:4] != bytes((20, 0, cx&255, cz&255)):
+    for cx, cz in (*coordinates, *scenery):
+        sx, sz = replacements.get((cx, cz), (cx, cz)) if replacements else (cx, cz)
+        data = disc.read(f"BG/{prefix}{sx&255:02X}{sz&255:02X}.IPD")
+        if data[:4] != bytes((20, 0, sx&255, sz&255)):
             raise ValueError("unexpected Old Town chunk")
+        if (sx, sz) != (cx, cz):
+            # WorldMap_ChunkSet relocates both local geometry and collision.
+            struct.pack_into("<ii", data, 0x54, cx*CHUNK_SIZE, cz*CHUNK_SIZE)
         lm, = struct.unpack_from("<I", data, 4)
         chunks.append((data, model_directory(data[lm:]), tuple(materials(data[lm:]))))
     external_materials = tuple(materials(external)) if external else ()
@@ -431,7 +513,10 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         offset = (x-origin[0], 0, z-origin[1])
         # MAP2_S00 flag 163 selects the stair landing to the control room.
         flags = 1 | (1 << 2) if (x, z) == (4*CHUNK_SIZE, -3*CHUNK_SIZE) else 1
-        floors.append(chunk_collision(data, edges, cylinders, origin, flags, seams=seams))
+        adjacent = (x//CHUNK_SIZE, z//CHUNK_SIZE) in scenery
+        visible = defaultdict(list) if adjacent else groups
+        if not adjacent:
+            floors.append(chunk_collision(data, edges, cylinders, origin, flags, seams=seams))
         infos, buffers = struct.unpack_from("<II", data, 20)
         for i in range(data[9]):
             buf = buffers+24*i
@@ -441,7 +526,75 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
                 info = infos+16*model
                 name = bytes(data[info+4:info+12]).rstrip(b"\0")
                 models, mats = (external_models, external_materials) if data[info] else (local, local_materials)
-                append_model(groups, models[name], mats, cluts, pose, offset)
+                append_model(visible, models[name], mats, cluts, pose, offset, lit=lit)
+        if adjacent:
+            # Include the view across a sector edge without duplicating its
+            # collision. Vertex coordinates are local signed Q9.
+            reach = 14*512
+            # Keep shared road and sidewalk materials across the seam.
+            # Additional facades must fit the renderer's seven page slots.
+            resident = {key[0] for key in groups}
+            for key, quads in visible.items():
+                if key[0] not in resident and len(resident) >= 7:
+                    continue
+                for quad in quads:
+                    if any(abs(x) <= width+reach and abs(z) <= depth+reach for x, _, z, *_ in quad):
+                        resident.add(key[0])
+                        groups[key].append(quad)
+
+    if room == 83:
+        # MAP0_S01 CutsceneObjects_Add selects scenery at the two window cuts.
+        _, models, room_pages = chunks[coordinates.index((0, 6))]
+        pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, 0, 0, 280*256)
+        def walls(state, names, pages):
+            pivots[state] = (0, 0, 0)
+            for name in names:
+                append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
+                             state=state, lit=lit)
+
+        walls(50, (b"IN1_HIDE",), room_pages)
+        walls(51, (b"IN_BLD1_",), room_pages)
+        walls(52, (b"BRK_BLD1", b"BRK_GLS1", b"BRK_GLS2"), room_pages)
+
+        # The four counter props are in the neighboring IPD. Drinks share BG_ITEM.
+        other = disc.read("BG/THRFF06.IPD")
+        items = other[struct.unpack_from("<I", other, 4)[0]:]
+        models = model_directory(items)
+        pages = tuple(materials(items))
+        walls(53, (b"OUT1_HID", b"OUT_BLD_"), pages)
+        drinks = model_directory(disc.read("BG/BG_ITEM.PLM"))
+        drink_pages = (0, material_page("TIM/BG_ETC.TIM"))
+        overlay = disc.read("VIN/MAP0_S01.BIN")
+        poses = []
+        for address in (0x800de12c, 0x800de140):
+            x, y, z, pitch, yaw, _ = struct.unpack_from("<3i3h", overlay, address-0x800c9578)
+            poses.append((drinks[b"DRINK_NE"], drink_pages, (x, y, z), pitch, yaw))
+        for name, location, pitch, yaw in (
+                (b"KNIFE_HI", (5.09, -1.01, 274.12), 0, 32),
+                (b"FLASH_HI", (5.18, -1.0, 267.28), -3, 111),
+                (b"MAP_HIDE", (5.24, -1.0, 267.21), 0, 57),
+                (b"RADIO_HI", (2.31, -0.6, 273.95), 0, 147)):
+            poses.append((models[name], pages, tuple(int(p*4096) for p in location),
+                          int(pitch*4096/360), int(yaw*4096/360)))
+        # FieldPickupBatch + event slot, in the order stored by cafe_pickups.
+        for state, (model, pages, location, pitch, yaw) in enumerate(poses, 42):
+            x, y, z = (p >> 4 for p in location)
+            a, b = radians(yaw*360/4096), radians(pitch*360/4096)
+            c, s, t, u = cos(a), sin(a), cos(b), sin(b)
+            rot = tuple(round(4096*k) for k in (c, s*u, s*t, 0, t, -u, -s, c*u, c*t))
+            pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
+            append_model(groups, model, pages, cluts, (*rot, x, y, z), (-origin[0], 0, -origin[1]),
+                         state=state, lit=lit)
+
+    if room == 81:
+        # MAP0_S00 WorldObjects_Add draws two meshes on one inclined axle.
+        _, models, materials = chunks[coordinates.index((-7, 6))]
+        x, y, z = (int(p*4096) >> 4 for p in (-268.32, -0.44, 245.72))
+        pivots[WHEELCHAIR_BATCH] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
+        pose = (4096, 0, 0, 0, 4096, 0, 0, 0, 4096, x, y, z)
+        for name in (b"WHEEL1_H", b"WHEEL2_H"):
+            append_model(groups, models[name], materials, cluts, pose, (-origin[0], 0, -origin[1]),
+                         state=WHEELCHAIR_BATCH, lit=lit)
 
     if room in (55, 56, 57):
         # Map_WorldObjectsInit places the same save pad in these interiors.
@@ -456,7 +609,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         c, s = round(4096*cos(angle)), round(4096*sin(angle))
         x, y, z = (int(p*4096) >> 4 for p in position)
         append_model(groups, pad, (0, atlas), cluts, (c, 0, s, 0, 4096, 0, -s, 0, c, x, y, z),
-                     (-origin[0], 0, -origin[1]))
+                     (-origin[0], 0, -origin[1]), lit=lit)
     if room == 56:
         _, models, materials = chunks[0]
         # MAP2_S01 places both altar props from the local ER0000 model list.
@@ -469,7 +622,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
             x, y, z = (int(p*4096) >> 4 for p in position)
             pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
             append_model(groups, models[name], materials, cluts, (c, 0, s, 0, 4096, 0, -s, 0, c, x, y, z),
-                         (-origin[0], 0, -origin[1]), state=state)
+                         (-origin[0], 0, -origin[1]), state=state, lit=lit)
 
     if room == 57 or (5, -3) in coordinates:
         # MAP2_S00 draws the same moving mesh beyond both control room
@@ -483,7 +636,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
         pivots[DRAWBRIDGE_SPAN_BATCH] = (2*(pose[9]-origin[0]), 0, 2*(origin[1]-pose[11]))
         for name in (b"AXIS1_HI", b"AXIS2_BA"):
             append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
-                         state=DRAWBRIDGE_SPAN_BATCH)
+                         state=DRAWBRIDGE_SPAN_BATCH, lit=lit)
 
     if len(floors) > 1:
         edges = list(tile_seam_walls(edges, seams, floors))
@@ -497,6 +650,9 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
 
     resize_texture_pages(groups, textures)
     groups = normalize_cutouts(groups, textures, cluts)
+    resident = {key[0] for key in groups}
+    if len(resident) > 7 or sum(len(textures[i]) for i in resident) > TEXTURE_CAPACITY:
+        groups = compact_pages(groups, textures, cluts)
     used = defaultdict(set)
     for page, row, _, _ in groups:
         used[page].add(row)
@@ -507,7 +663,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     slot0 = next((p for k in range(len(used), 0, -1) for p in combinations(sorted(used), k)
                   if sum(len(textures[i]) for i in p) <= capacity0 and
                   sum(len(textures[i]) for i in used if i not in p) <= capacity1), None)
-    if not slot0:
+    if not slot0 or len(used) > 7:
         raise ValueError(f"Old Town texture pages exceed VRAM at {coordinates}")
     order = (*slot0, *(i for i in sorted(used) if i not in slot0))
     page_map, row_map = {}, {}
@@ -524,11 +680,14 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     if len(palette) > 64*32:
         raise ValueError(f"Old Town scenery palettes overlap Harry at {coordinates}")
 
-    geometry = packed_geometry(groups, page_map, row_map)
+    if len(groups) > 128 or 4*sum(map(len, groups.values())) > 24000:
+        raise ValueError(f"Old Town geometry exceeds the renderer limits at {coordinates}")
+    geometry = (shaded_geometry if lit else packed_geometry)(groups, page_map, row_map)
+    flags = ROOM_EDGE_HEIGHTS | (ROOM_NORMALS if lit else 0)
     height_cylinders = room == 57 or (4, -3) in coordinates
     result = bytearray(struct.pack("<4sHHII", b"SHMF" if height_cylinders else b"SHME",
                                    len(pages), len(groups), len(texture), len(palette)))
-    result.extend(struct.pack("<BBHii", room, ROOM_EDGE_HEIGHTS, len(slot0), *origin))
+    result.extend(struct.pack("<BBHii", room, flags, len(slot0), *origin))
     result.extend(b"".join(struct.pack("<IHHI", *p) for p in pages))
     result.extend(texture)
     result.extend(palette)
@@ -550,13 +709,17 @@ def street_sector(disc, room, prefix, coordinates, external, external_models):
     return bounds, result + prop_table(pivots) + geometry
 
 
-def old_town(disc, room, coordinates, *, prefix="THR"):
+def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None):
     external = disc.read("BG/THR_GLB.PLM") if prefix == "THR" else None
     models = model_directory(external) if external else {}
-    sectors = [street_sector(disc, room, prefix, tiles, external, models) for tiles in coordinates]
+    sectors = [street_sector(disc, room, prefix, tiles, external, models,
+                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements)
+               for tiles in coordinates]
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:
+        if len(data) > 512*1024:
+            raise ValueError(f"Old Town sector exceeds the streaming buffer at {bounds}")
         result.extend(struct.pack("<4i2I", *(16*v for v in bounds), offset, len(data)))
         offset += len(data)
     return result + b"".join(data for _, data in sectors)

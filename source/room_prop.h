@@ -11,7 +11,9 @@ enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch,
        LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
        BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
        BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
-       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, RoomPartCount };
+       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, WheelchairBatch, FieldPickupBatch,
+       FieldPickupEnd = FieldPickupBatch+8, CafeInsideBatch = FieldPickupEnd,
+       CafeIntactBatch, CafeBrokenBatch, CafeOutsideBatch, RoomPartCount };
 
 enum { PropX, PropY, PropZ };
 typedef struct {
@@ -19,11 +21,13 @@ typedef struct {
     int pivot[3], shift[3];
     int angle; // 32768 units per turn
     unsigned axis;
+    int16_t pitch, yaw; // Mount orientation before local spin.
 } PropPose;
 
 typedef struct {
     int x, y, z; // World Q8, as stored by func_80064F04.
     uint16_t radius; // Q12 metres
+    bool flame;
 } PropGlow;
 
 const PropGlow *roomPropGlow(unsigned state);

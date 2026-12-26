@@ -1863,3 +1863,304 @@ Make focused, incremental commits. Avoid duplicating upstream gameplay algorithm
 3. Verify shared mechanics against more representative mixed encounters and measure streaming on physical DSi hardware.
 
 **Review scope:** Both branches were inspected. The checkpoint fixture failure was independently reproduced. Other hardware and PS1 comparisons are based on repository evidence and documented traces; validate them during implementation.
+
+## Room catalog and sector ownership
+
+- Reference is USA 1.1 (CUE track SHA-1 `34278d31d9b9b12b3b5db5e45bcbe548991ecbc7`) and [the pinned map indices](https://github.com/shdecompilations/silent-hill-decomp/blob/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce/include/bodyprog/map/map.h). Overlay zero is valid. The two unused test IDs remain addressable.
+- BlocksDS sample returned true from `isDSiMode()` in melonDS 1.1. Production `make -j4 sdcard` verified 89 assets. A private DLDI boot reached room 39 at (-409605, 81765), yaw 1024, health 409600. ARM9 BSS fell from 2,011,528 to 2,002,168 bytes. This excludes heap and stack.
+- Host sector checks compared all 21 prefetched payloads byte for byte, starting from the bridge end. Maximum payload was 496,392 bytes, with at most 8,192 bytes per call. Checked four single-sector interiors, restored boiler selection, rejection outside coverage, a synthetic 30-sector index, seam walls and run-speed boundaries. Regeneration matched 247 transitions and ten interactions. No campaign replay or hardware timing was performed.
+
+## Sector crossing and enemy lifecycle
+
+- In the melonDS DSi room inspector, start at the west school exit, run east to x = −260 m, then turn south. Active sector changed from 0 to 1 at an observed Q12 pose of (−1063618, −764437). Straight east alone stayed in sector 0. No data past Orridge Bridge was used.
+- The same inspector entered courtyard room 23 with two enemy slots. Movement changed z from −280576 to −277668 at full health. The native build verified 89 assets. No timing or species parity claim follows from this check.
+- The host encounter fixture passed ASan and UBSan with three synthetic species, missing grab handlers, failed loads, duplicate slot checks, cylinder overlap and vertical clearance, 40 m unloading, persistent defeat masks and radio filtering. The query follows [USA 1.1 NPC processing](https://github.com/shdecompilations/silent-hill-decomp/blob/ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce/src/bodyprog/events/npc_main.c) for per-axis Q6 truncation, strict 32 m cutoff, authored ties and interior chunk filtering. The port uses a bounded cylinder pass. Full PS1 contact parity remains open. Negative-health exterior corpse cleanup at 24 m remains untested because the current actor clamps health to zero.
+
+## Earlier route checks before the engine checklist
+
+- The linked production run reached the Otherworld from a fresh piano start after two cold loads, preserving both medallions, the Chemical and two medical supplies.
+- A focused run matched the original Otherworld intro's settled player pose and collected the Rubber Ball. Another retained the Picture Card after touch use opened West Hall.
+- Manifest version 12 covers ten extracted facing points. The latest regeneration reproduced the other 88 assets byte for byte.
+
+## Manifest 13 and field interactions
+
+- USA 1.1 regeneration matched 88 unchanged assets. Only the interaction table and its manifest entry and version changed. The transition fixture verified all 247 transitions and 22 facing points, including both approaches to the Gordon notebook. Host and native manifest checks passed malformed and truncated package cases.
+- The melonDS DSi inspector started room 57 with key 72. Select at the entrance left the panel idle. After walking around the obstruction via z = 1421170, Select at (−172534, 1416665), yaw 1073, started the motor. The prompt completed with flags 0x0c000000 and panel phase zero. No campaign progression was run.
+
+## Manifest 14 and PCM residency
+
+- Rebuilt the USA 1.1 package. The new six field banks preserved PCM, rates, levels and pan for all 45 previous tone IDs, including both sample repeat offsets. The other 88 assets were unchanged. `make -B -j4 sdcard` checked 95 files.
+- ARM9 BSS decreased from 2,002,160 to 1,228,208 bytes. Dynamic field PCM is 315,392 common bytes plus at most one of 71,344 (keys), 29,624 (medals), 76,776 (boiler), 17,864 (card) or 112,504 (roof). Separate room allocations cap statue PCM at 80 KiB and bridge one-shots at 64 KiB. The old statue array held 40,960 **16-bit samples**. These figures exclude other audio, stack and general heap usage.
+- ASan/UBSan host tests covered switching, same-bank reuse, malformed selection, stale handles, loop points and queued stop fences. Production boot reached the piano in melonDS 1.1 DSi mode. The inspector observed common and keys pointers at startup, common only on bridge entry and a successful motor and lowering sequence. Audible mix and hardware latency remain unverified.
+
+### Channel priority
+
+- A sanitizer host mixer filled 16 channels, rejected same-priority starts, displaced radio before effects, then admitted stereo dialogue by replacing the oldest effects. Stale stop and owner release preserved the replacements. The 95-asset build booted at the piano in melonDS DSi mode. Hardware contention and listening checks remain open.
+
+### Pocket Radio and notebook switches
+
+- Manifest 15 adds 47,264 bytes of PCM from BASE.VAB. Effects 1321 and 1322 run at 12,371 and 10,982 Hz with 56- and 112-sample loop starts. All 95 earlier assets match byte for byte. ARM9 text/data/BSS measured 269,468 / 600 / 1,228,344 bytes.
+- Sanitizer tests covered attenuation, three candidates for two voices, stable identity on crossing, dialogue preemption, recovery, shutdown, invalid switches and all 524 interrupted save lengths. SHGS v6 reuses the reserved byte. Versions through 5 are obsolete.
+- Production booted at the piano and cold-loaded an isolated infirmary record with both switches off. This room lacked normals and ignored Y. The DSi room inspector showed simultaneous handles for courtyard slots 3 and 2, both stopped in inventory, silent on exit with radio off and restarted with new handles after re-enabling it. No volume calibration on hardware.
+
+### WorldEnv lighting and fog
+
+- Manifest 16 contains 97 assets. The decoded USA 1.1 BODYPROG matches the pinned decompilation SHA-1. A 316-byte table carries the eight overlay mappings, eight selected presets, map flags, precipitation colors and the original 17-point fog ramp. The DSi resamples it into 32 W-buffer entries.
+- Expanding the 17 converted normal-school meshes reproduced all 89,832 prior corners with identical positions, UVs, batches and collision data. The highest combined allocation for points, colors and corners among those rooms was 106,460 bytes in the courtyard. ARM9 text/data/BSS measured 271,228 / 600 / 1,229,264 bytes.
+- A sanitizer fixture checked all room descriptors and restored variants, all 316 truncated lengths, both beam endpoints, fog ramps, flash restoration, the boiler override and point lighting. Host checks repeated sector bounds, seam, manifest, bank and interaction tests.
+- In melonDS DSi mode, the piano room cycled intensity 2867 → 0 → 2867 with ambient 0 → 56 → 0. Its keyboard opened normally. The infirmary cold load restored the extinguished beam and Y returned it to full. The courtyard radio test passed. The inspector displayed Gordon’s house (13), church and street (1), lobby (2), and arena (9) with the expected fog and light modes. PS1 image comparisons, frame pacing and physical hardware costs remain open.
+
+### Actor lighting and courtyard probe
+
+- Lighting uses func_8005A478’s projected spotlight, intensity and ambient split, approximating surface orientation with one sample per actor. The host sweep checked 69,696 nearby combinations of offsets and facing, distance, directional light, darkness, flash and point-light extinction under ASan/UBSan. A signedness fault near the light was fixed before the final sweep.
+- In melonDS 1.1 DSi mode, the inspector at courtyard spawn with two active actors recorded draws 11–100, draining the FIFO before the geometry RAM read. Before and after actor shading the median and p95 intervals were 33.430 and 33.434 ms (~29.91 draws/s mean), with peaks of 4,685 vertices and 1,233 polygons. Mean submission cost went from 10.216 to 10.297 ms. The final sample ranged from 33.280 to 33.583 ms. A separate approach peaked at 4,935 vertices and 1,320 polygons over the last 128 draws and showed both actors emerging in the beam. Production piano light toggling passed. No physical hardware or matching PS1 timing claim.
+
+### Overlay snowfall
+
+- Manifest 17 adds eight header weather bytes. Only environment.dat and manifest.dat changed across 97 assets. Sanitizers covered every environment truncation, 12,000 weather ticks, camera cuts, bounds, lifecycle and both geometry ceilings.
+- In melonDS 1.1 DSi mode the school exit held a 33.430 ms median across the first 100 draws excluding ten startup draws. Mean submission rose from 1.882 to 2.465 ms. The snow run peaked at 2,630 vertices and 727 polygons. Inventory paused and resumed the simulation. Checked the restored lobby, yard, house, church and bridge control via the room inspector.
+- ARM9 BSS grew 4,296 bytes. Camera-relative snow uses the original horizontal distribution and movement with a single-pass initial age estimate. RGB555 alpha triangles, axis-aligned shelter reflection and flat ground replace the PS1 CLUTs, local variation in boundaries and individual surface queries. No matched PS1 pacing or physical DSi result.
+
+### Room particles
+
+- Sharing storage saved 1,192 bytes of ARM9 BSS. The host exercised 4,096 fire phases, 362 smoke frames and exhausted geometry. DSi room-inspector samples peaked at 3,564 vertices and 969 polygons in the arena and 2,589 vertices and 682 polygons at the lab pour. The lab camera places Harry in front of much of the plume. The inspector supplies the Chemical on lab entry for this isolated check.
+
+### Combat effects
+
+- Manifest 18 adds a 32 KiB A3I5 atlas derived locally from BLD.TIM in the unused end of bank B. Host sanitizers covered all 32 slots, repeated flashes under exhaustion, expiry, four tints, texture isolation, nearest wall in both directions and combat RNG order. ARM9 BSS was 1,233,152 bytes.
+- In the DSi room inspector the arena capture showed six flash strips and blood at the first damaging contact. Peak 3,556 vertices and 960 polygons. The four arena edges end at floor level. A temporary corridor fixture produced dust at the north wall and none facing along the corridor. Production booted at the piano.
+- Sprite coverage and tints approximate additive and subtractive PS1 blending. Blood uses three of five sequences. Miss dust uses a central trace against IPD walls. Individual pellet marks, moving props and decals remain outside this pass.
+
+### Settings storage and mixer
+
+- SHOP v1 and SHGS v6 share two alternating checksummed files per record. Host checks covered every truncated length, byte corruption, invalid fields, all five ending bits in 32 combinations, and all 524 interrupted notebook writes. Audio tests checked mute, independent gain changes, mono and stereo pan restoration on active voices.
+- In melonDS DSi mode a cold start recovered the older settings after a 31-byte write. ARM9 reported brightness 6, mono, BGM 13, SE 5 and Violet. A separate version 6 Infirmary load recovered both disabled switches and respected the flashlight button. Actual streamed BGM remains open.
+
+### Options menu
+
+- Manifest 19 adds only the 49,540-byte options portrait. The menu uses H and I for 48 KiB of 8-bit sub-screen pixels and about 105 KiB of transient heap including the portrait and notebook font. The LCD position is fixed and vibration is omitted.
+- melonDS DSi mode verified touch and key changes, brightness 4, both volume levels 15, Black blood, locked extras on a new profile and Self View plus ×6 on a five-ending fixture. A second boot read back the exact 32-byte record. Restore Defaults preserved the ending mask and the player stayed at the piano. Gameplay effects of the control and unlock settings still need separate checks.
+
+### Control overrides
+
+- Host ASan/UBSan checks covered 4,096 masks per layout, toggle cancellation, manual and automatic targeting, 4,096 Self View headings, all six ammo bonuses and the Easy minimum. One box allowed 36 shells in a notebook and rejected 37.
+- In melonDS, Type 2 used R for Self View and reversed it correctly. Backward turns moved yaw below and above 1,024 under normal and reverse settings. Forward movement selected clips 3 and 31. Type 3 opened and closed the map with Select. A saved handgun held ready between taps and lowered on the next tap. The head camera uses the original offset and blend with distance to enemies. Camera noise and entry smoothing differ from PS1.
+
+### Title, pause and restart
+
+- Manifest 20 adds the USA interlaced title, resampled to 256 × 192. The title is static. Continue uses the latest valid notebook generation across slots, with no unsaved room checkpoint. Host tests checked fallback across slots for all 524 truncated lengths. The inspector retains direct entry.
+- In melonDS DSi mode, Start reached the piano at difficulties −1, 0 and 1. Tests covered title Options, manual load and cancel, Continue, Auto Load to the Infirmary, truncated save fallback, pause to inventory, and confirmed return to title without a second Auto Load. In a one-HP inspector fixture, a Split Head hit triggered Game Over, tips and title. Restart restored full health and the initial inventory. The original tip images still refer to PS1 buttons.
+
+### Status screen
+
+- Manifest 21 adds a 27,812-byte pack of 19 route items and the portrait. The host reads item text, tilt, TIMs and TMDs from USA 1.1. It pre-renders 40 × 30 icons into 143 shared colors. The church pickup sheet now follows TIM02. Only churchitems.dat changed among the existing assets. All labels, descriptions, icon and portrait palette ranges passed host checks.
+- The active sub-screen holds the pack and one 57,848-byte menu surface. Only the touch shortcuts remain in VRAM during play. Static portrait border colors follow 39/65/85 HP thresholds. PS1 scanline effects and continuous model rotation are omitted.
+- melonDS verified both switches, Look and options, a 17-item fixture, reload from 5/30 to 15/20, healing from 25 to 65 to 100 HP, and key rejection across the bridge room followed by successful touch use at the panel.
+
+### Lower-screen maps and notebook v7
+
+- Manifest 22 regenerates only the manifest and paper map. BODYPROG supplies floor links, file indices and Midwich cell anchors. Nine pages share five sheets. One 107,904-byte sheet and one 57,848-byte menu surface are resident while browsing. Image sampling and the cyan marker approximate the original interlaced view.
+- ASan/UBSan covered all header truncations, room availability, both worlds, floor limits, Old Town fixed positions, reversed yaw, zero and negative cell edges, and all 528 torn notebook lengths. SHGS v7 stores the map mask. Older development saves are obsolete.
+- Production and inspector built. In melonDS 1.1 DSi mode, X opened the 2F sheet over the paused piano view. R selected RF, Down returned, A zoomed, Right panned, tapping the lower arrow selected 1F. Tap and button swaps restored Status. Holding Up across Exit left the pose at (-409605, 81765, 1024) until a fresh press. No matching hardware timings yet.
+
+### Paper map discovery and ink
+
+- Manifest 23 reads markings and atlas indices from BODYPROG, door flags from the same events as the transition and jammed-door converters, and 27 on-foot discovery regions from overlay events. Door responses, visits and script marks use the existing 52 event words. Only the school circle and check are assumed before the piano entry.
+- Map art now includes a 3,072-byte subtractive ink table per sheet. Stamping uses one temporary 16 KiB atlas, then releases it. The 192-color palette approximates overlapping marks. ASan/UBSan checked every one of 193 individual layers against its bounding box, clean reloads with flags cleared, 27 triggers and notebook recovery with event bits. Host transition checks covered 247 records including 186 with a traversal mark and 15 with a locked response.
+- In melonDS DSi mode a new game recorded the piano sign and crossing its door added the arrows. The inspector checked separate lock and jammed responses in the Otherworld north hall. A cold-loaded synthetic bridge notebook displayed the street cross, school, church, Gordon and corrected bridge markings. These are isolated checks, without an end-to-end replay.
+
+### Optional live map
+
+- The field retains one 127,908-byte sheet with ink, pending stamps and atlas, plus the 57,848-byte menu surface. Normal position changes refresh only affected rows in the existing VBlank. Visits add ink in RAM. Room changes release the sheet and reload the current owned floor. The paused view remains the default.
+- Host sanitizer checks added marks one at a time, verified no repeated darkening and compared the final result in PS1 draw order. Production melonDS DSi testing covered touch drag, switching floors, Live from another floor, rotation, a music-room exit, a newly drawn arrow, Status, Map, START and Live Off. ARM9 pointer reads confirmed release and reallocation.
+- In the DSi room inspector, 100 draw intervals during continuous turning at the piano averaged 33.4303 ms both ways, median 33.430 ms and p95 33.433 ms with shortcuts or 33.434 ms with Live. This sample does not establish physical hardware performance or a matching PS1 benchmark.
+
+### Inventory screen reference checks
+
+- Manifest 24 changes only the inventory pack. The 47,584-byte file holds 19 pre-rendered item poses, the portrait cropped to the USA 1.1 UV window and two lookup tables. The health scan updates 60 screen rows every other VBlank while Status is open. Its tint and subtractive shading approximate the original blend and flicker.
+- Compared empty and populated screens with both supplied references in melonDS 1.1 DSi mode. All six cyan bars measured the same at both ends. The seven rows had blue values of 24, 73, 130, 195, 130, 73 and 24. Command navigation moved the corner frame and selected a green row. Host checks covered all icons, palette ranges, names and descriptions.
+- Production checks covered the empty strip, Map and back, two switches, a 17-item notebook, touch selection, Stock changing from 5 to 15 with reserve falling from 30 to 20, healing from 25 to 65 to 100, Look and Options. The bridge inspector rejected key use away from the panel and accepted it at the panel. Both builds passed and the SD package verified 101 assets.
+
+### Event-controlled passages
+
+- Manifest 25 stores four original IPD edges and a two-byte controller per affected room or sector, adding 66 bytes each to the boiler, restroom and street packages. The active prefix of the existing edge pool covers the stall (SU0001 group 1), gate (SU01FE group 2) and span (THR05FD group 3). Opening a passage skips its perimeter for movement, sight and nearest hits.
+- ASan/UBSan checked both door faces and the span at and above the wall top, all controller combinations, short headers and invalid indices. The street camera selector covered 39,854 floor samples across 21 sectors. Production and inspector builds passed with 101 assets. The melonDS DSi inspector confirmed four controlled edges in each interior, zero on leaving and a street sector 0 to 1 crossing.
+
+### Status as the pause screen
+
+- START enters Status directly from gameplay and the live map. START or B resumes, with B returning from Look first. SELECT opens Options on Types 1 and 2, and X does so on Type 3. The field item shortcut is unchanged. Return to Title requires confirmation inside Options. The inspector shortcut is now L + R + START.
+- In production melonDS 1.1 DSi mode, a button-only test opened Status while aiming. The simulation clock and player animation stayed fixed through equipment changes, Look, Map and Options. Closing with movement, ready and action held gave no free movement or shot. Live to Status, Extra Options, canceling and confirming Return to Title and touch shortcuts passed.
+- The inspector's inventory_pause.py test paused Split Head mid-fight. Player and boss frames, both health values, boss position, fire clock and geometry sequence froze while the portrait scan advanced. Equipment changes took effect. B resumed the fight with all six rounds intact. The emulator's lid switch suspended both gameplay and the inventory scan, then restored each on reopening. Physical sleep, wake and audio behavior remain unverified.
+
+### Independent object poses and lighting
+
+- Manifest 26 stores each prop's original baked pivot in an eight-byte record. The existing ten-byte lighting points carry a state ID, with a contiguous range per object. Two rooms needed additional points at seams. The largest increase was 20 points in the locker room. The fixed ARM9 part table uses 1,640 bytes. Peak outdoor sector size is 496,394 bytes.
+- Checked all 40 nonstatic object IDs, batches, point ownership and table offsets across 50 flat assets and 25 indexed sectors. Sanitized host comparisons checked inverse light transforms against translated and rotated vertices around all three axes in both interior scales for spot, directional and point sources. Geometry uses the DSi matrix stack.
+- In the melonDS 1.1 DSi inspector, the two lobby fans each had 52 lighting points and independent angles. START froze the poses and B resumed them. For a 100-draw lobby sample discarding ten warm-up draws, median interval held at 33.430 ms and p95 at 33.433 ms. Median submission rose from 4.127 to 4.285 ms. Peak geometry stayed at 1,985 vertices and 499 polygons. These are emulator measurements.
+- Production and inspector builds passed with 101 local assets. Focused checks covered the boiler gate, restroom, storage, bridge panel, active arena combat pause, and production notebook continuation through Status, Map, Live, Options and title return. Physical hardware and matched PS1 pacing remain open.
+
+### Door and interaction dispatch
+
+- BlocksDS production and inspector builds passed with 101 assets. The host checks matched 247 transitions and 22 interactions. The sanitized door fixture covered notice retry, wrong and correct keys, both latch directions, closure after Gordon and traversal markings.
+- In melonDS 1.1 DSi mode the inspector showed distinct locked and jammed notices. The bridge rejected the key away from the panel and set the power flag at the panel. Production crossed into the school corridor and displayed the map. A separate piano fixture solved the puzzle and verified that START skipped the medallion sequence, then opened and closed Status.
+- The arena pause test again froze the boss, player, geometry and flame clock during keypad equipment changes. No route replay.
+
+### Map and room catalog
+
+- The C and Python overlay IDs match all 45 pinned e_MapIdx entries. The eight packaged overlays reproduced camera, environment, transition and interaction data byte for byte from the disc. The host catalog test checked 56 rooms and six restored variants, including assets, audio, entry scenes and rejection of absent camera data. The ARM9 descriptor tables shrank from 3,480 to 3,264 bytes.
+- Production and inspector builds passed. The host checks covered environment selection, save recovery and sector seams. In melonDS DSi mode the inspector crossed outdoor sector 0 to 1, production crossed the first music-room door, and the keypad-only Status test returned to title from a loaded notebook. Later areas remain unpackaged.
+
+### Backward evasive step
+
+- Manifest 27 adds HB_BASE frames 240–247 to movement.dat, increasing the frame pool by 1,248 bytes. Only movement and the manifest changed in a clean conversion. Both BlocksDS builds, manifest and audio checks, and the combat, collision, encounter and particle host fixtures passed.
+- Production melonDS DSi mode measured 5,816 Q12 units (1.42 m) of unobstructed travel at the piano. START paused the jump with position, vertical velocity and animation frozen, then resumed to ground level. Down alone retreated and L + Down turned 180 degrees. In an isolated infirmary notebook, holding ready allowed walks in both directions and a sidestep while suppressing the jump. Vertical motion currently follows the floor under the actor.
+
+### Player health and Status
+
+- Player_ReceiveDamage scales ordinary hits by 3/4 on Easy and 6/4 on Hard. MAP0_S00 doubles hits and MAP1_S05 body pressure uses direct subtraction. Fatal contacts clear ampoule saturation. A sanitized host fixture checked all three difficulties, both exceptions, fractional damage, lethal hits, medicine, regeneration expiry and portrait thresholds.
+- Both builds verified. A production melonDS DSi notebook fixture healed from 25 to 65 to 100 HP, returned to the field and retained the expected ammunition. The inspector arena pause and version 7 notebook recovery tests passed.
+
+### Impact reactions and protected actions
+
+- Manifest 28 reads directional stagger rates from each overlay. Only the courtyard encounter, arena and manifest changed. MAP1_S05 uses 52 additional push keys from HB_BASE in the mutually exclusive 72-key grab buffer. Scripted control suppresses damage and grabs. Ordinary stagger locks the reaction while retaining damage, following Player_ReceiveDamage.
+- Sanitized probes covered pressure saturation, thresholds, directional angles, release and protected contacts. Both builds passed with 101 assets. The melonDS DSi inspector reported 15/15/10/10 in the courtyard and 25/25/20/20 with 20/20 pushes in the arena. Forced overlap from opposite headings exercised both falls, mid-reaction Status pauses and recovery to idle. This tests dispatch, not the frequency or framing of naturally occurring hits.
+- Production jump, arena equipment pause and courtyard movement passed. Exact overlap handling, ledges and physical DSi timing still require validation.
+
+### Inventory order and puzzle use
+
+- The USA 1.1 BODYPROG table and decompilation agree on 75 inventory entries. Host checks verified ranks, names and descriptions, the 19 packaged tiles, stacking limits, unordered notebook restore and malformed slots. Later story items remain outside the playable route.
+- All six single-use puzzle items passed the field shortcut and explicit selection tests, including rejection and failed loads. Door keys still commit on acknowledgement. Both BlocksDS builds passed with 101 packaged assets. In melonDS DSi mode the drawbridge rejected the key away from the panel and spent it at the panel. The lab spent the Chemical, showed fumes and returned from the close camera on START.
+
+### Infirmary overlays
+
+- Production melonDS DSi mode reproduced the corrupted notebook introduction and the persistent overlay after cancel. The 96 KiB save page overlapped the brightness mask in bank A. Hiding and invalidating the mask before switching formats restored a clean introduction and field view.
+- With and without opening the notebook, the close follow camera obscured the pickup meshes. Using the smaller inspection frustum throughout kept both the drink and kit visible at different angles. Accepting both set both collection flags. Save recovery checks and both BlocksDS builds passed with the existing 101 assets.
+
+### School door notices
+
+- The music corridor west door previously gave no response and the paper map stayed unchanged. Manifest 29 packages 15 locked and 36 jammed edges from the original five school overlays. Route handling takes priority. Only jammeddoors.dat and manifest.dat changed. The Otherworld north-west latch now uses the original 1181 arrows flag. The ordinary south hall checks both sides of its east latch.
+- Host checks covered all 51 edges, their sounds and marks, 193 map stamps, 27 discovery triggers, 247 transitions, 22 interactions, six puzzle uses and notebook round-trips. Production melonDS DSi mode showed the locked message and mark west of the piano. The inspector exercised locked and jammed doors in the Otherworld upper north hall. No rooms were added.
+
+### DSi short Power press
+
+- The stock ARM7 routes both a tap and the exit chord through the [libnds exit handler](https://github.com/blocksds/libnds/blob/d67b4dc0630c60ee202537114ecddd0eaf092f31/source/common/libc/exit.c#L46-L115). [Pico-Loader](https://github.com/LNH-team/pico-loader/blob/b9f923e59ddced0528e3bd4e2c4f7e00f69b4d60/arm9/source/main.cpp#L263-L292) can install a launcher return stub. The port now invokes systemReboot from the ARM7 loop on a Power request, keeping ordinary exit for the chord. The ARM7 text increased by 48 bytes. Data and BSS sizes were unchanged.
+- Forced both BlocksDS builds. The production ROM restarted to Unlaunch on the melonDS DSi Power hotkey before and after the change. In an isolated TWL sample with a synthetic return stub, the chord entered the stub and explicitly invoking the new callback restarted to Unlaunch. Lid sleep and resume passed in production field and Status. The packaged inspector opened the courtyard, paused and switched to the infirmary. The reported physical DSpico freeze remains to be retested.
+
+### Game Over readability
+
+- The host converter shares FONT16 with the notebook and removes blank TIM margins at native scale. All 15 tip cards retained every ink pixel and palette entry. The widest used 255 columns. Only gameover.dat and the host checksum in manifest.dat changed, with no increase in runtime memory.
+- Both builds verified 101 assets. In the isolated melonDS DSi arena, the fatal sequence showed the new lettering and tip, returned to title and restarted with 100 HP.
+
+### Midwich door coverage
+
+- Manifest 30 adds 20 school IPDs and an SHTR v5 index into the 247 USA transitions. Host tests checked all 152 reciprocal endpoints, seven latch flags, 76 room descriptors and the existing 51 locked or jammed checks. The new scenes use the existing 3D pipeline. Textures past the 80 KiB scenery area in bank C use the existing bank D upload.
+- Focused melonDS DSi checks used the inspector and positioned Harry at the original door edges. All 20 new rooms loaded through gameplay doors in 44 transitions, including both first-floor classrooms, the locker room, the Otherworld entrance and infirmary. Verified the first-floor north latch from the landing and the return trip, the Otherworld south hall locked west response, and the courtyard unlock and return. These checks do not establish full walkability, enemy population or scripted content.
+
+### Model ordering and Midwich checks
+
+- Manifest 31 encodes the near and far buckets selected by the LM header in func_800571D0. Batches use a ±1/128 eye-space scale for W buffering. This replaces physical displacements of up to 24 Q8 units and leaves the model coordinates used for projection and lighting intact.
+- Rebuilt both ROMs and 121 assets. Compared melonDS DSi views of the courtyard and Otherworld table and checked the posters after leaving the north classroom. Verified the restored school still reports a jammed classroom door after the bell scene. Continuous camera motion and grazing-angle flicker need a hardware pass.
+
+### Standing animation
+
+- Manifest 32 adds 98 HB_BASE samples (15,288 bytes) to movement.dat. The 40-frame idle was already correct. Player_UpperBodyUpdate also enters a 73-frame look-around after 300 inactive steps at 60 HP or more. The 25-frame exhausted loop uses the original health and exertion rates.
+- Production melonDS DSi reached the look-around at step 300, advanced the animation without movement, and returned to idle on a turn. A focused exertion fixture entered the exhausted loop and recovered as the timer decayed.
+
+### Running stops
+
+- Manifest 33 adds the 30 original HB_BASE frames 150–179. Player_LowerBodyUpdate gates the planted-foot stops on five running footfalls and speed of at least 3.125 m/s. Two rising traces test obstacles after ten metres of running. The port approximates the heading check from the two hit depths and uses the IPD edge height when available.
+- In a focused DSi music corridor test the two release timings selected different stops and travelled about 1.5 m before returning to rest. A short run and a transition to walking skipped the planted stops. The east end triggered the forward stumble. Sanitized host tests checked high and low edges, openings and glancing hits. Stop timing still needs a physical DSi comparison.
+
+### Music room inspections
+
+- Manifest 34 exports MAP1_S01 points 15 and 16, the SCORE scene, inscription and poem, and the unsolved and solved piano messages. The inspector streams a single page of up to 160 glyphs and shares the existing piano backgrounds.
+- Host checks verified 24 interaction records against the disc. In production melonDS DSi the blackboard displayed the inscription and three centred pages. Both choices, keyboard cancellation and the five-key solution worked. The solution returned Harry to the medallion pose at yaw 3840.
+
+### Flashlight and flare
+
+- Manifest 35 uses three spare tiles of the existing 128 × 256 particle atlas for the USA BG_ETC.TIM glow, reflection and streak. The W buffer replaces PS1 framebuffer readback. The torso attachment, preset flags, eye-to-lamp angle and distance determine the effect. Up to 21 quads share the existing particle budget. Alpha blending, shorter streaks and a smaller distant core approximate dim additive sprites on the DSi.
+- The PS1 can modulate textures above their original brightness. The DSi now expands the scenery palette at load time and uses a separate 512-byte shading table. Item and actor palettes keep their original range. In the piano shot the median and 99.9th percentile of 8-bit luma were 35–36 and 108 before, 29 and 169 after, and 28 and 162 in the USA 1.1 reference.
+- Compared the active 320 × 224 PS1 field downsampled to 256 × 180 against melonDS DSi. Counts of pixels at luma 224 or higher within 40 pixels of the brightest point fell from 42 to 11 on the 1F stair landing (PS1 13) and 98 to 66 in the close corridor shot (PS1 104). Infirmary and 2F stairs also showed smaller glows. A pose-only probe left the previous camera active. Walking up normally settled within 0.02 m of the PS1 eye position and produced seven bright pixels against six on PS1.
+- A 90-draw music corridor sample kept a 33.430 ms median interval, 33.432 ms p95, and peaked at 1,114 vertices and 310 polygons. Mean submission rose from 4.119 to 4.240 ms. Sanitized hosts checked the cone, attenuation, geometry cap and room lighting. Both infirmary pickups rotated and collected. Physical screen contrast and timing remain unverified.
+
+### Notebook records
+
+- Save version 8 adds two kill totals and a four-byte completion record. Lethal player hits count independently of Hard respawn rolls. The current route has shooting kills. Fighting totals have a storage and credit path pending the melee controller. The original limits are 4,000 per category and 99 clears.
+- MAP6_S02, MAP7_S03 and Ranking_PrepareSavegame supply ending bits, carry flags and score thresholds. A synthetic Next Fear entry started at the existing Midwich entry, reset both totals and enabled the extra option bits. No completion is awarded at the bridge and there is no playable ending yet.
+- In melonDS DSi a second fixture restored five fighting kills, 17 shooting kills and two clears in the infirmary. Saving from the notebook retained all six fields in a 536-byte record. Host checks covered all 11 slots, every truncated length, invalid values, versions 3–7 and recovery. The map fixture now reads the interaction count from the asset header. All 193 stamps and 27 discovery triggers passed again.
+
+### Vertical contact checks
+
+- In the shared cylinder test, an elevated trajectory kept the full horizontal velocity and missed a target three metres forward and three metres above the actor. The PS1 character evaluator resolves both components of pitch. The DSi now uses the same path distance to test the horizontal disc, top, bottom and range.
+- Sanitized fixtures passed above and below the actor, straight up and down, out of range, behind obstructions, and at the existing level target with unchanged random state. The room inspector reached the arena and applied a hit with contact effects in melonDS DSi. A moving airborne species remains unverified.
+
+### Equipped assets
+
+- The two SHWG files previously retained 135,180 heap bytes together. The larger now needs 83,744 heap bytes, excluding allocator overhead. The three tone records are static. Changing equipment stops the old PCM owner before freeing memory.
+- Sanitized host comparisons matched 51,200 ticks of the previous shotgun controller and all 20 shots of the USA 1.1 handgun trace. Checks covered interruption, missing assets, audio release and notebook restore.
+- Both builds verified 123 assets. In melonDS DSi, production loaded a synthetic infirmary save and switched during a shot through START. The two counts went from 12 and 4 to 11 and 4, then 11 and 3. The inspector froze the boss and fire through unequip and re-equip and registered arena damage in a separate test. Card latency on physical DSi remains unmeasured.
+
+### Shared equipment and melee
+
+- Manifest 36 packages the original HB_WEP1/2/3/9 clips, right-hand meshes, FUEL.VAB sounds and USA 1.1 BODYPROG attack records. The 64 × 32 pipe and katana tiles use blank rows of Harry's existing texture. Four CLUT rows add 128 bytes. SHW2 allows five batches and 384 vertices. Current melee files are 15,084–27,868 bytes each. The largest equipped file is 84,124 bytes. Only one is resident.
+- The private Beetle PSX camera fixture used map 4, room 39, ready at VBlank 120, action at 180–183, 195–213 and 320–479. The local core reported a firmware hash mismatch for the owner's SCPH-7001 mapped to SCPH-5501. The USA 1.1 game image hash matched. The sanitized host controller matched all 26 first contact-window keys by VBlank across the five profiles. Held cycles took 50, 76, 86, 48 and 64 VBlanks respectively for knife, pipe, hammer, katana and axe. These are timing comparisons, not a frame-by-frame pose comparison.
+- The previous shotgun comparison passed 51,200 ticks and the handgun replay matched 20 shots. Host checks covered melee ownership and notebook round trips, interrupted attacks, movement locks, obstruction and grab release, kill categories, all 75 item IDs, 24 inventory tiles, the manifest and audio bank release.
+- Both builds verified 128 assets. Production melonDS 1.1 DSi loaded a private infirmary save, chained the pipe tap, froze mid-swing in Status, switched to the hammer and started its held animation. The inspector tested all five profiles against courtyard Grey Children. A knife swing missed from the raised entry and connected on level ground. The final hammer run incremented only the fighting counter and peaked at 5,126 vertices and 1,357 polygons. A separate ranged arena hit and pause test passed. Boss melee, moving-target parity, physical pacing and card latency still need checks. No weapons were granted on the production route.
+
+### Field rendering audit
+
+- USA 1.1 model flags select the draw path in func_80057090. Mode 2 uses fixed modulation and additive FT4s. The ordinary lit path emitted opaque GT4s for HAKO2_HI even with the face flag set. Manifest 37 reuses one byte of the eight-byte prop record. Only boiler.dat, otherworldlocker.dat and the manifest changed. The inspector loaded all 11 opaque body-locker quads.
+- The MAP1_S00 indicator uses effect 31 from func_80064FC0. At XZ (82000, −66600), yaw 2048, with flag 72 set, the PS1 drew the switch and a red BG_ETC halo. The port approximates addition with the expanded palette and up to two depth-tested quads from the existing atlas. At red minus green ≥100, the comparable side view had 14 pixels before, 30–31 after and 32 in the 256 × 180 PS1 crop. The inspector first visited (86016, −74000) to approach from the same side. A direct position override retained a different camera.
+- For 60 draws at that switch, melonDS 1.1 DSi measured 33.430 ms median, 33.433 ms p95 and peaks of 2,592 vertices and 683 polygons. The last 120 VBlanks of the local Beetle PSX capture had 38 complete two-VBlank and 14 three-VBlank buffer intervals. The owner's firmware produced the same hash warning as the melee fixture. The locker probe measured 33.430 ms median and peaks of 1,953 vertices and 539 polygons with a different camera. Physical pacing remains unverified.
+- The original ordering tables in the piano, music corridor and two-enemy courtyard views showed flare sprites and screen shading without a distinct floor shadow under the actors. WorldGfx_CharaDraw and the captures gave no basis for adding a projected shadow in those views. This observation is limited to the sampled actors and lighting.
+- Sanitized tests tracked all eight animated blood rows for each tint, glow clipping and geometry limits, flash recovery and all prop axes. In melonDS the lobby fans advanced separately, froze in Status and resumed. The arena produced flash, smoke and animated blood. The production piano inspection faded through black and back to the image. Both builds verified 128 assets and production loaded an infirmary save. The existing water, fire and blend approximations remain.
+
+### Field music and ambience
+
+- Manifest 38 adds the route table and six KDT1/VAB banks for eight overlays. The converter checks file order against USA 1.1 BODYPROG and maps the school masks through MAP_ROOM_IDXS. Repeated conversion reproduced all seven files. Both BlocksDS builds verified 135 assets. Production was 356,352 bytes and the inspector 361,472 bytes.
+- In the local Beetle PSX piano fixture the song was 18. The first track advanced 1,232 pulses from field frames 60 to 300, about 308/s. The main and piano layers reached 3,957 and 3,930 of 4,096 at frame 300. The owner's firmware had the previously noted hash warning. The port uses the original sound timer and tempo to convert absolute event positions to 60 Hz. It reached full gain by tick 303 in melonDS 1.1 DSi mode. The first key ran at 6,180 Hz. START took ducking from 0 to 2,048 and back while notes continued.
+- The DSi inspector switched among the corridor, Otherworld north hall, school street, church and arena. Song IDs 18, 11, 6, 27 and 26 matched the disc. In 90 stationary corridor draws the median interval was 33.430 ms and p95 was 33.438 ms. Peak counts were 1,109 vertices and 308 polygons. Mean submission was 4.168 ms.
+- Sanitized host fixtures advanced 10,600 updates per overlay with all layers enabled. Checks covered repeat bounds, disposal, corrupt sample rejection, shared bank reuse, live pitch, volume, stereo, mono, radio priority and a ten-channel ceiling. The largest resident bank has 459,704 PCM bytes and 2,536 bytes of tables. The fixed pool tracks up to 24 notes, giving new notes priority over quieter releases.
+- SPU envelopes, pan and release tails are approximations. There is no SPU reverb. Late entries can resume at the loop point. Updates bound catch-up after blocking loads or sleep. State and channel checks do not establish the acoustic mix, card latency or physical DSi timing.
+
+### Field cinematics
+
+- Manifest 39 separates the courtyard scene from subsequent room visits. Repacking retained the original converted caption, pose and XA bytes for the courtyard, boiler return and church. Both BlocksDS builds verified 136 assets. Production was 354,304 bytes and the inspector 359,424 bytes.
+- The shared player reads up to 16 KiB of speech per simulation tick. Its two buffers total 806,400 bytes in the courtyard, 725,760 in the boiler room and 1,403,136 in the church. Glyphs add 10,270, 13,272 and 82,476 bytes respectively. The inspector's static BSS fell from 1,264,300 to 963,412 bytes. These numbers exclude actor poses, the separate movie decoder and heap overhead.
+- Sanitized host tests checked 28 pages, 25 stereo cues, fade timing, skip windows, cancellation, a rejected read deadline, waypoint endpoints, loop boundaries and yaw wrap. The DMS sampler matched previous CHRC key selection and Q12 interpolation weights across 4,983 ticks. Sector, transition, interaction, map, lighting, audio, collision, inventory and save fixtures passed.
+- In melonDS 1.1 DSi mode the inspector's X shortcut exercised both movie transitions. START skipped the movie first and then the dialogue independently. The courtyard, restored boiler and Balkan Church skips all returned at the expected poses with the overlay, stream and voice buffers cleared. Natural courtyard playback used the distinct final position (−74,458, −254,955) instead of the skip warp (−74,465, −254,935). All 20 church captions appeared through natural completion, which returned Harry to (82,576, 82,064) at heading 3,320 and set both completion bits. Game Over during the same conversation left only the film bit set. Hardware SD timing and audible sync still require a physical DSi pass.
+
+### Ground support and ledges
+
+- The USA 1.1 collision routines at 0x8006C838 and 0x8006CA18 select the highest enabled surface, including on slopes. Collision_WallResponse uses a half-metre threshold. The port checks the resolved destination against the starting support and tries each axis on a blocked diagonal. This bounds the check to three attempts. It does not reproduce the full PS1 perimeter sampling or swept collision for arbitrary teleports.
+- An absent grid cell formerly behaved as a level floor. Indoor IPD exports can instead cover only the stairs. A check of 50 school door approaches found ten that rely on implicit ground in those rooms. All 12 indexed and outdoor door approaches sampled valid grid cells. No asset change was needed.
+- Two new sanitizer fixtures failed against the previous implementation and passed after the change. They cover overlapping polygons in both orders, a ramp, an unsupported drop, a high step, diagonal sliding and a missing cell beside level ground. The original Orridge data supported both directions on the ramp and the seam between chunks. The span blocked movement until lowered. Tests also covered the stall and boiler gates, 21 sector reads, 247 transitions, 24 interactions and 13 airborne cylinder heights across a sloped wall. Real species behavior is a separate check.
+- Both BlocksDS builds verified 136 assets. Production was 354,304 bytes and the inspector 360,448. In melonDS 1.1 DSi mode production solved the piano. The inspector ascended the east stairs and walked onto the upper hall floor. It also left the bridge controls and walked down and back up the ramp. Across 90 draws on the descent, the median interval was 16.715 ms, p95 was 16.767 ms and the peak was 3,697 vertices and 983 polygons. Physical timing remains open.
+
+### Finishing actions and Grey Child recovery
+
+- Manifest 40 adds 46 HB_BASE frames (7,176 bytes), expands the Grey Child collision table to 201 keys and adds impact effect 1316 to the common bank (323,848 PCM bytes). Only movement, courtyard enemies, common effects and the manifest changed. Both BlocksDS builds verified 136 assets. Production was 356,352 bytes and the inspector 361,472.
+- USA 1.1 functions 0x8007F95C and 0x80070DF0 select a vulnerable slot in front of Harry and track the target from his right foot. A tap selects kick and four held simulation samples select stomp. The shared sweep uses attack records 8 and 9 and the vulnerable damage override from Combat_HitApply. The port adds an obstruction check to target selection. Frame offsets during interrupted recovery and momentum on angled falls are approximate.
+- Sanitized tests covered Easy, Normal and Hard stagger thresholds, permanent health loss, both fall directions, recovery, grab release, height, facing, obstruction, range, switching equipment, counters and save recovery. All three control layouts and five melee profiles passed. The new local recovery fixture uses section GC to test the production state transitions without the renderer.
+- In melonDS 1.1 DSi mode production loaded the infirmary, played a tap and follow-up and switched equipment during Status. The courtyard inspector used positioned actors. A hit reduced a 120 HP Grey Child to 52, it fell, and Harry approached and stomped. The fighting total advanced once and the spawn bit cleared. Separate runs verified vulnerable poses in both orientations, a missed kick after moving the target, pausing a stomp at frame 3, and recovery to walking from 99 HP without a kill. A 90-draw sample across the finishing actions had 16.946 ms median and 33.468 ms p95 intervals, peaking at 3,971 vertices and 1,077 polygons. Timing and sound balance need hardware checks.
+
+### Full-screen top display
+
+- The old flat-room viewport removed six rows per edge during play and up to 19 during scripted shots. The PS1 couples the border fade to camera tracking in `Screen_CutsceneCameraStateUpdate`. The DSi keeps the camera motion and focal lengths, opens the vertical field of view and applies the brightness layer to all 192 rows. The lighting fixture checks reuse, palette ownership and redraw after a 16-bit overlay.
+- Manifest 41 changes only the two movies and the manifest. Both USA 1.1 streams are 320 × 208. Conversion scales to 296 × 192 and trims 20 pixels per side. All 456 frames decoded to 98,304 opaque bitmap bytes each, with identical stereo PCM to version 40. Frame and packet buffers total 197,009 bytes, up 26,676. Both BlocksDS builds verified 136 assets. Production was 355,328 bytes and the inspector 360,448.
+- In melonDS 1.1 DSi mode the music room, stair landing, infirmary and courtyard went from six black rows per edge to zero. Bridge controls and school grounds stayed full screen. The courtyard, church and boiler dialogue shots went from 19 rows to zero. Both films passed playback and skip into dialogue. Production covered title, Status, piano entry and cancellation, and a notebook round trip. Original dark areas in art and movie fades remain.
+- A stationary two-enemy courtyard sample over 90 draws had a 33.430 ms median and 33.438 ms p95 draw interval. Peak usage was 4,634 vertices and 1,219 polygons. Verify movie throughput, framing and pacing on hardware.
+
+### Hunting Rifle and shared firearm clips
+
+- Manifest 42 adds the Hunting Rifle and updates the inventory and both existing firearm banks. All three read six animation clips and the attack record from USA 1.1 BODYPROG. The rifle uses HB_WEP51, the fourth right-hand mesh and RIFEL.VAB. Its 84,244-byte file includes 70,448 PCM bytes and 248 mesh vertices. The existing single equipped bank limit remains in force. The controller retains 60 Hz tick approximations and uses the shared cylinder model for target distance.
+- In the PS1 fixture, map 3 room 13, eight stock decrements occurred on ticks 186, 229, 271, 314, 357, 400, 554 and 596. The port matched within two ticks and refilled on tick 547. A separate tap returned to the ready pose. The local Beetle PSX core warned about the supplied BIOS revision. The disc hash matched USA 1.1. Host checks covered truncated and malformed profiles, darkness, range, aim duration, all 20 handgun events, 51,200 shotgun regression ticks and five melee profiles.
+- SHGS version 9 records three independent counts. All 540 interrupted record lengths, invalid ownership and quantities, obsolete versions 3–8 and Next Fear passed host checks. In melonDS 1.1 DSi mode, production loaded an isolated infirmary fixture, locked walking, paused mid-action, saved to a new slot and reloaded it in a new session. The inventory command updated stock from 5 / 2 to 6 / 1. No item placements changed.
+- Both BlocksDS builds verified 137 assets. Production was 356,352 bytes and the inspector 361,472. The inspector registered damage and effects in the arena, peaking at 3,563 vertices and 964 polygons during that sample. Status froze the arena through two equipment changes. Hardware timing, pose alignment and sound balance remain open.
+
+### Hyper Blaster and Next Fear
+
+- Manifest 43 adds a 64,832-byte equipped bank with 60,424 PCM bytes. HB_WEP53 and HYPER.VAB use one spare HERO tile and one extra 32-byte palette row. Status grants the item once after a UFO clear. Red, yellow and green follow the existing clear score thresholds. The PS1 controller accessory has no DSi equivalent.
+- Local USA 1.1 PS1 fixtures used a synthetic clear. Map 3 room 13 reached animation key 574 at tick 141. Sound 1299 started on ticks 192, 271, 291, 310, 329, 348, 370 and 392. The DSi controller matched within three ticks there and five ticks in map 4 room 39. Beetle PSX warned about the local BIOS hash. The disc hash matched.
+- Sanitized host checks covered locked and duplicate grants, 24 pulses, tier damage, obstruction, manual aim, save ownership, all three save round trips and a 67-vertex limit with budget exhaustion. The beam uses depth-tested strips and a small contact triangle. The animated origin can differ from the combat ray. Compared the music-room projection with the PS1 and reduced line width and opacity.
+- Both BlocksDS builds verified 138 assets. Production (360,448 bytes) in melonDS 1.1 DSi mode equipped all three tiers, paused during pulses and wrote fresh red and yellow notebooks. The inspector (365,568 bytes) froze the arena during equipment changes and registered normal hit effects. A separate stationary two-enemy courtyard sample of 90 draws had a 33.430 ms median interval, 33.438 ms p95, 4,634 peak vertices and 1,219 peak polygons. Real DSi timing and audio balance remain open.

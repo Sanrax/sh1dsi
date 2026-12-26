@@ -26,7 +26,7 @@ def lift_data(disc):
     return frames + loop_tone(disc, "SND/MEP102.VAB", 36)
 
 
-def damage_frames(overlay, harry, base=None):
+def damage_frames(overlay, harry, base=None, *, death_start=689):
     # s_MapOverlayHdr.harryMapAnimInfos and field_38 map player states to
     # local clips. MAP1_S00 and MAP1_S05 have different rates for the same keys.
     infos, states = (ptr-0x800C9578 for ptr in struct.unpack_from("<II", overlay, 0x38))
@@ -53,7 +53,7 @@ def damage_frames(overlay, harry, base=None):
         if len(frames) != sizes[state]*156:
             raise ValueError("incomplete Harry reaction")
         clips[state] = rate//4096, frames
-    death = harry[(689-676)*156:(725-676)*156]
+    death = harry[(death_start-676)*156:(death_start-676+36)*156]
     if len(death) != 36*156 or clips.keys() != sizes.keys():
         raise ValueError("missing Harry damage frames")
     return bytes(clips[key][0] for key in sizes) + death + b"".join(clips[key][1] for key in sizes)

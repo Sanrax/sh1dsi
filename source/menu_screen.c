@@ -33,7 +33,7 @@ MenuScreen *menuOpen(const char *dir, int mainBg)
         unsigned v = screen->font.ink[i] & 31;
         screen->palette[MenuWhite+i] = RGB15(v, v, v);
         screen->palette[MenuHighlight+i] = RGB15(v, v/3, v/4);
-        screen->palette[MenuGradient+i] = RGB15(i, i, i);
+        screen->palette[MenuGradient+i] = RGB15(i/4, i/3, 2*i/3);
     }
     if (mainBg >= 0) {
         bgHide(0);
@@ -60,6 +60,23 @@ void menuPresent(const MenuScreen *screen)
     dmaCopyWords(3, screen->pixels, bgGetGfxPtr(screen->bg), sizeof screen->pixels);
     bgShow(screen->bg);
     if (sub) setBrightness(2, 0);
+}
+
+// The movie has already released its channels and restored the bitmap mode.
+// Leave enough time to read the failure on hardware, then resume the story.
+void menuMovieNotice(MenuScreen *screen, const char *message)
+{
+    memset(screen->pixels, 0, sizeof screen->pixels);
+    menuCenter(screen, 128, 75, MenuWhite, "Skipping movie");
+    menuCenter(screen, 128, 100, MenuWhite, message);
+    menuPresent(screen);
+    if (screen->bg < 4) setBrightness(1, 0);
+    for (unsigned i = 0; i < 150; i++) {
+        swiWaitForVBlank();
+        scanKeys();
+        if (keysDown() & (KEY_A | KEY_START | KEY_TOUCH)) break;
+    }
+    if (screen->bg < 4) setBrightness(1, -16);
 }
 
 void menuClose(MenuScreen *screen)

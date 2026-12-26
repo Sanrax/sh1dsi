@@ -4,45 +4,17 @@
 # Copyright (C) 2026 shdecompilations
 import struct
 
+from dms import transforms
 from harry import mesh_geometry
 from pickup import prompt_data
 from xa import dialogue
 
 
 def church_transforms(disc):
-    data = disc.read("ANIM/CHRC.DMS")
-    _, characters, segments, _, frames, offsets, x, y, z, entries = struct.unpack_from("<4BII3iI", data)
-    if (characters, segments, frames, entries) != (2, 5, 254, 44):
-        raise ValueError("unexpected Balkan Church DMS layout")
-    cuts = list(struct.iter_unpack("<2h", data[offsets:offsets+segments*4]))
-    if cuts != [(0, 1), (1, 23), (24, 118), (142, 24), (166, 88)]:
-        raise ValueError("unexpected Balkan Church camera cuts")
-    tracks = []
-    for entry, expected in zip((28, entries, entries+16), (b"%CAM", b"HERO", b"DAHL"), strict=True):
-        n, holds, _, name, start, keyframes = struct.unpack_from("<HBB4sII", data, entry)
-        if name != expected or not n:
-            raise ValueError("unexpected Balkan Church DMS track")
-        ranges = list(struct.iter_unpack("<3h", data[start:start+6*holds]))
-        camera = name == b"%CAM"
-        size = 16 if camera else 12
-        track = []
-        for i in range(frames):
-            key = i
-            for first, last, hold in ranges:
-                if i < first:
-                    break
-                if i <= last:
-                    key = hold
-                    break
-                key -= last-first
-            offset = keyframes+size*min(n-1, key)
-            values = struct.unpack_from("<8h" if camera else "<6h", data, offset)
-            position = (values[0]+x, values[1]+y, values[2]+z)
-            track.append((*position, values[3]+x, values[4]+y, values[5]+z, values[7]) if camera
-                         else (*position, values[4]))
-        tracks.append(track)
+    cuts = [(0, 1), (1, 23), (24, 118), (142, 24), (166, 88)]
+    _, frames = transforms(disc, "ANIM/CHRC.DMS", (b"HERO", b"DAHL"), cuts)
     return b"".join(struct.pack("<15h", *camera, *harry, *dahlia)
-                    for camera, harry, dahlia in zip(*tracks, strict=True))
+                    for camera, harry, dahlia in frames)
 
 
 def dahlia_frames(disc, vertices):

@@ -3,6 +3,7 @@
 #include "field_event.h"
 #include "field_audio.h"
 #include "field_door.h"
+#include "field_message.h"
 #include "map_discovery.h"
 #include "arena.h"
 #include "boiler_gate.h"
@@ -10,14 +11,22 @@
 #include "church_bell.h"
 #include "cinematic.h"
 #include "dahlia.h"
+#include "cheryl.h"
+#include "cafe.h"
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
+#include "inventory_ui.h"
 #include "locker_body.h"
 #include "movie.h"
+#include "music.h"
+#include "menu_screen.h"
 #include "otherworld.h"
+#include "opening.h"
+#include "alley.h"
 #include "phone.h"
 #include "pickup.h"
+#include "room_catalog.h"
 #include "weapon.h"
 #include "shotgun_stall.h"
 #include "split_head.h"
@@ -25,7 +34,7 @@
 
 typedef struct {
     unsigned pressed;
-    uint32_t ticks;
+    GameState *state;
     const FieldEventSounds *sounds;
     FieldEventResult *result;
 } FieldEventUpdate;
@@ -48,7 +57,7 @@ typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
     PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
-    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InteractionCount
+    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit, InteractionCount
 } Interaction;
 
 typedef struct {
@@ -191,6 +200,7 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
         case InspectPiano:
             result.piano = result.resetClock = true;
             return result;
+        case InspectCafeExit: continue; // Handled before overlapping notices.
         case InspectNotebook:
             result.notebook = result.resetClock = true;
             return result;
@@ -251,11 +261,52 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
     return usePuzzleItem(medal, inspected(fade, "Missing or invalid tower.dat."));
 }
 
+static void fieldMovie(const char *directory, FieldEventAsset open, const char *name);
+
 // A trigger owns its input tick. Stairs may fire without A, but a blocked
 // door must never fall through to a pickup or another facing interaction.
 FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open, GameState *state,
                                     unsigned pressed, bool pianoSolved)
 {
+    if (roomOverlay(roomCurrent()) == Map0S00 && gameEvent(state, 1)) {
+        if (roomCurrent() == AlleyEntrance) openingAlleyTick(state);
+        if (!gameEvent(state, 2)) {
+            int route = openingFootstepRoute(state, pressed & KEY_A);
+            if (route >= 0)
+                return started(openingStartFootsteps(open, route, state), "Missing or invalid footsteps scene.");
+        } else if (!gameEvent(state, 3)) {
+            fieldMovie(directory, open, "sighting");
+            gameSetEvent(state, 3, true);
+        }
+        if (gameEvent(state, 3) && !gameEvent(state, 4)) {
+            return started(cherylStart(open), "Missing or invalid sighting dialogue.");
+        }
+        if (gameEvent(state, 4) && !gameEvent(state, 13)) {
+            cherylChaseTick(state);
+            unsigned point = openingChasePoint(state);
+            if (point >= 15 && point <= 17)
+                return started(cherylEnterAlley(state, point == 17), "Cannot start alley scene.");
+            if (point >= 11 && point <= 14)
+                return started(openingRedirect(open, state, point), "Missing or invalid chase dialogue.");
+        }
+        const Cinematic *scene = gameEvent(state, 14) ? alleyTrigger(state) : NULL;
+        if (!scene && (pressed & KEY_A)) scene = openingInspect(state);
+        if (scene) {
+            playerStopMovement();
+            return started(cinematicStart(scene, open), "Missing or invalid street dialogue.");
+        }
+    }
+    if (roomCurrent() == Cafe) {
+        if (gameEvent(state,38) && !gameEvent(state,42)) {
+            if (!cafeWindowLoad(open)) return started(false,"Missing or invalid window scene.");
+            cafeWindowTick(state);
+        }
+        if (gameEvent(state,47) && !gameEvent(state,48) && !gameEnemyAlive(Map0S01,0))
+            return started(cafeStartDeath(open),"Missing or invalid Cafe dialogue.");
+        if ((pressed & KEY_A) && gameEvent(state,43) && !gameEvent(state,45) && facingAction(InspectCafeExit))
+            return started(fieldMusicSelect(Map0S01,state,open) && cafeStartAttack(open),
+                           "Missing or invalid radio scene.");
+    }
     FieldInteraction result = trigger();
     if (result.handled) return result;
     if (pressed & KEY_SELECT) {
@@ -274,17 +325,26 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         return result;
     }
     if (exit.room != roomCurrent()) {
+        if (exit.room == AlleyEntrance) gameSetEvent(state, 13, true);
+        if (roomCurrent() == AlleyEntrance && exit.room == NightmareAlley) {
+            gameSetEvent(state, 14, true);
+            gameSetEvent(state, 18, true);
+        }
         if (roomEntryScene(roomCurrent(), exit.room) == RoomSceneOtherworldIntro)
             gameSetEvent(state, MarkCourtyardQuestion, true);
         return (FieldInteraction){.exit = exit, .handled = true, .changed = true, .resetClock = true};
     }
     if (!action) return result;
     if (playerStartAscent()) return (FieldInteraction){.handled = true, .changed = true};
+    if (fieldMessageInspect(open,state,&result)) return result;
     result = inspect(directory, tower);
     if (result.handled) return result;
     result.handled = true;
     bool piano = roomFeatures(roomCurrent()) & RoomFeaturePiano;
-    if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) pickupStart();
+    if (!fieldDoorInspect(open, state, &result) && (!piano || pianoSolved)) {
+        pickupStart();
+        if (!pickupPreviewMap(open)) result.error = "Missing or invalid map preview.";
+    }
     return result;
 }
 
@@ -304,8 +364,33 @@ static bool readAsset(FieldEventAsset open, const char *name, bool (*read)(FILE 
     return valid;
 }
 
+bool fieldEventDefeat(GameState *state)
+{
+    if (roomOverlay(roomCurrent()) != Map0S00 || !gameEvent(state,24)) return false;
+    openingWake(state);
+    return true;
+}
+
+void fieldEventCollect(GameState *state, unsigned flag)
+{
+    gameSetEvent(state,flag,true);
+    if (roomCurrent() == Cafe) {
+        // MAP0_S01 MapEvent_MapItemTake and Map_WorldObjectsUpdate.
+        if (flag == 38) {
+            state->x = 18784;
+            state->z = 1094800;
+            state->yaw = 1024;
+            playerRestorePose(state);
+        }
+        if (gameEvent(state,35) && gameEvent(state,38)) gameSetEvent(state,43,true);
+    }
+}
+
 void fieldEventLeaveRoom(RoomId from)
 {
+    pickupUnloadField();
+    cherylUnload();
+    cafeWindowUnload();
     statueUnload();
     if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
 }
@@ -313,6 +398,7 @@ void fieldEventLeaveRoom(RoomId from)
 const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open)
 {
     static bool latchLoaded;
+    if (roomOverlay(from) != roomOverlay(next)) playerHoldMatch(false);
     unsigned entering = roomFeatures(next);
     if ((entering & RoomFeatureWestLatch) && !latchLoaded) {
         FILE *file = open("westlatch");
@@ -358,21 +444,57 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
     return NULL;
 }
 
-static const char *startBoilerReturn(FieldEventAsset open)
+static void fieldMovie(const char *directory, FieldEventAsset open, const char *name)
 {
-    if (!readAsset(open, "alessa", moviePlay)) return "Missing or invalid Alessa movie data.";
-    if (!boilerReturnStart(open)) return "Missing or invalid boiler room dialogue data.";
-    return NULL;
+    inventoryUiHide();
+    FILE *file = open(name);
+    bool ok = file && moviePlay(file);
+    const char *message = file ? movieError() : "Cannot open movie file";
+    if (file) fclose(file);
+    if (ok) return;
+    MenuScreen *screen = menuOpen(directory, 3);
+    if (screen) {
+        menuMovieNotice(screen, message);
+        menuClose(screen);
+    }
 }
 
-const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
+const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
+                                const char *directory, FieldEventAsset open)
 {
-    if (roomEntryScene(from, room) == RoomSceneBoilerReturn) return startBoilerReturn(open);
+    RoomEntryScene entry = roomEntryScene(from, room);
+    if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd || room == AlleyAmbush) &&
+        !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
+    if (!fieldMessageLoad(roomDescription(room)->messages,open)) return "Invalid field messages.";
+    const char *pickups = roomDescription(room)->pickups;
+    if (pickups) {
+        FILE *file = open(pickups);
+        bool ok = file && pickupLoadField(file,state);
+        if (file) fclose(file);
+        if (!ok) return "Missing or invalid pickup data.";
+    }
+    if (room == Cafe) cafeWindowRestore(state);
+    if (entry == RoomSceneCafeWake) {
+        playerStart(state);
+        fieldMovie(directory, open, "cafefilm");
+        gameSetEvent(state,39,true);
+        if (!cafeStart(open)) return "Missing or invalid Cafe scene.";
+        gameSetEvent(state,40,true);
+    }
+    if (entry == RoomSceneBoilerReturn) {
+        fieldMovie(directory, open, "alessa");
+        return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";
+    }
+    if (entry == RoomSceneOpening) {
+        fieldMovie(directory, open, "openingfilm");
+        if (!cherylLoad(open)) return "Missing or invalid Cheryl data.";
+        if (!openingStart(open)) return "Missing or invalid opening scene.";
+    }
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
         if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
         if (from && !(churchFlags & ChurchFilmSeen)) {
-            if (!readAsset(open, "churchfilm", moviePlay)) return "Missing or invalid Balkan Church movie data.";
+            fieldMovie(directory, open, "churchfilm");
             churchFlags |= ChurchFilmSeen;
         }
         if (!(churchFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";
@@ -384,11 +506,29 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open)
 
 static void updateCinematic(FieldEventUpdate *event)
 {
-    bool church = dahliaActive();
-    SceneStep step = cinematicTick(event->pressed & KEY_START);
+    bool church = dahliaActive(), cafe = cafeActive();
+    unsigned opening = cherylSceneFlag();
+    if (!opening) opening = openingSceneFlag();
+    if (!opening) opening = alleySceneFlag(event->state);
+    SceneStep step = cinematicTick(event->pressed & (cinematicReading() ? KEY_A | KEY_START : KEY_START));
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;
+    if (cafe) {
+        // The skip branch rejoins step 48 before the handgun is given.
+        if (inventoryAdd(ItemHandgun,1)) weaponCollect(ItemHandgun);
+        gameSetEvent(event->state,49,true);
+    }
+    if (opening) gameSetEvent(event->state, opening, true);
+    if (opening == 24) {
+        event->result->destination = AlleyAmbush;
+        event->result->revealRoom = true;
+        event->result->resetClock = true;
+    }
+    if (opening == 7) {
+        gameSetEvent(event->state, 6, true);
+        gameSetEvent(event->state, 8, true);
+    }
     event->result->clearOverlay = true;
     if (church) {
         churchFlags |= DahliaSeen;
@@ -455,7 +595,7 @@ static void updateArenaLift(FieldEventUpdate *event)
         event->result->changed = true;
     } else {
         setBrightness(1, arenaLiftBrightness());
-        event->result->changed = !(event->ticks & 1);
+        event->result->changed = !(event->state->ticks & 1);
     }
 }
 
@@ -554,6 +694,9 @@ void fieldEventAbandon(int bg)
     for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
+    pickupUnloadField();
+    cherylUnload();
+    cafeWindowUnload();
     statueUnload();
     weaponInterrupt();
     bgHide(bg);
@@ -588,7 +731,7 @@ bool fieldEventOwnsEntry(void)
     return hasFlag(OwnEntry);
 }
 
-bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result)
+bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result)
 {
     const FieldEvent *event = activeEvent();
     if (!event) {
@@ -596,7 +739,7 @@ bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *so
         return false;
     }
     *result = (FieldEventResult){.destination = roomCurrent()};
-    FieldEventUpdate update = {pressed, ticks, sounds, result};
+    FieldEventUpdate update = {pressed, state, sounds, result};
     event->update(&update);
     return true;
 }

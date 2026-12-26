@@ -77,7 +77,7 @@ class GameDisc:
             name = "".join(chr(32 + ((chars >> bit) & 63)) for bit in range(0, 48, 6)).strip()
             lba = files["SILENT."][0] + (meta & 0x7ffff) - first_lba
             if directory == "XA":
-                if name.startswith("M"):
+                if name.startswith("M") or name == "C1_20670":
                     self.movies[name] = (lba, (meta >> 19) * 10)
                 continue
             self.files[f"{directory}/{name}.{types[(hi >> 24) & 15]}"] = (lba, (meta >> 19) * 256)

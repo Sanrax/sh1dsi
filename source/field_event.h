@@ -37,16 +37,19 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
 
 // Prepare resources before positioning Harry, then start the arrival scene.
 void fieldEventLeaveRoom(RoomId from);
+void fieldEventCollect(GameState *state, unsigned flag);
+bool fieldEventDefeat(GameState *state);
 const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
 const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open, bool inspector);
-const char *fieldEventStartRoom(RoomId room, RoomId from, FieldEventAsset open);
+const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
+                                const char *directory, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
 void fieldEventRestoreChurch(unsigned flags);
 bool fieldEventActive(void);
 void fieldEventAbandon(int bg);
 bool fieldEventLocksFlashlight(void);
 bool fieldEventOwnsEntry(void);
-bool fieldEventTick(unsigned pressed, uint32_t ticks, const FieldEventSounds *sounds, FieldEventResult *result);
+bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result);
 bool fieldEventDraw(int bg);
 
 #endif

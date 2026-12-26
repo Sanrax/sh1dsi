@@ -5,6 +5,10 @@
 #include <nds.h>
 #include "arena.h"
 #include <string.h>
+#include <stdlib.h>
+#include "map_layout.h"
+#include "radio.h"
+#include "room_prop.h"
 #include "pickup.h"
 #include "field_event.h"
 #include "glyph.h"
@@ -98,8 +102,31 @@ static unsigned ticks, selected, flash, shown;
 static unsigned collected, supplies, churchItems;
 static bool gordonKeyTaken;
 
+typedef struct {
+    int32_t x, z;
+    uint16_t required, flag;
+    ItemStack reward;
+    uint8_t page, model;
+} FieldEntry;
+_Static_assert(sizeof(FieldEntry) == 16, "field pickup record");
+
+typedef struct {
+    Model model;
+    unsigned count;
+    Corner *corners;
+} FieldModel;
+
+static struct {
+    GameState *state;
+    FieldEntry entries[FieldPickupEnd-FieldPickupBatch];
+    FieldModel *models;
+    MapArt *preview;
+    unsigned count, modelCount, selected;
+} field;
+
 static const Model *pickupModel(PickupItem item)
 {
+    if (item == FieldPickup) return &field.models[field.entries[field.selected].model].model;
     return &models[item == BasementSpareShells ? BasementShells : item];
 }
 
@@ -122,11 +149,10 @@ static uint16_t boilerCount, boilerLength, boilerNoEffectCount, boilerRunningCou
 // MAP1_S00 callbacks 18 and 19, measured from switch confirmation.
 enum { BoilerBlinkAge = 63, BoilerStartAge = 276, BoilerPowerAge = 279, BoilerFinishAge = 372 };
 
-bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette)
+static bool readModel(FILE *file, Model *m, Corner *corners, unsigned count,
+                      unsigned textureOffset, unsigned palette)
 {
-    Model *m = &models[item];
-    unsigned count = pickups[item].cornerCount;
-    if (fread(pickups[item].corners, sizeof(Corner), count, file) != count ||
+    if ((count && fread(corners, sizeof(Corner), count, file) != count) ||
         fread(&m->glyphCount, 2, 1, file) != 1 || m->glyphCount > 64 ||
         fread(&m->messageLength, 2, 1, file) != 1 ||
         !m->messageLength || m->messageLength >= m->glyphCount ||
@@ -137,6 +163,106 @@ bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned pa
     m->textureAddress = textureOffset >> 3;
     m->paletteAddress = palette * 2;
     return true;
+}
+
+bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette)
+{
+    return readModel(file, &models[item], pickups[item].corners, pickups[item].cornerCount, textureOffset, palette);
+}
+
+void pickupUnloadField(void)
+{
+    if (activeItem == FieldPickup) {
+        pickupCancel();
+        activeItem = SilverMedallion;
+    }
+    for (unsigned i = 0; i < field.modelCount; i++) free(field.models[i].corners);
+    free(field.models);
+    memset(&field, 0, sizeof field);
+}
+
+bool pickupLoadField(FILE *file, GameState *state)
+{
+    struct { char magic[4]; uint16_t entries, models; } h;
+    pickupUnloadField();
+    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHPI",4) ||
+        !h.entries || h.entries > sizeof field.entries/sizeof *field.entries ||
+        !h.models || h.models > h.entries ||
+        fread(field.entries,sizeof(FieldEntry),h.entries,file) != h.entries) return false;
+    for (unsigned i = 0; i < h.entries; i++) {
+        const FieldEntry *entry = &field.entries[i];
+        if (!entry->flag || entry->flag >= GameEventWords*32 || entry->required >= GameEventWords*32 ||
+            entry->model >= h.models || !entry->reward.count ||
+            (entry->page ? entry->page >= PaperLimit || entry->reward.id :
+                           !inventoryItemKind(entry->reward.id))) return false;
+    }
+    field.models = calloc(h.models,sizeof(FieldModel));
+    if (!field.models) return false;
+    field.modelCount = h.models;
+    unsigned slot = 0;
+    for (unsigned i = 0; i < h.models; i++) {
+        FieldModel *m = field.models+i;
+        uint16_t count;
+        if (!fread(&count,sizeof count,1,file) || count > 3*352 || count%3) goto failed;
+        if (count) {
+            uint32_t tile[FieldTileBytes/4], palette[TexturePaletteBytes/4];
+            if (!fread(tile,sizeof tile,1,file) || !fread(palette,sizeof palette,1,file) ||
+                !uploadFieldTile(slot,tile,palette)) goto failed;
+            m->corners = malloc(count*sizeof(Corner));
+            if (!m->corners) goto failed;
+            m->count = count;
+        }
+        if (!readModel(file,&m->model,m->corners,count,FieldItemOffset+slot*FieldTileBytes,
+                       ActorFirstPalette+slot)) goto failed;
+        if (count) slot++;
+    }
+    if (fgetc(file) != EOF || ferror(file)) goto failed;
+    field.count = h.entries;
+    field.state = state;
+    return true;
+failed:
+    pickupUnloadField();
+    return false;
+}
+
+bool pickupPreviewMap(FILE *(*open)(const char *))
+{
+    if (phase != Preparing || activeItem != FieldPickup) return true;
+    unsigned page = field.entries[field.selected].page;
+    if (!page) return true;
+    FILE *file = open("papermap");
+    if (!file) return false;
+    MapLayout layout;
+    field.preview = malloc(sizeof *field.preview);
+    bool ok = field.preview && mapLayoutRead(file,&layout) &&
+              mapReadSheet(file,&layout.pages[page],field.state,field.preview);
+    fclose(file);
+    if (!ok) pickupCancel();
+    return ok;
+}
+
+static void drawMapPreview(uint16_t *pixels)
+{
+    // MapEvent_MapItemTake applies 11/32 brightness. Reserve the first four
+    // palette rows for text and the two choices.
+    const MapArt *art = field.preview;
+    for (unsigned i = 0; i < MapColors; i++) {
+        unsigned color = art->palette[i];
+        BG_PALETTE[64+i] = RGB15((color&31)*11/32,((color>>5)&31)*11/32,((color>>10)&31)*11/32);
+    }
+    for (unsigned y = 0; y < 192; y++) {
+        const uint8_t *row = art->pixels[(2*y+1)*MapRows/(2*192)];
+        for (unsigned x = 0; x < 256; x += 2) {
+            unsigned left = row[(2*x+1)*MapColumns/512], right = row[(2*x+3)*MapColumns/512];
+            *pixels++ = (64+left) | ((64+right)<<8);
+        }
+    }
+}
+
+bool pickupFieldVisible(unsigned slot)
+{
+    return slot < field.count && !gameEvent(field.state,field.entries[slot].flag) &&
+           !(phase == Inspecting && activeItem == FieldPickup && slot == field.selected);
 }
 
 bool pickupLoadChurchItems(FILE *file)
@@ -345,6 +471,8 @@ bool pickupActive(void)
 
 void pickupCancel(void)
 {
+    free(field.preview);
+    field.preview = NULL;
     phase = Inactive;
 }
 
@@ -368,6 +496,14 @@ static void preparePickup(PickupItem item)
 void pickupStart(void)
 {
     if (pickupActive()) return;
+    for (unsigned i = 0; i < field.count; i++) {
+        const FieldEntry *entry = field.entries+i;
+        if (!pickupFieldVisible(i) || (entry->required && !gameEvent(field.state,entry->required)) ||
+            !playerFacingPoint(entry->x,entry->z)) continue;
+        field.selected = i;
+        preparePickup(FieldPickup);
+        return;
+    }
     if (roomCurrent() == EquipmentRoom) {
         if (!models[Chemical].loaded || !playerFacingChemical()) return;
         if (collected & ChemicalTaken) {
@@ -591,11 +727,17 @@ PickupSound pickupTick(unsigned pressed)
             if (previous != selected) flash = 0;
             if (pressed & (KEY_A|KEY_B)) {
                 bool accept = (pressed & KEY_A) && !selected && !(pressed & KEY_B);
-                if (accept)
-                    accept = inventoryCollect(rewards[activeItem], optionsCurrent()->bulletMultiplier,
+                const FieldEntry *entry = activeItem == FieldPickup ? field.entries+field.selected : NULL;
+                ItemStack reward = entry ? entry->reward : rewards[activeItem];
+                if (accept && !(entry && entry->page))
+                    accept = inventoryCollect(reward, optionsCurrent()->bulletMultiplier,
                                               gameDifficulty() == DifficultyEasy);
                 if (accept) {
-                    if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
+                    if (entry) {
+                        fieldEventCollect(field.state,entry->flag);
+                        if (entry->page) mapCollect(field.state,entry->page);
+                        if (reward.id == ItemPocketRadio) radioSetEnabled(true);
+                    } else if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
                     else if (activeItem == GordonKey) gordonKeyTaken = true;
                     else if (activeItem == Flauros || activeItem == DrawbridgeKey) churchItems |= pickups[activeItem].flag;
@@ -603,10 +745,11 @@ PickupSound pickupTick(unsigned pressed)
                         supplies |= pickups[activeItem].flag;
                     }
                     else collected |= pickups[activeItem].flag;
-                    ItemId item = rewards[activeItem].id;
+                    ItemId item = reward.id;
                     if (inventoryItemKind(item) == ItemWeapon) weaponCollect(item);
                 }
-                phase = kneelingPickup(activeItem) ? Rising : Inactive;
+                if (kneelingPickup(activeItem)) phase = Rising;
+                else pickupCancel();
                 return accept ? PickupConfirm : PickupCancel;
             }
             if (previous != selected) return PickupMove;
@@ -627,6 +770,8 @@ void pickupDrawItem(void)
     bool chemical = activeItem == Chemical;
     bool altarItem = activeItem == Flauros || activeItem == DrawbridgeKey;
     if (phase != Inspecting || ticks < (silver ? 4u : 3u)) return;
+    const FieldModel *extra = activeItem == FieldPickup ? field.models+field.entries[field.selected].model : NULL;
+    if (extra && !extra->count) return;
     const Model *m = pickupModel(activeItem);
     // The field and pickup share the W buffer. Keep the inspection view
     // in front of the field's near plane even with a close follow camera.
@@ -655,7 +800,7 @@ void pickupDrawItem(void)
     glScalef32(scale/divisor, scale/divisor, scale/divisor);
     unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ||
                       activeItem == ClassroomKey || activeItem == LibraryReserveKey || activeItem == RestroomShotgun ||
-                      altarItem ? TEXTURE_SIZE_64 :
+                      altarItem || extra ? TEXTURE_SIZE_64 :
                       activeItem == LobbyKit || activeItem == LobbyBullets ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
     unsigned cutout = activeItem == ClassroomKey ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
     GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) |
@@ -663,8 +808,10 @@ void pickupDrawItem(void)
     GFX_PAL_FORMAT = m->paletteAddress;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | POLY_FORMAT_LIGHT0);
     glBegin(GL_TRIANGLES);
-    for (unsigned i = 0; i < pickups[activeItem].cornerCount; i++) {
-        const Corner *c = &pickups[activeItem].corners[i];
+    unsigned count = extra ? extra->count : pickups[activeItem].cornerCount;
+    const Corner *corners = extra ? extra->corners : pickups[activeItem].corners;
+    for (unsigned i = 0; i < count; i++) {
+        const Corner *c = corners+i;
         glNormal(c->normal);
         glTexCoord2t16(c->u << 4, c->v << 4);
         glVertex3v16(c->x*4, c->y*4, c->z*4);
@@ -693,8 +840,10 @@ void pickupDrawPrompt(int bg)
         return;
     }
     uint16_t *pixels = bgGetGfxPtr(bg);
-    if (!lastShown)
-        dmaFillHalfWords(0, pixels, 256*192);
+    if (!lastShown) {
+        if (field.preview) drawMapPreview(pixels);
+        else dmaFillHalfWords(0, pixels, 256*192);
+    }
     if (visible > lastShown) glyphsDraw(pixels, text+lastShown, visible-lastShown);
     unsigned highlight = (flash/15)%2 == 0 ? selected : 2;
     if (!lastShown || lastHighlight != highlight) {

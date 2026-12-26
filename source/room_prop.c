@@ -1,5 +1,6 @@
 #include "room_prop.h"
 #include "arena.h"
+#include "cafe.h"
 #include "boiler_gate.h"
 #include "drawbridge.h"
 #include "game_state.h"
@@ -11,19 +12,23 @@
 #include "statue.h"
 #include "valve.h"
 
-static unsigned fanAngle[2];
+static unsigned fanAngle[2], wheelAngle;
 
 const PropGlow *roomPropGlow(unsigned state)
 {
     // MAP1_S00 Map_WorldObjectsUpdate, effect 31 at (20.58, -1.14, -17.41).
-    static const PropGlow indicator = {5268, -292, -4457, 901};
+    static const PropGlow indicator = {5268, -292, -4457, 901, false};
     return state == BoilerReadyBatch ? &indicator : NULL;
 }
 
 void roomPropTick(void)
 {
-    // The two MAP1_S02 fans vary their angular speeds independently.
     static uint32_t rng;
+    // MAP0_S00 Map_WorldObjectsUpdate varies the angular velocity.
+    rng = rng*1664525u + 1013904223u;
+    unsigned wheelSpeed = 1024 + ((rng >> 17) & 511);
+    wheelAngle = (wheelAngle + ((wheelSpeed*136) >> 12)) & 4095;
+    // The two MAP1_S02 fans vary their angular speeds independently.
     for (unsigned fan = 0; fan < 2; fan++) {
         rng = rng*1664525u + 1013904223u;
         unsigned speed = (fan ? 2332 : 2048) + ((rng >> 17) & 511);
@@ -48,7 +53,12 @@ bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int
     // The loader owns the pivot. Update only the live part of the pose.
     pose->angle = 0;
     pose->shift[0] = pose->shift[1] = pose->shift[2] = 0;
+    if (state >= FieldPickupBatch && state < FieldPickupEnd) return pickupFieldVisible(state-FieldPickupBatch);
     switch (state) {
+    case CafeInsideBatch: return !cafeExterior();
+    case CafeIntactBatch: return !cafeExterior() && !cafeBroken();
+    case CafeBrokenBatch: return cafeBroken();
+    case CafeOutsideBatch: return cafeExterior();
     case StaticBatch: return true;
     case HangingSilverBatch:
         if (medal->phase >= MedalLanded) return false;
@@ -106,6 +116,12 @@ bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int
     case GordonKeyBatch: return !pickupHidden(GordonKey);
     case FlaurosBatch: return !pickupHidden(Flauros);
     case DrawbridgeKeyBatch: return !pickupHidden(DrawbridgeKey);
+    case WheelchairBatch:
+        pose->axis = PropZ;
+        pose->angle = wheelAngle*8;
+        pose->pitch = -489*8;
+        pose->yaw = 1308*8;
+        break;
     case DrawbridgeSpanBatch:
         pose->axis = PropZ;
         pose->angle = -drawbridgeAngle()*8;
