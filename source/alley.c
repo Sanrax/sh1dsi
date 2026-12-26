@@ -75,6 +75,7 @@ static bool idle(unsigned age)
 
 static const SceneCue lines[] = {{1,121,0}, {Lit,Lit+120,0}};
 static const Cinematic match = {
+    .border = BorderFade,
     .asset = "matchtext", .cues = lines, .count = 2, .duration = Lit+120,
     .advance = advance, .finish = finish
 };
@@ -125,6 +126,7 @@ static void resume(bool skipped)
 
 static const SceneCue bodyLines[] = {{Reveal,SecondLine,Reveal},{SecondLine,End,SecondLine}};
 static const Cinematic body = {
+    .border = BorderFade,
     .asset = "corpse", .cues = bodyLines, .count = 2, .duration = End,
     .advance = approachBody, .view = view, .hidePlayerFrom = Reveal, .finish = resume
 };

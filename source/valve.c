@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from MAP1_S03 event 8 and maps/common/particles/water.c.
 // Copyright (C) 2026 shdecompilations
+#include "cinematic.h"
 #include <nds.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -150,6 +151,7 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
             if (!accept) roofValveCancel();
             else {
                 preSceneHeading = playerRoadHeading();
+                cinematicBorderStart(BorderFade);
                 playerBeginValve();
                 phase = ValveLeadIn;
                 age = 0;
@@ -193,6 +195,7 @@ bool roofValveTick(unsigned pressed, void (*sound)(ValveSound))
         valveMotion(true, 350, sound);
         if (age == 350) {
             sound(ValveStopWater);
+            cinematicBorderEnd();
             playerResumeSceneCamera(turnView, preSceneHeading, 4096/30, 4096);
             phase = ValveRestore;
             age = 0;

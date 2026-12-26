@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP1_S02 event 19 and MAP1_S05 event 2.
 // Copyright (C) 2026 shdecompilations
+#include "cinematic.h"
 #include <nds.h>
 #include "audio.h"
 #include <stdlib.h>
@@ -105,6 +106,7 @@ bool arenaLiftActive(void) { return liftAge >= 0; }
 bool arenaStartLift(void)
 {
     if (!liftSound.pcm) return false;
+    cinematicBorderStart(BorderFade);
     liftAge = 0;
     play(&liftSound, liftSound.format.volume/5);
     return true;
@@ -141,6 +143,8 @@ int arenaLiftProjection(void)
 
 void arenaEnter(bool skip)
 {
+    if (skip) cinematicBorderReset();
+    else cinematicBorderStart(BorderForce);
     arenaIntroAge = skip ? IntroEnd : 0;
     propClock = fireClock = 0;
     play(&fireSound, 0);
@@ -156,7 +160,10 @@ void arenaTick(bool skip)
     if (arenaIntroAge < IntroEnd) {
         bool skipped = skip && arenaIntroAge >= 94;
         arenaIntroAge = skipped ? IntroEnd : arenaIntroAge+1;
-        if (arenaIntroAge == IntroEnd) playerFinishArenaIntro(skipped);
+        if (arenaIntroAge == IntroEnd) {
+            cinematicBorderEnd();
+            playerFinishArenaIntro(skipped);
+        }
     }
     propClock = (propClock+1)%1440;
     fireClock = (fireClock+1)&4095;

@@ -129,6 +129,7 @@ static void finish(bool skipped)
 static CameraPose view(void) { return camera; }
 static int lens(void) { return projection; }
 static const Cinematic scene = {
+    .border = BorderTrackForce,
     .asset = "cybiltext", .cues = lines, .count = sizeof lines/sizeof *lines, .duration = End,
     .skipFrom = Wake, .skipUntil = Exit, .reveal = Wake, .advance = advance, .view = view,
     .projection = lens, .finish = finish, .release = release

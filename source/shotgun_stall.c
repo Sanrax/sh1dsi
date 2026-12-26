@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from MAP1_S02 event 15.
 // Copyright (C) 2026 shdecompilations
+#include "cinematic.h"
 #include <nds.h>
 #include "audio.h"
 #include <stdlib.h>
@@ -69,11 +70,13 @@ bool shotgunStallTick(void)
 {
     unsigned age = ++stallAge;
     if (age >= StallEndAge) {
+        cinematicBorderEnd();
         playerResumeSceneCamera(stallCamera(), playerRoadHeading(), 4096/30, 4096);
         shotgunStallCancel();
         stallOpened = true;
         return true;
     }
+    if (age == StallCameraAge) cinematicBorderStart(BorderFade);
     if (age < StallCameraAge) return playerTick(0, 0, PlayerMove);
     unsigned motion = age-StallCameraAge;
     if (motion & 1) return false;

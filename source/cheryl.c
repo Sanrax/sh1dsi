@@ -110,6 +110,7 @@ static void finish(bool skipped)
 
 static CameraPose view(void) { return camera; }
 static const Cinematic sighting = {
+    .border = BorderForce,
     .asset = "cheryltext", .cues = cues, .count = sizeof cues/sizeof *cues,
     .duration = End, .reveal = 20, .advance = advance, .finish = finish,
     .view = view, .viewUntil = Road
@@ -191,9 +192,8 @@ static void enterFinish(bool skipped)
     playerStopMovement();
 }
 
-static int alleyLens(void) { return 224; }
 static Cinematic alley = {
-    .advance = enterTick, .finish = enterFinish, .view = view, .projection = alleyLens
+    .border = BorderFade, .advance = enterTick, .finish = enterFinish, .view = view
 };
 
 unsigned cherylSceneFlag(void)

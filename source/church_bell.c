@@ -136,6 +136,7 @@ bool churchBellStart(FILE *file)
         mapPixels = NULL;
         return false;
     }
+    cinematicBorderStart(BorderForce);
     bellAge = 0;
     caption = (Caption){0};
     fadeStart = MapFade;
@@ -189,6 +190,7 @@ void churchBellTick(unsigned pressed)
         fadeDarkness = sceneDarkness();
     }
     if (bellAge >= fadeStart+fadeDuration) {
+        cinematicBorderEnd();
         releaseMap();
         markedChurch = true;
         playerResumeSceneCamera(landingView, landingHeading, 4096/30, 4096);

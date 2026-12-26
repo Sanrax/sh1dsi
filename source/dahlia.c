@@ -163,6 +163,7 @@ static CameraPose view(void) { return sceneCamera(&pose); }
 static int projection(void) { return pose.camera[6]; }
 
 static const Cinematic church = {
+    .border = BorderTrackForce,
     .asset = "dahliavoices", .cues = cues, .count = sizeof cues/sizeof *cues,
     .duration = SceneEnd, .skipFrom = 1, .skipUntil = SceneEnd, .reveal = 24,
     .advance = advance, .view = view, .projection = projection, .finish = finish, .release = release

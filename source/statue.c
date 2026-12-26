@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from MAP1_S01 event 6 and the original smoke parameters.
 // Copyright (C) 2026 shdecompilations
+#include "cinematic.h"
 #include <nds.h>
 #include <stdlib.h>
 #include "audio.h"
@@ -85,6 +86,7 @@ void statueRestore(unsigned flags) { opened = (flags & HandOpened) != 0; }
 bool statueStart(void)
 {
     if (!samples || age || opened || !inventoryAmount(ItemChemical)) return false;
+    cinematicBorderStart(BorderFade);
     age = 1;
     fadeStart = 0;
     fumes = false;
@@ -112,6 +114,7 @@ bool statueTick(unsigned pressed)
         unsigned fade = age-fadeStart;
         if (fade >= FadeLength) {
             setBrightness(1, -16);
+            cinematicBorderEnd();
             opened = true;
             if (closeCamera)
                 playerResumeSceneCamera(pourView, previousCameraHeading, 4096/20, 0);

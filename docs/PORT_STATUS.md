@@ -23,6 +23,8 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 
 ## Opening
 
+- Shared borders follow USA 1.1 Screen_CutsceneCameraStateUpdate. The opening forces shade 4095. Four release ticks reached 3822 on host as on PS1. In melonDS the opening skip, footsteps, sighting, alley entrance and match showed the expected border transitions. The 256 × 192 view keeps 19 rows per edge. Two tiles use 1 KiB and 112 main OBJ entries. Seven 4-bit alpha bands approximate the subtractive gradient. Check the fade and brightness on DSpico. School event wiring still needs scene checks.
+
 - USA 1.1 display length advanced from 0 to 2 to 4 on opening VBlanks 3000, 3002 and 3004. The shared caption renderer follows that cadence and respects explicit instant lines in the Cafe and phone scripts. The five opening pages rolled out in melonDS. Host checks covered the Cafe, courtyard, boiler, church, Cheryl and corpse dialogue. Full voice synchronization remains open.
 
 - The 345-frame M1 crash leads into OPEN.DMS. The shared scene player follows 73 camera keys, the actor track and five silent subtitle cues. In melonDS, START and uninterrupted playback both ended at Q12 (-24864, 626512) on camera road 26. Movement, 300 snowflakes and empty inventory were checked. The first sector includes scenery across the eastern edge for the camera pan.

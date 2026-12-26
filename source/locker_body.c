@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP1_S03 event 13 and LockerDeadBody_Update.
 // Copyright (C) 2026 shdecompilations
+#include "cinematic.h"
 #include "vram_layout.h"
 #include <nds.h>
 #include "audio.h"
@@ -98,6 +99,7 @@ bool lockerBodyStart(void)
     bodyAge = 1;
     doorAngle = 0;
     doorStep = -128;
+    cinematicBorderStart(BorderTrackFade);
     playerBeginLockerFall();
     return true;
 }
@@ -134,6 +136,7 @@ bool lockerBodyTick(void)
         if (soundChannel >= 0) audioStop(soundChannel);
         soundChannel = -1;
         bodyAge = 0;
+        cinematicBorderEnd();
         playerFinishLockerCamera(bodyCloseup);
         return true;
     }

@@ -101,6 +101,7 @@ static const SceneCue cues[] = {
     {226, 299, 226}, {664, DescendRamp, 664}, {1315, 1543, 1315}
 };
 static const Cinematic intro = {
+    .border = BorderFade,
     .asset = "courtyardintro", .cues = cues, .count = sizeof cues/sizeof *cues,
     .duration = IntroEnd, .skipFrom = 8, .skipUntil = 1543, .reveal = 45,
     .advance = advance, .view = view, .projection = projection, .finish = finish

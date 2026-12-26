@@ -114,27 +114,92 @@ void lightingSetBrightness(unsigned level)
     if (backdropVisible) BG_PALETTE[255] = RGB15(level, level, level);
 }
 
-void lightingScreen(bool active)
+// Screen_BlackBorderDraw uses +/-96 inside the original +/-112 frame.
+// The expanded DSi view has six extra rows per edge. Extend the outer
+// shade through those rows, then sample the gradient every two lines.
+// Bitmap OBJ substitutes 4-bit alpha for the PS1 subtractive blend.
+enum { BorderHeight = 19, Bands = 7, Columns = 8, BandSprites = 2*Columns };
+
+bool lightingInitBorders(void)
+{
+    // OBJ 0 is the piano cursor. All 112 strips share two black tiles.
+    for (int tile = 0; tile < 2; tile++) {
+        u16 *pixels = oamAllocateGfx(&oamMain, SpriteSize_32x8, SpriteColorFormat_Bmp);
+        if (!pixels) return false;
+        int rows = tile ? 2 : 7;
+        for (int i = 0; i < 32*8; i++) pixels[i] = i < 32*rows ? 0x8000 : 0;
+        for (int band = tile; band < (tile ? Bands : 1); band++) {
+            int y = band ? 7+(band-1)*2 : 0;
+            for (int i = 0; i < BandSprites; i++) {
+                int top = i < Columns ? y : 192-y-rows;
+                oamSet(&oamMain, 1+band*BandSprites+i, i%Columns*32, top, 1, 0,
+                       SpriteSize_32x8, SpriteColorFormat_Bmp, pixels,
+                       -1, false, true, false, false, false);
+            }
+        }
+    }
+    return true;
+}
+
+static bool borderVisible;
+static void drawBorder(unsigned shade)
+{
+    static unsigned previous;
+    if (previous == shade) return;
+    unsigned outer = shade >> 4;
+    unsigned inner = shade == 4095 ? 255 : shade >> 5;
+    for (int band = 0; band < Bands; band++) {
+        // Distances from the PS1 outer edge are 0, 2, 4, ... 12 DS rows.
+        unsigned color = outer - ((outer-inner)*band*10 >> 6);
+        unsigned alpha = (color*16+127)/255;
+        if (alpha) alpha--; // Bitmap OBJ applies (alpha+1)/16, zero is transparent.
+        for (int i = 0; i < BandSprites; i++) {
+            int id = 1+band*BandSprites+i;
+            oamSetAlpha(&oamMain, id, alpha);
+            oamSetHidden(&oamMain, id, !alpha);
+        }
+    }
+    previous = shade;
+    borderVisible = shade != 0;
+}
+
+void lightingFieldScreen(bool active, unsigned shade)
 {
     static int backdrop = -1;
-    if (active == backdropVisible) return;
-    backdropVisible = active;
+    bool changeMask = borderVisible != (shade != 0);
+    drawBorder(shade);
+    if (active == backdropVisible && !changeMask) return;
     if (!active) {
-        bgHide(backdrop);
+        if (backdropVisible) bgHide(backdrop);
+        backdropVisible = false;
         bgSetPriority(0, 1);
-        REG_BLDCNT = 0;
+        REG_BLDCNT = shade ? BLEND_DST_BG0 : 0;
         return;
     }
-    // WorldEnv adds (level*8+4) in 8-bit space across the entire view.
+    // WorldEnv adds (level*8+4) in 8-bit space. Transparent margins let
+    // a bitmap OBJ blend directly with BG0 without a second blend layer.
     BG_PALETTE[255] = RGB15(brightness, brightness, brightness);
     if (backdrop < 0)
         backdrop = bgInitHidden(2, BgType_Bmp8, BgSize_B8_256x256, 4, 0);
-    dmaFillHalfWords(0xffff, bgGetGfxPtr(backdrop), 256*192);
+    u16 *pixels = bgGetGfxPtr(backdrop);
+    if (!backdropVisible) dmaFillHalfWords(0xffff, pixels, 256*192);
+    if (changeMask || (!backdropVisible && shade)) {
+        dmaFillHalfWords(shade ? 0 : 0xffff, pixels, 256*BorderHeight);
+        dmaFillHalfWords(shade ? 0 : 0xffff, pixels+128*(192-BorderHeight), 256*BorderHeight);
+    }
+    backdropVisible = true;
     bgSetPriority(0, 2);
     bgSetPriority(backdrop, 1);
     REG_BLDALPHA = 16 | (16 << 8);
     REG_BLDCNT = BLEND_ALPHA | BLEND_SRC_BG2 | BLEND_DST_BG0;
     bgShow(backdrop);
+}
+
+void lightingScreen(bool active)
+{
+    bool update = borderVisible;
+    lightingFieldScreen(active, 0);
+    if (update) oamUpdate(&oamMain);
 }
 
 static int interpolate(int from, int to, int weight)

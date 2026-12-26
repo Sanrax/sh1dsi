@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from the school inspections and the MAP1_S02 and MAP1_S03 events.
 // Copyright (C) 2026 shdecompilations
+#include "cinematic.h"
 #include "music.h"
 #include <nds.h>
 #include "audio.h"
@@ -668,6 +669,7 @@ bool slotStart(const char *dir)
     bool ok = playerLoadSlot(file) && readMessage(file, &insertMessage) && ftell(file) == (long)offset;
     fclose(file);
     if (!ok) return false;
+    cinematicBorderStart(BorderForce);
     playerWarpForSlot();
     setBrightness(1, 0);
     slotPhase = SlotInsert;
@@ -725,6 +727,7 @@ bool slotTick(unsigned pressed, void (*playSound)(bool unlocked))
             setBrightness(1, -(int)(16*slotAge/27));
         } else {
             setBrightness(1, -16);
+            cinematicBorderEnd();
             playerFinishSlot();
             cardDoorOpen = true;
             slotPhase = SlotInactive;
@@ -853,7 +856,10 @@ static void finishLocker(bool first)
     if (first) playerBeginLocker();
     lockerState |= CatLockerOpened;
     lockerCancel();
-    if (first) playerFinishLockerCamera(lockerCloseup);
+    if (first) {
+        cinematicBorderEnd();
+        playerFinishLockerCamera(lockerCloseup);
+    }
     setBrightness(1, -16);
 }
 
@@ -886,7 +892,10 @@ bool lockerTick(unsigned pressed)
         return true;
     }
     if (age < 5) return playerTick(0, 0, PlayerMove);
-    if (age == 5) playerBeginLocker();
+    if (age == 5) {
+        cinematicBorderStart(BorderFade);
+        playerBeginLocker();
+    }
     if (age < 133) return playerTick(0, 0, PlayerMove);
 
     if (age < 199) {

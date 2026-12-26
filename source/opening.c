@@ -57,6 +57,7 @@ static CameraPose view(void) { return camera; }
 static int lens(void) { return projection; }
 
 static const Cinematic opening = {
+    .border = BorderTrackForce,
     .asset = "openingtext", .cues = cues, .count = sizeof cues/sizeof *cues,
     .duration = End, .skipFrom = 1, .skipUntil = End-60, .reveal = 20,
     .advance = advance, .view = view, .projection = lens, .finish = finish
@@ -235,6 +236,7 @@ static void arrive(bool skipped)
 }
 
 static Cinematic footsteps = {
+    .border = BorderFade, .holdBorder = true,
     .asset = "footsteps", .cues = &question, .count = 1,
     .advance = follow, .finish = arrive
 };

@@ -690,6 +690,7 @@ static const FieldEvent events[] = {
 
 void fieldEventAbandon(int bg)
 {
+    cinematicBorderReset();
     // Room resources can remain loaded after their event becomes inactive.
     for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
         if (events[i].cancel) events[i].cancel();

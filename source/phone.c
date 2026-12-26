@@ -184,6 +184,7 @@ static void finish(bool skip)
     if (effectChannel >= 0) audioStop(effectChannel);
     effectChannel = -1;
     int heading = phoneAge < WalkView ? playerRoadHeading() : preSceneHeading;
+    if (skip) cinematicBorderReset();
     playerFinishPhone(skip, heading, deskView);
     phoneCompleted = true;
     phoneAge = -1;
@@ -201,6 +202,7 @@ bool phoneTick(unsigned keys)
     }
 
     ++phoneAge;
+    if (phoneAge == ZoomStart) cinematicBorderStart(BorderFade);
     if (phoneAge == WalkView) {
         preSceneHeading = playerRoadHeading();
         lightingEnableFlashlight();
@@ -248,6 +250,7 @@ bool phoneTick(unsigned keys)
     } else if (recoveryAge >= 0) {
         ++recoveryAge;
         if (recoveryAge == FadeOut+Blackout) {
+            cinematicBorderEnd();
             stopVoice();
             playEffect(1);
         }

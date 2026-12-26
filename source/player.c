@@ -163,10 +163,10 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
         wanted.watchY = search.y;
         wanted.watchZ = search.z;
     }
-    bool arena = roomCurrent() == SplitHeadArena;
-    cameraLimitRoadWatch(roadCamera.road, &wanted, arena ? cameraEventProjection(cameraEventRate) : 224);
+    bool zoom = roomCurrent() == SplitHeadArena || cinematicBorderZoom();
+    cameraLimitRoadWatch(roadCamera.road, &wanted, zoom ? cameraEventProjection(cameraEventRate) : 224);
     bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) != CameraFixedAngle;
-    if (frameActor && cameraEventRate && arena)
+    if (frameActor && cameraEventRate && zoom)
         cameraTrackEventAim(&roadCamera.aim, wanted, &framed, cameraEventRate, dt);
     else cameraTrackAim(&roadCamera.aim, wanted, &framed, frameActor, dt);
 }
@@ -244,7 +244,9 @@ static bool tickArrivalRail(const CameraRoads *roads, const CameraSubject *subje
 
 static bool tickRoad(const CameraRoads *roads, const CameraSubject *subject, int dt)
 {
-    cameraEventRate = cameraEventRate > dt ? cameraEventRate-dt : 0;
+    // vcSetEvCamRate receives the shade before this frame's increment.
+    if (cinematicBorderShade()) cameraEventRate = cinematicBorderShade();
+    else cameraEventRate = cameraEventRate > dt ? cameraEventRate-dt : 0;
     if (!cameraTickRoad(&roadCamera, roads, roadIndex, subject, dt, cameraSearch && !cameraEventRate)) return false;
     trackRoadAim(subject, dt);
     return true;

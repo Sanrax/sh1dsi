@@ -352,6 +352,7 @@ int main(void)
     oamSet(&oamMain, 0, 0, 0, 0, 15, SpriteSize_16x16, SpriteColorFormat_Bmp,
            sprite, -1, false, true, false, false, false);
 
+    if (!lightingInitBorders()) stop("Border allocation failed");
     systemCounterSetup();
     soundEnable();
     optionsLoad(assetDir);
@@ -551,6 +552,7 @@ int main(void)
             } else if (inRoom) {
                 MedalPhase phase = medal.phase;
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);
+                if (phase != MedalFinished && medal.phase == MedalFinished) cinematicBorderEnd();
                 PlayerMoveInput move = {0};
                 bool wasActive = pickupActive() || statueActive();
                 bool fieldControl = !wasActive && (medal.phase == MedalHanging || medal.phase == MedalFinished);
@@ -643,10 +645,12 @@ int main(void)
                     inRoom = true;
                     if (piano.solved) {
                         playerWarpForMedal();
+                        cinematicBorderStart(BorderFade);
                         medallionStart(&medal);
                     }
                 }
             }
+            if (inRoom) roomChanged |= cinematicBorderTick();
             fieldAudioPlay(sound);
             pressed = 0;
             debt -= step;
@@ -663,7 +667,7 @@ int main(void)
             }
         }
         bool showRoom = inRoom && !churchBellMapActive();
-        lightingScreen(showRoom && lightingBrightness());
+        lightingFieldScreen(showRoom && lightingBrightness(), showRoom ? cinematicBorderShade() : 0);
         int imageIndex = inRoom ? 2 : piano.checking;
         if (showRoom && (previousImage != imageIndex || roomChanged)) {
             roomDraw(&medal);

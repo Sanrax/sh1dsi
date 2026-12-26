@@ -8,6 +8,15 @@
 typedef struct { const Glyph *page; unsigned drawn; } Caption;
 void captionDraw(Caption *caption, int bg, const Glyph *page, const uint16_t *palette, unsigned count);
 
+// Event_ScreenFadeCmd type 2 adjusts the lens. Type 3 keeps the scripted lens.
+typedef enum { BorderNone, BorderFade, BorderForce, BorderTrackFade, BorderTrackForce } SceneBorder;
+void cinematicBorderStart(SceneBorder mode);
+void cinematicBorderEnd(void);
+void cinematicBorderReset(void);
+bool cinematicBorderTick(void);
+unsigned cinematicBorderShade(void);
+bool cinematicBorderZoom(void);
+
 // Times are ticks on the field's NTSC clock. The voice can precede or
 // follow the subtitle. A zero voice tick denotes a silent page.
 typedef struct { uint16_t begin, end, voice; } SceneCue;
@@ -22,6 +31,8 @@ typedef struct {
     int (*projection)(void);
     void (*finish)(bool skipped);
     void (*release)(void);
+    SceneBorder border;
+    bool holdBorder; // Keep the bars across a movie or a chained event.
     bool inspection; // Freeze input while leaving field shortcuts visible.
 } Cinematic;
 

@@ -110,6 +110,49 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
     return true;
 }
 
+// Screen_CutsceneCameraStateUpdate, USA 1.1. Keep the Q12 clock outside
+// playback so the camera can return to gameplay after the script releases it.
+static struct {
+    unsigned shade, fraction;
+    bool fadingOut, scriptedLens, active;
+} border;
+
+void cinematicBorderStart(SceneBorder mode)
+{
+    if (mode == BorderNone) return;
+    border.active = true;
+    border.fadingOut = false;
+    border.scriptedLens = mode == BorderTrackFade || mode == BorderTrackForce;
+    if (mode == BorderForce || mode == BorderTrackForce) border.shade = 4095;
+}
+
+void cinematicBorderEnd(void)
+{
+    if (!border.active) return;
+    border.shade = 4095;
+    border.fadingOut = true;
+}
+
+void cinematicBorderReset(void) { memset(&border, 0, sizeof border); }
+unsigned cinematicBorderShade(void) { return border.shade; }
+bool cinematicBorderZoom(void) { return border.active && !border.scriptedLens; }
+
+bool cinematicBorderTick(void)
+{
+    if (!border.active || (!border.fadingOut && border.shade == 4095)) return false;
+    border.fraction += 16683*4096;
+    unsigned delta = border.fraction / 1000000;
+    border.fraction %= 1000000;
+    if (border.fadingOut) {
+        if (border.shade <= delta) cinematicBorderReset();
+        else border.shade -= delta;
+    } else {
+        border.shade += delta;
+        if (border.shade > 4095) border.shade = 4095;
+    }
+    return true;
+}
+
 bool cinematicStart(const Cinematic *scene, SceneOpen open)
 {
     if (playback.scene) return false;
@@ -121,6 +164,7 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
         }
     } else if (scene->count) return false;
     playback.scene = scene;
+    cinematicBorderStart(scene->border);
     if (scene->reveal) setBrightness(1, -16);
     return true;
 }
@@ -141,11 +185,17 @@ unsigned cinematicAge(void) { return playback.age; }
 CameraPose cinematicView(void) { return playback.scene->view(); }
 int cinematicProjection(void) { return playback.scene->projection ? playback.scene->projection() : 376; }
 
+static void releaseScene(void)
+{
+    if (playback.scene->release) playback.scene->release();
+    releaseDialogue();
+}
+
 void cinematicCancel(void)
 {
     if (!playback.scene) return;
-    if (playback.scene->release) playback.scene->release();
-    releaseDialogue();
+    if (playback.scene->border) cinematicBorderReset();
+    releaseScene();
 }
 
 static bool advanceVoice(void)
@@ -180,7 +230,8 @@ SceneStep cinematicTick(bool skip)
     unsigned age = ++playback.age;
     bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
     if (skipped || age >= scene->duration) {
-        cinematicCancel();
+        if (scene->border && !scene->holdBorder) cinematicBorderEnd();
+        releaseScene();
         if (scene->finish) scene->finish(skipped);
         return SceneFinished;
     }

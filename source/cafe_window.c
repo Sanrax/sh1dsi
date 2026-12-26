@@ -196,7 +196,7 @@ bool cafeStartAttack(SceneOpen open)
 {
     static const SceneCue lines[] = {{60,150,60},{180,Turn,180}};
     static const Cinematic attack = {
-        .asset="radioalert",.cues=lines,.count=2,.duration=End,.skipFrom=1,.skipUntil=End,
+        .border=BorderTrackFade, .asset="radioalert",.cues=lines,.count=2,.duration=End,.skipFrom=1,.skipUntil=End,
         .advance=advance,.view=view,.projection=lens,.finish=finishAttack
     };
     if (!story || !cafeWindowLoad(open) || !cinematicStart(&attack,open)) return false;

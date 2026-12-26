@@ -52,6 +52,7 @@ static const SceneCue cues[] = {
     {251, 344, 173}, {437, 610, 465}, {738, 954, 0}, {954, 1140, 0}, {1140, 1356, 0}
 };
 static const Cinematic boiler = {
+    .border = BorderForce,
     .asset = "boilerreturn", .cues = cues, .count = sizeof cues/sizeof *cues,
     .duration = ReturnEnd, .skipFrom = Reveal, .skipUntil = ReturnEnd, .reveal = Reveal,
     .advance = advance, .view = view, .finish = finish, .release = release
