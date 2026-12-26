@@ -9,7 +9,7 @@ enum { Width = 256, Rows = 192, FrameBytes = Width*Rows*2,
        PacketBytes = FrameBytes+FrameBytes/255+16, MovieRate = 15,
        Lead = 16, BlockBytes = 2*37800/MovieRate, RingBytes = 2*Lead*BlockBytes };
 
-static size_t runLength(const uint8_t **data, const uint8_t *end, unsigned size)
+static ARM_CODE inline size_t runLength(const uint8_t **data, const uint8_t *end, unsigned size)
 {
     size_t length = size;
     if (size == 15) {
@@ -23,7 +23,7 @@ static size_t runLength(const uint8_t **data, const uint8_t *end, unsigned size)
 }
 
 // Independent LZ4 blocks keep seeks and dropped video frames cheap.
-static bool decode(const uint8_t *packet, size_t size, uint8_t *frame)
+static ARM_CODE bool decode(const uint8_t *packet, size_t size, uint8_t *frame)
 {
     const uint8_t *end = packet+size;
     uint8_t *out = frame;
@@ -32,9 +32,12 @@ static bool decode(const uint8_t *packet, size_t size, uint8_t *frame)
         unsigned token = *packet++;
         size_t literals = runLength(&packet,end,token >> 4);
         if (literals > (size_t)(end-packet) || literals > (size_t)(limit-out)) return false;
-        memcpy(out,packet,literals);
-        packet += literals;
-        out += literals;
+        if (literals) {
+            if (literals == 1) *out = *packet;
+            else memcpy(out,packet,literals);
+            packet += literals;
+            out += literals;
+        }
         if (packet == end) return out == limit;
         if (end-packet < 2) return false;
         size_t offset = packet[0] | (packet[1] << 8);
@@ -42,12 +45,30 @@ static bool decode(const uint8_t *packet, size_t size, uint8_t *frame)
         size_t copies = runLength(&packet,end,token & 15)+4;
         if (!offset || offset > (size_t)(out-frame) || copies > (size_t)(limit-out)) return false;
         const uint8_t *copy = out-offset;
-        if (copies <= offset) {
-            memcpy(out,copy,copies);
-            out += copies;
-        } else {
-            while (copies--) *out++ = *copy++;
+        // Most BGR555 matches are whole pixels, often only 5-8 bytes.
+        // Align both pointers before halfword access on ARM9. Copy forward
+        // even for overlapping runs (offset 2 repeats the preceding pixel).
+        if (!(offset & 1)) {
+            if ((uintptr_t)out & 1) {
+                *out++ = *copy++;
+                copies--;
+            }
+            typedef uint16_t Pixel __attribute__((may_alias));
+            while (copies >= 4) {
+                *(Pixel *)out = *(const Pixel *)copy;
+                *(Pixel *)(out+2) = *(const Pixel *)(copy+2);
+                out += 4;
+                copy += 4;
+                copies -= 4;
+            }
+            if (copies >= 2) {
+                *(Pixel *)out = *(const Pixel *)copy;
+                out += 2;
+                copy += 2;
+                copies -= 2;
+            }
         }
+        while (copies--) *out++ = *copy++;
     }
     return false;
 }
@@ -122,10 +143,10 @@ static bool play(FILE *file, unsigned skip, void (*onVBlank)(void))
     struct { char magic[4]; uint32_t frames, lead; } info;
     Reader reader = {.file = file, .page = aligned_alloc(32, ReadBytes)};
     uint8_t *audio = aligned_alloc(32, 2*RingBytes);
-    uint8_t *pack = malloc(PacketBytes);
+    uint8_t *storage = malloc(PacketBytes+3);
     uint8_t *pixels = aligned_alloc(32, FrameBytes);
     bool ok = false;
-    if (!reader.page || !audio || !pack || !pixels) {
+    if (!reader.page || !audio || !storage || !pixels) {
         strcpy(failure, "Movie memory full");
     } else {
         memset(audio, 0, 2*RingBytes);
@@ -160,6 +181,8 @@ static bool play(FILE *file, unsigned skip, void (*onVBlank)(void))
                     problem = "Size";
                     continue;
                 }
+                // Match page and packet word alignment for the bulk copy.
+                uint8_t *pack = storage + (reader.offset & 3);
                 if (!readBytes(&reader, pack, size) || !readAudio(&reader, audio, index+Lead)) continue;
                 late = index && (int32_t)(systemCounterGetTicks()-due) > (int32_t)frameTicks;
                 if (!late && !decode(pack, size, pixels)) {
@@ -203,7 +226,7 @@ static bool play(FILE *file, unsigned skip, void (*onVBlank)(void))
     }
     free(reader.page);
     free(pixels);
-    free(pack);
+    free(storage);
     audioFree(audio);
     return ok;
 }
