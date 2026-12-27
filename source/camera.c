@@ -414,12 +414,111 @@ int cameraEventProjection(int rate)
     return 224 + (153*clamp(rate, 0, 4095) >> 12);
 }
 
-static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
+// vcMakeNewBaseCamAng. On VC_MV_SETTLE roads the two fixed-angle
+// bytes are the endpoints of a yaw arc. They can straddle zero.
+typedef struct { int m[3][3]; } Rotation;
+
+static Rotation rotation(int pitch, int yaw, int roll)
+{
+    int sx = angleSin(pitch), cx = angleSin(pitch+1024);
+    int sy = angleSin(yaw), cy = angleSin(yaw+1024);
+    int ss = multiply(sy,sx), cs = multiply(cy,sx);
+    if (!roll) return (Rotation){{
+        {cy, ss, multiply(sy,cx)}, {0, cx, -sx}, {-sy, cs, multiply(cy,cx)}
+    }};
+    int sz = angleSin(roll), cz = angleSin(roll+1024);
+    return (Rotation){{
+        {(cy*cz+ss*sz)>>12, (ss*cz-cy*sz)>>12, multiply(sy,cx)},
+        {multiply(cx,sz), multiply(cx,cz), -sx},
+        {(cs*sz-sy*cz)>>12, (sy*sz+cs*cz)>>12, multiply(cy,cx)}
+    }};
+}
+
+static Rotation product(const Rotation *a, const Rotation *b, bool transpose)
+{
+    Rotation result;
+    for (int i=0; i<3; i++) for (int j=0; j<3; j++) {
+        int sum = 0;
+        for (int k=0; k<3; k++) sum += (transpose ? a->m[k][i] : a->m[i][k])*b->m[k][j];
+        result.m[i][j] = sum>>12;
+    }
+    return result;
+}
+
+static CameraVector relativeVector(const Rotation *base, int x, int y, int z)
+{
+    x >>= 4;
+    y >>= 4;
+    z >>= 4;
+    if (!base) return (CameraVector){x,y,z};
+    const int (*m)[3] = base->m;
+    return (CameraVector){(m[0][0]*x+m[1][0]*y+m[2][0]*z)>>12,
+                          (m[0][1]*x+m[1][1]*y+m[2][1]*z)>>12,
+                          (m[0][2]*x+m[1][2]*y+m[2][2]*z)>>12};
+}
+
+// Preserve the current view while changing its reference frame.
+// vcRenewalBaseCamAngAndAdjustOfsCamAng and vwMatrixToAngleYXZ.
+static void changeBase(CameraAim *aim, const Rotation *base)
+{
+    Rotation old = rotation(aim->basePitch,aim->baseYaw,0);
+    Rotation offset = rotation(aim->pitch,aim->yaw,aim->roll);
+    Rotation change = product(base,&old,true);
+    Rotation adjusted = product(&change,&offset,false);
+    const int (*r)[3] = adjusted.m;
+    aim->pitch = direction(-r[1][2], lengthXZ(r[0][2],r[2][2]));
+    if (abs(aim->pitch) == 1024) {
+        int sign = aim->pitch > 0 ? 1 : -1;
+        aim->yaw = direction(sign*r[0][1],sign*r[2][1]);
+        aim->roll = 0;
+    } else {
+        aim->yaw = direction(r[0][2],r[2][2]);
+        aim->roll = direction(r[1][0],r[1][1]);
+    }
+}
+
+static bool updateBase(CameraAim *aim, const CameraRoad *road, CameraVector watch,
+                       int speed, int dt, Rotation *base)
+{
+    int pitch = 0, yaw = 0;
+    if (road && cameraRoadMode(road) == CameraSettle) {
+        int angle = direction(-watch.y,roadLength(watch.x,0,watch.z));
+        int heading = direction(watch.x,watch.z);
+        int start = road->pitch*16, end = road->yaw*16;
+        int a = normalizeAngle(heading-start), b = normalizeAngle(heading-end);
+        yaw = a >= 0 && b <= 0 ? heading : abs(a) < abs(b) ? start : end;
+        if (aim->active) {
+            int limit = speed && abs(angle) < 853 ? multiply(dt,1365) : 0;
+            yaw = aim->baseYaw + clamp(normalizeAngle(yaw-aim->baseYaw),-limit,limit);
+        }
+        yaw = normalizeAngle(yaw);
+
+        // vwOresenHokan interpolates 0, 15, 60, 110, 110 degrees
+        // over a quarter turn before clamping the result to 90 degrees.
+        static const int knots[] = {0,170,682,1251,1251};
+        int i = abs(angle)>>8, t = abs(angle)&255;
+        pitch = i >= 4 ? 1024 : (knots[i]*(256-t)+knots[i+1]*t)>>8;
+        if (pitch > 1024) pitch = 1024;
+        if (angle < 0) pitch = -pitch;
+    }
+    if (!(pitch || yaw || aim->basePitch || aim->baseYaw)) return false;
+    *base = rotation(pitch,yaw,0);
+    if (aim->active && (pitch != aim->basePitch || yaw != aim->baseYaw)) changeBase(aim,base);
+    aim->basePitch = pitch;
+    aim->baseYaw = yaw;
+    return pitch || yaw;
+}
+
+static bool trackAim(CameraAim *aim, const CameraRoad *road, CameraPose wanted, const CameraSubject *subject,
                      bool frameActor, CameraHeadWatch head, int projection, unsigned speedShift, int dt)
 {
-    int dx = (wanted.watchX-wanted.x) >> 4, dz = (wanted.watchZ-wanted.z) >> 4;
-    int pitch = direction((wanted.y-wanted.watchY+15) >> 4, lengthXZ(dx, dz));
-    int yaw = direction(dx, dz);
+    Rotation rotationBase;
+    int x = wanted.watchX-wanted.x, y = wanted.watchY-wanted.y, z = wanted.watchZ-wanted.z;
+    CameraVector watch = relativeVector(NULL,x,y,z);
+    const Rotation *base = updateBase(aim,road,watch,subject->speed,dt,&rotationBase) ? &rotationBase : NULL;
+    if (base) watch = relativeVector(base,x,y,z);
+    int pitch = direction(-watch.y,lengthXZ(watch.x,watch.z));
+    int yaw = direction(watch.x,watch.z);
     if (frameActor) {
         // USA 1.1 gameplay screen angles at projection 224.
         int horizontal = 313, vertical = 256;
@@ -427,21 +526,23 @@ static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *sub
             horizontal = direction(320, projection)/2;
             vertical = direction(224, projection)/2;
         }
-        dx = (subject->position.x-wanted.x) >> 4;
-        dz = (subject->position.z-wanted.z) >> 4;
-        int distance = lengthXZ(dx, dz);
-        int actorYaw = normalizeAngle(direction(dx, dz)-yaw);
+        // vcMakeOfsCam2CharaBottomAndTopAngByBaseMatT. Both
+        // endpoints must be expressed in the same frame as the watch.
+        int dx = subject->position.x-wanted.x, dz = subject->position.z-wanted.z;
+        CameraVector feet = relativeVector(base,dx,subject->position.y-wanted.y,dz);
+        CameraVector headPos = relativeVector(base,dx,subject->topY-wanted.y,dz);
+        int actorYaw = normalizeAngle(direction(headPos.x,headPos.z)-yaw);
         yaw += actorYaw-clamp(actorYaw, -horizontal, horizontal);
-
-        int bottom = normalizeAngle(direction((wanted.y-subject->position.y+15) >> 4, distance)-pitch);
-        int top = normalizeAngle(direction((wanted.y-subject->topY+15) >> 4, distance)-pitch);
+        int bottom = normalizeAngle(direction(-feet.y,lengthXZ(feet.x,feet.z))-pitch);
+        int top = normalizeAngle(direction(-headPos.y,lengthXZ(headPos.x,headPos.z))-pitch);
         int adjust = bottom < -vertical ? bottom+vertical : 0;
         if (top-adjust > vertical) adjust = top-vertical;
         pitch += clamp(adjust, -341, 341);
     }
     if (!aim->active) {
         *aim = (CameraAim){.pitch = normalizeAngle(pitch), .yaw = normalizeAngle(yaw),
-                           .roll = head.roll, .active = true};
+                           .roll = head.roll, .active = true,
+                           .basePitch=aim->basePitch, .baseYaw=aim->baseYaw};
         return true;
     }
     int pitchAcceleration = 4915+multiply(1966, head.weight);
@@ -460,16 +561,16 @@ static bool trackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *sub
     return abs(normalizeAngle(pitch-aim->pitch)) <= 4 && abs(normalizeAngle(yaw-aim->yaw)) <= 4;
 }
 
+void cameraTrackRoadAim(CameraMotion *motion, CameraPose wanted, const CameraSubject *subject,
+                        bool frameActor, int projection, int dt)
+{
+    trackAim(&motion->aim, motion->road, wanted, subject, frameActor, (CameraHeadWatch){0}, projection, 0, dt);
+}
+
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt)
 {
-    return trackAim(aim, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, 0, dt);
-}
-
-bool cameraTrackEventAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
-                         int rate, int dt)
-{
-    return trackAim(aim, wanted, subject, true, (CameraHeadWatch){0}, cameraEventProjection(rate), 0, dt);
+    return trackAim(aim, NULL, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, 0, dt);
 }
 
 void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
@@ -484,7 +585,7 @@ void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt)
 {
-    trackAim(aim, wanted, subject, false, headWatch, 224, 0, dt);
+    trackAim(aim, NULL, wanted, subject, false, headWatch, 224, 0, dt);
 }
 
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus)
@@ -553,11 +654,22 @@ CameraHeadWatch cameraBlendHead(CameraPose *watch, const CameraHead *head, int w
     return (CameraHeadWatch){weight, multiply(roll,weight)};
 }
 
+// vcMakeCamMatAndCamAngByBaseAngAndOfsAng. Column 2 looks forward.
+// PS1 down is column 1. The DSi view reverses both world Y and Z.
+CameraPose cameraOrientedView(CameraVector eye, const CameraAim *aim, CameraVector *up)
+{
+    Rotation view = rotation(aim->pitch,aim->yaw,aim->roll);
+    if (aim->basePitch || aim->baseYaw) {
+        Rotation base = rotation(aim->basePitch,aim->baseYaw,0);
+        view = product(&base,&view,false);
+    }
+    if (up) *up = (CameraVector){-view.m[0][1],view.m[1][1],view.m[2][1]};
+    return (CameraPose){eye.x,eye.y,eye.z,eye.x+view.m[0][2],eye.y+view.m[1][2],eye.z+view.m[2][2]};
+}
+
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim)
 {
-    CameraVector watch = offsetHeading(eye, aim->yaw, angleSin(aim->pitch+1024));
-    watch.y -= angleSin(aim->pitch);
-    return (CameraPose){eye.x, eye.y, eye.z, watch.x, watch.y, watch.z};
+    return cameraOrientedView(eye,aim,NULL);
 }
 
 CameraPose cameraInitialView(const CameraSubject *subject)
@@ -673,7 +785,7 @@ void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
     wanted.y = motion->eye.y;
     wanted.z = motion->eye.z;
     if (scene->warpWatch || !motion->active) motion->aim.active = false;
-    trackAim(&motion->aim, wanted, subject, false, (CameraHeadWatch){0}, 224, speedShift, dt);
+    trackAim(&motion->aim, NULL, wanted, subject, false, (CameraHeadWatch){0}, 224, speedShift, dt);
     motion->active = true;
 }
 
@@ -721,7 +833,7 @@ CameraVector cameraSelfView(CameraAim *aim, const CameraRoad *road, const Camera
     int weight = focus ? clamp((focus->distance-8192)/2,0,4096) : 4096;
     CameraHeadWatch blend = cameraBlendHead(&pose, head, weight, focus != NULL);
     cameraLimitRoadWatch(road, &pose, 224);
-    trackAim(aim, pose, subject, false, blend, 224, 0, dt);
+    trackAim(aim, NULL, pose, subject, false, blend, 224, 0, dt);
     return eye;
 }
 

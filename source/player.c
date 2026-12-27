@@ -167,9 +167,8 @@ static void trackRoadAim(const CameraSubject *subject, int dt)
     bool zoom = roomCurrent() == SplitHeadArena || cinematicBorderZoom();
     cameraLimitRoadWatch(roadCamera.road, &wanted, zoom ? cameraEventProjection(cameraEventRate) : 224);
     bool frameActor = !lookingAhead && cameraRoadMode(roadCamera.road) != CameraFixedAngle;
-    if (frameActor && cameraEventRate && zoom)
-        cameraTrackEventAim(&roadCamera.aim, wanted, &framed, cameraEventRate, dt);
-    else cameraTrackAim(&roadCamera.aim, wanted, &framed, frameActor, dt);
+    cameraTrackRoadAim(&roadCamera, wanted, &framed, frameActor,
+                       zoom ? cameraEventProjection(cameraEventRate) : 224, dt);
 }
 
 static CameraSubject roadSubject(int dt, int yawDelta)
@@ -1726,17 +1725,9 @@ int playerSetCamera(void)
     if (statueView(&pour)) return setCameraPose(&pour, origin, originZ);
     if (roadCamera.active && roadCamera.aim.active) {
         const CameraAim *aim = selfAim.active ? &selfAim : &roadCamera.aim;
-        CameraPose view = cameraAimView(selfAim.active ? selfEye : roadCamera.eye, aim);
-        if (aim->roll) {
-            int sine = sinLerp(aim->roll*8), cosine = cosLerp(aim->roll*8);
-            int heading = aim->yaw*8, pitch = aim->pitch*8;
-            int tilt = (cosine*sinLerp(pitch))>>12;
-            CameraVector up = {(sine*cosLerp(heading)-tilt*sinLerp(heading))>>12,
-                               (cosine*cosLerp(pitch))>>12,
-                               (sine*sinLerp(heading)+tilt*cosLerp(heading))>>12};
-            return setCameraPoseUp(&view, origin, originZ, up);
-        }
-        return setCameraPose(&view, origin, originZ);
+        CameraVector up;
+        CameraPose view = cameraOrientedView(selfAim.active ? selfEye : roadCamera.eye, aim, &up);
+        return setCameraPoseUp(&view, origin, originZ, up);
     }
     const CameraSubject subject = roadSubject(0, 0);
     CameraPose view = cameraInitialView(&subject);

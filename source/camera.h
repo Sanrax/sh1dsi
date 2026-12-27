@@ -33,6 +33,7 @@ typedef struct {
     int pitch, yaw, pitchSpeed, yawSpeed;
     bool active;
     int roll, rollSpeed;
+    int basePitch, baseYaw; // World rotation of the frame in which aim is tracked.
 } CameraAim;
 typedef struct {
     CameraVector target, eye, velocity;
@@ -83,17 +84,18 @@ void cameraAdvanceEye(CameraMotion *motion, int dt);
 void cameraAdvanceEyeWithParams(CameraMotion *motion, int dt, const CameraMoveParams *params);
 void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
                          const CameraOverride *scene, unsigned speedShift, int dt);
+void cameraTrackRoadAim(CameraMotion *motion, CameraPose wanted, const CameraSubject *subject,
+                        bool frameActor, int projection, int dt);
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt);
 int cameraEventProjection(int rate);
-bool cameraTrackEventAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
-                         int rate, int dt);
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus);
 CameraVector cameraSelfView(CameraAim *aim, const CameraRoad *road, const CameraSubject *subject,
                             const CameraHead *head, const CameraFocus *focus, int dt);
 CameraHeadWatch cameraBlendHead(CameraPose *watch, const CameraHead *head, int weight, bool nearEnemy);
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt);
+CameraPose cameraOrientedView(CameraVector eye, const CameraAim *aim, CameraVector *up);
 CameraPose cameraAimView(CameraVector eye, const CameraAim *aim);
 CameraPose cameraInitialView(const CameraSubject *subject);
 bool cameraFocusEnemy(CameraVector actor, CameraVector enemy, int watchY, CameraFocus *focus);
