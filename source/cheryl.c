@@ -38,18 +38,18 @@ bool cherylLoad(SceneOpen open)
     return ok;
 }
 
-enum { Run = 216, Pan = Run+90, Follow = Run+343, Road = Follow+44,
-       Call = Road+20, Walk = Call+108, Stop = Walk+122, End = Stop+120 };
-
-static const SceneCue cues[] = {{30, Run, 30}, {Call, Walk, Call}, {Stop, End, Stop}};
-static const SceneWaypoint route[] = {
-    {Run,-120832,527155}, {Follow,-35*4096,120*4096}, {Walk,-35*4096,120*4096},
-    {Stop,-36*4096,239*2048}
-};
-static const SceneClip clips[] = {
-    {0,0,5,341,true}, {Run,34,55,1905,true}, {Follow,0,5,341,true},
-    {Walk,6,32,1134,true}, {Stop,0,5,341,true}
-};
+// MapEvent_CutsceneCherylSpotted. The three movement states hold the
+// dialogue clock until the respective waypoint controller returns. USA 1.1
+// starts the captions on VBlanks 5529, 6183 and 6425, after the XA loads.
+enum { Run = 252, Follow, Road, Call = Road+48, Walk = Call+74, Stop = Walk+26, End = Stop+110 };
+static const SceneCue cues[] = {{82,Run,82}, {Call,Walk,Call}, {Stop,End,Stop}};
+static const PlayerWaypoint across = {-35*4096,120*4096}, after = {-29*4096,125*4096},
+                            away = {-36*4096,239*2048};
+static PlayerPath girl, harry;
+static CameraMotion pan;
+static int elapsed, tween;
+// CHERYL_ANIM_INFOS at 0x800df194. The active idle loop runs at 5 Hz.
+static const SceneClip idle = {0,0,5,341,true};
 
 static void footsteps(unsigned previous)
 {
@@ -66,53 +66,78 @@ static void footsteps(unsigned previous)
     if (mix.volume) fieldAudioPlayMixed(CherylFootstep, mix.volume, mix.pan);
 }
 
-static void pose(unsigned age)
+// Cheryl_ControlUpdate moves at moveDistance_124 only during forward
+// motion. Turns clear that distance and use the walking animation.
+static void moveCheryl(int dt)
 {
-    cinematicPosition(route, sizeof route/sizeof *route, age, &cherylX, &cherylZ);
-    heading = age < Run || age >= Walk ? 2816 : 2560;
+    playerPathAdvance(&girl,cherylX,cherylZ,&heading,dt);
+    int turn = girl.action == PlayerScriptedTurnLeft ? -7 :
+               girl.action == PlayerScriptedTurnRight ? 7 : 0;
+    heading = (heading+((turn*dt)>>4))&4095;
+    bool run = girl.action == PlayerScriptedRun;
+    int speed = run ? 7372 : girl.action == PlayerScriptedWalk ? 2252 : 0;
+    if (speed) {
+        int distance = (speed*dt)>>12;
+        collisionMove(&cherylX,&cherylZ,(distance*sinLerp(8*heading))>>12,
+                      (distance*cosLerp(8*heading))>>12,collisionFloor(cherylX,cherylZ).height);
+    }
+    // Cheryl_AnimUpdate, including the run duration cap at 1.5 m/s.
+    unsigned first = run ? 34 : (speed || turn) ? 6 : 0;
+    unsigned last = run ? 55 : first ? 32 : 5;
+    unsigned rate = run ? 114277 : first ? (unsigned)(speed*302/10) : 5*4096;
     unsigned previous = frame>>12;
-    frame = cinematicFrame(clips, sizeof clips/sizeof *clips, age, &next);
-    footsteps(previous);
+    if (previous < first || previous > last) frame = first*4096;
+    else frame += (rate*dt)>>12;
+    if (frame >= (last+1)*4096) frame -= (last-first+1)*4096;
+    next = (frame>>12) == last ? first : (frame>>12)+1;
+    if (speed) footsteps(previous);
 }
 
-static void track(unsigned age)
+static void track(int dt)
 {
-    int t = age <= Pan ? 0 : (age-Pan)*4096/300;
-    camera = (CameraPose){-22*4096-4*t, -9830+3*t/2, 532889-4*t, cherylX, -4096, cherylZ};
+    // Event_TweenLinear clamps the target after five seconds. vcUserCamTarget
+    // accelerates the eye toward it while the watch follows Cheryl.
+    if (elapsed > 6144) {
+        tween += dt;
+        if (tween > 5*4096) tween = 5*4096;
+    }
+    int y = collisionFloor(cherylX,cherylZ).height-4096;
+    CameraOverride shot = {.target={-22*4096-4*tween/5, -9830+3*tween/10,
+                                    532889-4*tween/5, cherylX,y,cherylZ}};
+    cameraTickScenePose(&pan,&(CameraSubject){0},&shot,0,dt);
+    camera = cameraAimView(pan.eye,&pan.aim);
 }
 
 static bool advance(unsigned age)
 {
-    pose(age);
-    if (age < Road) track(age);
-    PlayerAction action = PlayerMove;
-    if (age >= Follow && age < Road) {
-        static const SceneWaypoint harry[] = {{Follow,-26*4096,127*4096}, {Road,-29*4096,125*4096}};
-        int hx, hz;
-        cinematicPosition(harry, 2, age, &hx, &hz);
-        playerScriptedPose(hx,hz,2560);
-        action = PlayerScriptedRun;
-    } else if (age == Road) {
-        playerScriptedPose(-29*4096,125*4096,2560);
-        playerStopMovement();
-        playerResumeSceneCamera(camera, playerRoadHeading(), 4096/30, 0);
+    if (age == Road) playerResumeSceneCamera(camera,playerRoadHeading(),harry.rawDelta,0);
+    if (age == Walk-1) playerPathStart(&girl,&away,1,2816,PlayerScriptedWalk);
+    bool updated = playerPathTick(&harry);
+    if (updated) {
+        int dt = harry.rawDelta;
+        if (age < Road) track(dt);
+        if (age == Run || age == Walk) {
+            elapsed += dt;
+            moveCheryl(dt);
+            if (!girl.count && age == Run) {
+                playerScriptedPose(-26*4096,127*4096,2560);
+                playerPathStart(&harry,&after,1,2560,PlayerScriptedRun);
+            }
+        } else if (age > Run) moveCheryl(dt);
     }
-    playerTick(0,0,action);
-    return true;
-}
-
-static void finish(bool skipped)
-{
-    (void)skipped;
-    pose(End);
-    playerStopMovement();
+    if (((age == Run || age == Walk) && girl.count) || (age == Follow && harry.count))
+        cinematicHoldClock();
+    return updated || age == Road;
 }
 
 static CameraPose view(void) { return camera; }
+// Step 0 temporarily positions Harry here for WorldGfx_CloseRangeChunksInit.
+static const CameraVector crossing = {-40*4096,0,127*4096};
 static const Cinematic sighting = {
+    .streamCenter = &crossing,
     .border = BorderForce,
     .asset = "cheryltext", .cues = cues, .count = sizeof cues/sizeof *cues,
-    .duration = End, .reveal = 20, .advance = advance, .finish = finish,
+    .duration = End, .reveal = 20, .advance = advance,
     .view = view, .viewUntil = Road
 };
 
@@ -121,7 +146,10 @@ bool cherylStart(SceneOpen open)
     if (!model.actor.storage || !cinematicStart(&sighting, open)) return false;
     playerStopMovement();
     visible = true;
-    pose(0);
+    harry = (PlayerPath){0};
+    playerPathStart(&girl,&across,1,2560,PlayerScriptedRun);
+    pan = (CameraMotion){0};
+    elapsed = tween = 0;
     track(0);
     return true;
 }
@@ -256,7 +284,7 @@ static bool enterTick(unsigned age)
         if (entryStep >= 4) chaseCamera(hero.x,hero.z,hero.yaw,entry.rawDelta/2);
         enterSide(&hero);
     } else enterFront(&hero,entry.rawDelta);
-    frame = cinematicFrame(clips,1,age,&next);
+    frame = cinematicFrame(&idle,1,age,&next);
     return true;
 }
 

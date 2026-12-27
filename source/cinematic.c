@@ -11,7 +11,7 @@ typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;
     unsigned age, page, pageAt;
-    bool confirm, showFull;
+    bool confirm, showFull, holdClock;
     Caption caption;
     Page pages[MaxPages];
     Glyph *letters;
@@ -211,6 +211,11 @@ bool cinematicOwnsCamera(void)
 }
 bool cinematicPlaying(const Cinematic *scene) { return playback.scene == scene; }
 unsigned cinematicAge(void) { return playback.age; }
+void cinematicHoldClock(void) { playback.holdClock = true; }
+const CameraVector *cinematicStreamCenter(void)
+{
+    return playback.scene ? playback.scene->streamCenter : NULL;
+}
 CameraPose cinematicView(void) { return playback.scene->view(); }
 int cinematicProjection(void) { return playback.scene->projection ? playback.scene->projection() : 376; }
 
@@ -258,7 +263,9 @@ SceneStep cinematicTick(bool skip)
     if (!scene) return SceneHeld;
     if (!playback.age && scene->prepare && !scene->prepare()) return SceneChanged;
     playback.confirm = skip;
-    unsigned age = ++playback.age;
+    if (!playback.holdClock) playback.age++;
+    playback.holdClock = false;
+    unsigned age = playback.age;
     bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
     if (skipped || (scene->complete ? scene->complete() : age >= scene->duration)) {
         if (scene->border && !scene->holdBorder) cinematicBorderEnd();

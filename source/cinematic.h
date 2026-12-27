@@ -36,6 +36,7 @@ typedef struct {
     bool inspection; // Freeze input while leaving field shortcuts visible.
     bool (*complete)(void); // For scenes that return control on a gameplay condition.
     bool (*prepare)(void); // Run before starting the dialogue clock.
+    const CameraVector *streamCenter; // Alternate close-range chunk origin during the scene.
 } Cinematic;
 
 typedef FILE *(*SceneOpen)(const char *name);
@@ -50,6 +51,9 @@ bool cinematicOwnsCamera(void);
 bool cinematicHidesPlayer(void);
 bool cinematicPlaying(const Cinematic *scene);
 unsigned cinematicAge(void);
+// Repeat the current scene tick while an actor is following a path.
+void cinematicHoldClock(void);
+const CameraVector *cinematicStreamCenter(void);
 CameraPose cinematicView(void);
 int cinematicProjection(void);
 void cinematicDraw(int bg);

@@ -136,6 +136,60 @@ long sectorStreamOpen(SectorStream *s, FILE *file, long bytes, int x, int z, boo
     return first->offset+first->size;
 }
 
+static int readSector(SectorStream *s, unsigned next, bool canSwitch, int size, int activeMargin)
+{
+    const WorldSector *target = &s->index.sectors[next];
+    if (next != s->pending) {
+        uint8_t *buffer = realloc(s->buffer, target->size);
+        if (!buffer) return -1;
+        s->buffer = buffer;
+        if (fseek(s->file, target->offset, SEEK_SET)) return -1;
+        s->read = 0;
+        s->pending = next;
+    }
+    unsigned n = target->size-s->read;
+    if (n) {
+        // The DSi advances up to four simulation ticks between reads.
+        // Spread the remaining 8 KiB pages over the approach, finishing
+        // before the 2 m switch threshold and the run obstacle probes.
+        enum { Page = 8192, MaxPages = 4 };
+        unsigned pages = 1;
+        if ((canSwitch || junction(target)) && size && size <= 4096) {
+            int distance = activeMargin-2*4096;
+            unsigned frames = distance > size ? distance/size : 1;
+            unsigned remaining = (n+Page-1)/Page;
+            pages = (remaining+frames-1)/frames;
+            if (pages > MaxPages) pages = MaxPages;
+        }
+        if (n > pages*Page) n = pages*Page;
+        if (fread(s->buffer+s->read, 1, n, s->file) != n) return -1;
+        s->read += n;
+    }
+    if (!canSwitch || s->read != target->size) return 0;
+    return 1;
+}
+
+// WorldGfx_CloseRangeChunksInit can request a point away from Harry.
+// Use all four IPDs if the requested point lies in a junction. Don't
+// treat the temporary move or return to the player as a travel vector.
+int sectorStreamFocus(SectorStream *s, int x, int z)
+{
+    if (!s->file || s->index.active >= s->index.count) return -1;
+    s->havePosition = false;
+    s->directionX = s->directionZ = 0;
+    unsigned next = sectorIndexFind(&s->index,x,z);
+    for (unsigned i = 0; i < s->index.count; i++) {
+        const WorldSector *sector = &s->index.sectors[i];
+        if (junction(sector) && sectorMargin(sector,x,z) >= 0) {
+            next = i;
+            break;
+        }
+    }
+    if (next == NoSector) return -1;
+    if (next == s->index.active) return 0;
+    return readSector(s,next,true,0,0);
+}
+
 int sectorStreamRead(SectorStream *s, int x, int z)
 {
     if (!s->file || s->index.active >= s->index.count) return -1;
@@ -212,33 +266,5 @@ int sectorStreamRead(SectorStream *s, int x, int z)
         next = s->pending;
     }
     if (next == NoSector) return 0;
-    const WorldSector *target = &s->index.sectors[next];
-    if (next != s->pending) {
-        uint8_t *buffer = realloc(s->buffer, target->size);
-        if (!buffer) return -1;
-        s->buffer = buffer;
-        if (fseek(s->file, target->offset, SEEK_SET)) return -1;
-        s->read = 0;
-        s->pending = next;
-    }
-    unsigned n = target->size-s->read;
-    if (n) {
-        // The DSi advances up to four simulation ticks between reads.
-        // Spread the remaining 8 KiB pages over the approach, finishing
-        // before the 2 m switch threshold and the run obstacle probes.
-        enum { Page = 8192, MaxPages = 4 };
-        unsigned pages = 1;
-        if ((canSwitch || junction(target)) && size && size <= 4096) {
-            int distance = activeMargin-2*4096;
-            unsigned frames = distance > size ? distance/size : 1;
-            unsigned remaining = (n+Page-1)/Page;
-            pages = (remaining+frames-1)/frames;
-            if (pages > MaxPages) pages = MaxPages;
-        }
-        if (n > pages*Page) n = pages*Page;
-        if (fread(s->buffer+s->read, 1, n, s->file) != n) return -1;
-        s->read += n;
-    }
-    if (!canSwitch || s->read != target->size) return 0;
-    return 1;
+    return readSector(s,next,canSwitch,size,activeMargin);
 }

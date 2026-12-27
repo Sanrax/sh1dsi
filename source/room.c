@@ -847,7 +847,8 @@ static void releaseFrame(void)
 
 int roomStreamUpdate(int x, int z)
 {
-    int ready = sectorStreamRead(&stream, x, z);
+    const CameraVector *center = cinematicStreamCenter();
+    int ready = center ? sectorStreamFocus(&stream, center->x, center->z) : sectorStreamRead(&stream, x, z);
     if (ready <= 0) return ready;
     // Bank A is available for display capture between bitmap overlays.
     if (REG_DISPCNT & (DISPLAY_BG2_ACTIVE | DISPLAY_BG3_ACTIVE)) return 0;

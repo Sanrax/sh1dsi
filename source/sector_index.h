@@ -38,6 +38,7 @@ typedef struct {
 long sectorStreamOpen(SectorStream *stream, FILE *file, long bytes, int x, int z, bool multiple);
 void sectorStreamClose(SectorStream *stream);
 // -1 on error, 0 while pending, 1 when the caller can decode and activate.
+int sectorStreamFocus(SectorStream *stream, int x, int z);
 int sectorStreamRead(SectorStream *stream, int x, int z);
 
 #endif

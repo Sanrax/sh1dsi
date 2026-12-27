@@ -43,8 +43,11 @@ void playerPathStart(PlayerPath *path, const PlayerWaypoint *points, unsigned co
                          .move=move};
 }
 
-static void execute(PlayerPath *path, int x, int z, int *yaw, int *speed, int dt)
+// Chara_PathWaypointExecute shares the same turn, distance and final
+// facing decisions. Each actor applies its own movement after the decision.
+void playerPathAdvance(PlayerPath *path, int x, int z, int *yaw, int dt)
 {
+    if (!path->count) return;
     const PlayerWaypoint *target = path->points+path->index;
     int delta;
     switch (path->step) {
@@ -120,7 +123,6 @@ static void execute(PlayerPath *path, int x, int z, int *yaw, int *speed, int dt
         }
         break;
     case 8:
-        *speed = 0;
         path->action = PlayerMove;
         path->count = 0;
         break;
@@ -129,7 +131,10 @@ static void execute(PlayerPath *path, int x, int z, int *yaw, int *speed, int dt
 
 void playerPathControl(PlayerPath *path, int x, int z, int *yaw, int *speed, int frame, int dt)
 {
-    if (path->count) execute(path,x,z,yaw,speed,dt);
+    if (path->count) {
+        playerPathAdvance(path,x,z,yaw,dt);
+        if (!path->count) *speed = 0;
+    }
     int change = 1638*dt/136;
     if (path->action == PlayerScriptedRun) {
         if (*speed > 16384) {
