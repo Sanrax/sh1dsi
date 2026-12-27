@@ -11,7 +11,9 @@
 #include "player.h"
 #include "player_path.h"
 
-enum { Blackout = 134, Strike = Blackout+86, Lit = Strike+30 };
+static PlayerPath path;
+static int stopTime, lightTime;
+static enum { FirstLine, WaitForDark, Strike, Light, LastLine, Done } matchStep;
 static int ambience, darkness, wheel;
 static bool lit;
 
@@ -51,21 +53,72 @@ bool alleyEnter(RoomId room, RoomId from, SceneOpen open)
     return true;
 }
 
-static bool advance(unsigned age)
+// func_800DCF38 continues during the first message. Flag 16 stops
+// the transition even when the player leaves the message on screen.
+static bool darken(void)
 {
-    if (age <= Blackout) {
-        darkness = 80*4096 + age*9*4096/60;
+    if (!playerPathTick(&path)) return false;
+    if (darkness < 100*4096) {
+        darkness += path.rawDelta*9;
         shade();
-    } else if (age >= Strike && age <= Lit) {
-        if (age == Strike) {
-            fieldAudioPlayMixed(MatchStrike, fieldAudioVolume(MatchStrike)/2, 64);
-            playerHoldMatch(true);
-        }
-        lightingTransition((EnvironmentPair){PresetAlleyDark, PresetLighter}, (age-Strike)*4096/30);
     }
-    playerTick(0, 0, age >= Blackout ? PlayerGesture : PlayerMove);
     return true;
 }
+
+static bool waitForStop(void)
+{
+    stopTime += path.rawDelta;
+    return playerStopped() || stopTime > 4096;
+}
+
+static bool prepareMatch(void)
+{
+    return darken() && cinematicBorderShade() == 4095 && waitForStop();
+}
+
+static bool advance(unsigned age)
+{
+    (void)age;
+    bool updated = darken();
+    switch (matchStep) {
+    case FirstLine:
+        if (cinematicPrompt(0)) matchStep = WaitForDark;
+        break;
+    case WaitForDark:
+        if (updated && darkness >= 100*4096) {
+            path.action = PlayerGesture;
+            matchStep = Strike;
+        }
+        break;
+    case Strike:
+        // PlayerState_Unk84 waits for Anim_PlayOnce to reach frame 993.
+        if (updated && playerActionDone(PlayerGesture)) {
+            fieldAudioPlayMixed(MatchStrike, fieldAudioVolume(MatchStrike)/2, 64);
+            playerHoldMatch(true);
+            lightTime = 0;
+            matchStep = Light;
+        }
+        break;
+    case Light:
+        if (updated) {
+            lightTime += path.rawDelta;
+            lightingTransition((EnvironmentPair){PresetAlleyDark, PresetLighter}, 2*lightTime);
+            if (lightTime > 2048) {
+                lit = true;
+                matchStep = LastLine;
+            }
+        }
+        break;
+    case LastLine:
+        if (cinematicPrompt(1)) matchStep = Done;
+        break;
+    case Done:
+        break;
+    }
+    return true;
+}
+
+static bool matchDone(void) { return matchStep == Done; }
 
 static void finish(bool skipped)
 {
@@ -79,24 +132,23 @@ static bool idle(unsigned age)
     return playerTick(0, 0, PlayerMove);
 }
 
-static const SceneCue lines[] = {{1,121,0}, {Lit,Lit+120,0}};
+static bool prepareDeadEnd(void) { return playerPathTick(&path) && waitForStop(); }
+
 static const Cinematic match = {
     .border = BorderFade,
-    .asset = "matchtext", .cues = lines, .count = 2, .duration = Lit+120,
+    .asset = "matchtext", .count = 2, .prepare = prepareMatch, .complete = matchDone,
     .advance = advance, .finish = finish
 };
 static const Cinematic deadEnd = {
-    .asset = "deadend", .cues = lines, .count = 1, .duration = 121,
+    .asset = "deadend", .count = 1, .prepare = prepareDeadEnd, .complete = cinematicReadLine,
     .advance = idle, .finish = finish, .inspection = true
 };
 
 // MAP0_S00 MapEvent_CutsceneAlleyNightmare, states 1–3. The second
 // Event_PathWaypointSet supplies the heading for the entire path.
 static const PlayerWaypoint approach[] = {{-252*4096,219*4096}, {-251*4096,437*2048}};
-static PlayerPath path;
 static CameraMotion motion;
 static CameraPose camera;
-static int stopTime;
 
 static void setCamera(CameraPose target, bool cut, int maxYawSpeed)
 {
@@ -112,8 +164,7 @@ static bool approachBody(void)
     if (!playerPathTick(&path)) return false;
     if (!path.count && !motion.active) {
         if (cinematicBorderShade() < 4095) return false;
-        stopTime += path.rawDelta;
-        if (playerStopped() || stopTime > 4096)
+        if (waitForStop())
             playerPathStart(&path, approach, 2, 1280, PlayerScriptedWalk);
     } else {
         GameState hero;
@@ -161,12 +212,8 @@ unsigned alleySceneFlag(GameState *state)
     if (cinematicPlaying(&body)) return 24;
     if (cinematicPlaying(&deadEnd)) return 19;
     if (!cinematicPlaying(&match)) return 0;
-    unsigned next = cinematicAge()+1;
-    if (next == Blackout) gameSetEvent(state, 16, true);
-    if (next == Lit) {
-        lit = true;
-        gameSetEvent(state, 17, true);
-    }
+    if (darkness >= 100*4096) gameSetEvent(state, 16, true);
+    if (lit) gameSetEvent(state, 17, true);
     return 0; // Set during playback, before the last caption.
 }
 
@@ -205,10 +252,17 @@ const Cinematic *alleyTrigger(GameState *state)
         }
         if (distance == 4096) {
             gameSetEvent(state, 15, true);
+            path = (PlayerPath){0};
+            stopTime = 0;
+            matchStep = FirstLine;
             return &match;
         }
     }
-    if (!gameEvent(state, 19) && openingInsideBox(state, 27)) return &deadEnd;
+    if (!gameEvent(state, 19) && openingInsideBox(state, 27)) {
+        path = (PlayerPath){0};
+        stopTime = 0;
+        return &deadEnd;
+    }
     if (gameEvent(state,16) && !gameEvent(state,24) && openingInsideEdge(state,26)) {
         path = (PlayerPath){0};
         motion = (CameraMotion){0};

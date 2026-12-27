@@ -510,7 +510,7 @@ static void updateCinematic(FieldEventUpdate *event)
     unsigned opening = cherylSceneFlag(event->state);
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
-    SceneStep step = cinematicTick(event->pressed & (cinematicReading() ? KEY_A | KEY_START : KEY_START));
+    SceneStep step = cinematicTick(event->pressed & (cinematicReading() ? KEY_A | KEY_B | KEY_START : KEY_START));
     event->result->audioError = step == SceneError;
     event->result->changed = step != SceneHeld;
     if (step != SceneFinished) return;

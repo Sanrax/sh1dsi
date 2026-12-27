@@ -10,7 +10,8 @@ enum { MaxPages = 44, MaxLetters = 80, MaxChannelBytes = 113*4032, ReadBudget = 
 typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;
-    unsigned age, page;
+    unsigned age, page, pageAt;
+    bool confirm, showFull;
     Caption caption;
     Page pages[MaxPages];
     Glyph *letters;
@@ -60,7 +61,34 @@ bool cinematicMessage(FILE *file)
 }
 
 bool cinematicInspecting(void) { return playback.scene && playback.scene->inspection; }
-bool cinematicReading(void) { return playback.scene == &message; }
+bool cinematicReading(void)
+{
+    const Cinematic *scene = playback.scene;
+    return scene == &message || (scene && scene->count && !scene->cues);
+}
+
+// Gfx_MapMsg_Draw for an untimed message. A press during rollout shows
+// the rest of the page. Only a new press on a completed page dismisses it.
+bool cinematicPrompt(unsigned i)
+{
+    if (!playback.scene || i >= playback.scene->count) return false;
+    if (i != playback.page) {
+        playback.page = i;
+        playback.pageAt = playback.age;
+        playback.showFull = false;
+    } else if (playback.confirm && playback.pageAt != playback.age) {
+        const Page *p = &playback.pages[i];
+        if (playback.showFull ||
+            glyphsVisible(playback.letters+p->first,p->count,playback.age-playback.pageAt-1) == p->count) {
+            playback.page = playback.scene->count;
+            return true;
+        }
+        playback.showFull = true;
+    }
+    return false;
+}
+
+bool cinematicReadLine(void) { return cinematicPrompt(0); }
 
 static bool readDialogue(const Cinematic *scene, FILE *file)
 {
@@ -72,7 +100,7 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
     // Check that each buffer can be filled between cues, including the
     // opening line. No seek, allocation or unbounded read during playback.
     unsigned capacity[2] = {0}, audioBytes = 0, previous = 0;
-    for (unsigned i = 0; i < h.pages; i++) {
+    for (unsigned i = 0; scene->cues && i < h.pages; i++) {
         const SceneCue *cue = &scene->cues[i];
         if (cue->end > scene->duration || cue->begin >= cue->end ||
             (i && cue->begin < cue[-1].end)) return false;
@@ -164,6 +192,7 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
         }
     } else if (scene->count) return false;
     playback.scene = scene;
+    if (!scene->cues) playback.page = scene->count;
     cinematicBorderStart(scene->border);
     if (scene->reveal) setBrightness(1, -16);
     return true;
@@ -228,6 +257,7 @@ SceneStep cinematicTick(bool skip)
     const Cinematic *scene = playback.scene;
     if (!scene) return SceneHeld;
     if (!playback.age && scene->prepare && !scene->prepare()) return SceneChanged;
+    playback.confirm = skip;
     unsigned age = ++playback.age;
     bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
     if (skipped || (scene->complete ? scene->complete() : age >= scene->duration)) {
@@ -241,7 +271,8 @@ SceneStep cinematicTick(bool skip)
         return SceneError;
     }
     if (age <= scene->reveal) setBrightness(1, -(int)(16*(scene->reveal-age)/scene->reveal));
-    while (playback.page < scene->count && age >= scene->cues[playback.page].end) playback.page++;
+    if (scene->cues)
+        while (playback.page < scene->count && age >= scene->cues[playback.page].end) playback.page++;
     return !scene->advance || scene->advance(age) ? SceneChanged : SceneHeld;
 }
 
@@ -270,13 +301,14 @@ void cinematicDraw(int bg)
 {
     const Cinematic *scene = playback.scene;
     unsigned i = playback.page;
-    if (i >= scene->count || playback.age < scene->cues[i].begin) {
+    unsigned begin = scene->cues && i < scene->count ? scene->cues[i].begin : playback.pageAt;
+    if (i >= scene->count || playback.age < begin) {
         captionDraw(&playback.caption, bg, NULL, NULL, 0);
         return;
     }
     const Page *page = &playback.pages[i];
     const Glyph *text = playback.letters+page->first;
-    unsigned count = glyphsVisible(text, page->count, playback.age-scene->cues[i].begin);
+    unsigned count = playback.showFull ? page->count : glyphsVisible(text, page->count, playback.age-begin);
     captionDraw(&playback.caption, bg, text, page->palette, count);
 }
 

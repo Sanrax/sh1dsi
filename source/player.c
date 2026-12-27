@@ -712,16 +712,20 @@ bool playerLoadPour(FILE *file)
     return fread(frames+firstFrame[Pour], sizeof frames[0], frameCount[Pour], file) == frameCount[Pour];
 }
 
-static unsigned gestureRate, gestureBlend;
+static unsigned gestureRate, gestureBlend, gestureCount;
+
+static unsigned clipLength(void)
+{
+    return clip == Gesture ? gestureCount : frameCount[clip];
+}
 
 bool playerLoadGesture(FILE *file, unsigned count, unsigned rateTenths, unsigned blend)
 {
-    // Map events share a single animation slot and hold the last key.
+    // The shared slot has room for 47 keys. Anim_PlayOnce ends at the last loaded key.
     unsigned first = firstFrame[Gesture], limit = frameCount[Gesture];
     if (!count || count > limit || fread(frames+first, sizeof frames[0], count, file) != count)
         return false;
-    for (unsigned i = count; i < limit; ++i)
-        memcpy(frames[first+i], frames[first+count-1], sizeof frames[0]);
+    gestureCount = count;
     gestureRate = rateTenths;
     gestureBlend = blend;
     return true;
@@ -753,7 +757,7 @@ static bool onLadder(void)
 bool playerActionDone(PlayerAction action)
 {
     return clip == scripted[action] &&
-           frameQ12 == (frameCount[clip]-1)*4096;
+           frameQ12 == (clipLength()-1)*4096;
 }
 
 static const ActorMatrix *rightHand(ActorMatrix pose[11], int sine, int cosine, int floor)
@@ -989,7 +993,7 @@ bool playerCombatLocked(void)
 bool playerGameOverReady(void)
 {
     return (clip == ArenaDeath || clip == ArenaBiteDeath) && playerHealth() <= 0 &&
-           frameQ12 == (frameCount[clip]-1)*4096;
+           frameQ12 == (clipLength()-1)*4096;
 }
 
 // Player_UpperBodyUpdate counts logic updates, independent of drawing.
@@ -1039,7 +1043,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     unsigned next = clip;
     int previousYaw = yaw;
     bool wasGrabbed = enemyGrabbed();
-    bool playing = frameQ12 < (frameCount[clip]-1)*4096;
+    bool playing = frameQ12 < (clipLength()-1)*4096;
     bool finishing = clip == Kick || clip == Stomp;
     bool hurt = !finishing && clip != JumpBackward && playerCombatLocked() && playing;
     bool pushed = clip == PushFront || clip == PushBack;
@@ -1146,8 +1150,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         if (clip < Kneel || clip == RestLook || clip == Exhausted ||
             (clip >= RunForward && clip <= StepRight) || clip == GrabFront || clip == GrabBack)
             frameQ12 %= frameCount[clip]*4096;
-        else if (frameQ12 >= (frameCount[clip]-1)*4096)
-            frameQ12 = (frameCount[clip]-1)*4096;
+        else if (frameQ12 >= (clipLength()-1)*4096)
+            frameQ12 = (clipLength()-1)*4096;
         // Player_FootstepSfxPlay marks frames 31 and 41, relative to 26.
         unsigned frame = frameQ12 >> 12;
         if (clip == RunForward && runSteps < 5 &&
@@ -1748,7 +1752,7 @@ static void buildPlayerPose(ActorMatrix *pose, unsigned count, const ActorMatrix
     unsigned index = frameQ12 >> 12;
     int alpha = frameQ12 & 4095;
     const int8_t *a = frames[firstFrame[clip]+index];
-    const int8_t *b = frames[firstFrame[clip]+(index+1)%frameCount[clip]];
+    const int8_t *b = frames[firstFrame[clip]+(index+1)%clipLength()];
     if (blendQ12) {
         a = frames[blendFrom];
         b = frames[firstFrame[clip]+(clip == ValveClip ? index : 0)];

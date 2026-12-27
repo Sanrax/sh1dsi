@@ -22,7 +22,7 @@ bool cinematicBorderZoom(void);
 typedef struct { uint16_t begin, end, voice; } SceneCue;
 typedef struct {
     const char *asset; // NULL for a scene without dialogue.
-    const SceneCue *cues;
+    const SceneCue *cues; // NULL for pages advanced by cinematicPrompt.
     unsigned count, duration, skipFrom, skipUntil, reveal;
     bool (*advance)(unsigned age);
     CameraPose (*view)(void);
@@ -42,6 +42,8 @@ typedef FILE *(*SceneOpen)(const char *name);
 bool cinematicStart(const Cinematic *scene, SceneOpen open);
 bool cinematicMessage(FILE *file);
 bool cinematicReading(void);
+bool cinematicPrompt(unsigned page);
+bool cinematicReadLine(void);
 bool cinematicInspecting(void);
 bool cinematicActive(void);
 bool cinematicOwnsCamera(void);

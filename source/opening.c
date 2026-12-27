@@ -347,9 +347,8 @@ static void stop(bool skipped)
 
 bool openingGateReminder(SceneOpen open)
 {
-    static const SceneCue line = {1,121,0};
     static const Cinematic gate = {
-        .asset = "redirect", .cues = &line, .count = 1, .duration = 121,
+        .asset = "redirect", .count = 1, .complete = cinematicReadLine,
         .advance = idle, .finish = stop, .inspection = true
     };
     if (!cinematicStart(&gate,open)) return false;
@@ -366,7 +365,6 @@ const Cinematic *openingInspect(const GameState *state)
         {36,37,0,"alleyobject"}, {38,38,24,"alleyfence"}, {39,41,0,"wheelchair"},
         {42,51,0,"alleyremains"}, {52,54,0,"wreck"}, {55,67,0,"streetblock"}
     };
-    static const SceneCue line = {1,121,0};
     static Cinematic scene;
     for (unsigned i = 0; i < sizeof groups/sizeof *groups; i++) {
         if (groups[i].required && !gameEvent(state, groups[i].required)) continue;
@@ -377,9 +375,8 @@ const Cinematic *openingInspect(const GameState *state)
             scene = (Cinematic){.duration = 6, .advance = idle, .finish = stop, .inspection = true};
             if (groups[i].asset) {
                 scene.asset = groups[i].asset;
-                scene.cues = &line;
                 scene.count = 1;
-                scene.duration = line.end;
+                scene.complete = cinematicReadLine;
             } else {
                 CameraVector source = {p->x,-4915,p->z};
                 SpatialMix mix = audioSpatialMix(playerView(), (CameraVector){state->x,0,state->z},
