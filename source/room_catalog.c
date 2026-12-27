@@ -24,6 +24,7 @@ static const RoomDescription roomDescriptions[] = {
         .enemyAssets = {"alleyenemies"},
         .environment = {PresetAlleyDark,PresetLighter}, .paperPage = PaperUnavailable},
     [NightmareAlley] = {"nightmare", Map0S00, .storage = RoomIndexed, .audio = FxOpening,
+        .snow = {0,0,0,0,5,6},
         .environment = {PresetAlleyDark,PresetLighter}, .paperPage = PaperUnavailable},
     [MusicRoom] = {"room", MapSchoolUpper, .format = "SHR5", .audio = FxKeys, .features = RoomFeaturePiano},
     [SchoolCorridor] = {"corridor", MapSchoolUpper},

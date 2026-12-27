@@ -30,6 +30,23 @@ def nightmare_dialogue(disc, body, overlay):
     return map_dialogue(disc, body, pages, commands)
 
 
+def rain_texture(disc, indexed_tim):
+    # USA Particle_RainDraw on page 44 uses CLUT 0x1a30 and depth
+    # variants. These palettes are embedded in the BG_ETC image itself.
+    _, pixels, stride, height = indexed_tim(disc.read("TIM/BG_ETC.TIM"), 0)
+    if (stride, height) != (64, 256):
+        raise ValueError("unexpected rain image dimensions")
+    palettes = bytearray()
+    for row in range(104, 112):
+        colors = struct.unpack_from("<16H", pixels, row*stride)
+        if colors[-1] or not all(c & 32768 for c in colors[:-1]):
+            raise ValueError("unexpected rain transparency")
+        # The PS1 gradient ends at transparent index 15. DSi uses zero.
+        palettes.extend(struct.pack("<16H", *reversed(colors)))
+    atlas = bytes(pair ^ 255 for y in range(112, 128) for pair in pixels[y*stride:y*stride+16])
+    return palettes + atlas
+
+
 def insect_data(disc, overlay, indexed_tim):
     # USA MAP0_S00 func_800CBFB0 passes four VECTOR3s to func_800D0394.
     start = 0x800ca79c - 0x800c9578
@@ -91,7 +108,7 @@ def opening_assets(disc, body, indexed_tim):
         "ambush.dat": old_town(disc, 82, [((-7, 5), (-7, 6))], lit=True,
                                replacements={(-7, 6): (-7, 8)}),
         "alleyend.dat": old_town(disc, 80, [((-5, 5),)], lit=True),
-        "alley.dat": b"SHA3" + strike + insect_data(disc, data, indexed_tim),
+        "alley.dat": b"SHA4" + strike + insect_data(disc, data, indexed_tim) + rain_texture(disc, indexed_tim),
         "matchtext.dat": silent_line(25, 30),
         "deadend.dat": silent_line(26),
         "stretcher.dat": silent_line(29),

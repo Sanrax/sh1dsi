@@ -233,6 +233,25 @@ void lightingScenePalette(uint16_t *palette, unsigned count)
     invalidate();
 }
 
+uint16_t lightingRainColor(unsigned depth, unsigned splash)
+{
+    // Particle_RainDraw uses preset 10's fixed warm tint for the match.
+    // Otherwise func_80055A50 attenuates the grey streak by the fog ramp.
+    bool match = on->id == PresetLighter && blendLevel();
+    if (splash) {
+        int intensity = 128-8*splash;
+        intensity -= (intensity*splash)>>4;
+        int grey = intensity>>2;
+        return RGB15((intensity+(match ? 10 : 0))>>2,grey,grey);
+    }
+    if (match) return RGB15(9,4,4);
+    int level = interpolate(off->rain[0], on->rain[0], blendLevel());
+    unsigned distance = interpolate(off->distance,on->distance,blendLevel()) >> 4;
+    if (fog) level -= environmentFogDensity(distance,depth)>>4;
+    int value = level > 0 ? component(level>>1) : 0;
+    return RGB15(value,value,value);
+}
+
 uint16_t lightingInsectColor(void)
 {
     // func_800CD8E8 modulates the opaque strip with g_WorldEnv_SnowColor.

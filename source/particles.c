@@ -6,6 +6,8 @@
 #include "lighting.h"
 #include "particles.h"
 #include "player.h"
+#include "fixed_angle.h"
+#include "rain.h"
 #include "swarm.h"
 #include "vram_layout.h"
 
@@ -22,10 +24,14 @@ typedef struct {
 // Snow and scripted smoke occupy disjoint rooms. Fire is procedural.
 enum { MaxSmoke = 150 };
 static union {
-    Flake flakes[MaxSnow];
+    union { Flake flake; Raindrop drop; } weather[MaxSnow];
     Smoke smoke[MaxSmoke];
 } pool;
 static bool smokeReady;
+static Rain rain;
+static RainView rainView;
+static ActorTextureRegion weatherTexture;
+static MapOverlay particleOverlay;
 static struct {
     uint32_t seed;
     unsigned count, tick;
@@ -151,20 +157,18 @@ static void spawn(Flake *p)
 
 static struct {
     Swarm swarm;
-    ActorTextureRegion texture;
     unsigned tick, fraction;
-    MapOverlay overlay;
     bool enabled, visible;
 } bugs;
 
-bool particlesLoadInsects(FILE *file, unsigned slot)
+bool particlesLoadWeather(FILE *file, unsigned slot)
 {
-    uint32_t palettes[16], pixels[256];
+    uint32_t palettes[80], pixels[320];
     bugs.enabled = bugs.visible = false;
     if (fread(bugs.swarm.centers, sizeof bugs.swarm.centers, 1, file) != 1 ||
-        fread(palettes, sizeof palettes, 1, file) != 1 ||
-        fread(pixels, sizeof pixels, 1, file) != 1 ||
-        !uploadEnemyTexture(slot, pixels, sizeof pixels, palettes, sizeof palettes, &bugs.texture))
+        fread(palettes, 64, 1, file) != 1 || fread(pixels, 1024, 1, file) != 1 ||
+        fread(palettes+16, 256, 1, file) != 1 || fread(pixels+256, 256, 1, file) != 1 ||
+        !uploadEnemyTexture(slot, pixels, sizeof pixels, palettes, sizeof palettes, &weatherTexture))
         return false;
     swarmStart(&bugs.swarm);
     bugs.tick = bugs.fraction = 0;
@@ -172,14 +176,25 @@ bool particlesLoadInsects(FILE *file, unsigned slot)
     return true;
 }
 
+void particlesStartRain(void)
+{
+    rain = (Rain){.active=true, .seed=snow.seed};
+    snow.tick = 0;
+}
+
 void particlesEnter(const RoomEnvironment *env, const SnowRegion *region)
 {
-    if (env->overlay != bugs.overlay) bugs.enabled = bugs.visible = false;
-    bugs.overlay = env->overlay;
+    // The same map can span several room loads while a weather change
+    // is in progress. Combat effects are still local to each room.
+    bool keepWeather = env->overlay == particleOverlay && rain.active;
+    if (env->overlay != particleOverlay) bugs.enabled = bugs.visible = false;
+    particleOverlay = env->overlay;
     memset(combatEffects, 0, sizeof combatEffects);
     activeEffects = 0;
     effectSeed = env->overlay;
     smokeReady = false;
+    if (keepWeather) return;
+    rain = (Rain){0};
     memset(&snow, 0, sizeof snow);
     if (!env->weather || !region->radius) return;
     snow.count = env->weather == 1 ? MaxSnow/2 : MaxSnow;
@@ -191,7 +206,7 @@ void particlesEnter(const RoomEnvironment *env, const SnowRegion *region)
     snow.south = region->south*Metre/10;
     snow.north = region->north*Metre/10;
     for (unsigned i = 0; i < snow.count; i++) {
-        Flake *p = &pool.flakes[i];
+        Flake *p = &pool.weather[i].flake;
         spawn(p);
         // Approximate the 150-step warm start in a single pass.
         int age = random16()*150 >> 16;
@@ -221,7 +236,7 @@ static void move(Flake *p, int dx, int dz, bool cut)
 
 void particlesCamera(const CameraPose *view)
 {
-    if (!snow.count) return;
+    if (!snow.count && !rain.active) return;
     int dx = (view->watchX-view->x)/16, dz = (view->watchZ-view->z)/16;
     int length = sqrt32(dx*dx+dz*dz);
     int x = view->x + (length ? dx*3*Metre/length : 0);
@@ -229,8 +244,9 @@ void particlesCamera(const CameraPose *view)
     if (snow.anchored && (snow.x != x || snow.z != z)) {
         int mx = snow.x-x, mz = snow.z-z;
         bool cut = abs(mx)>10000 || abs(mz)>10000 || mx*mx+mz*mz > 10000*10000;
-        for (unsigned i = 0; i < snow.count; i++) move(&pool.flakes[i], mx, mz, cut);
+        for (unsigned i = 0; i < snow.count; i++) move(&pool.weather[i].flake, mx, mz, cut);
     }
+    if (rain.active) rainView = (RainView){x,z,view->x,view->z,fixedAngle(dx,dz)};
     snow.x = x;
     snow.z = z;
     snow.anchored = true;
@@ -251,9 +267,19 @@ bool particlesTick(int playerX, int playerZ)
             bugs.fraction %= 1000000;
         }
     }
-    if (!snow.count || (++snow.tick & 1)) return changed;
+    if ((!snow.count && !rain.active) || (++snow.tick & 1)) return changed;
+    if (rain.active && snow.anchored) {
+        unsigned first = snow.count, end = first+rain.count;
+        RainStep step;
+        snow.count = rainAdvance(&rain,rainView,&step);
+        for (unsigned i = snow.count; i < snow.count+rain.count; i++) {
+            Raindrop *p = &pool.weather[i].drop;
+            if (i < first || i >= end) p->state = 0;
+            rainUpdate(&rain,&step,p);
+        }
+    }
     for (unsigned i = 0; i < snow.count; i++) {
-        Flake *p = &pool.flakes[i];
+        Flake *p = &pool.weather[i].flake;
         if (p->rest) {
             if (++p->rest >= 31) spawn(p);
             continue;
@@ -333,7 +359,7 @@ void particlesDrawFire(int fireClock, int light, unsigned texture, unsigned pale
 
 void particlesStartSmoke(void)
 {
-    if (snow.count) return;
+    if (snow.count || rain.active) return;
     smokeReady = true;
     uint32_t random = 1;
     for (unsigned i = 0; i < MaxSmoke; i++) {
@@ -680,21 +706,28 @@ static void drawBeam(const CombatBeam *beam, RoomOrigin origin, const int *clip,
 static void drawInsects(const int *clip, RoomOrigin origin, int scaleX, int scaleY, int near, int projection)
 {
     unsigned available = particleBudget(InsectCount,4);
-    GFX_TEX_FORMAT = (bugs.texture.offset>>3) | (TEXTURE_SIZE_128<<20) |
+    GFX_TEX_FORMAT = (weatherTexture.offset>>3) | (TEXTURE_SIZE_128<<20) |
                      (TEXTURE_SIZE_16<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
     for (unsigned i = 0; i < InsectCount && available; i++) {
         bool ground = i < GroundCount;
         CameraVector p = bugs.swarm.insects[i].position;
         int x = ((p.x>>4)-(origin.x>>4))*8, y = -(p.y>>4)*8, z = ((origin.z>>4)-(p.z>>4))*8;
         int w = transform(clip+3,x,y,z), depth = w>>3;
-        if (w <= near || depth < (ground ? 66 : 2) || depth >= 2046) continue;
+        if (depth < (ground ? 66 : 2) || depth >= 2046) continue;
         int cx = transform(clip,x,y,z), cy = transform(clip+1,x,y,z);
         if (cx >= w || cx < -w-w/10 || cy <= -w || cy > w+w/7) continue;
+        // The GTE projects these sprites below the scene's near plane.
+        // Keep X/W and Y/W and use the original depth for the PS1 size.
+        if (w <= near) {
+            cx = cx*(near+1)/w;
+            cy = cy*(near+1)/w;
+            w = near+1;
+        }
         int px = cx*scaleX>>12, py = cy*scaleY>>12;
         int size = 16-(depth>>4);
         int side = w*(size < 3 ? 3 : size)/projection;
         int u = (ground ? 64 : 0) + 16*((i+bugs.tick/2)&3);
-        GFX_PAL_FORMAT = 2*(bugs.texture.firstPalette+ground);
+        GFX_PAL_FORMAT = 2*(weatherTexture.firstPalette+ground);
         // Dark alpha substitutes for PS1 page 76's subtractive blend.
         glColor(ground ? 0 : lightingInsectColor());
         glPolyFmt(POLY_ALPHA(ground ? 24 : 31) | POLY_ID(1+i%62) | POLY_CULL_NONE);
@@ -703,6 +736,56 @@ static void drawInsects(const int *clip, RoomOrigin origin, int scaleX, int scal
         glTexCoord2t16((u+16)*16,0);       glVertex3v16(px+side,py,-w);
         glTexCoord2t16((u+16)*16,15*16);   glVertex3v16(px+side,py-side,-w);
         glTexCoord2t16(u*16,15*16);        glVertex3v16(px,py-side,-w);
+        glEnd();
+        available--;
+    }
+}
+
+// Particle_RainDraw uses a one-pixel streak and then a floor-aligned
+// expanding ring. Draw against the room depth buffer using the eight
+// source CLUTs. Half alpha with doubled modulation replaces additive blend.
+static void drawRain(const int *clip, RoomOrigin origin, int scaleX, int scaleY, int near, int projection)
+{
+    unsigned available = particleBudget(rain.count,4);
+    GFX_TEX_FORMAT = ((weatherTexture.offset+1024)>>3) | (TEXTURE_SIZE_32<<20) |
+                     (TEXTURE_SIZE_16<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
+    for (unsigned i = 0; i < rain.count && available; i++) {
+        const Raindrop *p = &pool.weather[snow.count+i].drop;
+        if (!p->state) continue;
+        int x = (rain.x-origin.x+p->x)/2, y = -p->y/2, z = (origin.z-rain.z-p->z)/2;
+        int w = transform(clip+3,x,y,z);
+        if (w <= near || w >= 32752) continue;
+        int cx = transform(clip,x,y,z), cy = transform(clip+1,x,y,z);
+        if (abs(cx)>w+w/2 || abs(cy)>w+w/2) continue;
+        int depth = w>>4;
+        GFX_PAL_FORMAT = 2*(weatherTexture.firstPalette+2+(depth>63 && depth<256 ? depth>>5 : 0));
+        glPolyFmt(POLY_ALPHA(15) | POLY_ID(1+i%62) | POLY_CULL_NONE);
+        if (p->state == 1) {
+            int tx = (rain.x-origin.x+p->tailX)/2, ty = -p->tailY/2, tz = (origin.z-rain.z-p->tailZ)/2;
+            int tw = transform(clip+3,tx,ty,tz);
+            if (tw <= near || tw >= 32752) continue;
+            int px = cx*scaleX>>12, py = cy*scaleY>>12;
+            int qx = transform(clip,tx,ty,tz)*scaleX>>12, qy = transform(clip+1,tx,ty,tz)*scaleY>>12;
+            int width = w/projection, tail = tw/projection;
+            glColor(lightingRainColor(tw>>3,0));
+            glBegin(GL_QUADS);
+            glTexCoord2t16(10*16,0);     glVertex3v16(qx,qy,-tw);
+            glTexCoord2t16(13*16,0);     glVertex3v16(qx+tail,qy,-tw);
+            glTexCoord2t16(13*16,16*16); glVertex3v16(px+width,py,-w);
+            glTexCoord2t16(10*16,16*16); glVertex3v16(px,py,-w);
+        } else {
+            int radius = (p->state<<rain.rippleShift)/2;
+            glColor(lightingRainColor(w>>3,p->state));
+            glBegin(GL_QUADS);
+            for (int j=0; j<4; j++) {
+                bool right = j==1 || j==2, lower = j>=2;
+                int sx = right ? x+radius : x-radius, sz = lower ? z-radius : z+radius;
+                int u = transform(clip,sx,y,sz)*scaleX>>12, v = transform(clip+1,sx,y,sz)*scaleY>>12;
+                int sw = transform(clip+3,sx,y,sz);
+                glTexCoord2t16(right ? 31*16 : 16*16,lower ? 15*16 : 0);
+                glVertex3v16(u,v,1-sw);
+            }
+        }
         glEnd();
         available--;
     }
@@ -729,12 +812,14 @@ void particlesDraw(const int clip[16], int horizontal, int vertical, int near, i
     if (beam) drawBeam(beam, origin, clip, scaleX, scaleY, 3277/projection, near);
     if (bugs.visible) drawInsects(clip,origin,scaleX,scaleY,near,projection);
     if (!snow.anchored) return;
+    if (rain.count) drawRain(clip,origin,scaleX,scaleY,near,projection);
+    if (!snow.count) return;
     unsigned available = particleBudget(snow.count, 3);
     if (!available) return;
     GFX_TEX_FORMAT = 0;
     glColor(lightingSnowColor());
     for (unsigned i = 0; i < snow.count && available > 0; i++) {
-        const Flake *p = &pool.flakes[i];
+        const Flake *p = &pool.weather[i].flake;
         int x = snow.x+p->x, z = snow.z+p->z;
         reflect(&x, &z);
         x = (x-origin.x)/2;

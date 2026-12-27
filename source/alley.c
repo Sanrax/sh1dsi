@@ -30,13 +30,15 @@ bool alleyEnter(RoomId room, RoomId from, SceneOpen open)
         FILE *file = open("alley");
         if (!file) return false;
         char magic[4];
-        bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHA3", 4) &&
+        bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHA4", 4) &&
                   playerLoadGesture(file, 21, 150, 10) &&
                   // MAP0_S00 uses slot zero for Cheryl or the Grey Children.
-                  particlesLoadInsects(file, 2) &&
+                  particlesLoadWeather(file, 2) &&
                   fgetc(file) == EOF && !ferror(file);
         fclose(file);
         if (!ok) return false;
+        // func_800DCC54 requests weather 6 on the flag 14 -> 18 edge.
+        particlesStartRain();
         openingStopAmbience();
         audioSetVolume(ambience, fieldAudioVolume(AlleyAmbience)*3/4);
         darkness = 60*4096;
