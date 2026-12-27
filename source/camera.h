@@ -28,6 +28,7 @@ typedef struct { int accelXZ, accelY, maxXZ, maxY; } CameraMoveParams;
 typedef struct {
     CameraPose target;
     bool active, warpEye, warpWatch;
+    int maxYawSpeed; // Event_CameraLookAtSet uses zero for the default.
 } CameraOverride;
 typedef struct {
     int pitch, yaw, pitchSpeed, yawSpeed;

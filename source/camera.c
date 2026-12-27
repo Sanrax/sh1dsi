@@ -510,7 +510,7 @@ static bool updateBase(CameraAim *aim, const CameraRoad *road, CameraVector watc
 }
 
 static bool trackAim(CameraAim *aim, const CameraRoad *road, CameraPose wanted, const CameraSubject *subject,
-                     bool frameActor, CameraHeadWatch head, int projection, unsigned speedShift, int dt)
+                     bool frameActor, CameraHeadWatch head, int projection, unsigned speedShift, int maxYawSpeed, int dt)
 {
     Rotation rotationBase;
     int x = wanted.watchX-wanted.x, y = wanted.watchY-wanted.y, z = wanted.watchZ-wanted.z;
@@ -549,6 +549,7 @@ static bool trackAim(CameraAim *aim, const CameraRoad *road, CameraPose wanted, 
     int yawAcceleration = 9011+multiply(3605, head.weight)+clamp(subject->speed, 0, 8192);
     int pitchLimit = (901+multiply(901, head.weight)) >> speedShift;
     int yawLimit = (2867+multiply(2867, head.weight)) >> speedShift;
+    if (maxYawSpeed) yawLimit = maxYawSpeed >> speedShift;
     aim->pitchSpeed = approachSpeed(aim->pitchSpeed, normalizeAngle(pitch-aim->pitch),
                                     pitchAcceleration, pitchLimit, 8*pitchAcceleration, dt);
     aim->yawSpeed = approachSpeed(aim->yawSpeed, normalizeAngle(yaw-aim->yaw),
@@ -564,13 +565,13 @@ static bool trackAim(CameraAim *aim, const CameraRoad *road, CameraPose wanted, 
 void cameraTrackRoadAim(CameraMotion *motion, CameraPose wanted, const CameraSubject *subject,
                         bool frameActor, int projection, int dt)
 {
-    trackAim(&motion->aim, motion->road, wanted, subject, frameActor, (CameraHeadWatch){0}, projection, 0, dt);
+    trackAim(&motion->aim, motion->road, wanted, subject, frameActor, (CameraHeadWatch){0}, projection, 0, 0, dt);
 }
 
 bool cameraTrackAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                     bool frameActor, int dt)
 {
-    return trackAim(aim, NULL, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, 0, dt);
+    return trackAim(aim, NULL, wanted, subject, frameActor, (CameraHeadWatch){0}, 224, 0, 0, dt);
 }
 
 void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
@@ -585,7 +586,7 @@ void cameraResumeFromScene(CameraMotion *motion, const CameraRoad *road,
 void cameraTrackDoorAim(CameraAim *aim, CameraPose wanted, const CameraSubject *subject,
                         CameraHeadWatch headWatch, int dt)
 {
-    trackAim(aim, NULL, wanted, subject, false, headWatch, 224, 0, dt);
+    trackAim(aim, NULL, wanted, subject, false, headWatch, 224, 0, 0, dt);
 }
 
 int cameraDoorHeadWeight(CameraVector eye, const CameraHead *head, const CameraFocus *focus)
@@ -785,7 +786,7 @@ void cameraTickScenePose(CameraMotion *motion, const CameraSubject *subject,
     wanted.y = motion->eye.y;
     wanted.z = motion->eye.z;
     if (scene->warpWatch || !motion->active) motion->aim.active = false;
-    trackAim(&motion->aim, NULL, wanted, subject, false, (CameraHeadWatch){0}, 224, speedShift, dt);
+    trackAim(&motion->aim, NULL, wanted, subject, false, (CameraHeadWatch){0}, 224, speedShift, scene->maxYawSpeed, dt);
     motion->active = true;
 }
 
@@ -833,7 +834,7 @@ CameraVector cameraSelfView(CameraAim *aim, const CameraRoad *road, const Camera
     int weight = focus ? clamp((focus->distance-8192)/2,0,4096) : 4096;
     CameraHeadWatch blend = cameraBlendHead(&pose, head, weight, focus != NULL);
     cameraLimitRoadWatch(road, &pose, 224);
-    trackAim(aim, NULL, pose, subject, false, blend, 224, 0, dt);
+    trackAim(aim, NULL, pose, subject, false, blend, 224, 0, 0, dt);
     return eye;
 }
 

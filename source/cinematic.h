@@ -35,6 +35,7 @@ typedef struct {
     bool holdBorder; // Keep the bars across a movie or a chained event.
     bool inspection; // Freeze input while leaving field shortcuts visible.
     bool (*complete)(void); // For scenes that return control on a gameplay condition.
+    bool (*prepare)(void); // Run before starting the dialogue clock.
 } Cinematic;
 
 typedef FILE *(*SceneOpen)(const char *name);

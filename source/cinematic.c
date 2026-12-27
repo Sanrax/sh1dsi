@@ -227,6 +227,7 @@ SceneStep cinematicTick(bool skip)
 {
     const Cinematic *scene = playback.scene;
     if (!scene) return SceneHeld;
+    if (!playback.age && scene->prepare && !scene->prepare()) return SceneChanged;
     unsigned age = ++playback.age;
     bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
     if (skipped || (scene->complete ? scene->complete() : age >= scene->duration)) {

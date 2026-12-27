@@ -9,6 +9,7 @@
 #include "opening.h"
 #include "particles.h"
 #include "player.h"
+#include "player_path.h"
 
 enum { Blackout = 134, Strike = Blackout+86, Lit = Strike+30 };
 static int ambience, darkness, wheel;
@@ -89,51 +90,70 @@ static const Cinematic deadEnd = {
     .advance = idle, .finish = finish, .inspection = true
 };
 
-// MapEvent_CutsceneAlleyNightmare follows two waypoints, then cuts
-// to Harry's view. The USA message timers are 1.6 and 2.5 seconds.
-enum { Corner = 102, Reveal = Corner+42, SecondLine = Reveal+96, End = SecondLine+150 };
-static SceneWaypoint approach[] = {
-    {0,0,0}, {Corner,-252*4096,219*4096}, {Reveal,-251*4096,218*4096+2048}
-};
+// MAP0_S00 MapEvent_CutsceneAlleyNightmare, states 1–3. The second
+// Event_PathWaypointSet supplies the heading for the entire path.
+static const PlayerWaypoint approach[] = {{-252*4096,219*4096}, {-251*4096,437*2048}};
+static PlayerPath path;
+static CameraMotion motion;
 static CameraPose camera;
-static int startHeading;
+static int stopTime;
 
-static CameraPose view(void) { return camera; }
-
-static bool approachBody(unsigned age)
+static void setCamera(CameraPose target, bool cut, int maxYawSpeed)
 {
-    if (age < Reveal) {
-        int x,z;
-        cinematicPosition(approach,3,age,&x,&z);
-        int yaw = age < 18 ? startHeading+(2048-startHeading)*(int)age/18 :
-                  age < Corner ? 2048 : 2048-768*(int)(age-Corner)/(Reveal-Corner);
-        playerScriptedPose(x,z,yaw&4095);
-        playerTick(0,0,PlayerScriptedWalk);
-        camera = (CameraPose){-1042964,-3153,899317,x,-2457,z};
-        return true;
+    CameraOverride shot = {.target=target, .warpEye=cut, .warpWatch=cut, .maxYawSpeed=maxYawSpeed};
+    cameraTickScenePose(&motion, &(CameraSubject){0}, &shot, 0, path.rawDelta);
+    camera = cameraAimView(motion.eye, &motion.aim);
+    playerSetMapCamera(&camera, 224);
+}
+
+static bool approachBody(void)
+{
+    if (motion.active && !path.count) return true;
+    if (!playerPathTick(&path)) return false;
+    if (!path.count && !motion.active) {
+        if (cinematicBorderShade() < 4095) return false;
+        stopTime += path.rawDelta;
+        if (playerStopped() || stopTime > 4096)
+            playerPathStart(&path, approach, 2, 1280, PlayerScriptedWalk);
+    } else {
+        GameState hero;
+        playerSavePose(&hero);
+        // vcUserWatchTarget retains the first warp across the second
+        // command, which limits yaw to Q12(0.039) revolutions per second.
+        setCamera((CameraPose){-1042964,-3153,899317,hero.x,-2457,hero.z}, !motion.active, 159);
     }
-    playerScriptedPose(-1028587,895221,1280);
-    playerTick(0,0,PlayerMove);
+    return false;
+}
+
+static bool lookAtBody(unsigned age)
+{
+    if (age == 1) {
+        playerScriptedPose(-1028587,895221,1280);
+        setCamera((CameraPose){-1027317,-1310,895344,-1012244,-2293,888995}, true, 0);
+    }
+    if (!playerPathTick(&path)) return age == 1;
     CameraVector head = playerHeadPosition(-38);
-    int t = age >= Reveal+30 ? 4096 : (age-Reveal)*4096/30;
-    camera = (CameraPose){
-        cinematicLerp(-1027317,head.x,t), cinematicLerp(-1310,head.y,t), cinematicLerp(895344,head.z,t),
-        cinematicLerp(-1012244,-1013473,t), cinematicLerp(-2293,-4218,t), cinematicLerp(888995,890224,t)
-    };
+    setCamera((CameraPose){head.x,head.y,head.z,-1013473,-4218,890224}, false, 0);
     return true;
 }
+
+static void releaseCamera(void) { playerSetMapCamera(NULL,0); }
 
 static void resume(bool skipped)
 {
     finish(skipped);
-    playerResumeSceneCamera(camera,playerRoadHeading(),4096/20,4096);
+    playerResumeSceneCamera(camera,playerRoadHeading(),path.rawDelta,4096);
 }
 
-static const SceneCue bodyLines[] = {{Reveal,SecondLine,Reveal},{SecondLine,End,SecondLine}};
+// USA 1.1 NTSC trace, relative to the first camera cut at VBlank
+// 12527. Gfx_MapMsg_Draw waits for each XA load (54 and 57 VBlanks)
+// before starting the MAP_MSG(27–28) timers of 1.6 and 2.5 seconds.
+static const SceneCue bodyLines[] = {{55,154,55},{211,364,211}};
 static const Cinematic body = {
     .border = BorderFade,
-    .asset = "corpse", .cues = bodyLines, .count = 2, .duration = End,
-    .advance = approachBody, .view = view, .hidePlayerFrom = Reveal, .finish = resume
+    .asset = "corpse", .cues = bodyLines, .count = 2, .duration = 364,
+    .prepare = approachBody, .advance = lookAtBody, .hidePlayerFrom = 1,
+    .release = releaseCamera, .finish = resume
 };
 
 unsigned alleySceneFlag(GameState *state)
@@ -190,9 +210,9 @@ const Cinematic *alleyTrigger(GameState *state)
     }
     if (!gameEvent(state, 19) && openingInsideBox(state, 27)) return &deadEnd;
     if (gameEvent(state,16) && !gameEvent(state,24) && openingInsideEdge(state,26)) {
-        approach[0] = (SceneWaypoint){0,state->x,state->z};
-        startHeading = state->yaw;
-        camera = (CameraPose){-1042964,-3153,899317,state->x,-2457,state->z};
+        path = (PlayerPath){0};
+        motion = (CameraMotion){0};
+        stopTime = 0;
         audioStop(wheel);
         wheel = 0;
         audioSetVolume(ambience,fieldAudioVolume(AlleyAmbience)*13/16);

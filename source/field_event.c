@@ -292,7 +292,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         const Cinematic *scene = gameEvent(state, 14) ? alleyTrigger(state) : NULL;
         if (!scene && (pressed & KEY_A)) scene = openingInspect(state);
         if (scene) {
-            playerStopMovement();
+            if (!scene->prepare) playerStopMovement();
             return started(cinematicStart(scene, open), "Missing or invalid street dialogue.");
         }
     }
