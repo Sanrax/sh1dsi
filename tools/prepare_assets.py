@@ -344,7 +344,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         report(3, "Encoding the title movie")
         intro_film = movie_data(disc, "C1_20670")
         report(4, "Preparing Old Town and the opening movies")
-        opening = opening_assets(disc, body)
+        opening = opening_assets(disc, body, indexed_tim)
         report(5, "Preparing the Cafe")
         opening.update(cafe_assets(disc, body))
         opening["bird.dat"] = cafe_enemy(disc)

@@ -7,6 +7,7 @@
 #include "audio_spatial.h"
 #include "field_audio.h"
 #include "opening.h"
+#include "particles.h"
 #include "player.h"
 
 enum { Blackout = 134, Strike = Blackout+86, Lit = Strike+30 };
@@ -29,8 +30,10 @@ bool alleyEnter(RoomId room, RoomId from, SceneOpen open)
         FILE *file = open("alley");
         if (!file) return false;
         char magic[4];
-        bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHA2", 4) &&
+        bool ok = fread(magic, sizeof magic, 1, file) == 1 && !memcmp(magic, "SHA3", 4) &&
                   playerLoadGesture(file, 21, 150, 10) &&
+                  // MAP0_S00 uses slot zero for Cheryl or the Grey Children.
+                  particlesLoadInsects(file, 2) &&
                   fgetc(file) == EOF && !ferror(file);
         fclose(file);
         if (!ok) return false;

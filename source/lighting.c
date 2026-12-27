@@ -233,6 +233,15 @@ void lightingScenePalette(uint16_t *palette, unsigned count)
     invalidate();
 }
 
+uint16_t lightingInsectColor(void)
+{
+    // func_800CD8E8 modulates the opaque strip with g_WorldEnv_SnowColor.
+    unsigned rgb[3];
+    for (unsigned i = 0; i < 3; i++)
+        rgb[i] = component(interpolate(off->snow[i], on->snow[i], blendLevel()) >> 2);
+    return RGB15(rgb[0], rgb[1], rgb[2]);
+}
+
 uint16_t lightingSnowColor(void)
 {
     // PS1 semi-transparent, additive snow over the field backdrop.

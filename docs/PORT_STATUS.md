@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 71 for four-tile intersections and instant subtitle commands. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 72 for the alley insect origins and animation strips. Regenerate older packages locally.
 
 ## Installer
 
@@ -41,6 +41,9 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 
 - In melonDS the closed gate on road 69 kept the lower buttons visible and inactive through all five sampled event ticks. START opened Status afterward. Short inspections and field messages share this behavior.
 - The second gate leads to the nightmare. Returning opens the dead end. A melonDS checkpoint replay verified the match scene, both subtitles, darkness and the warm light on the walls. Backtracking preserved the light and triggered message 26. The gesture uses 21 map animation frames. Cue timing needs PS1 comparison. Harry raises his right arm while walking. The flame follows the hand using the last free tile in the 32 KiB particle atlas and at most eight vertices. Its alpha blending and open hand approximate the original.
+
+- MAP0_S00 loads four insect origins and two MUSHI strips into 1,024 texture bytes and two palette rows in actor slot 2. A host comparison matched 800,000 updates against the pinned movement routines with shared math and random inputs. The port uses an independent random stream, native trigonometry and dark alpha for subtractive ground sprites. In melonDS the insects moved at the stretcher, remained active at the fence and cleared on Cafe entry. Verify visibility during the close-up separately. USA 1.1 has 20 airborne insects near the stretcher, some attracted to Harry’s match, and 60 ground insects near the fence.
+- USA 1.1 second gate event 22 led into a 512-update transition from 300 snowflakes to 300 raindrops. The reference run observed 150 snow and 38 rain at VBlank 10304 and 300 rain at 11238. Two local Beetle PSX runs at 59.94 Hz gave the same buffer intervals from match release to the fence trigger. Of 652 intervals, 127 took two VBlanks, 399 took three and 126 took four (median 50.05 ms, worst 66.73 ms). All 121 sampled close-up intervals took three. The first match caption waited for input. The port currently uses a timer.
 
 - The host replay covers 40 inspection edges, including rotated objects and the car. A melonDS replay walked from the match scene to the corpse on road 71. The score mask advanced from 3 to 63 through all four alley triggers. The wheelchair inspection showed the original text. The tilted wheel turned and its audio channel started within eight metres. Check the positional mix on hardware.
 
@@ -91,7 +94,7 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 
 ## Next work
 
-1. Restore the alley insects and rain and compare the camera and takeover with USA 1.1.
+1. Restore alley rain and compare the camera and takeover with USA 1.1.
 2. Address fog quantization, fixture depth and the Cafe window effects.
 3. Connect the Cafe to the pre-school Old Town streets.
 

@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include "lighting.h"
 #include "particles.h"
+#include "player.h"
+#include "swarm.h"
 #include "vram_layout.h"
 
 enum { MaxSnow = 300, Metre = 4096 };
@@ -147,8 +149,33 @@ static void spawn(Flake *p)
     scatter(p);
 }
 
+static struct {
+    Swarm swarm;
+    ActorTextureRegion texture;
+    unsigned tick, fraction;
+    MapOverlay overlay;
+    bool enabled, visible;
+} bugs;
+
+bool particlesLoadInsects(FILE *file, unsigned slot)
+{
+    uint32_t palettes[16], pixels[256];
+    bugs.enabled = bugs.visible = false;
+    if (fread(bugs.swarm.centers, sizeof bugs.swarm.centers, 1, file) != 1 ||
+        fread(palettes, sizeof palettes, 1, file) != 1 ||
+        fread(pixels, sizeof pixels, 1, file) != 1 ||
+        !uploadEnemyTexture(slot, pixels, sizeof pixels, palettes, sizeof palettes, &bugs.texture))
+        return false;
+    swarmStart(&bugs.swarm);
+    bugs.tick = bugs.fraction = 0;
+    bugs.enabled = true;
+    return true;
+}
+
 void particlesEnter(const RoomEnvironment *env, const SnowRegion *region)
 {
+    if (env->overlay != bugs.overlay) bugs.enabled = bugs.visible = false;
+    bugs.overlay = env->overlay;
     memset(combatEffects, 0, sizeof combatEffects);
     activeEffects = 0;
     effectSeed = env->overlay;
@@ -209,9 +236,21 @@ void particlesCamera(const CameraPose *view)
     snow.anchored = true;
 }
 
-bool particlesTick(void)
+bool particlesTick(int playerX, int playerZ)
 {
     bool changed = advanceEffects();
+    if (bugs.enabled && !(++bugs.tick & 1)) {
+        bool visible = swarmNear(&bugs.swarm,playerX,playerZ);
+        changed |= visible || bugs.visible;
+        bugs.visible = visible;
+        if (visible) {
+            CameraVector hand;
+            bugs.fraction += 33366*4096;
+            swarmStep(&bugs.swarm,bugs.fraction/1000000,playerX,playerZ,
+                      playerMatchHandQ8(&hand) ? &hand : NULL);
+            bugs.fraction %= 1000000;
+        }
+    }
     if (!snow.count || (++snow.tick & 1)) return changed;
     for (unsigned i = 0; i < snow.count; i++) {
         Flake *p = &pool.flakes[i];
@@ -636,12 +675,45 @@ static void drawBeam(const CombatBeam *beam, RoomOrigin origin, const int *clip,
     }
 }
 
+// MAP0_S00 func_800CD8E8 and func_800CE02C project the top left of each
+// FT4 and size its square in 320-wide PS1 pixels from Q8 eye depth.
+static void drawInsects(const int *clip, RoomOrigin origin, int scaleX, int scaleY, int near, int projection)
+{
+    unsigned available = particleBudget(InsectCount,4);
+    GFX_TEX_FORMAT = (bugs.texture.offset>>3) | (TEXTURE_SIZE_128<<20) |
+                     (TEXTURE_SIZE_16<<23) | (GL_RGB16<<26) | GL_TEXTURE_COLOR0_TRANSPARENT;
+    for (unsigned i = 0; i < InsectCount && available; i++) {
+        bool ground = i < GroundCount;
+        CameraVector p = bugs.swarm.insects[i].position;
+        int x = ((p.x>>4)-(origin.x>>4))*8, y = -(p.y>>4)*8, z = ((origin.z>>4)-(p.z>>4))*8;
+        int w = transform(clip+3,x,y,z), depth = w>>3;
+        if (w <= near || depth < (ground ? 66 : 2) || depth >= 2046) continue;
+        int cx = transform(clip,x,y,z), cy = transform(clip+1,x,y,z);
+        if (cx >= w || cx < -w-w/10 || cy <= -w || cy > w+w/7) continue;
+        int px = cx*scaleX>>12, py = cy*scaleY>>12;
+        int size = 16-(depth>>4);
+        int side = w*(size < 3 ? 3 : size)/projection;
+        int u = (ground ? 64 : 0) + 16*((i+bugs.tick/2)&3);
+        GFX_PAL_FORMAT = 2*(bugs.texture.firstPalette+ground);
+        // Dark alpha substitutes for PS1 page 76's subtractive blend.
+        glColor(ground ? 0 : lightingInsectColor());
+        glPolyFmt(POLY_ALPHA(ground ? 24 : 31) | POLY_ID(1+i%62) | POLY_CULL_NONE);
+        glBegin(GL_QUADS);
+        glTexCoord2t16(u*16,0);            glVertex3v16(px,py,-w);
+        glTexCoord2t16((u+16)*16,0);       glVertex3v16(px+side,py,-w);
+        glTexCoord2t16((u+16)*16,15*16);   glVertex3v16(px+side,py-side,-w);
+        glTexCoord2t16(u*16,15*16);        glVertex3v16(px,py-side,-w);
+        glEnd();
+        available--;
+    }
+}
+
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
                    const Flashlight *lamp, const PropGlow *glow, const CombatBeam *beam)
 {
     int power = lamp ? lightingFlarePower() : 0;
     bool textured = activeEffects || power || glow;
-    if (!snow.anchored && !textured && !beam) return;
+    if (!snow.anchored && !textured && !beam && !bugs.visible) return;
     RoomOrigin origin = roomOrigin();
     int scaleX = horizontal*4096/near, scaleY = vertical*4096/near;
     int scalePixel = 5120/projection;
@@ -655,6 +727,7 @@ void particlesDraw(const int clip[16], int horizontal, int vertical, int near, i
     if (glow) drawGlow(glow, origin, clip, scaleX, scaleY, near);
     if (power) drawLamp(lamp, clip, scaleX, scaleY, near, projection, power);
     if (beam) drawBeam(beam, origin, clip, scaleX, scaleY, 3277/projection, near);
+    if (bugs.visible) drawInsects(clip,origin,scaleX,scaleY,near,projection);
     if (!snow.anchored) return;
     unsigned available = particleBudget(snow.count, 3);
     if (!available) return;

@@ -1590,6 +1590,15 @@ static bool matchHeld;
 
 void playerHoldMatch(bool held) { matchHeld = held; }
 
+bool playerMatchHandQ8(CameraVector *point)
+{
+    if (!matchHeld) return false;
+    ActorMatrix pose[11];
+    const ActorMatrix *hand = rightHand(pose, sinLerp(yaw*8), cosLerp(yaw*8), collisionFloor(x,z).height);
+    *point = (CameraVector){hand->t[0], hand->t[1], hand->t[2]};
+    return true;
+}
+
 void playerStart(const GameState *point)
 {
     matchHeld = false;

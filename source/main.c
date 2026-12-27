@@ -526,7 +526,7 @@ int main(void)
         while (debt >= step) {
             int sound = -1;
             if (point.ticks != UINT32_MAX) point.ticks++;
-            if (inRoom) roomChanged |= particlesTick();
+            if (inRoom) roomChanged |= particlesTick(point.x, point.z);
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && inventoryAmount(ItemFlashlight) &&
                                             !pickupActive() && !fieldEventLocksFlashlight());

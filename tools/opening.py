@@ -30,7 +30,25 @@ def nightmare_dialogue(disc, body, overlay):
     return map_dialogue(disc, body, pages, commands)
 
 
-def opening_assets(disc, body):
+def insect_data(disc, overlay, indexed_tim):
+    # USA MAP0_S00 func_800CBFB0 passes four VECTOR3s to func_800D0394.
+    start = 0x800ca79c - 0x800c9578
+    centers = overlay[start:start + 4*12]
+    if len(centers) != 48:
+        raise ValueError("truncated alley insect origins")
+    for i, (x, y, z) in enumerate(struct.iter_unpack("<3i", centers)):
+        if not (-280*4096 < x < -240*4096 and 200*4096 < z < 260*4096 and
+                (-2*4096 < y < 0 if i == 0 else y == 0)):
+            raise ValueError("invalid alley insect origin")
+    # MUSHI.TIM contains both four-frame strips. The ground strip uses CLUT + 1.
+    tim = disc.read("TIM/MUSHI.TIM")
+    _, pixels, stride, height = indexed_tim(tim, 0)
+    if (stride, height, struct.unpack_from("<H", tim, 18)[0]) != (64, 16, 2):
+        raise ValueError("unexpected insect texture layout")
+    return centers + tim[20:84] + pixels
+
+
+def opening_assets(disc, body, indexed_tim):
     route = ((-1, 4), (-1, 3), (-2, 3), (-2, 2), (-2, 1))
     pairs = [tuple(sorted(pair)) for pair in pairwise(route)]
     pairs.extend([((-1, 3), (0, 3)), ((0, 3), (0, 4)), ((-1, 4), (0, 4))])
@@ -73,7 +91,7 @@ def opening_assets(disc, body):
         "ambush.dat": old_town(disc, 82, [((-7, 5), (-7, 6))], lit=True,
                                replacements={(-7, 6): (-7, 8)}),
         "alleyend.dat": old_town(disc, 80, [((-5, 5),)], lit=True),
-        "alley.dat": b"SHA2" + strike,
+        "alley.dat": b"SHA3" + strike + insect_data(disc, data, indexed_tim),
         "matchtext.dat": silent_line(25, 30),
         "deadend.dat": silent_line(26),
         "stretcher.dat": silent_line(29),

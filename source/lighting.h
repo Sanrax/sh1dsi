@@ -46,6 +46,7 @@ bool lightingInitBorders(void);
 void lightingFieldScreen(bool active, unsigned shade);
 void lightingScreen(bool enabled);
 unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLight);
+uint16_t lightingInsectColor(void);
 uint16_t lightingSnowColor(void);
 uint16_t lightingAmbientColor(void);
 // Sample in room-local PS1 Q8 with a 12-bit heading.
