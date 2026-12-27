@@ -1005,6 +1005,26 @@ static void changeDepthLayer(unsigned previous, unsigned next)
     glMatrixMode(GL_MODELVIEW);
 }
 
+// Hardware fog can round all three channels on the same scanline.
+// Perturb the low bit before fogging. The translucent pass keeps the
+// opaque W depth and fog flag, so it follows every surface in the view.
+static void ditherFog(int horizontal, int vertical, int near)
+{
+    glLoadIdentity();
+    GFX_TEX_FORMAT = ((EnemyTextureOffset+EffectTextureOffset)>>3) | GL_TEXTURE_WRAP_S |
+                     GL_TEXTURE_WRAP_T | GL_TEXTURE_COLOR0_TRANSPARENT | (GL_RGB16<<26);
+    GFX_PAL_FORMAT = 2*EffectFirstPalette;
+    glPolyFmt(POLY_ALPHA(1) | POLY_FOG | POLY_ID(63) | POLY_CULL_NONE);
+    glColor(RGB15(31,31,31));
+    int x = horizontal*2, y = vertical*2, z = -near*2;
+    glBegin(GL_QUADS);
+    glTexCoord2t16(0,0);             glVertex3v16(-x,y,z);
+    glTexCoord2t16(256*16,0);        glVertex3v16(x,y,z);
+    glTexCoord2t16(256*16,192*16);   glVertex3v16(x,-y,z);
+    glTexCoord2t16(0,192*16);        glVertex3v16(-x,-y,z);
+    glEnd();
+}
+
 void roomDraw(const Medallion *medal)
 {
     bool solved = medal->phase >= MedalLanded;
@@ -1175,6 +1195,7 @@ void roomDraw(const Medallion *medal)
     if (geometryScale != 1) glPopMatrix(1);
     particlesDraw(visibilityMatrix, horizontal, vertical, near, distance,
                   showLamp && lit ? &lamp : NULL, glow, beam.color ? &beam : NULL);
+    if (fog && !lightingDark() && !lightingInterior()) ditherFog(horizontal, vertical, near);
     pickupDrawItem();
     glFlush(GL_WBUFFERING);
     if (holdingFrame) releaseFrame();

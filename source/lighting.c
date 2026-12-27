@@ -323,9 +323,9 @@ static void updateEnvironment(unsigned roadLight)
         if (a->fog && !b->fog) weight = beam*2 > FullBeam ? beam*2-FullBeam : 0;
         unsigned distance = interpolate(a->distance, b->distance, weight) >> 4;
         glFogColor(clearColor[0], clearColor[1], clearColor[2], 31);
-        // At shift 8 each W-buffer entry spans a metre. Widen the step for
+        // At shift 9 each W-buffer entry spans half a metre. Widen the step for
         // longer transition distances so the complete ramp fits 32 entries.
-        unsigned shift = 8, step = 256;
+        unsigned shift = 9, step = 128;
         while (32*step < distance) { step *= 2; shift--; }
         glFogShift(shift);
         glFogOffset(0);
@@ -349,6 +349,7 @@ unsigned lightingPrepare(int pointIntensity, bool blackBackdrop, unsigned roadLi
     flash = false;
     if (blackBackdrop) glClearColor(0,0,0,31);
     else glClearColor(clearColor[0],clearColor[1],clearColor[2],31);
+    glClearFogEnable(fog && !blackBackdrop);
     if (fog) glEnable(GL_FOG);
     else glDisable(GL_FOG);
     return fog ? POLY_FOG : 0;

@@ -65,14 +65,28 @@ bool uploadEffectTexture(FILE *file)
     vramSetBankB(VRAM_B_LCD);
     unsigned done = 0;
     while (done < EffectTextureBytes && fread(block, sizeof block, 1, file) == 1) {
+        // The first 32 transparent A3I5 texels can also be sampled as
+        // an 8x8 RGB16 ordered dither. Both 0x10 and 0x02 have zero alpha.
+        if (!done) {
+            for (unsigned row = 0; row < 8; row++) {
+                if (block[row]) {
+                    vramSetBankB(VRAM_B_TEXTURE_SLOT2);
+                    return false;
+                }
+                block[row] = row & 1 ? 0x02100210 : 0x10021002;
+            }
+        }
         memcpy((uint8_t *)VRAM_B+EffectTextureOffset+done, block, sizeof block);
         done += sizeof block;
     }
     vramSetBankB(VRAM_B_TEXTURE_SLOT2);
     if (done != EffectTextureBytes || fgetc(file) != EOF || ferror(file)) return false;
     vramSetBankE(VRAM_E_LCD);
-    // Only index zero is used. Color comes from vertex modulation.
-    ((uint16_t *)VRAM_E)[EffectFirstPalette*16] = 0x7fff;
+    // Effects modulate index zero. The dither uses indices one and two.
+    volatile uint16_t *palette = (volatile uint16_t *)VRAM_E + EffectFirstPalette*16;
+    palette[0] = 0x7fff;
+    palette[1] = 0;
+    palette[2] = RGB15(16,16,16);
     vramSetBankE(VRAM_E_TEX_PALETTE);
     return true;
 }

@@ -97,6 +97,9 @@ def particle_atlas(disc):
             offset = 2*y*stride+x
             total = sum(red[b & 15]+red[b >> 4] for b in (pixels[offset], pixels[offset+stride]))
             result[4+(96+y)*128+96+x] = ((7*total+62)//124) << 5
+    # uploadEffectTexture shares the first 32 transparent texels with the fog dither.
+    if any(result[4:36]):
+        raise ValueError("particle atlas overlaps the fog dither")
     return result
 
 
