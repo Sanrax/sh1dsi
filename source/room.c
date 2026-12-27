@@ -37,7 +37,10 @@ typedef struct {
     uint8_t state, page, palette, flags;
     uint32_t quads;
 } Batch;
-enum { BatchLayerShift = 3, LayerNear = 1, LayerFar = 2 };
+enum { BatchLayerShift = 3 };
+// Ranks of func_800571D0's OT offsets (2, 0, 4, 33, 66, 99) relative
+// to normal. Use one DSi W step per rank to retain physical occlusion.
+static const int8_t layerRank[] = {0, -1, 1, 2, 3, 4};
 
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
 
@@ -468,7 +471,7 @@ static bool loadStreetGeometry(RoomInput *input, long bytes, RoomId room)
         bool churchItem = room == BalkanChurch && (b->state == FlaurosBatch || b->state == DrawbridgeKeyBatch);
         bool bridge = (room == SchoolStreet || room == BridgeControl) && b->state == DrawbridgeSpanBatch;
         if ((b->state != StaticBatch && !churchItem && !bridge) || b->page >= header.pages ||
-            b->palette >= pages[b->page].palettes || (b->flags >> BatchLayerShift) > LayerFar ||
+            b->palette >= pages[b->page].palettes || (b->flags >> BatchLayerShift) >= sizeof layerRank/sizeof *layerRank ||
             !b->quads || b->quads > MaxStreetVertices/4-quads)
             return false;
         if (!parts[b->state].present) return false;
@@ -776,7 +779,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     for (unsigned i = 0; i < header.batches; i++) {
         Batch *b = &batches[i];
         if (roomRead(b, sizeof *b, 1, &input) != 1 || b->page >= header.pages ||
-            b->state > maxState || (b->flags >> BatchLayerShift) > LayerFar || (!streamed && (b->flags & 4)) ||
+            b->state > maxState || (b->flags >> BatchLayerShift) >= sizeof layerRank/sizeof *layerRank || (!streamed && (b->flags & 4)) ||
             b->palette >= pages[b->page].palettes ||
             ((chemical || pour || phoneRoom || rubberBall || roof || classroomKey || locker) && b->page >= scenePages) ||
             (rubberBall && b->state != StaticBatch && b->state != RubberBallBatch) ||
@@ -990,7 +993,7 @@ static bool pushPose(const PropPose *pose)
     return true;
 }
 
-// Match the three LM ordering buckets without translating decals off
+// Match the six LM ordering buckets without translating decals off
 // their backing surfaces. Uniform eye-space scaling changes W (depth)
 // while leaving X/W and Y/W unchanged. The projection stack has one slot.
 static void changeDepthLayer(unsigned previous, unsigned next)
@@ -998,7 +1001,7 @@ static void changeDepthLayer(unsigned previous, unsigned next)
     glMatrixMode(GL_PROJECTION);
     if (previous) glPopMatrix(1);
     if (next) {
-        int scale = next == LayerNear ? 4096-32 : 4096+32;
+        int scale = 4096 + 32*layerRank[next];
         glPushMatrix();
         glScalef32(scale, scale, scale);
     }

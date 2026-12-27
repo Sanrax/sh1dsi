@@ -747,9 +747,13 @@ def collision_edges(ipd, room):
     return output + struct.pack("<H", floor_count) + floors
 
 
+# func_800571D0 maps s_ModelHeader.field_B_1 to this PS1 OT offset.
+MODEL_OT_OFFSETS = (2, 0, 4, 33, 66, 99)
+
+
 def batch_order(flags):
     # Group by projection and retain the separate translucent pass.
-    return flags & 1, (1, 2, 0)[flags >> 3]
+    return flags & 1, -MODEL_OT_OFFSETS[flags >> 3]
 
 
 def model_directory(data):
@@ -757,10 +761,10 @@ def model_directory(data):
     models = {}
     for i in range(count):
         name, meshes, base, _, flags, ptr = struct.unpack_from("<8s4BI", data, model_ptr + 16*i)
-        # s_ModelHeader.field_B_1 selects an ordering-table offset in
-        # func_800571D0. Near (0) and far (4) straddle the normal bucket (2).
+        # Keep the distant wall layers as well as the near decal layer.
+        # The switch default for 6 and 7 is the normal bucket.
         order = (flags >> 1) & 7
-        layer = order << 3 if order in (1, 2) else 0
+        layer = order << 3 if order < len(MODEL_OT_OFFSETS) else 0
         models[name.rstrip(b"\0")] = data, meshes, base, ptr, layer, flags
     return models
 
