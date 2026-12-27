@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <limits.h>
 #include "player.h"
+#include "player_path.h"
 
 enum { Look = 132, FirstLine = 162, LastKey = 852, LastLine = LastKey+90, End = LastLine+240 };
 typedef struct { int16_t camera[7]; SceneActor hero; } Frame;
@@ -188,76 +189,86 @@ int openingFootstepRoute(const GameState *state, bool action)
     return -1;
 }
 
-enum { Listen = 180, Turn = 30, Run = Listen+Turn+90 };
-static SceneWaypoint path[7];
-static int pathCount, heading, turnBy;
-static const SceneCue question = {Listen+Turn, Run, 0};
+// MapEvent_CutsceneCherylFootsteps0–2 and MapEvent_CutsceneCherylRedirect0–3.
+// Waits use the raw clock. Brake before turning, and build the zero-distance
+// turn waypoint from the stopped position, not the trigger position.
+static PlayerPath path;
+static PlayerWaypoint destination[6];
+static unsigned routeIndex;
+static int timer, stepTimer, returnHeading;
+static bool turning, running;
 
-static void distantStep(int x, int z)
+static void distantStep(void)
 {
-    // Project the sound 16 metres toward Cheryl at (-29.5, 128.7).
-    int dx = (-120832-x)>>6, dz = (527155-z)>>6;
-    unsigned distance = sqrt32(dx*dx+dz*dz);
-    if (distance < 16*64) return;
-    CameraVector source = {x+dx*65536/(int)distance, 0, z+dz*65536/(int)distance};
-    SpatialMix mix = audioSpatialMix(playerView(), (CameraVector){x,0,z}, source,
+    GameState hero;
+    playerSavePose(&hero);
+    int dx = -120832-hero.x, dz = 527155-hero.z;
+    if (playerVectorLength(dx>>6,dz>>6) < 16*64) return;
+    stepTimer += path.rawDelta;
+    if (stepTimer <= 3276) return;
+    stepTimer = 0;
+    int angle = fixedAngle(dx,dz)*8;
+    CameraVector source = {hero.x+16*sinLerp(angle),0,hero.z+16*cosLerp(angle)};
+    SpatialMix mix = audioSpatialMix(playerView(), (CameraVector){hero.x,0,hero.z}, source,
                                      fieldAudioVolume(CherylFootstep), 75+(rand()&31));
     if (mix.volume) fieldAudioPlayMixed(CherylFootstep, mix.volume, mix.pan);
 }
 
+static bool waited(int delay)
+{
+    timer += path.rawDelta;
+    return timer > delay && (playerStopped() || timer-delay > 4096);
+}
+
+static bool listen(void)
+{
+    if (!playerPathTick(&path)) return false;
+    distantStep();
+    if (turning) return !path.count;
+    if (waited(3*4096)) {
+        GameState hero;
+        playerSavePose(&hero);
+        destination[0] = (PlayerWaypoint){hero.x,hero.z};
+        playerPathStart(&path,destination,1,routes[routeIndex].heading,PlayerScriptedWalk);
+        turning = true;
+    }
+    return false;
+}
+
+static bool arrived(void) { return running && !path.count; }
+
 static bool follow(unsigned age)
 {
-    int x, z;
-    cinematicPosition(path, pathCount, age, &x, &z);
-    if (age%48 == 0) distantStep(x,z);
-    PlayerAction action = PlayerMove;
-    if (age > Listen && age <= Listen+Turn && turnBy) {
-        int turn = age-Listen;
-        heading = (heading+turnBy*turn/Turn-turnBy*(turn-1)/Turn)&4095;
-        action = turnBy > 0 ? PlayerScriptedTurnRight : PlayerScriptedTurnLeft;
-    } else if (age >= Run) {
-        int nx, nz;
-        cinematicPosition(path, pathCount, age+1, &nx, &nz);
-        int delta = ((fixedAngle(nx-x,nz-z)-heading+2048)&4095)-2048;
-        heading = (heading+(delta < -48 ? -48 : delta > 48 ? 48 : delta))&4095;
-        action = PlayerScriptedRun;
+    if (!playerPathTick(&path)) return false;
+    distantStep();
+    // MAP_MSG(20) is ~J0(1.5). USA 1.1 enters state 5 on VBlank
+    // 4388 and sets the path in state 6 on VBlank 4484.
+    if (age >= 97 && !running) {
+        int count = routes[routeIndex].count;
+        for (int i = 0; i < count; i++) {
+            HalfMetres point = routes[routeIndex].path[i];
+            destination[i] = (PlayerWaypoint){point.x*2048,128*4096+point.z*2048};
+        }
+        playerPathStart(&path,destination,count,3072,PlayerScriptedRun);
+        running = true;
     }
-    playerScriptedPose(x,z,heading);
-    playerTick(0,0,action);
     return true;
 }
 
-static void arrive(bool skipped)
-{
-    SceneWaypoint end = path[pathCount-1];
-    playerScriptedPose(end.x, end.z, 3072);
-    playerStopMovement();
-    (void)skipped;
-}
-
-static Cinematic footsteps = {
+static const SceneCue question = {1,97,0};
+static const Cinematic footsteps = {
     .border = BorderFade, .holdBorder = true,
-    .asset = "footsteps", .cues = &question, .count = 1,
-    .advance = follow, .finish = arrive
+    .asset = "footsteps", .cues = &question, .count = 1, .duration = 97,
+    .prepare = listen, .advance = follow, .complete = arrived
 };
 
-bool openingStartFootsteps(SceneOpen open, unsigned route, const GameState *state)
+bool openingStartFootsteps(SceneOpen open, unsigned route)
 {
     if (cinematicActive() || route >= sizeof routes/sizeof routes[0]) return false;
-    heading = state->yaw;
-    turnBy = ((routes[route].heading-heading+2048)&4095)-2048;
-    path[0] = (SceneWaypoint){Run, state->x, state->z};
-    pathCount = routes[route].count+1;
-    for (int i = 1; i < pathCount; i++) {
-        HalfMetres point = routes[route].path[i-1];
-        int x = point.x*2048, z = 128*4096+point.z*2048;
-        int dx = (x-path[i-1].x)>>6, dz = (z-path[i-1].z)>>6;
-        int speed = mapRunSpeed(roomOverlay(roomCurrent()), x, z);
-        int ticks = (sqrt32(dx*dx+dz*dz)*64*60+speed-1)/speed;
-        path[i] = (SceneWaypoint){path[i-1].at+ticks, x, z};
-    }
-    footsteps.duration = path[pathCount-1].at;
-    playerStopMovement();
+    path = (PlayerPath){0};
+    timer = stepTimer = 0;
+    turning = running = false;
+    routeIndex = route;
     return cinematicStart(&footsteps, open);
 }
 
@@ -288,34 +299,24 @@ unsigned openingChasePoint(GameState *state)
     return 0;
 }
 
-enum { Warning = 18, Return = Warning+120, TurnBack = Return+30, Resume = TurnBack+12 };
-static const SceneCue reminder = {Warning, Return, 0};
+static bool brake(void)
+{
+    return playerPathTick(&path) && waited(1228);
+}
 
 static bool redirectTick(unsigned age)
 {
-    int ageTurn = age > Return ? age-Return : 0;
-    if (ageTurn > TurnBack-Return) ageTurn = TurnBack-Return;
-    int angle = (heading+turnBy*ageTurn/(TurnBack-Return))&4095;
-    int x, z;
-    cinematicPosition(path, 2, age, &x, &z);
-    playerScriptedPose(x,z,angle);
-    PlayerAction action = PlayerMove;
-    if (age >= TurnBack) action = PlayerScriptedRun;
-    else if (age > Return) action = turnBy < 0 ? PlayerScriptedTurnLeft : PlayerScriptedTurnRight;
-    playerTick(0,0,action);
-    return true;
-}
-
-static void redirectEnd(bool skipped)
-{
-    (void)skipped;
-    playerScriptedPose(path[1].x,path[1].z,(heading+turnBy)&4095);
-    playerStopMovement();
+    (void)age;
+    bool updated = playerPathTick(&path);
+    if (!running && cinematicReadLine()) {
+        playerPathStart(&path,destination,1,returnHeading,PlayerScriptedRun);
+        running = true;
+    }
+    return updated;
 }
 
 static const Cinematic redirect = {
-    .asset = "redirect", .cues = &reminder, .count = 1, .duration = Resume,
-    .advance = redirectTick, .finish = redirectEnd
+    .asset = "redirect", .count = 1, .prepare = brake, .advance = redirectTick, .complete = arrived
 };
 
 bool openingRedirect(SceneOpen open, const GameState *state, unsigned index)
@@ -325,11 +326,11 @@ bool openingRedirect(SceneOpen open, const GameState *state, unsigned index)
     };
     if (index < 11 || index > 14 || cinematicActive()) return false;
     unsigned i = index-11;
-    heading = state->yaw;
-    turnBy = ((offsets[i].yaw-heading+2048)&4095)-2048;
-    path[0] = (SceneWaypoint){TurnBack,state->x,state->z};
-    path[1] = (SceneWaypoint){Resume,state->x+offsets[i].x,state->z+offsets[i].z};
-    playerStopMovement();
+    path = (PlayerPath){0};
+    timer = 0;
+    running = false;
+    returnHeading = offsets[i].yaw;
+    destination[0] = (PlayerWaypoint){state->x+offsets[i].x,state->z+offsets[i].z};
     return cinematicStart(&redirect, open);
 }
 

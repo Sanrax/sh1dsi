@@ -273,7 +273,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         if (!gameEvent(state, 2)) {
             int route = openingFootstepRoute(state, pressed & KEY_A);
             if (route >= 0)
-                return started(openingStartFootsteps(open, route, state), "Missing or invalid footsteps scene.");
+                return started(openingStartFootsteps(open, route), "Missing or invalid footsteps scene.");
         } else if (!gameEvent(state, 3)) {
             fieldMovie(directory, open, "sighting");
             gameSetEvent(state, 3, true);

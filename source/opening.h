@@ -12,7 +12,7 @@ bool openingInsideEdge(const GameState *state, unsigned index);
 bool openingInsideBox(const GameState *state, unsigned index);
 unsigned openingSceneFlag(void);
 int openingFootstepRoute(const GameState *state, bool action);
-bool openingStartFootsteps(SceneOpen open, unsigned route, const GameState *state);
+bool openingStartFootsteps(SceneOpen open, unsigned route);
 unsigned openingChasePoint(GameState *state);
 bool openingRedirect(SceneOpen open, const GameState *state, unsigned index);
 bool openingGateReminder(SceneOpen open);
