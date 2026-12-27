@@ -10,7 +10,7 @@
 #include "collision.h"
 #include "fixed_angle.h"
 #include "field_audio.h"
-#include "player.h"
+#include "player_path.h"
 
 static SceneModel model;
 static CameraPose camera;
@@ -127,9 +127,11 @@ bool cherylStart(SceneOpen open)
 }
 
 // MAP0_S00 has two different entrances into the same southbound chase.
-static SceneWaypoint entry[2];
-static int startAngle, runAngle;
-static bool sideEntry;
+static PlayerPath entry;
+static PlayerWaypoint entryPoint;
+static CameraMotion chaseMotion;
+static int entryStep, entryTimer;
+static bool sideEntry, gateView;
 static int chaseSpeed;
 
 static CameraPose alleyView(int x, int z, int yaw, bool entering)
@@ -138,17 +140,30 @@ static CameraPose alleyView(int x, int z, int yaw, bool entering)
     int eyeX = x < -127*2048 ? -127*2048 : x > -123*2048 ? -123*2048 : x;
     int eyeZ = z+2*c+4*4096;
     if (entering && eyeZ > 130*4096) eyeZ = 130*4096;
-    return (CameraPose){entering ? -62*4096 : eyeX, entering ? 3*c/5-7536 : c/5-7373,
+    return (CameraPose){entering ? -62*4096 : eyeX, entering ? ((2457*c)>>12)-7536 : ((819*c)>>12)-7372,
                         eyeZ, x,-2867,z-5*4096};
 }
 
-static const CameraPose *chaseCamera(int x, int z, int yaw)
+static void followAlley(CameraPose target, int dt, bool warp)
+{
+    CameraOverride shot = {.target=target, .warpEye=warp, .warpWatch=warp};
+    cameraTickScenePose(&chaseMotion, &(CameraSubject){0}, &shot, 0, dt);
+    camera = cameraAimView(chaseMotion.eye, &chaseMotion.aim);
+}
+
+// MAP0_S00 func_800DCA30 keeps both the eye and the watch velocities
+// across the handoff. Warp only when switching to or from the gate shot.
+static const CameraPose *chaseCamera(int x, int z, int yaw, int dt)
 {
     if (z < 48*4096 && x > -59*4096) {
-        camera = (CameraPose){-248013,-2089,195092,-233103,-5161,188989};
+        followAlley((CameraPose){-248012,-2088,195092,-233103,-5160,188989},dt,!gateView);
+        gateView = true;
     } else if (z < 100*4096 || (z < 121*4096 && x < -58*4096)) {
-        camera = alleyView(x,z,yaw,false);
+        followAlley(alleyView(x,z,yaw,false),dt,gateView);
+        gateView = false;
     } else {
+        if (chaseMotion.active) playerResumeSceneCamera(camera,playerRoadHeading(),dt,0);
+        chaseMotion.active = gateView = false;
         playerSetMapCamera(NULL, 0);
         return playerView();
     }
@@ -156,73 +171,137 @@ static const CameraPose *chaseCamera(int x, int z, int yaw)
     return &camera;
 }
 
+// MapEvent_CutsceneCherylIntoTheAlley. State 5 runs the path and timer
+// together. State 6 keeps executing that same path after the camera cut.
+static void enterFront(const GameState *hero, int dt)
+{
+    switch (entryStep) {
+    case 1:
+        if (!playerStopped() && entryTimer <= 4096) break;
+        entryPoint = (PlayerWaypoint){hero->x,hero->z};
+        playerPathStart(&entry,&entryPoint,1,2048,PlayerScriptedWalk);
+        camera = (CameraPose){hero->x+983,-16629,hero->z-5*4096,
+                              hero->x-2949,-8642,hero->z-6676};
+        entryStep = 3;
+        break;
+    case 3:
+        if (!entry.count) {
+            entryTimer = 0;
+            entryStep = 4;
+        }
+        break;
+    case 4:
+        if (entryTimer > 4096) {
+            entryPoint = (PlayerWaypoint){-62*4096,hero->z-10*4096};
+            playerPathStart(&entry,&entryPoint,1,2048,PlayerScriptedRun);
+            entryTimer = 0;
+            entryStep = 5;
+        }
+        break;
+    case 5:
+        if (entryTimer > 4096) entryStep = 6;
+        break;
+    case 6: {
+        followAlley(alleyView(hero->x,hero->z,hero->yaw,true),dt,false);
+        if (!entry.count) entryStep = 7;
+        break;
+    }
+    }
+}
+
+// func_800DB26C halves g_DeltaTime only. Event_WaitTimer still counts
+// g_DeltaTimeRaw for the pause before and after the turn.
+static void enterSide(const GameState *hero)
+{
+    switch (entryStep) {
+    case 1:
+        if (!playerStopped() && entryTimer <= 4096) break;
+        playerPathStart(&entry,&entryPoint,1,3072,PlayerScriptedRun);
+        entryStep = 2;
+        break;
+    case 2:
+        if (!entry.count) {
+            entry.slow = true;
+            entryTimer = 0;
+            entryStep = 3;
+        }
+        break;
+    case 3:
+        if (entryTimer > 3276) {
+            entryPoint = (PlayerWaypoint){hero->x,hero->z};
+            playerPathStart(&entry,&entryPoint,1,2560,PlayerScriptedRun);
+            entry.slow = true;
+            entryStep = 4;
+        }
+        break;
+    case 4:
+        if (!entry.count) {
+            entryTimer = 0;
+            entryStep = 5;
+        }
+        break;
+    case 5:
+        if (entryTimer > 4096) entryStep = 6;
+        break;
+    }
+}
+
 static bool enterTick(unsigned age)
 {
-    int x,z;
-    int tick = age;
-    cinematicPosition(entry,2,tick,&x,&z);
-    int yaw = runAngle;
-    PlayerAction action = tick >= entry[0].at && tick < entry[1].at ? PlayerScriptedRun : PlayerMove;
-    if (!sideEntry) {
-        if (age < 30) {
-            int delta = ((2048-startAngle+2048)&4095)-2048;
-            yaw = (startAngle+delta*tick/30)&4095;
-            action = delta < 0 ? PlayerScriptedTurnLeft : PlayerScriptedTurnRight;
-        } else if (tick < entry[0].at) yaw = 2048;
-        if (tick >= entry[0].at+60) camera = alleyView(x,z,yaw,true);
-    } else {
-        int turn = tick-entry[1].at-96;
-        if (turn > 0) {
-            yaw = turn >= 30 ? 2560 : 3072-512*turn/30;
-            if (turn < 30) action = PlayerScriptedTurnLeft;
-        }
-    }
-    playerScriptedPose(x,z,yaw);
-    playerTick(0,0,action);
+    if (!playerPathTick(&entry)) return false;
+    GameState hero;
+    playerSavePose(&hero);
+    entryTimer += entry.rawDelta;
+    if (sideEntry) {
+        if (entryStep >= 4) chaseCamera(hero.x,hero.z,hero.yaw,entry.rawDelta/2);
+        enterSide(&hero);
+    } else enterFront(&hero,entry.rawDelta);
     frame = cinematicFrame(clips,1,age,&next);
     return true;
+}
+
+static bool enterDone(void)
+{
+    return entryStep == (sideEntry ? 6 : 7);
 }
 
 static void enterFinish(bool skipped)
 {
     (void)skipped;
-    int angle = sideEntry ? 2560 : 2048;
-    playerScriptedPose(entry[1].x,entry[1].z,angle);
-    chaseCamera(entry[1].x,entry[1].z,angle);
-    playerStopMovement();
+    GameState hero;
+    playerSavePose(&hero);
+    chaseCamera(hero.x,hero.z,hero.yaw,4096/60);
 }
 
-static Cinematic alley = {
-    .border = BorderFade, .advance = enterTick, .finish = enterFinish, .view = view
+static const Cinematic alley = {
+    .border = BorderFade, .advance = enterTick, .complete = enterDone, .finish = enterFinish, .view = view
 };
 
-unsigned cherylSceneFlag(void)
+unsigned cherylSceneFlag(GameState *hero)
 {
     if (cinematicPlaying(&sighting)) return 4;
-    if (cinematicPlaying(&alley)) return 7;
-    return 0;
+    if (!cinematicPlaying(&alley)) return 0;
+    if (sideEntry && entryStep >= 4) gameSetEvent(hero,8,true);
+    return 7;
 }
 
 bool cherylEnterAlley(const GameState *hero, bool side)
 {
     if (!model.actor.storage || cinematicActive()) return false;
-    int x = hero->x, z = hero->z;
-    startAngle = hero->yaw;
     sideEntry = side;
-    entry[0] = (SceneWaypoint){side ? 0 : 90,x,z};
-    entry[1] = (SceneWaypoint){0,side ? -121*2048 : -62*4096,side ? z : z-10*4096};
-    int dx = (entry[1].x-x)>>6, dz = (entry[1].z-z)>>6;
-    runAngle = fixedAngle(dx,dz)&4095;
-    entry[1].at = entry[0].at+(sqrt32(dx*dx+dz*dz)*12+63)/64;
-    alley.duration = entry[1].at+(side ? 96+30+120 : 1);
+    entry = (PlayerPath){0};
+    entryPoint = (PlayerWaypoint){-121*2048,hero->z};
+    entryStep = 1;
+    entryTimer = 0;
+    chaseMotion = (CameraMotion){0};
+    gateView = false;
     camera = side ? (CameraPose){-62*4096,-9175,117*4096,-62*4096,-2867,104*4096}
-                  : (CameraPose){x+983,-16630,z-5*4096,x-2949,-8643,z-6676};
+                  : *playerView();
     cherylX = -62*4096;
-    cherylZ = z-(side ? 9 : 19)*4096;
+    cherylZ = hero->z-(side ? 9 : 19)*4096;
     heading = 2048;
     chaseSpeed = 0;
     visible = true;
-    playerStopMovement();
     return cinematicStart(&alley,NULL);
 }
 
@@ -261,7 +340,7 @@ void cherylChaseTick(GameState *hero)
 {
     enum { Jog = 7373 };
     // Visibility must use the new view even before the first draw after a cut.
-    const CameraPose *eye = gameEvent(hero,8) ? chaseCamera(hero->x,hero->z,hero->yaw) : playerView();
+    const CameraPose *eye = gameEvent(hero,8) ? chaseCamera(hero->x,hero->z,hero->yaw,4096/60) : playerView();
     if (gameEvent(hero,11)) return;
     bool street = !gameEvent(hero,6);
     int projected;

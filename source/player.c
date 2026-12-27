@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include "player.h"
+#include "player_path.h"
 #include "actor.h"
 #include "collision.h"
 #include "room_catalog.h"
@@ -495,13 +496,7 @@ static void stepPlayer(int heading, int dt)
         int alpha = cosLerp((floor.slopeZ/8)*8);
         vz = (((vz*alpha) >> 12)*alpha) >> 12;
     }
-    unsigned square = vx*vx + vz*vz;
-    // SquareRoot0 indexes its table with a normalized eight-bit value.
-    if (square >= 256) {
-        unsigned shift = 24 - (__builtin_clz(square) & ~1u);
-        square = (square >> shift) << shift;
-    }
-    int distance = ((int)sqrt32(square)*dt) >> 12;
+    int distance = (playerVectorLength(vx,vz)*dt) >> 12;
     collisionMove(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
 }
 
@@ -1022,7 +1017,7 @@ static unsigned restAnimation(unsigned next, int dt, bool controlled)
     return idleTicks >= 300 && playerHealth() >= 60*4096 ? RestLook : Idle;
 }
 
-static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scriptedControl)
+static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scriptedControl, PlayerPath *path)
 {
     if (!ready) return false;
     selfRequested = input.search && optionsCurrent()->selfView;
@@ -1033,6 +1028,10 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     tickFraction += 33366 * 4096;
     int dt = tickFraction / 1000000;
     tickFraction %= 1000000;
+    if (path) {
+        path->rawDelta = dt;
+        if (path->slow) dt /= 2;
+    }
     playerHealthTick(dt);
     int health = playerHealth();
     // Player_ReceiveDamage discards hits while a scene owns control. A
@@ -1063,7 +1062,11 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         if (clip == FallBackward) hurtVelocity = hurtVelocity > 3*dt ? hurtVelocity-3*dt : 0;
         else hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && !wasGrabbed && health > 0) {
-        next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
+        if (path) {
+            playerPathControl(path, x, z, &yaw, &speed, firstFrame[clip]+(frameQ12>>12), dt);
+            if (speed) stepPlayer(yaw, dt);
+            next = path->action == PlayerMove ? Idle : scripted[path->action];
+        } else next = action == PlayerMove ? locomotion(input, dt) : scripted[action];
         // Waypoints supply the position, but the road camera also needs
         // the runner's speed to follow without falling behind.
         if (action == PlayerScriptedRun) {
@@ -1112,6 +1115,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         }
     }
     next = restAnimation(next, dt, scriptedControl || input.struggle || weaponActive());
+    if (path) exhaustion = 0;
     if (next != RunForward) {
         runDistance = 0;
         runSteps = 0;
@@ -1156,12 +1160,18 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
 bool playerTick(int turn, int walk, PlayerAction action)
 {
     quickTurnRequested = false;
-    return tickPlayer((PlayerMoveInput){.turn = turn, .walk = walk}, action, true);
+    return tickPlayer((PlayerMoveInput){.turn = turn, .walk = walk}, action, true, NULL);
+}
+
+bool playerPathTick(PlayerPath *path)
+{
+    quickTurnRequested = false;
+    return tickPlayer((PlayerMoveInput){0}, PlayerMove, true, path);
 }
 
 bool playerFreeMove(PlayerMoveInput input)
 {
-    return tickPlayer(input, PlayerMove, false);
+    return tickPlayer(input, PlayerMove, false, NULL);
 }
 
 void playerScriptedPose(int worldX, int worldZ, int heading)

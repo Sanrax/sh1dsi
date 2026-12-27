@@ -7,7 +7,7 @@
 bool cherylLoad(SceneOpen open);
 void cherylUnload(void);
 bool cherylStart(SceneOpen open);
-unsigned cherylSceneFlag(void);
+unsigned cherylSceneFlag(GameState *hero);
 void cherylChaseTick(GameState *state);
 bool cherylEnterAlley(const GameState *state, bool side);
 void cherylDraw(unsigned fog, unsigned color);

@@ -229,7 +229,7 @@ SceneStep cinematicTick(bool skip)
     if (!scene) return SceneHeld;
     unsigned age = ++playback.age;
     bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
-    if (skipped || age >= scene->duration) {
+    if (skipped || (scene->complete ? scene->complete() : age >= scene->duration)) {
         if (scene->border && !scene->holdBorder) cinematicBorderEnd();
         releaseScene();
         if (scene->finish) scene->finish(skipped);

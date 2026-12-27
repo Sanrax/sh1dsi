@@ -507,7 +507,7 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive(), cafe = cafeActive();
-    unsigned opening = cherylSceneFlag();
+    unsigned opening = cherylSceneFlag(event->state);
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
     SceneStep step = cinematicTick(event->pressed & (cinematicReading() ? KEY_A | KEY_START : KEY_START));
