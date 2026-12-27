@@ -58,7 +58,9 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 - Cafe inspections use ten ordered PS1 events for eight messages. The host checked the radio and notebook gates in three story states. In melonDS the pinball and blocked door prompts displayed correctly. The collision converter now lets Harry cross the level mat at the exit. All other room files stayed byte-identical.
 - The map pickup uses the CAFE2 camera while movement stays live. The 17-bone Air Screamer occupies 8 KiB and six palettes in bank B alongside Cybil in a separate slot. The host checked the 7.5-second wait, turn and distance cutoff. A focused melonDS run showed wings through the blinds and returned to road 73. Both counter pickups still worked.
 
-- A focused melonDS 1.1 DSi run started at the exit with the handgun equipped and the knife and map flags set. The 930-tick radio scene triggered track 30. The Air Screamer flew over the table, bit Harry three times and fell after five handgun shots. The defeat flag, score fade and death dialogue followed. Host tests checked the normal and skipped scenes. Flight speed, dialogue timing and recoil approximate the PS1. Flying glass fragments and the street AI are pending.
+- A checkpointed New Game replay in melonDS 1.1 DSi mode reached the Cafe notebook without seeded gear. Cybil gave Harry 15 rounds. He collected both drinks, the flashlight, map and knife before the 930-tick window scene. The reserved Air Screamer activated afterward, changed height, bit Harry and died after five shots. The replay checked the moving hit cylinder, defeat mask and shooting kill. The Pocket Radio switched on at pickup. A cold Continue restored the desk pose, 259282 Q12 health, gear, ten loaded rounds, radio and kill. The saved story flags passed and the Old Town map opened. Flight speed, recoil and dialogue timing still need PS1 comparisons. Flying glass and street AI remain open.
+
+- In matched opening and post-sighting views, turning off fog alone removed the road stripe in melonDS. At row 113 after the sighting, common road pixels dropped from RGB5 (9,9,10) to (8,8,9) across all channels. The underlying road stayed (4,5,5).
 
 ## Engine work
 
@@ -89,8 +91,8 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 
 ## Next work
 
-1. Verify the Pocket Radio pickup and post-fight notebook restore from an unmodified Cafe save.
-2. Check the scene timing and add the flying glass effects.
+1. Restore the alley insects and rain and compare the camera and takeover with USA 1.1.
+2. Address fog quantization, fixture depth and the Cafe window effects.
 3. Connect the Cafe to the pre-school Old Town streets.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

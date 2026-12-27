@@ -16,7 +16,7 @@
 * [x] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
 * [ ] **Opening presentation and traversal** — Verify title selection alignment, notebook lettering, animated dialogue and the post-sighting diagonal run on DSpico. Compare the street fog transition, scripted borders, alley takeover, weather, flies at both bodies, closed-gate touch controls and wall fixtures including the Cafe poster against USA 1.1.
 * [ ] **Alley camera fidelity** — Reproduce the reported missing tilt and angle changes against USA 1.1. Compare turns, both gates, the match, corpse approach, reveal and return to play at matched positions, headings and ticks. Trace MAP0_S00 road selection, `MapEvent_CutsceneAlleyNightmare`, waypoint execution and the shared camera transforms. Fix the first divergence and verify framing, roll and timing in melonDS against PS1.
-* [ ] **Cafe 5to2:** Implement Cybil's dialogue via `cinematic.c`, natural acquisition of the **Flashlight**, **Pocket Radio**, **Kitchen Knife**, **Handgun**, and **Old Town Map** (removing the temporary Midwich-piano seeding for normal New Game), and the first **Air Screamer** (flyer) fight.
+* [x] **Cafe 5to2 progression** — The New Game replay verified Cybil’s handgun, flashlight, kitchen knife, Old Town map, first Air Screamer fight, Pocket Radio and cold Continue. Check flight and dialogue timing and restore window debris separately.
 
 **Done when:** New Game plays continuously from the opening through Cafe 5to2, Harry acquires his starting gear authentically, and the Air Screamer validates flying movement, 3D vertical hit queries, and `EnemySpecies` in real play.
 
