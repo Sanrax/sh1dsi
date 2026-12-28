@@ -129,8 +129,10 @@ def prompt_data(disc, number, *, first_floor=False, choices=True, map_bearings=F
 
 
 def model_corners(tmd, counts, material, first_row, row_offset, *, u_offset=0):
+    from room_format import LIMITS
+
     magic, flags, objects, vp, nv, np, nn, pp, faces, scale = struct.unpack_from("<10I", tmd)
-    if (magic, flags, objects, scale) != (65, 0, 1, 0) or (nv, nn, faces) != counts:
+    if (magic, flags, objects, scale) != (65, 0, 1, 0) or (nv, nn, faces) != counts or 3*faces > LIMITS["PickupCornerLimit"]:
         raise ValueError("unexpected pickup TMD")
     data = bytearray()
     for i in range(faces):
@@ -162,23 +164,93 @@ def key_item_tile(disc, first_row, clut, *, column=0, town=False):
     return pixels, tim[20+clut*32:20+(clut+1)*32]
 
 
+# Event_ItemTake and MapEvent_CommonItemTake in the USA overlays. Each
+# entry names its event index, inventory reward, quantity, inspection model
+# and CLUT within the shared atlas. The two shell boxes reuse one model.
+PICKUPS = {
+    "Silver": ("MAP1_S01", [(5, 98, 1, 0, 0)]),
+    "Medicine": ("MAP1_S00", [(3, 32, 1, 0, 1), (4, 33, 1, 1, 0)]),
+    "Chemical": ("MAP1_S01", [(15, 96, 1, 0, 0)]),
+    "Statue": ("MAP1_S01", [(10, 97, 1, 0, 0)]),
+    "Lobby": ("MAP1_S02", [(3, 33, 1, 0, 0), (4, 192, 15, 1, 1)]),
+    "Card": ("MAP1_S02", [((28, 29), 85, 1, 0, 0)]),
+    "Ball": ("MAP1_S02", [((24, 25), 99, 1, 0, 0)]),
+    "Drain": ("MAP1_S02", [(13, 70, 1, 0, 0)]),
+    "Locker": ("MAP1_S03", [(94, 69, 1, 0, 0)]),
+    "Ammunition": ("MAP1_S02", [(0, 34, 1, 0, 0), (1, 194, 6, 1, 1), (2, 194, 6, 1, 1)]),
+    "Shotgun": ("MAP1_S02", [(23, 162, 1, 0, 0)]),
+    "Gordon": ("MAP1_S06", [(3, 71, 1, 0, 0)]),
+    "Altar": ("MAP2_S01", [(3, 100, 1, 0, 0), (4, 72, 1, 1, 1)]),
+}
+
+
+def pickup_entries(disc, name, items, models):
+    from room import map_events, map_point_tables
+    from room_format import LIMITS
+
+    data, base, count, events = map_point_tables(disc, name)
+    rows = list(map_events(data, events, name))
+    if not 0 < models <= len(items) <= LIMITS["RoomPickupLimit"]:
+        raise ValueError(f"{name} exceeds pickup capacity")
+    if {row[3] for row in items} != set(range(models)):
+        raise ValueError(f"invalid pickup model references in {name}")
+    result = bytearray(struct.pack("<4sHH", b"SHP2", len(items), models))
+    flags = set()
+    for indices, item, amount, model, palette, page in items:
+        points = []
+        for index in indices if isinstance(indices, tuple) else (indices,):
+            trigger, point, _, action, required, flag = rows[index]
+            if (trigger not in (0x22, 0x23) or point >= count or len(points) >= 2 or
+                    not 0 < flag < LIMITS["EventFlagLimit"] or required == flag or
+                    required >= LIMITS["EventFlagLimit"]):
+                raise ValueError(f"invalid {name} pickup {index}")
+            x, _, heading, width, z = struct.unpack_from("<ihBBi", data, base+12*point)
+            if trigger == 0x22:
+                heading = width = 0
+            elif not width:
+                raise ValueError(f"empty pickup edge in {name}")
+            if points and (not points[0][3] or trigger != 0x23 or signature != (action, required, flag)):
+                raise ValueError(f"unrelated pickup edges in {name}")
+            signature = action, required, flag
+            points.append((x, z, heading, width))
+        if flag in flags:
+            raise ValueError(f"duplicate pickup completion flag in {name}")
+        flags.add(flag)
+        x, z, a, b = points[0]
+        x2, z2, a2, b2 = points[1] if len(points) == 2 else (0, 0, 0, 0)
+        result.extend(struct.pack("<iiHH4Bii5B3x", x, z, required, flag, item, amount, page, model,
+                                  x2, z2, a, b, a2, b2, palette))
+    return result
+
+
+def atlas_bank(disc, kind, payload):
+    name, items = PICKUPS[kind]
+    count = max(row[3] for row in items)+1
+    return pickup_entries(disc, name, [(*row, 0) for row in items], count) + payload
+
+
+def inspection_model(*args, **kwargs):
+    corners = model_corners(*args, **kwargs)
+    return bytearray(struct.pack("<H", len(corners)//12)) + corners
+
+
 def silver_pickup(disc):
-    data = model_corners(disc.read("ITEM/UNQ62.TMD"), (80, 108, 156), (138, 14), 128, 128)
-    return data + prompt_data(disc, 30), *key_item_tile(disc, 128, 2)
+    data = inspection_model(disc.read("ITEM/UNQ62.TMD"), (80, 108, 156), (138, 14), 128, 128)
+    return atlas_bank(disc, "Silver", data + prompt_data(disc, 30)), *key_item_tile(disc, 128, 2)
 
 
 def chemical_pickup(disc):
-    data = model_corners(disc.read("ITEM/UNQ60.TMD"), (96, 91, 188), (10, 14), 0, 0)
+    data = inspection_model(disc.read("ITEM/UNQ60.TMD"), (96, 91, 188), (10, 14), 0, 0)
     data.extend(prompt_data(disc, 18, map_bearings=True))
     data.extend(prompt_data(disc, 19, choices=False, map_bearings=True))
-    return data, *key_item_tile(disc, 0, 0)
+    return atlas_bank(disc, "Chemical", data), *key_item_tile(disc, 0, 0)
 
 
 def gold_pickup(disc):
-    data = model_corners(disc.read("ITEM/UNQ61.TMD"), (80, 108, 156), (74, 14), 64, 64)
+    data = inspection_model(disc.read("ITEM/UNQ61.TMD"), (80, 108, 156), (74, 14), 64, 64)
     data.extend(prompt_data(disc, 17, map_bearings=True))
     data.extend(prompt_data(disc, 20, choices=False, map_bearings=True))
-    return data, *key_item_tile(disc, 64, 1)
+    return atlas_bank(disc, "Statue", data), *key_item_tile(disc, 64, 1)
 
 
 def medical_pickups(disc):
@@ -187,39 +259,39 @@ def medical_pickups(disc):
     for name, counts, clut, first_row, message in (
             ("UNQ21", (64, 66, 124), 75, 64, 6),
             ("UNQ20", (40, 34, 76), 11, 0, 5)):
-        data.extend(model_corners(disc.read(f"ITEM/{name}.TMD"), counts, (clut, 15), first_row, 0))
+        data.extend(inspection_model(disc.read(f"ITEM/{name}.TMD"), counts, (clut, 15), first_row, 0))
         data.extend(prompt_data(disc, message, first_floor=True))
-    return data
+    return atlas_bank(disc, "Medicine", data)
 
 def picture_card(disc):
-    model = model_corners(disc.read("ITEM/UNQ55.TMD"), (8, 2, 4), (458, 14), 192, 192, u_offset=64)
+    model = inspection_model(disc.read("ITEM/UNQ55.TMD"), (8, 2, 4), (458, 14), 192, 192, u_offset=64)
     model.extend(prompt_data(disc, 29, map_bearings=True, otherworld=True))
     model.extend(prompt_data(disc, 45, choices=False, map_bearings=True, otherworld=True))
-    return model, *key_item_tile(disc, 192, 7, column=64)
+    return atlas_bank(disc, "Card", model), *key_item_tile(disc, 192, 7, column=64)
 
 
 def rubber_ball(disc):
-    model = model_corners(disc.read("ITEM/UNQ63.TMD"), (178, 178, 352), (202, 14), 192, 192)
+    model = inspection_model(disc.read("ITEM/UNQ63.TMD"), (178, 178, 352), (202, 14), 192, 192)
     model.extend(prompt_data(disc, 37, map_bearings=True, otherworld=True))
-    return model, *key_item_tile(disc, 192, 3)
+    return atlas_bank(disc, "Ball", model), *key_item_tile(disc, 192, 3)
 
 
 def classroom_key(disc):
-    model = model_corners(disc.read("ITEM/UNQ46.TMD"), (124, 117, 248), (330, 14), 64, 64, u_offset=64)
+    model = inspection_model(disc.read("ITEM/UNQ46.TMD"), (124, 117, 248), (330, 14), 64, 64, u_offset=64)
     model.extend(prompt_data(disc, 51, map_bearings=True, otherworld=True))
-    return model, *key_item_tile(disc, 64, 5, column=64)
+    return atlas_bank(disc, "Drain", model), *key_item_tile(disc, 64, 5, column=64)
 
 
 def library_reserve_key(disc):
-    model = model_corners(disc.read("ITEM/UNQ45.TMD"), (90, 67, 180), (266, 14), 0, 0, u_offset=64)
+    model = inspection_model(disc.read("ITEM/UNQ45.TMD"), (90, 67, 180), (266, 14), 0, 0, u_offset=64)
     model.extend(prompt_data(disc, 44, map_bearings=True, rooftop=True))
-    return model, *key_item_tile(disc, 0, 4, column=64)
+    return atlas_bank(disc, "Locker", model), *key_item_tile(disc, 0, 4, column=64)
 
 
 def gordon_key(disc):
-    model = model_corners(disc.read("ITEM/UNQ47.TMD"), (106, 145, 212), (394, 14), 128, 128, u_offset=64)
+    model = inspection_model(disc.read("ITEM/UNQ47.TMD"), (106, 145, 212), (394, 14), 128, 128, u_offset=64)
     model.extend(prompt_data(disc, 18, map_bearings=True, boiler_return=True))
-    return model, *key_item_tile(disc, 128, 6, column=64, town=True)
+    return atlas_bank(disc, "Gordon", model), *key_item_tile(disc, 128, 6, column=64, town=True)
 
 
 def church_pickups(disc):
@@ -231,16 +303,16 @@ def church_pickups(disc):
         texture, palette = key_item_tile(disc, y, material >> 6, column=x, town=True)
         tiles.extend(texture)
         palettes.extend(palette)
-        items.extend(model_corners(disc.read(f"ITEM/{name}.TMD"), counts, (material, 14), y, y, u_offset=x))
+        items.extend(inspection_model(disc.read(f"ITEM/{name}.TMD"), counts, (material, 14), y, y, u_offset=x))
         items.extend(prompt_data(disc, message, map_bearings=True, church=True))
-    return b"SHCI" + tiles + palettes + items
+    return b"SHC2" + tiles + palettes + atlas_bank(disc, "Altar", items)
 
 
 def lobby_pickups(disc):
-    kit = model_corners(disc.read("ITEM/UNQ20.TMD"), (40, 34, 76), (11, 15), 0, 0)
-    bullets = model_corners(disc.read("ITEM/UNQC0.TMD"), (24, 21, 44), (779, 15), 0, -64, u_offset=192)
-    return (kit + prompt_data(disc, 5, otherworld=True) +
-            bullets + prompt_data(disc, 8, otherworld=True))
+    kit = inspection_model(disc.read("ITEM/UNQ20.TMD"), (40, 34, 76), (11, 15), 0, 0)
+    bullets = inspection_model(disc.read("ITEM/UNQC0.TMD"), (24, 21, 44), (779, 15), 0, -64, u_offset=192)
+    return atlas_bank(disc, "Lobby", (kit + prompt_data(disc, 5, otherworld=True) +
+            bullets + prompt_data(disc, 8, otherworld=True)))
 
 
 def tim00_tile(disc, column, first_row, clut):
@@ -254,12 +326,12 @@ def tim00_tile(disc, column, first_row, clut):
 
 
 def basement_pickups(disc):
-    ampoule = model_corners(disc.read("ITEM/UNQ22.TMD"), (65, 66, 126), (139, 15), 128, 128)
-    shells = model_corners(disc.read("ITEM/UNQC2.TMD"), (48, 51, 92), (907, 15), 128, 64, u_offset=192)
-    return (ampoule + prompt_data(disc, 7, map_bearings=True, otherworld=True) +
-            shells + prompt_data(disc, 9, map_bearings=True, otherworld=True))
+    ampoule = inspection_model(disc.read("ITEM/UNQ22.TMD"), (65, 66, 126), (139, 15), 128, 128)
+    shells = inspection_model(disc.read("ITEM/UNQC2.TMD"), (48, 51, 92), (907, 15), 128, 64, u_offset=192)
+    return atlas_bank(disc, "Ammunition", (ampoule + prompt_data(disc, 7, map_bearings=True, otherworld=True) +
+            shells + prompt_data(disc, 9, map_bearings=True, otherworld=True)))
 
 
 def restroom_shotgun(disc):
-    model = model_corners(disc.read("ITEM/UNQA2.TMD"), (80, 84, 160), (651, 15), 128, 128, u_offset=128)
-    return model + prompt_data(disc, 40, map_bearings=True, otherworld=True), *tim00_tile(disc, 128, 128, 10)
+    model = inspection_model(disc.read("ITEM/UNQA2.TMD"), (80, 84, 160), (651, 15), 128, 128, u_offset=128)
+    return atlas_bank(disc, "Shotgun", model + prompt_data(disc, 40, map_bearings=True, otherworld=True)), *tim00_tile(disc, 128, 128, 10)

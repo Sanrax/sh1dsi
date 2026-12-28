@@ -8,7 +8,8 @@ HEADER = struct.Struct("<4sHHIIBBHiiBBH5I")
 PAGE = struct.Struct("<IHHI")
 # Offsets are relative to the payload, independent of sector placement.
 SECTIONS = ("Textures", "Collision", "Resources", "Props", "Geometry")
-LIMITS = dict(RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
+LIMITS = dict(RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
+              RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
               StreetVertexLimit=24000, SectorByteLimit=512*1024)
 EDGE_HEIGHTS, FLOOR_PLANES, WIDE_VERTICES, GROUND_PLANES = 1, 2, 4, 8
 HEIGHT_CYLINDERS, NORMALS = 16, 128

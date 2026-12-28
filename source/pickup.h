@@ -2,10 +2,6 @@
 #define SH1_PICKUP_H
 #include "player.h"
 
-typedef enum { SilverMedallion, HealthDrink, FirstAidKit, Chemical, GoldMedallion,
-               LobbyKit, LobbyBullets, PictureCard, RubberBall, ClassroomKey, LibraryReserveKey,
-               BasementAmpoule, BasementShells, BasementSpareShells, RestroomShotgun, GordonKey,
-               Flauros, DrawbridgeKey, FieldPickup } PickupItem;
 typedef enum { PickupQuiet, PickupMove, PickupCancel, PickupConfirm,
                PickupBoilerSwitch, PickupBoilerStart } PickupSound;
 
@@ -36,7 +32,8 @@ bool latchStart(void);
 bool pickupGordonKeyTaken(void);
 bool pickupLoadChurchItems(FILE *file);
 bool latchUnlocked(void);
-bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette);
+// Embedded models share the room atlas. Standalone banks include their own tiles.
+bool pickupLoadAtlas(FILE *file, unsigned texture, unsigned bytes, unsigned palette, unsigned rows);
 bool pickupLoadField(FILE *file, GameState *state);
 void pickupUnloadField(void);
 bool pickupPreviewMap(FILE *(*open)(const char *));
@@ -46,7 +43,7 @@ bool pickupActive(void);
 void pickupCancel(void);
 PlayerAction pickupAction(void);
 PickupSound pickupTick(unsigned pressed);
-bool pickupHidden(PickupItem item);
+bool pickupHidden(unsigned flag);
 void pickupDrawItem(void);
 void pickupDrawPrompt(int bg);
 #endif

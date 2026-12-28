@@ -351,7 +351,7 @@ static bool tickChancelCamera(int dt)
             playerResumeSceneCamera(chancelCamera, playerRoadHeading(), dt, 0);
         return true;
     }
-    chancelView = !pickupHidden(DrawbridgeKey) && across < 2867 && along < 2048;
+    chancelView = !pickupHidden(DrawbridgeKeyTaken) && across < 2867 && along < 2048;
     return chancelView;
 }
 
@@ -1514,45 +1514,6 @@ bool playerOnBoilerLift(void)
     // MAP1_S02 point 41 spans six quarter-metres on each side.
     return roomCurrent() == OtherworldBoilerRoom && boilerGateOpened() &&
            abs(x-222003) <= 6144 && abs(z+245760) <= 6144;
-}
-
-bool playerFacingChurchItems(void)
-{
-    // MAP2_S01 point 1 uses a north-facing half-metre ray at the altar.
-    return roomCurrent() == BalkanChurch && facingEdge(81305, 97894, 1024, 0, 1);
-}
-
-bool playerFacingChemical(void)
-{
-    // MAP1_S01 point 13 faces west across a 0.75-metre shelf segment.
-    return facingEdge(-413696, 411238, 1536, -1, 0);
-}
-
-bool playerFacingCard(void)
-{
-    // MAP1_S02 points 29 and 30 approach the corner of the same desk.
-    return facingEdge(569344, 406732, 1024, 1, 0) ||
-           facingEdge(570572, 405504, 1024, 0, 1);
-}
-
-bool playerFacingRubberBall(void)
-{
-    // MAP1_S02 points 33 and 34 sit on adjacent edges of the same pile.
-    static const struct { int x, z, angle, width; } points[] = {
-        {410419, 413286, 115*16, 1536}, {409190, 414105, 179*16, 2048}
-    };
-    int rx = sinLerp(yaw*8)/2, rz = cosLerp(yaw*8)/2;
-    for (unsigned i = 0; i < sizeof points/sizeof points[0]; i++) {
-        int dx = points[i].x-x, dz = points[i].z-z;
-        if (abs(dx) > 4096 || abs(dz) > 4096) continue;
-        int nx = -sinLerp(points[i].angle*8), nz = -cosLerp(points[i].angle*8);
-        int reach = rx*nx + rz*nz;
-        int distance = dx*nx + dz*nz;
-        if (reach > 0 && distance >= 0 && distance <= reach &&
-            (int64_t)abs(rx*dz-dx*rz)*4096 <= (int64_t)points[i].width*reach)
-            return true;
-    }
-    return false;
 }
 
 bool playerFacingScatteredCards(void)

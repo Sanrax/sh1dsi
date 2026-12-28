@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 10 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–9 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 76 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 77 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
 
 ## Installer
 
@@ -132,10 +132,12 @@ The boot contract now comes from the host packager’s 183 required filenames an
 
 Pickup completion now uses the 18 USA MAP_EVENTS flags from MAP1_S00–03, MAP1_S06 and MAP2_S01. Version 10 keeps both 540-byte generations. Host tests passed 11 slots, interrupted writes, version 9 rejection and the prior inventory and door checks. Flags 616 and 617 address the two shell boxes independently.
 
+Package 77 uses the same pickup records for the Cafe, school, Gordon and church. The original points include both approaches to the picture card and ball. ARM9 BSS fell from 1,020,180 to 751,388 bytes. Inspection models now consume heap only in their room. The build verified 183 assets. Host checks covered all 24 rewards, declines and visibility. The visible DSi school shortcut reached gold with supplies. Cold synthetic loads passed for the infirmary, Gordon, church and bridge.
+
 ## Next work
 
-1. Convert pickup rewards and triggers from the original overlay records.
-2. Localize prop IDs and measure table and VRAM headroom.
+1. Localize prop IDs and measure table and VRAM headroom.
+2. Bound growing transition and interaction tables.
 3. Check event ownership and camera handoff across existing consumers.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

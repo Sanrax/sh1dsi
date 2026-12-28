@@ -84,42 +84,37 @@ bool roomAssetResources(FILE *file, unsigned resource, const Page *atlas, unsign
     if (resource >= ResourceCount) return false;
     if (!atlasLayouts[resource].hasData) return true;
     if (!file) return false;
-    unsigned palette = atlasLayouts[resource].count ? atlas->firstPalette : 0;
     switch (resource) {
     case ResourceLatch: return latchLoad(file);
     case ResourceBoiler: return boilerLoad(file);
     case ResourceTower: return towerDoorLoad(file);
     case ResourceLadder: return playerLoadLadder(file, true);
-    case ResourceDrain:
-        return playerLoadGesture(file, 47, 89, 10) && playerLoadDrainAnimation(file) &&
-               pickupLoad(file, ClassroomKey, itemOffset, palette);
-    case ResourceLocker:
-        return playerLoadDrainAnimation(file) && pickupLoad(file, LibraryReserveKey, itemOffset, palette) &&
-               lockerBodyLoad(file);
-    case ResourceGordon:
-        return playerLoadDrainAnimation(file) && pickupLoad(file, GordonKey, itemOffset, palette);
     case ResourceLift: return boilerGateLoad(file) && arenaLoadLift(file);
     case ResourceArena: return arenaLoad(file);
-    case ResourceAmmunition:
-        return pickupLoad(file, BasementAmpoule, itemOffset, palette) &&
-               pickupLoad(file, BasementShells, itemOffset, palette+1);
+    case ResourceDrain:
+        if (!playerLoadGesture(file, 47, 89, 10)) return false;
+        __attribute__((fallthrough)); // All three keys use the drain kneel animation.
+    case ResourceLocker:
+    case ResourceGordon:
+        if (!playerLoadDrainAnimation(file)) return false;
+        break;
     case ResourceShotgun:
-        return playerLoadShotgunAnimation(file) && pickupLoad(file, RestroomShotgun, itemOffset, palette);
-    case ResourceSilver: return pickupLoad(file, SilverMedallion, itemOffset, palette);
-    case ResourceMedicine:
-        return pickupLoad(file, HealthDrink, itemOffset, palette+1) &&
-               pickupLoad(file, FirstAidKit, itemOffset, palette);
-    case ResourceLobby:
-        return pickupLoad(file, LobbyKit, itemOffset, palette) &&
-               pickupLoad(file, LobbyBullets, itemOffset, palette+1) && lobbyFanLoad(file);
-    case ResourceCard:
-        return pickupLoad(file, PictureCard, itemOffset, palette) && pickupLoadScatteredCards(file);
-    case ResourceBall: return pickupLoad(file, RubberBall, itemOffset, palette);
-    case ResourceChemical:
-        return pickupLoad(file, Chemical, itemOffset, palette) && pickupLoadEmptyShelf(file);
+        if (!playerLoadShotgunAnimation(file)) return false;
+        break;
     case ResourceStatue:
-        return playerLoadPour(file) && statueLoad(file, atlas[1].offset, atlas[1].firstPalette) &&
-               pickupLoad(file, GoldMedallion, itemOffset, palette) && pickupLoadEmptyHand(file);
-    default: return false;
+        if (!playerLoadPour(file) || !statueLoad(file, atlas[1].offset, atlas[1].firstPalette)) return false;
+        break;
+    default: break;
+    }
+    const AtlasLayout *layout = &atlasLayouts[resource];
+    if (!layout->count || !pickupLoadAtlas(file, itemOffset, layout->pages[0].bytes,
+                                           atlas->firstPalette, atlas->palettes)) return false;
+    switch (resource) {
+    case ResourceLocker: return lockerBodyLoad(file);
+    case ResourceLobby: return lobbyFanLoad(file);
+    case ResourceCard: return pickupLoadScatteredCards(file);
+    case ResourceChemical: return pickupLoadEmptyShelf(file);
+    case ResourceStatue: return pickupLoadEmptyHand(file);
+    default: return true;
     }
 }

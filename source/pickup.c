@@ -17,6 +17,11 @@
 #include "weapon.h"
 #include "options.h"
 #include "dahlia.h"
+#include "map_trigger.h"
+#include "room_contract.h"
+
+_Static_assert((int)FieldTiles == PickupTileLimit, "pickup VRAM slots");
+_Static_assert(GameEventWords*32 == EventFlagLimit, "event flag capacity");
 
 typedef struct {
     int16_t x, y, z;
@@ -25,79 +30,18 @@ typedef struct {
 } Corner;
 
 typedef struct {
-    bool loaded;
+    unsigned height;
     Glyph glyphs[64];
     uint16_t glyphCount, messageLength;
     unsigned textureAddress, paletteAddress;
 } Model;
 
-static Corner silverCorners[156*3], drinkCorners[124*3], kitCorners[76*3];
-static Corner chemicalCorners[188*3], goldCorners[156*3];
-static Corner lobbyKitCorners[76*3], lobbyBulletCorners[44*3], cardCorners[4*3];
-static Corner ballCorners[352*3], classroomKeyCorners[248*3], libraryKeyCorners[180*3];
-static Corner ampouleCorners[126*3], shellCorners[92*3], shotgunCorners[160*3], gordonKeyCorners[212*3];
-static Corner flaurosCorners[92*3], drawbridgeKeyCorners[120*3];
-static const struct {
-    int x, z;
-    unsigned flag;
-    Corner *corners;
-    size_t cornerCount;
-} pickups[] = {
-    [SilverMedallion] = {-404684, 93388, SilverHeld, silverCorners, sizeof silverCorners/sizeof(Corner)},
-    [HealthDrink] = {250961, 586956, DrinkHeld, drinkCorners, sizeof drinkCorners/sizeof(Corner)},
-    [FirstAidKit] = {247971, 583680, KitHeld, kitCorners, sizeof kitCorners/sizeof(Corner)},
-    [Chemical] = {0, 0, ChemicalTaken, chemicalCorners, sizeof chemicalCorners/sizeof(Corner)},
-    [GoldMedallion] = {0, 0, GoldHeld, goldCorners, sizeof goldCorners/sizeof(Corner)},
-    [LobbyKit] = {402227, 573849, LobbyKitHeld, lobbyKitCorners, sizeof lobbyKitCorners/sizeof(Corner)},
-    [LobbyBullets] = {399441, 567705, LobbyBulletsHeld, lobbyBulletCorners, sizeof lobbyBulletCorners/sizeof(Corner)},
-    [PictureCard] = {0, 0, PictureCardHeld, cardCorners, sizeof cardCorners/sizeof(Corner)},
-    [RubberBall] = {0, 0, RubberBallHeld, ballCorners, sizeof ballCorners/sizeof(Corner)},
-    // MAP1_S02 point 103.
-    [ClassroomKey] = {-66355, -211353, ClassroomKeyTaken, classroomKeyCorners, sizeof classroomKeyCorners/sizeof(Corner)},
-    // MAP1_S03 point 82.
-    [LibraryReserveKey] = {-247070, 82862, LibraryReserveKeyTaken, libraryKeyCorners, sizeof libraryKeyCorners/sizeof(Corner)},
-    // MAP1_S02 points 107–109. Both shell boxes share the inspection model.
-    [BasementAmpoule] = {78028, -238223, BasementAmpouleTaken, ampouleCorners, sizeof ampouleCorners/sizeof(Corner)},
-    [BasementShells] = {78438, -236462, BasementShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
-    [BasementSpareShells] = {78233, -235110, BasementSpareShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
-    [RestroomShotgun] = {73318, 243712, ShotgunTaken, shotgunCorners, sizeof shotgunCorners/sizeof(Corner)},
-    // MAP1_S06 point 10.
-    [GordonKey] = {85606, -70696, GordonKeyTaken, gordonKeyCorners, sizeof gordonKeyCorners/sizeof(Corner)},
-    // MAP2_S01 point 1 shares a single facing trigger between the altar items.
-    [Flauros] = {0, 0, FlaurosTaken, flaurosCorners, sizeof flaurosCorners/sizeof(Corner)},
-    [DrawbridgeKey] = {0, 0, DrawbridgeKeyTaken, drawbridgeKeyCorners, sizeof drawbridgeKeyCorners/sizeof(Corner)},
-};
-// Original item IDs and Event_CommonItemTake quantities. Each pickup
-// keeps its own world flag even when several pickups stack in one slot.
-static const ItemStack rewards[] = {
-    [SilverMedallion] = {ItemSilverMedallion, 1},
-    [HealthDrink] = {ItemHealthDrink, 1},
-    [FirstAidKit] = {ItemFirstAidKit, 1},
-    [Chemical] = {ItemChemical, 1},
-    [GoldMedallion] = {ItemGoldMedallion, 1},
-    [LobbyKit] = {ItemFirstAidKit, 1},
-    [LobbyBullets] = {ItemHandgunBullets, 15},
-    [PictureCard] = {ItemPictureCard, 1},
-    [RubberBall] = {ItemRubberBall, 1},
-    [ClassroomKey] = {ItemClassroomKey, 1},
-    [LibraryReserveKey] = {ItemLibraryReserveKey, 1},
-    [BasementAmpoule] = {ItemAmpoule, 1},
-    [BasementShells] = {ItemShotgunShells, 6},
-    [BasementSpareShells] = {ItemShotgunShells, 6},
-    [RestroomShotgun] = {ItemShotgun, 1},
-    [GordonKey] = {ItemGordonKey, 1},
-    [Flauros] = {ItemFlauros, 1},
-    [DrawbridgeKey] = {ItemDrawbridgeKey, 1},
-};
-_Static_assert(sizeof rewards/sizeof rewards[0] == sizeof pickups/sizeof pickups[0],
-               "each room pickup has an inventory reward");
-static Model models[sizeof pickups/sizeof pickups[0]];
 static uint16_t fontPalette[16];
 static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, LatchNotice,
               EmptyShelfNotice, EmptyHandNotice, BoilerStopping, BoilerPrompt,
               BoilerStarting, BoilerNoEffect, BoilerRunning, TowerInsideNotice, LobbyFanNotice, ScatteredCardsNotice,
               WestLatchNotice, WestLockedNotice, SchoolDoorNotice } phase;
-static PickupItem activeItem;
+static unsigned activeFlag;
 static unsigned ticks, selected, flash, shown;
 
 typedef struct {
@@ -105,8 +49,10 @@ typedef struct {
     uint16_t required, flag;
     ItemStack reward;
     uint8_t page, model;
+    int32_t secondX, secondZ;
+    uint8_t heading, width, secondHeading, secondWidth, row, reserved[3];
 } FieldEntry;
-_Static_assert(sizeof(FieldEntry) == 16, "field pickup record");
+_Static_assert(sizeof(FieldEntry) == 32, "field pickup record");
 
 typedef struct {
     Model model;
@@ -116,16 +62,15 @@ typedef struct {
 
 static struct {
     GameState *state;
-    FieldEntry entries[FieldPickupEnd-FieldPickupBatch];
+    FieldEntry entries[RoomPickupLimit];
     FieldModel *models;
     MapArt *preview;
     unsigned count, modelCount, selected;
 } field;
 
-static const Model *pickupModel(PickupItem item)
+static FieldModel *selectedModel(void)
 {
-    if (item == FieldPickup) return &field.models[field.entries[field.selected].model].model;
-    return &models[item == BasementSpareShells ? BasementShells : item];
+    return &field.models[field.entries[field.selected].model];
 }
 
 static Glyph latchGlyphs[24], emptyShelfGlyphs[24], emptyHandGlyphs[48], towerDoorGlyphs[24];
@@ -170,34 +115,28 @@ static bool readModel(FILE *file, Model *m, Corner *corners, unsigned count,
         !m->messageLength || m->messageLength >= m->glyphCount ||
         !readPrompt(file, m->glyphs, m->glyphCount))
         return false;
-    m->loaded = true;
     m->textureAddress = textureOffset >> 3;
     m->paletteAddress = palette * 2;
     return true;
 }
 
-bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette)
-{
-    if ((unsigned)item >= FieldPickup) return false;
-    return readModel(file, &models[item], pickups[item].corners, pickups[item].cornerCount, textureOffset, palette);
-}
-
 void pickupUnloadField(void)
 {
-    if (activeItem == FieldPickup) {
-        pickupCancel();
-        activeItem = SilverMedallion;
-    }
+    if (activeFlag) pickupCancel();
     for (unsigned i = 0; i < field.modelCount; i++) free(field.models[i].corners);
     free(field.models);
     memset(&field, 0, sizeof field);
 }
 
-bool pickupLoadField(FILE *file, GameState *state)
+typedef struct {
+    unsigned offset, bytes, palette, rows, stride;
+} PickupAtlas;
+
+static bool loadBank(FILE *file, GameState *state, const PickupAtlas *atlas)
 {
     struct { char magic[4]; uint16_t entries, models; } h;
     pickupUnloadField();
-    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHPI",4) ||
+    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHP2",4) ||
         !h.entries || h.entries > sizeof field.entries/sizeof *field.entries ||
         !h.models || h.models > h.entries ||
         fread(field.entries,sizeof(FieldEntry),h.entries,file) != h.entries) return false;
@@ -205,7 +144,11 @@ bool pickupLoadField(FILE *file, GameState *state)
         const FieldEntry *entry = &field.entries[i];
         if (!entry->flag || entry->flag >= GameEventWords*32 || entry->required >= GameEventWords*32 ||
             entry->flag == entry->required || !roomPointValid(entry->x, entry->z) ||
-            entry->model >= h.models ||
+            entry->model >= h.models || (atlas ? entry->row >= atlas->rows : entry->row != 0) ||
+            (!entry->width && (entry->heading || entry->secondWidth)) ||
+            (entry->secondWidth && !roomPointValid(entry->secondX, entry->secondZ)) ||
+            (!entry->secondWidth && (entry->secondHeading || entry->secondX || entry->secondZ)) ||
+            entry->reserved[0] || entry->reserved[1] || entry->reserved[2] ||
             (entry->page ? entry->page >= PaperLimit || entry->reward.id || entry->reward.count != 1 :
                            !inventoryStackValid(entry->reward.id, entry->reward.count))) return false;
         for (unsigned j = 0; j < i; j++)
@@ -218,28 +161,40 @@ bool pickupLoadField(FILE *file, GameState *state)
     for (unsigned i = 0; i < h.models; i++) {
         FieldModel *m = field.models+i;
         uint16_t count;
-        if (!fread(&count,sizeof count,1,file) || count > 3*352 || count%3) goto failed;
-        bool referenced = false;
+        if (!fread(&count,sizeof count,1,file) || count > PickupCornerLimit || count%3) goto failed;
+        const FieldEntry *owner = NULL;
         for (unsigned j = 0; j < h.entries; j++) {
-            if (field.entries[j].model != i) continue;
-            referenced = true;
-            if ((count == 0) != (field.entries[j].page != 0)) goto failed;
+            const FieldEntry *entry = field.entries+j;
+            if (entry->model != i) continue;
+            if ((count == 0) != (entry->page != 0) || (owner && owner->row != entry->row)) goto failed;
+            owner = entry;
         }
-        if (!referenced) goto failed;
+        if (!owner) goto failed;
+        unsigned texture = 0, palette = 0, height = TEXTURE_SIZE_64;
         if (count) {
-            if (slot >= FieldTiles) goto failed;
-            uint32_t tile[FieldTileBytes/4], palette[TexturePaletteBytes/4];
-            if (!fread(tile,sizeof tile,1,file) || !fread(palette,sizeof palette,1,file) ||
-                !uploadFieldTile(slot,tile,palette)) goto failed;
+            if (atlas) {
+                texture = atlas->offset+i*atlas->stride;
+                palette = atlas->palette+owner->row;
+                if (atlas->stride && i >= atlas->bytes/atlas->stride) goto failed;
+                if (!atlas->stride)
+                    height = atlas->bytes == 8192 ? TEXTURE_SIZE_256 :
+                             atlas->bytes == 4096 ? TEXTURE_SIZE_128 : TEXTURE_SIZE_64;
+            } else {
+                if (slot >= FieldTiles) goto failed;
+                uint32_t tile[FieldTileBytes/4], colors[TexturePaletteBytes/4];
+                if (!fread(tile,sizeof tile,1,file) || !fread(colors,sizeof colors,1,file) ||
+                    !uploadFieldTile(slot,tile,colors)) goto failed;
+                texture = FieldItemOffset+slot*FieldTileBytes;
+                palette = ActorFirstPalette+slot++;
+            }
             m->corners = malloc(count*sizeof(Corner));
             if (!m->corners) goto failed;
             m->count = count;
         }
-        if (!readModel(file,&m->model,m->corners,count,FieldItemOffset+slot*FieldTileBytes,
-                       ActorFirstPalette+slot)) goto failed;
-        if (count) slot++;
+        m->model.height = height;
+        if (!readModel(file,&m->model,m->corners,count,texture,palette)) goto failed;
     }
-    if (fgetc(file) != EOF || ferror(file)) goto failed;
+    if ((!atlas && fgetc(file) != EOF) || ferror(file)) goto failed;
     field.count = h.entries;
     field.state = state;
     return true;
@@ -248,9 +203,20 @@ failed:
     return false;
 }
 
+bool pickupLoadField(FILE *file, GameState *state)
+{
+    return loadBank(file, state, NULL);
+}
+
+bool pickupLoadAtlas(FILE *file, unsigned texture, unsigned bytes, unsigned palette, unsigned rows)
+{
+    PickupAtlas atlas = {texture, bytes, palette, rows, 0};
+    return loadBank(file, &activeGame, &atlas);
+}
+
 bool pickupPreviewMap(FILE *(*open)(const char *))
 {
-    if (phase != Preparing || activeItem != FieldPickup) return true;
+    if (phase != Preparing) return true;
     unsigned page = field.entries[field.selected].page;
     if (!page) return true;
     FILE *file = open("papermap");
@@ -284,20 +250,19 @@ static void drawMapPreview(uint16_t *pixels)
 
 bool pickupFieldVisible(unsigned slot)
 {
-    return slot < field.count && !gameEvent(field.state,field.entries[slot].flag) &&
-           !(phase == Inspecting && activeItem == FieldPickup && slot == field.selected);
+    return slot < field.count && !pickupHidden(field.entries[slot].flag);
 }
 
 bool pickupLoadChurchItems(FILE *file)
 {
     char magic[4];
     uint16_t palettes[ChurchItemCount][16], tiles[ChurchItemCount][ChurchItemTileBytes/2];
-    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHCI", 4) ||
+    PickupAtlas atlas = {TextureBankBytes+ChurchItemOffset, sizeof tiles, ChurchFirstItemPalette,
+                         ChurchItemCount, ChurchItemTileBytes};
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHC2", 4) ||
         fread(tiles, sizeof tiles, 1, file) != 1 ||
         fread(palettes, sizeof palettes, 1, file) != 1 ||
-        !pickupLoad(file, Flauros, TextureBankBytes+ChurchItemOffset, ChurchFirstItemPalette) ||
-        !pickupLoad(file, DrawbridgeKey, TextureBankBytes+ChurchItemOffset+ChurchItemTileBytes, ChurchFirstItemPalette+1) ||
-        fgetc(file) != EOF || ferror(file)) return false;
+        !loadBank(file, &activeGame, &atlas) || fgetc(file) != EOF || ferror(file)) return false;
     return uploadTextureBankD(ChurchItemOffset, tiles, sizeof tiles,
                               ChurchFirstItemPalette, palettes, sizeof palettes);
 }
@@ -474,23 +439,42 @@ void pickupCancel(void)
     free(field.preview);
     field.preview = NULL;
     phase = Inactive;
+    activeFlag = 0;
 }
 
-static bool kneelingKey(PickupItem item)
+static bool kneelingKey(unsigned flag)
 {
-    return item == ClassroomKey || item == LibraryReserveKey || item == GordonKey;
+    return flag == ClassroomKeyTaken || flag == LibraryReserveKeyTaken || flag == GordonKeyTaken;
 }
 
-static bool kneelingPickup(PickupItem item)
+static bool kneelingPickup(unsigned flag)
 {
-    return item == SilverMedallion || item == RestroomShotgun || kneelingKey(item);
+    return flag == SilverHeld || flag == ShotgunTaken || kneelingKey(flag);
 }
 
-static void preparePickup(PickupItem item)
+// The corresponding puzzles still store their completion in the original
+// port's compact state fields. MAP_EVENTS supplies the USA prerequisite ID.
+static bool satisfied(unsigned required)
 {
-    activeItem = item;
-    ticks = selected = flash = shown = 0;
-    phase = kneelingPickup(item) ? Stopping : Preparing;
+    switch (required) {
+    case 0: return true;
+    case 74: return statueOpened();
+    case 75: return (field.state->flags & PianoSolved) != 0;
+    case 96: return shotgunStallOpened();
+    case 106: return (lockerFlags() & LockerBodyFell) != 0;
+    case 113: return (roofDrainFlags() & RoofKeyFlushed) != 0;
+    default: return gameEvent(field.state, required);
+    }
+}
+
+static bool facing(const FieldEntry *entry)
+{
+    if (!entry->width) return playerFacingPoint(entry->x,entry->z);
+    MapPoint point = {entry->x, 0, entry->heading, entry->width, entry->z};
+    if (mapTriggerFacing(field.state, &point)) return true;
+    if (!entry->secondWidth) return false;
+    point = (MapPoint){entry->secondX, 0, entry->secondHeading, entry->secondWidth, entry->secondZ};
+    return mapTriggerFacing(field.state, &point);
 }
 
 void pickupStart(void)
@@ -498,115 +482,51 @@ void pickupStart(void)
     if (pickupActive()) return;
     for (unsigned i = 0; i < field.count; i++) {
         const FieldEntry *entry = field.entries+i;
-        if (!pickupFieldVisible(i) || (entry->required && !gameEvent(field.state,entry->required)) ||
-            !playerFacingPoint(entry->x,entry->z)) continue;
-        field.selected = i;
-        preparePickup(FieldPickup);
-        return;
-    }
-    if (roomCurrent() == EquipmentRoom) {
-        if (!models[Chemical].loaded || !playerFacingChemical()) return;
-        if (gameEvent(&activeGame, ChemicalTaken)) {
-            phase = EmptyShelfNotice;
-            ticks = shown = 0;
+        if (!satisfied(entry->required) || !facing(entry)) continue;
+        if (pickupHidden(entry->flag)) {
+            if (entry->flag == ChemicalTaken) phase = EmptyShelfNotice;
+            else if (entry->flag == GoldHeld) phase = EmptyHandNotice;
+            else continue;
         } else {
-            preparePickup(Chemical);
+            field.selected = i;
+            activeFlag = entry->flag;
+            phase = kneelingPickup(activeFlag) ? Stopping : Preparing;
         }
+        ticks = selected = flash = shown = 0;
         return;
     }
-    if (roomCurrent() == ChemistryLab) {
-        if (!statueOpened() || !fieldEventFacingHand()) return;
-        if (gameEvent(&activeGame, GoldHeld)) {
-            phase = EmptyHandNotice;
-            ticks = shown = 0;
-        } else {
-            preparePickup(GoldMedallion);
-        }
-        return;
-    }
-    if (roomCurrent() == OtherworldStorage) {
-        if (models[RubberBall].loaded && !pickupHidden(RubberBall) && playerFacingRubberBall())
-            preparePickup(RubberBall);
-        return;
-    }
-    if (roomCurrent() == NorthClassroom) {
-        if (models[PictureCard].loaded && !pickupHidden(PictureCard) && playerFacingCard())
-            preparePickup(PictureCard);
-        else if (scatteredCardsCount && playerFacingScatteredCards()) {
-            phase = ScatteredCardsNotice;
-            shown = 0;
-        }
-        return;
-    }
-    if (roomCurrent() == BalkanChurch) {
-        if (!playerFacingChurchItems()) return;
-        for (PickupItem item = Flauros; item <= DrawbridgeKey; item++) {
-            if (!models[item].loaded || pickupHidden(item)) continue;
-            preparePickup(item);
-            break;
-        }
-        return;
-    }
-    PickupItem first, last;
-    if (roomCurrent() == MusicRoom) {
-        first = last = SilverMedallion;
-    } else if (roomCurrent() == Infirmary) {
-        first = HealthDrink;
-        last = FirstAidKit;
-    } else if (roomCurrent() == OtherworldLobby) {
-        first = LobbyKit;
-        last = LobbyBullets;
-    } else if (roomCurrent() == OtherworldCourtyard) {
-        first = last = ClassroomKey;
-    } else if (roomCurrent() == OtherworldLockerRoom) {
-        first = last = LibraryReserveKey;
-    } else if (roomCurrent() == OtherworldBasementStorage) {
-        first = BasementAmpoule;
-        last = BasementSpareShells;
-    } else if (roomCurrent() == OtherworldMensRestroom && shotgunStallOpened()) {
-        first = last = RestroomShotgun;
-    } else if (roomCurrent() == BoilerRoom) {
-        first = last = GordonKey;
-    } else {
-        return;
-    }
-    // Check the props in their original event scan order.
-    for (PickupItem item = first; item <= last; item++) {
-        if (!pickupModel(item)->loaded || pickupHidden(item) ||
-            !playerFacingPoint(pickups[item].x, pickups[item].z)) continue;
-        preparePickup(item);
-        break;
+    if (roomCurrent() == NorthClassroom && scatteredCardsCount && playerFacingScatteredCards()) {
+        phase = ScatteredCardsNotice;
+        shown = 0;
     }
 }
 
 PlayerAction pickupAction(void)
 {
-    if (activeItem == RestroomShotgun) {
+    if (activeFlag == ShotgunTaken) {
         if (phase == Kneeling || phase == Inspecting) return PlayerShotgunReach;
         if (phase == Rising) return PlayerShotgunRise;
     }
-    if (kneelingPickup(activeItem) && (phase == Kneeling || phase == Inspecting))
-        return kneelingKey(activeItem) ? PlayerDrainKneel : PlayerKneel;
+    if (kneelingPickup(activeFlag) && (phase == Kneeling || phase == Inspecting))
+        return kneelingKey(activeFlag) ? PlayerDrainKneel : PlayerKneel;
     if (phase == Rising)
-        return kneelingKey(activeItem) ? PlayerDrainRise : PlayerRise;
+        return kneelingKey(activeFlag) ? PlayerDrainRise : PlayerRise;
     return PlayerMove;
 }
 
-bool pickupHidden(PickupItem item)
+bool pickupHidden(unsigned flag)
 {
-    if ((unsigned)item >= FieldPickup) return true;
-    if (phase == Inspecting && activeItem == item) return true;
-    if (gameEvent(&activeGame, pickups[item].flag)) return true;
-    if (item == ClassroomKey) return !(roofDrainFlags() & RoofKeyFlushed);
-    if (item == LibraryReserveKey) return !(lockerFlags() & LockerBodyFell);
-    if (item == GordonKey) return !arenaCleared();
-    return item == Flauros && dahliaActive() && !dahliaFlaurosPlaced();
+    if (!flag || flag >= GameEventWords*32 || (phase == Inspecting && activeFlag == flag)) return true;
+    if (gameEvent(&activeGame, flag)) return true;
+    if (flag == ClassroomKeyTaken) return !(roofDrainFlags() & RoofKeyFlushed);
+    if (flag == LibraryReserveKeyTaken) return !(lockerFlags() & LockerBodyFell);
+    if (flag == GordonKeyTaken) return !arenaCleared();
+    return flag == FlaurosTaken && dahliaActive() && !dahliaFlaurosPlaced();
 }
 
 PickupSound pickupTick(unsigned pressed)
 {
-    bool silver = activeItem == SilverMedallion;
-    const Model *m = pickupModel(activeItem);
+    bool silver = activeFlag == SilverHeld;
     const unsigned promptDelay = silver ? 16 : 21;
     switch (phase) {
     case LobbyFanNotice:
@@ -701,14 +621,15 @@ PickupSound pickupTick(unsigned pressed)
         break;
     case Preparing: {
         // The PS1 loads the item model with player control frozen.
-        unsigned delay = activeItem == HealthDrink ? 23 : activeItem == GoldMedallion ? 32 : 27;
+        unsigned delay = activeFlag == DrinkHeld ? 23 : activeFlag == GoldHeld ? 32 : 27;
         if (++ticks >= delay) {
             ticks = 0;
             phase = Inspecting;
         }
         break;
     }
-    case Inspecting:
+    case Inspecting: {
+        const Model *m = &selectedModel()->model;
         ticks++;
         if (ticks < promptDelay) break;
         if (shown < m->glyphCount) {
@@ -722,29 +643,28 @@ PickupSound pickupTick(unsigned pressed)
             if (previous != selected) flash = 0;
             if (pressed & (KEY_A|KEY_B)) {
                 bool accept = (pressed & KEY_A) && !selected && !(pressed & KEY_B);
-                const FieldEntry *entry = activeItem == FieldPickup ? field.entries+field.selected : NULL;
-                ItemStack reward = entry ? entry->reward : rewards[activeItem];
-                if (accept && !(entry && entry->page))
+                const FieldEntry *entry = field.entries+field.selected;
+                ItemStack reward = entry->reward;
+                if (accept && !entry->page)
                     accept = inventoryCollect(reward, optionsCurrent()->bulletMultiplier,
                                               gameDifficulty() == DifficultyEasy);
                 if (accept) {
-                    if (entry) {
-                        fieldEventCollect(field.state,entry->flag);
-                        if (entry->page) mapCollect(field.state,entry->page);
-                        if (reward.id == ItemPocketRadio) radioSetEnabled(true);
-                    } else fieldEventCollect(&activeGame, pickups[activeItem].flag);
+                    fieldEventCollect(field.state,entry->flag);
+                    if (entry->page) mapCollect(field.state,entry->page);
+                    if (reward.id == ItemPocketRadio) radioSetEnabled(true);
                     ItemId item = reward.id;
                     if (inventoryItemKind(item) == ItemWeapon) weaponCollect(item);
                 }
-                if (kneelingPickup(activeItem)) phase = Rising;
+                if (kneelingPickup(activeFlag)) phase = Rising;
                 else pickupCancel();
                 return accept ? PickupConfirm : PickupCancel;
             }
             if (previous != selected) return PickupMove;
         }
         break;
+    }
     case Rising:
-        if (playerActionDone(pickupAction())) phase = Inactive;
+        if (playerActionDone(pickupAction())) pickupCancel();
         break;
     default:
         break;
@@ -754,13 +674,12 @@ PickupSound pickupTick(unsigned pressed)
 
 void pickupDrawItem(void)
 {
-    bool silver = activeItem == SilverMedallion;
-    bool chemical = activeItem == Chemical;
-    bool altarItem = activeItem == Flauros || activeItem == DrawbridgeKey;
+    bool silver = activeFlag == SilverHeld;
+    bool chemical = activeFlag == ChemicalTaken;
     if (phase != Inspecting || ticks < (silver ? 4u : 3u)) return;
-    const FieldModel *extra = activeItem == FieldPickup ? field.models+field.entries[field.selected].model : NULL;
-    if (extra && !extra->count) return;
-    const Model *m = pickupModel(activeItem);
+    const FieldModel *model = selectedModel();
+    if (!model->count) return;
+    const Model *m = &model->model;
     // The field and pickup share the W buffer. Keep the inspection view
     // in front of the field's near plane even with a close follow camera.
     // Scale the frustum and model together to preserve the PS1 framing.
@@ -786,18 +705,14 @@ void pickupDrawItem(void)
         scale = silver ? (int)(age-2)*4096/15 : (int)age*4096/(chemical ? 21 : 15);
     if (scale > 4096) scale = 4096;
     glScalef32(scale/divisor, scale/divisor, scale/divisor);
-    unsigned height = silver || chemical || activeItem == GoldMedallion || activeItem == PictureCard ||
-                      activeItem == ClassroomKey || activeItem == LibraryReserveKey || activeItem == RestroomShotgun ||
-                      altarItem || extra ? TEXTURE_SIZE_64 :
-                      activeItem == LobbyKit || activeItem == LobbyBullets ? TEXTURE_SIZE_128 : TEXTURE_SIZE_256;
-    unsigned cutout = activeItem == ClassroomKey ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
-    GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (height << 23) |
+    unsigned cutout = activeFlag == ClassroomKeyTaken ? GL_TEXTURE_COLOR0_TRANSPARENT : 0;
+    GFX_TEX_FORMAT = m->textureAddress | (TEXTURE_SIZE_64 << 20) | (m->height << 23) |
                      (GL_RGB16 << 26) | cutout;
     GFX_PAL_FORMAT = m->paletteAddress;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_FRONT | POLY_FORMAT_LIGHT0);
     glBegin(GL_TRIANGLES);
-    unsigned count = extra ? extra->count : pickups[activeItem].cornerCount;
-    const Corner *corners = extra ? extra->corners : pickups[activeItem].corners;
+    unsigned count = model->count;
+    const Corner *corners = model->corners;
     for (unsigned i = 0; i < count; i++) {
         const Corner *c = corners+i;
         glNormal(c->normal);
@@ -811,6 +726,11 @@ void pickupDrawPrompt(int bg)
 {
     static unsigned lastShown, lastHighlight;
     unsigned visible = phase >= LatchNotice || phase == Inspecting ? shown : 0;
+    if (!visible) {
+        bgHide(bg);
+        lastShown = 0;
+        return;
+    }
     const Glyph *text = phase == LatchNotice ? latchGlyphs :
                         phase == WestLatchNotice ? westDoorGlyphs[1] :
                         phase == WestLockedNotice ? westDoorGlyphs[0] :
@@ -821,12 +741,7 @@ void pickupDrawPrompt(int bg)
                         phase == BoilerRunning ? boilerRunning :
                         phase == TowerInsideNotice ? towerDoorGlyphs :
                         phase == LobbyFanNotice ? fanGlyphs[fanPage] :
-                        phase == ScatteredCardsNotice ? scatteredCardsGlyphs : pickupModel(activeItem)->glyphs;
-    if (!visible) {
-        bgHide(bg);
-        lastShown = 0;
-        return;
-    }
+                        phase == ScatteredCardsNotice ? scatteredCardsGlyphs : selectedModel()->model.glyphs;
     uint16_t *pixels = bgGetGfxPtr(bg);
     if (!lastShown) {
         if (field.preview) drawMapPreview(pixels);

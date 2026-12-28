@@ -109,7 +109,6 @@ static bool facingAction(Interaction action)
     return false;
 }
 
-bool fieldEventFacingHand(void) { return facingAction(InspectHand); }
 
 static FieldInteraction started(bool ok, const char *error)
 {
