@@ -11,7 +11,110 @@ NAME = "manifest.dat"
 VERSION = 75
 HEADER = struct.Struct("<4sHH")
 ENTRY = struct.Struct("<32sI4sI")
-MAX_ASSETS = 256
+
+# File formats and basenames required by the runtime. The four untagged door
+# notices start with glyph counts. The boot check still compares their prefixes.
+FORMATS = {
+    "----": "eastdoor gordondoor librarylock westlatch",
+    "SHA4": "alley",
+    "SHB3": "splithead",
+    "SHBT": "boot",
+    "SHCB": "churchbell",
+    "SHCF": "cybil",
+    "SHCH": "cheryl",
+    "SHCI": "churchitems",
+    "SHCR": "camera",
+    "SHCW": "cafewindow",
+    "SHD2": "roofdrain",
+    "SHDC": "dahlia",
+    "SHDL": (
+        "alleyfence alleyobject alleyremains boilerreturn cheryltext corpse courtyardintro "
+        "cybiltext dahliavoices deadend dream footsteps matchtext openingtext radioalert "
+        "redirect streetblock stretcher wheelchair wreck"
+    ),
+    "SHDP": "bridgepanel",
+    "SHEF": "alleyenemies bird courtyardenemies",
+    "SHF1": "handgun hprgun rifle shotgun",
+    "SHF2": "fxboiler fxcafe fxcommon fxkeys fxmedals fxopening fxroof fxslot",
+    "SHF4": "firstfloor",
+    "SHFX": "particles",
+    "SHGO": "gameover",
+    "SHH1": "uppernorth",
+    "SHI2": "inventory",
+    "SHI3": "infirmary",
+    "SHIE": "interactions",
+    "SHJ3": "jammeddoors",
+    "SHL3": "laboratory",
+    "SHLI": "locker",
+    "SHM2": (
+        "basement boiler classroomnorth classroomsouth clockroom corridor courtyard east "
+        "eastclassroomnorth eastclassroomsouth fartower library libraryreserve music "
+        "otherworldbasement otherworldeast otherworldentrance otherworldinfirmary "
+        "otherworldlobby otherworldnorth otherworldside otherworldsouth otherworlduppereast "
+        "otherworlduppermens otherworlduppernorth otherworlduppersouth otherworldupperwest "
+        "otherworldwest passage reception restroom roofstairs schooleastclassnorth "
+        "schooleastclasssouth schoollibrary schoollobby schoollocker schoolmensroom schoolrear "
+        "schoolreception schoolreserve schoolrestroom schoolwest south splitheadarena "
+        "storageroom teachersnorth teacherssouth uppermensroom uppernortheast uppernorthwest "
+        "upperrestroom uppersoutheast uppersouthwest upperwest westclassroomnorth "
+        "westclassroomsouth"
+    ),
+    "SHM3": "rooftop",
+    "SHM4": "otherworld",
+    "SHM5": "otherworldlocker",
+    "SHM6": "basementstorage",
+    "SHM7": "mensrestroom movement",
+    "SHM8": "otherworldboiler",
+    "SHMA": "restoredboiler",
+    "SHMU": "song11 song18 song26 song27 song3 song30 song6 song8 song9",
+    "SHN1": "notebook",
+    "SHNT": "cafenotices",
+    "SHO6": "opening",
+    "SHP1": "csaw drill pianotext player",
+    "SHP3": "papermap",
+    "SHPH": "phone",
+    "SHPI": "cafeitems",
+    "SHPL": "piano",
+    "SHQ2": "equipment",
+    "SHR1": "cardslot",
+    "SHR6": "room",
+    "SHRA": "radio",
+    "SHRS": "shotgunstall",
+    "SHS1": "score",
+    "SHST": (
+        "alleyend alleyentry ambush balkanchurch bridgecontrol cafe gordonhouse gordonyard "
+        "nightmare openingstreet schoolstreet"
+    ),
+    "SHT2": "tower",
+    "SHTD": "teacherdirectory",
+    "SHTR": "transitions",
+    "SHU1": "north",
+    "SHUI": "options title",
+    "SHV1": "hand",
+    "SHV2": "roofvalve",
+    "SHW2": "axe hammer katana knife pipe",
+    "SHWE": "environment",
+    "SMV3": "alessa cafefilm churchfilm introfilm openingfilm sighting",
+}
+REQUIRED = {name + ".dat": tag.encode("ascii") for tag, names in FORMATS.items() for name in names.split()}
+
+
+def write_header(path):
+    # The device streams the manifest in canonical order, without allocating a second copy.
+    lines = [f"enum {{ ManifestVersion = {VERSION} }};", "static const char *const requiredAssets[] = {"]
+    if len(REQUIRED) != sum(len(names.split()) for names in FORMATS.values()):
+        raise ValueError("duplicate required asset")
+    for name, tag in sorted(REQUIRED.items()):
+        if not valid_name(name.encode("ascii")) or len(tag) != 4:
+            raise ValueError(f"invalid contract entry {name}")
+        lines.append(f'    "{tag.decode("ascii")}{name}",')
+    path.write_text("\n".join(lines + ["};", ""]), encoding="ascii")
+
+
+def check_format(name, prefix):
+    tag = REQUIRED[name]
+    if tag != b"----" and prefix != tag:
+        raise ValueError(f"incorrect format for {name}")
 
 
 def valid_name(name):
@@ -19,13 +122,15 @@ def valid_name(name):
 
 
 def manifest_bytes(assets):
-    if not 1 <= len(assets) <= MAX_ASSETS:
-        raise ValueError("invalid asset count")
+    if assets.keys() != REQUIRED.keys():
+        difference = sorted(assets.keys() ^ REQUIRED.keys())
+        raise ValueError(f"asset list differs from runtime contract: {difference}")
     manifest = bytearray(HEADER.pack(b"SHMF", VERSION, len(assets)))
     for filename, data in sorted(assets.items()):
         name = filename.encode("ascii")
         if not valid_name(name) or not 4 <= len(data) < 1 << 32:
             raise ValueError(f"invalid asset {filename}")
+        check_format(filename, data[:4])
         manifest.extend(ENTRY.pack(name, len(data), data[:4], zlib.crc32(data)))
     return manifest
 
@@ -37,14 +142,14 @@ def verify(directory):
     magic, version, count = HEADER.unpack_from(manifest)
     if (magic, version) != (b"SHMF", VERSION):
         raise ValueError("unsupported asset manifest")
-    if not 1 <= count <= MAX_ASSETS or len(manifest) != HEADER.size+count*ENTRY.size:
+    if count != len(REQUIRED) or len(manifest) != HEADER.size+count*ENTRY.size:
         raise ValueError("invalid asset manifest size")
-    previous = b""
-    for name, length, prefix, crc in ENTRY.iter_unpack(manifest[HEADER.size:]):
-        name = name.rstrip(b"\0")
-        if not valid_name(name) or name <= previous or length < 4:
-            raise ValueError("invalid manifest entry")
-        path = directory / name.decode("ascii")
+    entries = ENTRY.iter_unpack(manifest[HEADER.size:])
+    for expected, (name, length, prefix, crc) in zip(sorted(REQUIRED), entries, strict=True):
+        if name.rstrip(b"\0") != expected.encode("ascii") or length < 4:
+            raise ValueError(f"expected manifest entry for {expected}")
+        check_format(expected, prefix)
+        path = directory / expected
         if path.stat().st_size != length:
             raise ValueError(f"incorrect size for {path.name}")
         with path.open("rb") as asset:
@@ -54,15 +159,19 @@ def verify(directory):
                 checksum = zlib.crc32(chunk, checksum)
         if head != prefix or checksum != crc:
             raise ValueError(f"incorrect contents for {path.name}")
-        previous = name
     return count
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
+    parser.add_argument("--header", action="store_true", help="write the boot contract to PATH")
+    parser.add_argument("path", type=Path)
+    args = parser.parse_args()
+    if args.header:
+        write_header(args.path)
+        parser.exit()
     try:
-        count = verify(parser.parse_args().directory)
+        count = verify(args.path)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}. Run tools/prepare_assets.py with your CUE.\n")
     print(f"Verified {count} local assets")

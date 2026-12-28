@@ -20,6 +20,15 @@ sdcard: $(ROM)
 	@mkdir -p dist
 	cp $(ROM) dist/
 
+# Generate the same required names and formats used by the installer.
+build/asset_contract.h: tools/asset_manifest.py
+	@mkdir -p build
+	@python3 $< --header $@.tmp
+	@mv $@.tmp $@
+
+$(BUILDDIR)/source/asset_manifest.c.o: build/asset_contract.h
+$(BUILDDIR)/source/asset_manifest.c.o: CFLAGS += -Ibuild
+
 # Refresh only the title object when HEAD changes, including worktree builds.
 .PHONY: revision
 build/revision.h: revision

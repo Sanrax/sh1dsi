@@ -1,11 +1,11 @@
 #include "asset_manifest.h"
+#include "asset_contract.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
 typedef struct { char magic[4]; uint16_t version, count; } ManifestHeader;
-enum { ManifestVersion = 75 };
 typedef struct {
     char name[AssetNameBytes];
     uint32_t bytes;
@@ -49,19 +49,19 @@ bool assetManifestCheck(const char *dir, char failed[AssetNameBytes])
     if (!manifest) return false;
     ManifestHeader header;
     bool valid = fread(&header, sizeof header, 1, manifest) == 1 && !memcmp(header.magic, "SHMF", 4) &&
-                 header.version == ManifestVersion && header.count && header.count <= 256;
-    char previous[AssetNameBytes] = "";
+                 header.version == ManifestVersion && header.count == sizeof requiredAssets/sizeof *requiredAssets;
     for (unsigned i = 0; valid && i < header.count; i++) {
+        const char *expected = requiredAssets[i];
         ManifestEntry entry;
         if (fread(&entry, sizeof entry, 1, manifest) != 1 || !validName(entry.name) ||
-            strcmp(previous, entry.name) >= 0 || entry.bytes < sizeof entry.prefix) {
+            strcmp(expected+4, entry.name) || entry.bytes < sizeof entry.prefix ||
+            (memcmp(expected, "----", 4) && memcmp(expected, entry.prefix, 4))) {
             valid = false;
             break;
         }
         length = snprintf(path, sizeof path, "%s/%s", dir, entry.name);
         valid = length >= 0 && (size_t)length < sizeof path && matchesAsset(path, &entry);
         if (!valid) strcpy(failed, entry.name);
-        strcpy(previous, entry.name);
     }
     valid = valid && fgetc(manifest) == EOF && !ferror(manifest);
     fclose(manifest);

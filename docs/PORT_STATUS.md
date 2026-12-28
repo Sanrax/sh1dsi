@@ -113,10 +113,12 @@ New Game, the school shortcut, Continue, doors and scripted swaps share room ent
 
 The boiler, valve and church bell now retry preempted loops. A host mixer with 16 occupied channels verified initial starvation, displacement by dialogue, reacquisition with the requested volume and pan, no stale updates and owner cleanup. Field banks, radio, mono and stereo checks passed. Confirm audible timing separately on DSi.
 
+The boot contract now comes from the host packager’s 183 required filenames and format tags. Four untagged door notices retain prefix and length checks. Repeat conversion reproduced the version 75 manifest. Synthetic host tests rejected missing or substituted entries, wrong versions, altered tags, truncation and same-size corruption. Boot deliberately reads only prefixes and sizes. In melonDS a missing record with corrected count and a wrong version both produced the manifest error. The valid package restored the Cafe.
+
 ## Next work
 
-1. Verify package completeness against the converter and boot checker.
-2. Confirm missing entries and schema errors fail before play.
+1. Test malformed pickup, sector and transition inputs.
+2. Record table headroom for the scalability plan.
 3. Audit remaining bounds and verify affected scripted entries.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

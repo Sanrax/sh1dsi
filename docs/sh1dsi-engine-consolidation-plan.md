@@ -34,7 +34,7 @@
 ## 3. Targeted correctness fixes
 
 - [x] **Audio:** Fix stale/preempted ambient loop handles in main.c and church_bell.c using audioOwnsChannel(); test channel starvation, reacquisition and cleanup.
-- [ ] **Manifest:** Verify required asset completeness on host and device against a shared generated contract. Test missing entries, mismatched schemas and same-size corruption. Retain fast startup; full CRC verification stays on host or optional.
+- [x] **Manifest:** Verify required asset completeness on host and device against a shared generated contract. Test missing entries, mismatched schemas and same-size corruption. Retain fast startup; full CRC verification stays on host or optional.
 - [ ] **Bounds:** Audit fixed-size tables and event ID access. Fail explicitly on invalid input; record remaining capacity limits for the scalability plan.
 
 ## Acceptance gate
