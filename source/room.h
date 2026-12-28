@@ -27,6 +27,13 @@ typedef enum {
                OtherworldRestroom = 14, OtherworldUpperRestroom = 15, OtherworldUpperWestHall = 17, RoofStairs = 18, OtherworldStorage = 19,
                TeachersSouth = 6, TeachersNorth = 7, OtherworldUpperNorthHall = 4, OtherworldUpperSouthHall = 5, BasementStair = 3, BoilerRoom = 2 } RoomId;
 
+// Use the same Q12 world bounds as the sector index before subtracting coordinates.
+static inline bool roomPointValid(int x, int z)
+{
+    const int limit = 1024*4096;
+    return x >= -limit && x <= limit && z >= -limit && z <= limit;
+}
+
 const char *roomAssetName(RoomId room);
 const char *roomEnemyAsset(RoomId room, unsigned slot);
 MapOverlay roomOverlay(RoomId room);

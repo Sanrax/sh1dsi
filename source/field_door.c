@@ -56,7 +56,7 @@ bool fieldDoorLoadNotices(FILE *file)
             fread(bank->edges, sizeof *bank->edges, count, file) != count) return false;
         for (unsigned j = 0; j < count; j++) {
             const DoorEdge *edge = &bank->edges[j];
-            if (edge->axis > 3 || !edge->width || !mapMarkValid(edge->mark)) return false;
+            if (!roomPointValid(edge->x, edge->z) || edge->axis > 3 || !edge->width || !mapMarkValid(edge->mark)) return false;
         }
     }
     return jammedDoorMessageLoad(file) && fgetc(file) == EOF && !ferror(file);

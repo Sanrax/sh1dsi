@@ -33,7 +33,7 @@ bool mapLoadVisits(FILE *file, unsigned count)
     if (count > MaxVisits || fread(visits, sizeof *visits, count, file) != count) return false;
     for (unsigned i = 0; i < count; i++) {
         const Visit *v = &visits[i];
-        if (!mapMarkValid(v->flag) || v->required >= GameEventWords*32 ||
+        if (!roomPointValid(v->x, v->z) || !mapMarkValid(v->flag) || v->required >= GameEventWords*32 ||
             v->overlay >= MapOverlayCount || (v->trigger != MapTriggerBox && v->trigger != MapTriggerOriented) ||
             !v->param1) return false;
     }

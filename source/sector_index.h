@@ -19,7 +19,7 @@ typedef struct {
 
 bool sectorIndexLoad(SectorIndex *index, FILE *file, long fileBytes);
 void sectorIndexRelease(SectorIndex *index);
-void sectorIndexActivate(SectorIndex *index, unsigned active);
+bool sectorIndexActivate(SectorIndex *index, unsigned active);
 unsigned sectorIndexFind(const SectorIndex *index, int x, int z);
 unsigned sectorIndexNeighbor(const SectorIndex *index, int x, int z, int *margin);
 int sectorMargin(const WorldSector *sector, int x, int z);

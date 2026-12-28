@@ -178,6 +178,7 @@ static bool readModel(FILE *file, Model *m, Corner *corners, unsigned count,
 
 bool pickupLoad(FILE *file, PickupItem item, unsigned textureOffset, unsigned palette)
 {
+    if ((unsigned)item >= FieldPickup) return false;
     return readModel(file, &models[item], pickups[item].corners, pickups[item].cornerCount, textureOffset, palette);
 }
 
@@ -203,9 +204,12 @@ bool pickupLoadField(FILE *file, GameState *state)
     for (unsigned i = 0; i < h.entries; i++) {
         const FieldEntry *entry = &field.entries[i];
         if (!entry->flag || entry->flag >= GameEventWords*32 || entry->required >= GameEventWords*32 ||
-            entry->model >= h.models || !entry->reward.count ||
-            (entry->page ? entry->page >= PaperLimit || entry->reward.id :
-                           !inventoryItemKind(entry->reward.id))) return false;
+            entry->flag == entry->required || !roomPointValid(entry->x, entry->z) ||
+            entry->model >= h.models ||
+            (entry->page ? entry->page >= PaperLimit || entry->reward.id || entry->reward.count != 1 :
+                           !inventoryStackValid(entry->reward.id, entry->reward.count))) return false;
+        for (unsigned j = 0; j < i; j++)
+            if (field.entries[j].flag == entry->flag) return false;
     }
     field.models = calloc(h.models,sizeof(FieldModel));
     if (!field.models) return false;
@@ -215,7 +219,15 @@ bool pickupLoadField(FILE *file, GameState *state)
         FieldModel *m = field.models+i;
         uint16_t count;
         if (!fread(&count,sizeof count,1,file) || count > 3*352 || count%3) goto failed;
+        bool referenced = false;
+        for (unsigned j = 0; j < h.entries; j++) {
+            if (field.entries[j].model != i) continue;
+            referenced = true;
+            if ((count == 0) != (field.entries[j].page != 0)) goto failed;
+        }
+        if (!referenced) goto failed;
         if (count) {
+            if (slot >= FieldTiles) goto failed;
             uint32_t tile[FieldTileBytes/4], palette[TexturePaletteBytes/4];
             if (!fread(tile,sizeof tile,1,file) || !fread(palette,sizeof palette,1,file) ||
                 !uploadFieldTile(slot,tile,palette)) goto failed;
@@ -582,6 +594,7 @@ PlayerAction pickupAction(void)
 
 bool pickupHidden(PickupItem item)
 {
+    if ((unsigned)item >= FieldPickup) return true;
     if (phase == Inspecting && activeItem == item) return true;
     if (item == ClassroomKey)
         return !(roofDrainFlags() & RoofKeyFlushed) || (roofDrainFlags() & ClassroomKeyTaken);

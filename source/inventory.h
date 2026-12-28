@@ -23,6 +23,7 @@ ItemKind inventoryItemKind(ItemId id);
 bool inventoryPackaged(ItemId id);
 unsigned inventoryAmount(ItemId id);
 unsigned inventoryStoredAmount(const Inventory *items, ItemId id);
+bool inventoryStackValid(ItemId id, unsigned count);
 bool inventoryAdd(ItemId id, unsigned count);
 bool inventoryCollect(ItemStack item, unsigned multiplier, bool easy);
 bool inventoryRemove(ItemId id, unsigned count);

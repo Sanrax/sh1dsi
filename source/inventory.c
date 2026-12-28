@@ -50,9 +50,14 @@ unsigned inventoryStoredAmount(const Inventory *items, ItemId id)
 
 unsigned inventoryAmount(ItemId id) { return inventoryStoredAmount(&activeGame.inventory, id); }
 
+bool inventoryStackValid(ItemId id, unsigned count)
+{
+    return inventoryPackaged(id) && count && count <= limit(id);
+}
+
 bool inventoryAdd(ItemId id, unsigned count)
 {
-    if (!inventoryPackaged(id) || !count || count > limit(id)) return false;
+    if (!inventoryStackValid(id, count)) return false;
     unsigned index = findSlot(&activeGame.inventory, id);
     if (index == InventorySlots) return false;
     ItemStack *slot = &activeGame.inventory.slots[index];
@@ -108,8 +113,7 @@ bool inventoryValid(const Inventory *items)
             continue;
         }
         uint32_t mask = 1u << (item->id%32);
-        if (reachedEnd || !inventoryPackaged(item->id) || !item->count ||
-            item->count > limit(item->id) || (seen[item->id/32] & mask))
+        if (reachedEnd || !inventoryStackValid(item->id, item->count) || (seen[item->id/32] & mask))
             return false;
         seen[item->id/32] |= mask;
     }

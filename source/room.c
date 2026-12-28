@@ -159,12 +159,14 @@ unsigned roomDoorCount = StaticDoorCount;
 
 const Door *roomDoor(unsigned index)
 {
+    if (index >= roomDoorCount) return NULL;
     if (index >= StaticDoorCount) return &mapDoors[index-StaticDoorCount];
     return index < PairedDoorCount ? &pairedDoors[index] : &directedDoors[index-PairedDoorCount].door;
 }
 
 const Door *roomDoorArrival(unsigned index)
 {
+    if (index >= roomDoorCount) return NULL;
     if (index >= StaticDoorCount) return &mapDoors[(index-StaticDoorCount) ^ 1];
     return index < PairedDoorCount ? &pairedDoors[index ^ 1] :
            &directedDoors[directedDoors[index-PairedDoorCount].arrival].door;
@@ -232,7 +234,9 @@ bool roomLoadTransitions(FILE *file)
         return false;
     for (unsigned i = 0; i < count; i++) {
         const RoomTransition *entry = &transitions[i];
-        if (entry->sourceMap >= MapOverlayCount ||
+        if (!roomPointValid(entry->sourceX, entry->sourceZ) ||
+            !roomPointValid(entry->arrivalX, entry->arrivalZ) ||
+            entry->sourceMap >= MapOverlayCount ||
             entry->arrivalMap >= MapOverlayCount ||
             (entry->openMark && !mapMarkValid(entry->openMark)) ||
             (entry->lockedMark && !mapMarkValid(entry->lockedMark)) ||
@@ -272,6 +276,7 @@ unsigned roomDoorMark(const Door *door, const Door *arrival, bool locked)
 RoomSoundPair roomDoorSound(unsigned index)
 {
     const Door *door = roomDoor(index);
+    if (!door) return RoomSoundCount;
     const RoomTransition *entry = doorTransition(door, roomDoorArrival(index));
     return entry ? entry->flags >> TransitionSoundShift : door->fallbackSound;
 }
@@ -855,11 +860,11 @@ int roomStreamUpdate(int x, int z)
     }
     REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | MODE_VRAM_A;
     holdingFrame = true;
-    if (!loadRoom(NULL, current, stream.read, stream.buffer)) {
+    if (!loadRoom(NULL, current, stream.read, stream.buffer) ||
+        !sectorIndexActivate(&stream.index, stream.pending)) {
         releaseFrame();
         return -1;
     }
-    sectorIndexActivate(&stream.index, stream.pending);
     return 1;
 }
 

@@ -73,8 +73,9 @@ bool sectorIndexLoad(SectorIndex *index, FILE *file, long fileBytes)
     return true;
 }
 
-void sectorIndexActivate(SectorIndex *index, unsigned active)
+bool sectorIndexActivate(SectorIndex *index, unsigned active)
 {
+    if (active >= index->count) return false;
     const WorldSector *current = &index->sectors[active];
     index->active = active;
     index->neighborCount = 0;
@@ -84,6 +85,7 @@ void sectorIndexActivate(SectorIndex *index, unsigned active)
             current->minZ <= other->maxZ && other->minZ <= current->maxZ)
             index->neighbors[index->neighborCount++] = i;
     }
+    return true;
 }
 
 unsigned sectorIndexFind(const SectorIndex *index, int x, int z)
@@ -129,8 +131,7 @@ long sectorStreamOpen(SectorStream *s, FILE *file, long bytes, int x, int z, boo
     if (!sectorIndexLoad(&s->index, file, bytes) || (!multiple && s->index.count != 1))
         return -1;
     unsigned active = sectorIndexFind(&s->index, x, z);
-    if (active == NoSector) return -1;
-    sectorIndexActivate(&s->index, active);
+    if (!sectorIndexActivate(&s->index, active)) return -1;
     const WorldSector *first = &s->index.sectors[active];
     if (ftell(file) != (long)first->offset && fseek(file, first->offset, SEEK_SET)) return -1;
     return first->offset+first->size;

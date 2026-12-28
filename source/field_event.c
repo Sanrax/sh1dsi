@@ -57,6 +57,7 @@ typedef enum {
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
     InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit, InteractionCount
 } Interaction;
+_Static_assert(InteractionCount < 32, "interaction coverage mask");
 
 typedef struct {
     int32_t x, z;
@@ -366,7 +367,7 @@ bool fieldEventDefeat(GameState *state)
 
 void fieldEventCollect(GameState *state, unsigned flag)
 {
-    gameSetEvent(state,flag,true);
+    if (!gameSetEvent(state,flag,true)) return;
     if (roomCurrent() == Cafe) {
         // MAP0_S01 MapEvent_MapItemTake and Map_WorldObjectsUpdate.
         if (flag == 38) {
