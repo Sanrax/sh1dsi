@@ -145,6 +145,22 @@ static uint16_t boilerCount, boilerLength, boilerNoEffectCount, boilerRunningCou
 // MAP1_S00 callbacks 18 and 19, measured from switch confirmation.
 enum { BoilerBlinkAge = 63, BoilerStartAge = 276, BoilerPowerAge = 279, BoilerFinishAge = 372 };
 
+// prompt_data embeds the same 1ST/FONT16.TIM palette in every prompt.
+// A New Game may read door notices before loading any inspection models.
+static bool readPrompt(FILE *file, Glyph *glyphs, unsigned count)
+{
+    static bool ready;
+    uint16_t palette[16];
+    if (!fread(palette, sizeof palette, 1, file) ||
+        (ready && memcmp(palette, fontPalette, sizeof palette)) ||
+        !glyphsRead(file, glyphs, count)) return false;
+    if (!ready) {
+        memcpy(fontPalette, palette, sizeof palette);
+        ready = true;
+    }
+    return true;
+}
+
 static bool readModel(FILE *file, Model *m, Corner *corners, unsigned count,
                       unsigned textureOffset, unsigned palette)
 {
@@ -152,8 +168,7 @@ static bool readModel(FILE *file, Model *m, Corner *corners, unsigned count,
         fread(&m->glyphCount, 2, 1, file) != 1 || m->glyphCount > 64 ||
         fread(&m->messageLength, 2, 1, file) != 1 ||
         !m->messageLength || m->messageLength >= m->glyphCount ||
-        fread(fontPalette, sizeof fontPalette, 1, file) != 1 ||
-        !glyphsRead(file, m->glyphs, m->glyphCount))
+        !readPrompt(file, m->glyphs, m->glyphCount))
         return false;
     m->loaded = true;
     m->textureAddress = textureOffset >> 3;
@@ -278,11 +293,10 @@ bool pickupLoadChurchItems(FILE *file)
 static bool loadMessage(FILE *file, Glyph *glyphs, unsigned capacity,
                         uint16_t *glyphCount, uint16_t *messageLength)
 {
-    uint16_t count, length, palette[16];
+    uint16_t count, length;
     if (fread(&count, 2, 1, file) != 1 || !count || count > capacity ||
         fread(&length, 2, 1, file) != 1 || !length || length > count ||
-        fread(palette, sizeof palette, 1, file) != 1 ||
-        memcmp(palette, fontPalette, sizeof palette) || !glyphsRead(file, glyphs, count))
+        !readPrompt(file, glyphs, count))
         return false;
     *glyphCount = count;
     *messageLength = length;

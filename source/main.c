@@ -341,6 +341,11 @@ int main(void)
     bool validTransitions = roomLoadTransitions(transitions);
     fclose(transitions);
     if (!validTransitions) stop("Invalid transition data.\nRun the asset converter.");
+    FILE *notices = openAsset("jammeddoors");
+    if (!notices) stop("Missing door notices.");
+    bool validNotices = fieldDoorLoadNotices(notices);
+    fclose(notices);
+    if (!validNotices) stop("Invalid door notices.");
     FILE *interactions = openAsset("interactions");
     if (!interactions) stop("Missing interaction data.\nRun the asset converter.");
     bool validInteractions = fieldEventLoadInteractions(interactions);
@@ -379,9 +384,6 @@ int main(void)
     Medallion medal = {0};
     LaunchAction launch = titleMenu(assetDir, bg, openAsset, &activeGame);
     startGame(bg, &piano, &medal, launch);
-    FILE *notices = openAsset("jammeddoors");
-    if (!notices || !fieldDoorLoadNotices(notices)) stop("Missing or invalid door notices.");
-    fclose(notices);
     bool inRoom = true;
     int previousImage = -1;
     bool enteringRoom = false;
