@@ -109,16 +109,24 @@ Host checks passed damage, medicine, saturation, independent magazine reloads, H
 
 Manifest 75 built and verified 183 assets. The 64,202-byte player file contains the original model, animation clips, 32 KiB skin and 26 palettes from the old music room package. A byte comparison matched all payloads after the split. The other 181 manifest entries were identical. In melonDS cold Continue passed in the Cafe and infirmary, followed by a title restart to the piano.
 
-New Game, the school shortcut, Continue, doors and scripted swaps share room entry. Resource loading is separate from arrival scenes. Title return and failed entries release the field and room buffers. Host tests covered 82 descriptors, six restored variants and ten camera overlays. The visible melonDS DSi replay repeated the school segment through both supplies and restarted from title. All five notebook sites passed cold loads, including synthetic Gordon, church and bridge saves. The Cafe restored one enemy slot and the bridge restored its lowered span and loaded panel. No arrival dialogue started. The synthetic saves do not establish progression. Check scripted transitions and failure paths separately.
+New Game, the school shortcut, Continue, doors and scripted swaps share room entry. Resource loading is separate from arrival scenes. Title return and failed entries release the field and room buffers. Host tests covered 82 descriptors, six restored variants and ten camera overlays. The visible melonDS DSi replay repeated the school segment through both supplies and restarted from title. All five notebook sites passed cold loads, including synthetic Gordon, church and bridge saves. The Cafe restored one enemy slot and the bridge restored its lowered span and loaded panel. No arrival dialogue started. The synthetic saves do not establish progression. Mid-load media removal remains untested.
 
 The boiler, valve and church bell now retry preempted loops. A host mixer with 16 occupied channels verified initial starvation, displacement by dialogue, reacquisition with the requested volume and pan, no stale updates and owner cleanup. Field banks, radio, mono and stereo checks passed. Confirm audible timing separately on DSi.
 
 The boot contract now comes from the host packager’s 183 required filenames and format tags. Four untagged door notices retain prefix and length checks. Repeat conversion reproduced the version 75 manifest. Synthetic host tests rejected missing or substituted entries, wrong versions, altered tags, truncation and same-size corruption. Boot deliberately reads only prefixes and sizes. In melonDS a missing record with corrected count and a wrong version both produced the manifest error. The valid package restored the Cafe.
 
+### Consolidation gate
+
+- **Build** — At the bounds change, `make -j4 sdcard` verified 183 assets. ARM9 text, data and BSS measured 375,968, 564 and 1,020,152 bytes.
+- **Host** — The real door prompt reader reproduced a New Game failure hidden by the door fixture’s text stub. Prompts now initialize and check the shared FONT16.TIM palette independently of inspection models. Malformed pickups, bad sector indices, bad transitions, truncation and reload passed. The disc comparison confirmed 76 paired doors including seven latches. Host traversal passed 120 runs, 14 opening and 21 school sectors. All 193 stamps and 28 visit triggers passed.
+- **Capacity** — 254/256 transitions, 152/160 paired ends, 26/32 interactions, 28/48 visits, 6/8 Cafe pickups and 4/4 tiles. The largest street block uses 522,940/524,288 bytes. Manifest capacity follows the generated list.
+- **melonDS** — Normal New Game originally stopped at the first opening frame with invalid door notices. After the fix it passed the opening skip, sighting, both gates, match dialogue, fence, three attackers, defeat and Cafe wake. The skipped conversation awarded a handgun with 15 rounds and returned to road 74. Cold infirmary Continue and title restart passed again.
+- **Scope** — Ready for scalability. This checks progression within the existing segments. Unresolved PS1 motion and audio differences above, mixed Old Town stress, connected Act 1 progression and physical DSi/DSpico checks remain open.
+
 ## Next work
 
-1. Test malformed pickup, sector and transition inputs.
-2. Record table headroom for the scalability plan.
-3. Audit remaining bounds and verify affected scripted entries.
+1. Measure frame intervals and resource headroom before room migration.
+2. Separate transition handling and define a bounded room section layout.
+3. Compare a migrated room and an unchanged consumer in melonDS.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

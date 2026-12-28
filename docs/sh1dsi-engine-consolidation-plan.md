@@ -35,9 +35,9 @@
 
 - [x] **Audio:** Fix stale/preempted ambient loop handles in main.c and church_bell.c using audioOwnsChannel(); test channel starvation, reacquisition and cleanup.
 - [x] **Manifest:** Verify required asset completeness on host and device against a shared generated contract. Test missing entries, mismatched schemas and same-size corruption. Retain fast startup; full CRC verification stays on host or optional.
-- [ ] **Bounds:** Audit fixed-size tables and event ID access. Fail explicitly on invalid input; record remaining capacity limits for the scalability plan.
+- [x] **Bounds:** Audit fixed-size tables and event ID access. Fail explicitly on invalid input; record remaining capacity limits for the scalability plan.
 
 ## Acceptance gate
-- [ ] Build the ROM and validate the matching asset package. Run focused host tests and existing affected melonDS DSi checkpoints.
-- [ ] Record separate build/host/melonDS evidence, unresolved blockers and deferred hardware checks in PORT_STATUS.md.
-- [ ] Stop and report readiness for the scalability plan. Do not expand content or undertake unrelated cleanup.
+- [x] Build the ROM and validate the matching asset package. Run focused host tests and existing affected melonDS DSi checkpoints.
+- [x] Record separate build/host/melonDS evidence, unresolved blockers and deferred hardware checks in PORT_STATUS.md.
+- [x] Stop and report readiness for the scalability plan. Do not expand content or undertake unrelated cleanup.
