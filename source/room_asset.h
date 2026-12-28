@@ -28,6 +28,13 @@ typedef struct {
     RoomOrigin origin;
 } RoomLayout;
 
+typedef struct {
+    uint8_t kind, mode;
+    uint16_t argument;
+    int16_t pivot[3];
+} PropRecord;
+
+bool roomAssetProps(RoomInput *input, PropRecord props[RoomPropLimit], uint16_t *count);
 bool roomAssetRead(RoomInput *input, RoomId room, long bytes, RoomHeader *header,
                    Page pages[RoomPageLimit], RoomLayout *layout);
 bool roomAssetResources(FILE *file, unsigned resource, const Page *atlas, unsigned itemOffset);

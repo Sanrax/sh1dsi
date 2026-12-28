@@ -15,7 +15,7 @@ from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_picku
 from vab import statue_sound
 
 
-from room_format import (encode, EDGE_HEIGHTS as ROOM_EDGE_HEIGHTS, FLOOR_PLANES as ROOM_FLOOR_PLANES,
+from room_format import (encode, LIMITS, PROPS, PROP_ARGS, EDGE_HEIGHTS as ROOM_EDGE_HEIGHTS, FLOOR_PLANES as ROOM_FLOOR_PLANES,
                          GROUND_PLANES as ROOM_GROUND_PLANES, WIDE_VERTICES as ROOM_WIDE_VERTICES,
                          NORMALS as ROOM_NORMALS)
 
@@ -838,11 +838,36 @@ def water_atlas(disc, *, gutter=False):
     return pixels, palette
 
 
-def prop_table(pivots, modes=None):
-    """Store the baked model origins in the same V16 basis as their vertices."""
-    return struct.pack("<H", len(pivots)) + b"".join(
-        struct.pack("<BB3h", state, modes[state] if modes else 0, *pivot)
-        for state, pivot in sorted(pivots.items()))
+# Assembly keys preserve the order of coincident and translucent faces.
+# They are private to the converter. Pickup parameters are local bank slots.
+SCHOOL_PROPS = {
+    1: "HangingSilver", 2: "FallenSilver", 3: ("Pickup", 0), 4: ("Pickup", 1),
+    5: ("Pickup", 0), 6: "IntactHand", 7: "OpenHand", 8: "GoldAtHand",
+    9: "BoilerUnwired", 10: "BoilerReady", 11: "BoilerGlow",
+    12: ("Pickup", 0), 13: ("Pickup", 1), 14: ("Fan", 0), 15: ("Fan", 1),
+    16: ("Pickup", 0), 17: "PhoneDesk", 18: ("Pickup", 0), 19: "RoofBall",
+    20: "RoofValve", 21: ("Pickup", 0), 22: "LockerLeaves", 23: "LockerContents",
+    24: "LockerBodyDoor", 25: "LockerBodyContents", 26: ("Pickup", 0),
+    27: ("BoilerLeaf", 0), 28: ("BoilerLeaf", 1), 29: ("Pickup", 0), 30: ("Pickup", 1),
+    31: ("Pickup", 2), 32: "ShotgunStall", 33: ("Pickup", 0), 34: "BoilerLift",
+    35: ("ArenaRotor", 0), 36: ("ArenaRotor", 1), 37: ("Pickup", 0),
+}
+
+
+def prop_table(pivots, behaviors, modes=None):
+    """Return dense indices and pivots in the same V16 basis as the vertices."""
+    if len(pivots) > LIMITS["RoomPropLimit"] or 0 in pivots:
+        raise ValueError("room prop table exceeds local slots")
+    local = {0: 0}
+    table = bytearray(struct.pack("<H", len(pivots)))
+    for state, pivot in sorted(pivots.items()):
+        descriptor = behaviors[state]
+        name, arg = (descriptor, 0) if isinstance(descriptor, str) else descriptor
+        if name == "Static" or not 0 <= arg < PROP_ARGS.get(name, 1):
+            raise ValueError(f"invalid room prop {descriptor}")
+        local[state] = len(local)
+        table.extend(struct.pack("<BBH3h", PROPS.index(name), modes[state] if modes else 0, arg, *pivot))
+    return local, table
 
 
 def rekey_tiles(page, page_info, cluts, groups, pages, palettes):
@@ -894,7 +919,7 @@ def corner_normal(data, refs, normals, face, corner):
     return normals[index]
 
 
-def lit_geometry(groups, normals):
+def lit_geometry(groups, normals, local):
     result = bytearray()
     batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
     # Share points across texture seams within one object's local frame.
@@ -907,13 +932,17 @@ def lit_geometry(groups, normals):
         for vertex, normal in zip(struct.iter_unpack("<6s2s", quads),
                                   struct.iter_unpack("<4s", normals[key]), strict=True):
             position, uv = vertex
-            point = points.setdefault(position + normal[0], len(points))
+            if normal[0][3] != key[0]:
+                raise ValueError("lighting vertex belongs to a different prop")
+            point = points.setdefault(position + normal[0][:3] + bytes([local[key[0]]]), len(points))
             batch.extend(struct.pack("<H2s", point, uv))
         corners[key] = batch
+    if len(points) > LIMITS["RoomVertexLimit"]:
+        raise ValueError("room lighting vertices exceed capacity")
     result.extend(struct.pack("<H", len(points)))
     result.extend(b"".join(points))
     for key, quads in batches:
-        result.extend(struct.pack("<4BI", *key, len(quads)//32))
+        result.extend(struct.pack("<4BI", local[key[0]], *key[1:], len(quads)//32))
         result.extend(corners[key])
     return result
 
@@ -1542,6 +1571,9 @@ def school_room(disc, room=39, *, boiler_return=False):
         # Bank C retains Harry's skin from 80 KiB onwards.
         split = max(i for i, page in enumerate(page_info) if page[0] <= 80*1024)
     flags = (layout or ROOM_NORMALS) | (ROOM_WIDE_VERTICES if wide else 0)
+    if sum(map(len, groups.values()))//8 > LIMITS["RoomVertexLimit"]:
+        raise ValueError(f"room {room} geometry exceeds vertex capacity")
+    local, props = prop_table(pivots, SCHOOL_PROPS, modes)
     return encode(room, flags, split, (chunk_x+5120, chunk_z+5120), page_info, len(groups),
-                  pages, palettes, collision_edges(data, room), extra, prop_table(pivots, modes),
-                  lit_geometry(groups, normals), restored=boiler_return)
+                  pages, palettes, collision_edges(data, room), extra, props,
+                  lit_geometry(groups, normals, local), restored=boiler_return)

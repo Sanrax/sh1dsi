@@ -48,11 +48,11 @@ static unsigned gutterFrame;
 RoomId roomCurrent(void) { return current; }
 RoomOrigin roomOrigin(void) { return currentOrigin; }
 
-static bool hasRotors;
+static bool hasRotors, roofWater, courtyardGutter;
 
 void roomTick(void)
 {
-    if (current == OtherworldCourtyard && (roofDrainFlags() & RoofKeyFlushed))
+    if (courtyardGutter && (roofDrainFlags() & RoofKeyFlushed))
         gutterFrame++;
     if (hasRotors) roomPropTick();
 }
@@ -84,28 +84,29 @@ static uint16_t lightCount;
 typedef struct {
     PropPose pose;
     uint16_t first, count;
-    bool present, visible, itemPalette, emissive;
+    uint8_t kind, argument;
+    bool visible, itemPalette, emissive;
 } RoomPart;
-static RoomPart parts[RoomPartCount];
-static bool roofWater, courtyardGutter;
+static RoomPart parts[RoomPropLimit+1]; // Slot zero is static scenery.
+static unsigned partCount;
 
 static bool loadParts(RoomInput *input)
 {
+    PropRecord props[RoomPropLimit];
     uint16_t count;
-    if (roomRead(&count, sizeof count, 1, input) != 1 || count >= RoomPartCount) return false;
-    memset(parts, 0, sizeof parts);
-    parts[StaticBatch].present = true;
-    for (unsigned i = 0; i < count; i++) {
-        struct { uint8_t state, mode; int16_t pivot[3]; } prop;
-        if (roomRead(&prop, sizeof prop, 1, input) != 1 ||
-            (prop.mode && prop.mode != 2) ||
-            prop.state >= RoomPartCount || parts[prop.state].present) return false;
-        RoomPart *part = &parts[prop.state];
-        part->present = true;
+    if (!roomAssetProps(input, props, &count)) return false;
+    partCount = count + 1;
+    memset(parts, 0, partCount*sizeof *parts);
+    hasRotors = false;
+    for (unsigned i = 1; i < partCount; i++) {
+        PropRecord prop = props[i-1];
+        RoomPart *part = &parts[i];
+        part->kind = prop.kind;
+        part->argument = prop.argument;
         part->emissive = prop.mode == 2;
         for (int j = 0; j < 3; j++) part->pose.pivot[j] = prop.pivot[j];
+        if (prop.kind == PropFan || prop.kind == PropWheelchair) hasRotors = true;
     }
-    hasRotors = parts[LobbyNearFanBatch].present || parts[LobbyFarFanBatch].present || parts[WheelchairBatch].present;
     return true;
 }
 
@@ -172,11 +173,10 @@ static bool loadStreetGeometry(RoomInput *input, long bytes)
     unsigned part = 0, words = 0, quads = 0;
     for (unsigned i = 0; i < header.batches; i++) {
         const Batch *b = &batches[i];
-        if (b->state >= RoomPartCount || b->page >= header.pages ||
+        if (b->state >= partCount || b->page >= header.pages ||
             b->palette >= pages[b->page].palettes || (b->flags >> BatchLayerShift) >= sizeof layerRank/sizeof *layerRank ||
             !b->quads || b->quads > StreetVertexLimit/4-quads)
             return false;
-        if (!parts[b->state].present) return false;
         quads += b->quads;
         unsigned parts = (b->quads+StreetChunkQuads-1)/StreetChunkQuads;
         if (parts > count.chunks-part) return false;
@@ -283,7 +283,7 @@ static bool loadRoom(FILE *file, RoomId room, long sectionEnd, const uint8_t *me
             return false;
         for (unsigned i = 0; i < lightCount; i++) {
             unsigned state = lightPoints[i].state;
-            if (state >= RoomPartCount || !parts[state].present ||
+            if (state >= partCount ||
                 (i && state < lightPoints[i-1].state)) return false;
             RoomPart *part = &parts[state];
             if (!part->count) part->first = i;
@@ -322,11 +322,10 @@ static bool loadRoom(FILE *file, RoomId room, long sectionEnd, const uint8_t *me
     for (unsigned i = 0; i < header.batches; i++) {
         Batch *b = &batches[i];
         if (roomRead(b, sizeof *b, 1, &input) != 1 || b->page >= header.pages ||
-            b->state >= RoomPartCount || (b->flags >> BatchLayerShift) >= sizeof layerRank/sizeof *layerRank ||
+            b->state >= partCount || (b->flags >> BatchLayerShift) >= sizeof layerRank/sizeof *layerRank ||
             b->palette >= pages[b->page].palettes || !b->quads || b->quads > (total-pos)/4)
             return false;
         if (!loadLitGeometry(&input, litGeometry+pos, 4*b->quads, b->state, &chunk)) return false;
-        if (!parts[b->state].present) return false;
         if (b->page >= scenePages) parts[b->state].itemPalette = true;
         batchWords[i] = 4*b->quads;
         pos += 4*b->quads;
@@ -518,14 +517,13 @@ static const PropGlow *prepareParts(const Medallion *medal, int scale, const Fla
 {
     const PropGlow *glow = NULL;
     unsigned shift = scale == 4 ? 1 : scale == 2 ? 2 : 3;
-    for (unsigned state = 0; state < RoomPartCount; state++) {
+    for (unsigned state = 0; state < partCount; state++) {
         RoomPart *part = &parts[state];
-        if (!part->present) continue;
-        part->visible = roomPropPose(state, medal, currentOrigin, scale, &part->pose);
+        part->visible = roomPropPose(part->kind, part->argument, medal, currentOrigin, scale, &part->pose);
         if (!part->visible || !part->count) continue;
         if (part->emissive) {
-            if (!glow) glow = roomPropGlow(state);
-        } else if (state == StaticBatch)
+            if (!glow) glow = roomPropGlow(part->kind);
+        } else if (state == 0)
             lightingShade(lightPoints, lightColors, part->count, lamp, shift);
         else
             lightingShadeProp(lightPoints+part->first, lightColors+part->first, part->count,
@@ -730,10 +728,10 @@ void roomDraw(const Medallion *medal)
                 const LitCorner *vertices = lit;
                 for (unsigned j = 0; j < chunkCount; j++) {
                     if (updated) inView[j] = chunkVisible(&chunk[j], updated);
-                    if (b->state != StaticBatch || inView[j]) submitLitGeometry(vertices, chunk[j].words);
+                    if (b->state != 0 || inView[j]) submitLitGeometry(vertices, chunk[j].words);
                     vertices += chunk[j].words;
                 }
-            } else if (b->state == StaticBatch)
+            } else if (b->state == 0)
                 submitVisible(commands, chunk, chunkCount, inView, updated);
             else
                 submitGeometry(commands, count);

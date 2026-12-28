@@ -3,18 +3,6 @@
 
 #include "room.h"
 
-// Batch state IDs in tools/room.py and tools/old_town.py.
-enum { StaticBatch, HangingSilverBatch, FallenSilverBatch, DrinkBatch, KitBatch, ChemicalBatch,
-       IntactHandBatch, OpenHandBatch, GoldAtHandBatch, BoilerUnwiredBatch, BoilerReadyBatch, BoilerGlowBatch,
-       LobbyKitBatch, LobbyBulletsBatch, LobbyNearFanBatch, LobbyFarFanBatch,
-       PictureCardBatch, PhoneDeskBatch, RubberBallBatch, RoofBallBatch, RoofValveBatch, ClassroomKeyBatch, LockerLeavesBatch, LockerContentsBatch,
-       LockerBodyDoorBatch, LockerBodyContentsBatch, LibraryReserveKeyBatch, BoilerNorthLeaf, BoilerSouthLeaf,
-       BasementAmpouleBatch, BasementShellsBatch, BasementSpareShellsBatch, ShotgunStallBatch, RestroomShotgunBatch,
-       BoilerLiftBatch, ArenaSphereBatch, ArenaWheelBatch, GordonKeyBatch,
-       FlaurosBatch, DrawbridgeKeyBatch, DrawbridgeSpanBatch, WheelchairBatch, FieldPickupBatch,
-       FieldPickupEnd = FieldPickupBatch+8, CafeInsideBatch = FieldPickupEnd,
-       CafeIntactBatch, CafeBrokenBatch, CafeOutsideBatch, RoomPartCount };
-
 enum { PropX, PropY, PropZ };
 typedef struct {
     // Vertex units in the DS room basis. Rotate around pivot, then translate.
@@ -30,8 +18,8 @@ typedef struct {
     bool flame;
 } PropGlow;
 
-const PropGlow *roomPropGlow(unsigned state);
+const PropGlow *roomPropGlow(unsigned kind);
 void roomPropTick(void);
-bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int scale, PropPose *pose);
+bool roomPropPose(unsigned kind, unsigned argument, const Medallion *medal, RoomOrigin origin, int scale, PropPose *pose);
 
 #endif

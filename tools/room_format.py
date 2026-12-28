@@ -3,16 +3,25 @@ import struct
 import sys
 from pathlib import Path
 
-MAGIC = b"SHR7"
+MAGIC = b"SHR8"
 HEADER = struct.Struct("<4sHHIIBBHiiBBH5I")
 PAGE = struct.Struct("<IHHI")
 # Offsets are relative to the payload, independent of sector placement.
 SECTIONS = ("Textures", "Collision", "Resources", "Props", "Geometry")
-LIMITS = dict(RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
+LIMITS = dict(RoomPropLimit=16, RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
               RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
               StreetVertexLimit=24000, SectorByteLimit=512*1024)
 EDGE_HEIGHTS, FLOOR_PLANES, WIDE_VERTICES, GROUND_PLANES = 1, 2, 4, 8
 HEIGHT_CYLINDERS, NORMALS = 16, 128
+
+# ID zero is the static background. The remaining IDs name behavior, not
+# individual objects. Visibility and pose are evaluated in room_prop.c.
+PROPS = ("Static", "Pickup", "HangingSilver", "FallenSilver", "IntactHand", "OpenHand",
+         "GoldAtHand", "BoilerUnwired", "BoilerReady", "BoilerGlow", "Fan", "PhoneDesk",
+         "RoofBall", "RoofValve", "LockerLeaves", "LockerContents", "LockerBodyDoor",
+         "LockerBodyContents", "BoilerLeaf", "ShotgunStall", "BoilerLift", "ArenaRotor",
+         "DrawbridgeSpan", "Wheelchair", "CafeInside", "CafeIntact", "CafeBroken", "CafeOutside")
+PROP_ARGS = {"Pickup": LIMITS["RoomPickupLimit"], "Fan": 2, "BoilerLeaf": 2, "ArenaRotor": 2}
 
 # Optional atlas pages in bank C, after scenery. Width, bytes, CLUT rows.
 KEY = (64, 2048, 1)
@@ -87,6 +96,9 @@ def write_header(path):
              'enum { ' + ', '.join('Resource'+name for name in KINDS) + ', ResourceCount };',
              f'enum {{ RoomEdgeHeights = {EDGE_HEIGHTS}, RoomFloorPlanes = {FLOOR_PLANES}, RoomWideVertices = {WIDE_VERTICES},',
              f'       RoomGroundPlanes = {GROUND_PLANES}, RoomHeightCylinders = {HEIGHT_CYLINDERS}, RoomNormals = {NORMALS} }};',
+             'enum { ' + ', '.join('Prop'+name for name in PROPS) + ', PropKindCount };',
+             '#ifdef ROOM_PROP_TABLES', 'static const uint8_t propArguments[PropKindCount] = {',
+             '    ' + ', '.join(str(PROP_ARGS.get(name, 1)) for name in PROPS), '};', '#endif',
              '#ifdef ROOM_ASSET_TABLES', 'static const uint8_t requiredResource[] = {']
     lines.extend(f'    [{room}] = Resource{kind},' for room, kind in RESOURCES.items())
     lines.extend(['};', 'static const AtlasLayout atlasLayouts[ResourceCount] = {'])

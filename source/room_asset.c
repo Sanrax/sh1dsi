@@ -3,6 +3,7 @@ typedef struct {
     struct { unsigned short width, bytes, rows; } pages[2];
 } AtlasLayout;
 #define ROOM_ASSET_TABLES
+#define ROOM_PROP_TABLES
 #include "room_asset.h"
 #include "player.h"
 #include "pickup.h"
@@ -13,6 +14,22 @@ typedef struct {
 
 _Static_assert(sizeof(RoomHeader) == RoomHeaderBytes && sizeof(Page) == RoomPageBytes,
                "room section layout");
+
+_Static_assert(sizeof(PropRecord) == 10, "prop record layout");
+
+bool roomAssetProps(RoomInput *input, PropRecord props[RoomPropLimit], uint16_t *count)
+{
+    uint16_t n;
+    if (roomRead(&n, sizeof n, 1, input) != 1 || n > RoomPropLimit ||
+        (n && roomRead(props, sizeof *props, n, input) != n)) return false;
+    for (unsigned i = 0; i < n; i++) {
+        const PropRecord *prop = &props[i];
+        if ((prop->mode && prop->mode != 2) || !prop->kind || prop->kind >= PropKindCount ||
+            prop->argument >= propArguments[prop->kind]) return false;
+    }
+    *count = n;
+    return true;
+}
 
 bool roomAssetRead(RoomInput *input, RoomId room, long bytes, RoomHeader *h,
                    Page pages[RoomPageLimit], RoomLayout *layout)

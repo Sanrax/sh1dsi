@@ -1,4 +1,5 @@
 #include "room_prop.h"
+#include "room_contract.h"
 #include "arena.h"
 #include "cafe.h"
 #include "boiler_gate.h"
@@ -14,11 +15,11 @@
 
 static unsigned fanAngle[2], wheelAngle;
 
-const PropGlow *roomPropGlow(unsigned state)
+const PropGlow *roomPropGlow(unsigned kind)
 {
     // MAP1_S00 Map_WorldObjectsUpdate, effect 31 at (20.58, -1.14, -17.41).
     static const PropGlow indicator = {5268, -292, -4457, 901, false};
-    return state == BoilerReadyBatch ? &indicator : NULL;
+    return kind == PropBoilerReady ? &indicator : NULL;
 }
 
 void roomPropTick(void)
@@ -37,30 +38,30 @@ void roomPropTick(void)
     }
 }
 
-static int hingeAngle(unsigned state)
+static int hingeAngle(unsigned kind, unsigned argument)
 {
-    switch (state) {
-    case LockerLeavesBatch: return lockerAngle();
-    case LockerBodyDoorBatch: return lockerBodyDoorAngle();
-    case BoilerNorthLeaf: case BoilerSouthLeaf: return boilerGateAngle(state-BoilerNorthLeaf);
-    case ShotgunStallBatch: return shotgunStallAngle();
+    switch (kind) {
+    case PropLockerLeaves: return lockerAngle();
+    case PropLockerBodyDoor: return lockerBodyDoorAngle();
+    case PropBoilerLeaf: return boilerGateAngle(argument);
+    case PropShotgunStall: return shotgunStallAngle();
     default: return 0;
     }
 }
 
-bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int scale, PropPose *pose)
+bool roomPropPose(unsigned kind, unsigned argument, const Medallion *medal, RoomOrigin origin, int scale, PropPose *pose)
 {
     // The loader owns the pivot. Update only the live part of the pose.
     pose->angle = 0;
     pose->shift[0] = pose->shift[1] = pose->shift[2] = 0;
-    if (state >= FieldPickupBatch && state < FieldPickupEnd) return pickupFieldVisible(state-FieldPickupBatch);
-    switch (state) {
-    case CafeInsideBatch: return !cafeExterior();
-    case CafeIntactBatch: return !cafeExterior() && !cafeBroken();
-    case CafeBrokenBatch: return cafeBroken();
-    case CafeOutsideBatch: return cafeExterior();
-    case StaticBatch: return true;
-    case HangingSilverBatch:
+    switch (kind) {
+    case PropCafeInside: return !cafeExterior();
+    case PropCafeIntact: return !cafeExterior() && !cafeBroken();
+    case PropCafeBroken: return cafeBroken();
+    case PropCafeOutside: return cafeExterior();
+    case PropPickup: return pickupFieldVisible(argument);
+    case PropStatic: return true;
+    case PropHangingSilver:
         if (medal->phase >= MedalLanded) return false;
         if (medal->phase >= MedalSwing) {
             pose->axis = PropX;
@@ -69,60 +70,43 @@ bool roomPropPose(unsigned state, const Medallion *medal, RoomOrigin origin, int
             pose->shift[2] = (origin.z-medal->z)/(2*scale)-pose->pivot[2];
         }
         break;
-    case FallenSilverBatch: return medal->phase >= MedalLanded && !pickupHidden(SilverHeld);
-    case DrinkBatch: return !pickupHidden(DrinkHeld);
-    case KitBatch: return !pickupHidden(KitHeld);
-    case ChemicalBatch: return !pickupHidden(ChemicalTaken);
-    case IntactHandBatch: return !statueOpened();
-    case OpenHandBatch: return statueOpened();
-    case GoldAtHandBatch: return statueOpened() && !pickupHidden(GoldHeld);
-    case BoilerUnwiredBatch: return arenaCleared() || !(towerFlags() & MoonPlaced);
-    case BoilerReadyBatch: return !arenaCleared() && (towerFlags() & MoonPlaced);
-    case BoilerGlowBatch: return !arenaCleared() && boilerGlow();
-    case LobbyKitBatch: return !pickupHidden(LobbyKitHeld);
-    case LobbyBulletsBatch: return !pickupHidden(LobbyBulletsHeld);
-    case LobbyNearFanBatch: case LobbyFarFanBatch:
+    case PropFallenSilver: return medal->phase >= MedalLanded && pickupFieldVisible(0);
+    case PropIntactHand: return !statueOpened();
+    case PropOpenHand: return statueOpened();
+    case PropGoldAtHand: return statueOpened() && pickupFieldVisible(0);
+    case PropBoilerUnwired: return arenaCleared() || !(towerFlags() & MoonPlaced);
+    case PropBoilerReady: return !arenaCleared() && (towerFlags() & MoonPlaced);
+    case PropBoilerGlow: return !arenaCleared() && boilerGlow();
+    case PropFan:
         pose->axis = PropZ;
-        pose->angle = fanAngle[state-LobbyNearFanBatch]*8;
+        pose->angle = fanAngle[argument]*8;
         break;
-    case PictureCardBatch: return !pickupHidden(PictureCardHeld);
-    case PhoneDeskBatch: return phoneDeskVisible();
-    case RubberBallBatch: return !pickupHidden(RubberBallHeld);
-    case RoofBallBatch: return (roofDrainFlags() & RoofBallPlugged) != 0;
-    case RoofValveBatch:
+    case PropPhoneDesk: return phoneDeskVisible();
+    case PropRoofBall: return (roofDrainFlags() & RoofBallPlugged) != 0;
+    case PropRoofValve:
         pose->axis = PropX;
         pose->angle = roofValveAngle()*8;
         break;
-    case ClassroomKeyBatch: return !pickupHidden(ClassroomKeyTaken);
-    case LockerLeavesBatch: case LockerBodyDoorBatch: case BoilerNorthLeaf:
-    case BoilerSouthLeaf: case ShotgunStallBatch:
+    case PropLockerLeaves: case PropLockerBodyDoor: case PropBoilerLeaf: case PropShotgunStall:
         pose->axis = PropY;
-        pose->angle = -hingeAngle(state)*8;
+        pose->angle = -hingeAngle(kind, argument)*8;
         break;
-    case LockerContentsBatch: return lockerAngle() <= -65;
-    case LockerBodyContentsBatch: return lockerBodyActive() || (lockerFlags() & LockerBodyFell);
-    case LibraryReserveKeyBatch: return !pickupHidden(LibraryReserveKeyTaken);
-    case BasementAmpouleBatch: return !pickupHidden(BasementAmpouleTaken);
-    case BasementShellsBatch: return !pickupHidden(BasementShellsTaken);
-    case BasementSpareShellsBatch: return !pickupHidden(BasementSpareShellsTaken);
-    case RestroomShotgunBatch: return !pickupHidden(ShotgunTaken);
-    case BoilerLiftBatch:
+    case PropLockerContents: return lockerAngle() <= -65;
+    case PropLockerBodyContents: return lockerBodyActive() || (lockerFlags() & LockerBodyFell);
+    case PropBoilerLift:
         if (arenaLiftActive()) pose->shift[1] = -arenaLiftDepth()/(2*scale);
         break;
-    case ArenaSphereBatch: case ArenaWheelBatch:
+    case PropArenaRotor:
         pose->axis = PropY;
-        pose->angle = -arenaPropAngle(state == ArenaSphereBatch);
+        pose->angle = -arenaPropAngle(argument == 0);
         break;
-    case GordonKeyBatch: return !pickupHidden(GordonKeyTaken);
-    case FlaurosBatch: return !pickupHidden(FlaurosTaken);
-    case DrawbridgeKeyBatch: return !pickupHidden(DrawbridgeKeyTaken);
-    case WheelchairBatch:
+    case PropWheelchair:
         pose->axis = PropZ;
         pose->angle = wheelAngle*8;
         pose->pitch = -489*8;
         pose->yaw = 1308*8;
         break;
-    case DrawbridgeSpanBatch:
+    case PropDrawbridgeSpan:
         pose->axis = PropZ;
         pose->angle = -drawbridgeAngle()*8;
         break;

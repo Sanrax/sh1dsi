@@ -4,7 +4,7 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
-from room_format import encode, HEIGHT_CYLINDERS
+from room_format import encode, HEIGHT_CYLINDERS, LIMITS
 from room import (ROOM_EDGE_HEIGHTS, ROOM_NORMALS, RAISED_SPAN, controlled_edges, edge_stream,
                   batch_order, model_directory, prop_table, mesh_normals, corner_normal, lit_geometry)
 
@@ -13,8 +13,14 @@ FLOOR_STEP = 64
 MAX_STEP_HEIGHT = 115
 TEXTURE_CAPACITY = (80+128)*1024
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
-FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 38, 39  # Batch states in room.c.
-DRAWBRIDGE_SPAN_BATCH, WHEELCHAIR_BATCH = 40, 41
+FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 1, 2
+DRAWBRIDGE_SPAN_BATCH, WHEELCHAIR_BATCH = 3, 4
+TOWN_PROPS = {
+    FLAUROS_BATCH: ("Pickup", 0), DRAWBRIDGE_KEY_BATCH: ("Pickup", 1),
+    DRAWBRIDGE_SPAN_BATCH: "DrawbridgeSpan", WHEELCHAIR_BATCH: "Wheelchair",
+    **{42+i: ("Pickup", i) for i in range(LIMITS["RoomPickupLimit"])},
+    50: "CafeInside", 51: "CafeIntact", 52: "CafeBroken", 53: "CafeOutside",
+}
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
 OLD_TOWN_ROUTE = (
     (-8, -5), (-7, -5), (-7, -6), (-6, -6), (-5, -6), (-5, -5), (-5, -4), (-4, -4),
@@ -237,7 +243,7 @@ def tile(quad):
     return z, x
 
 
-def shaded_geometry(groups, pages, rows):
+def shaded_geometry(groups, pages, rows, local):
     vertices, normals = defaultdict(bytearray), defaultdict(bytearray)
     for (page, row, flags, state), quads in groups.items():
         key = state, pages[page], rows[page, row], flags
@@ -245,14 +251,14 @@ def shaded_geometry(groups, pages, rows):
             for x, y, z, u, v, normal in quad:
                 vertices[key].extend(struct.pack("<3hBB", x, y, z, u, v))
                 normals[key].extend(normal)
-    return lit_geometry(vertices, normals)
+    return lit_geometry(vertices, normals, local)
 
 
-def packed_geometry(groups, pages, rows):
+def packed_geometry(groups, pages, rows, local):
     """Prepack the same DS vertex commands used by the indoor room loader."""
     batches, chunks, commands = bytearray(), bytearray(), bytearray()
     for (page, row, flags, state), quads in sorted(groups.items(), key=lambda item: (batch_order(item[0][2]), item[0])):
-        batches.extend(struct.pack("<4BI", state, pages[page], rows[page, row], flags, len(quads)))
+        batches.extend(struct.pack("<4BI", local[state], pages[page], rows[page, row], flags, len(quads)))
         ordered = sorted(quads, key=tile)
         for start in range(0, len(ordered), QUADS_PER_BLOCK):
             vertices = [vertex for quad in ordered[start:start+QUADS_PER_BLOCK] for vertex in quad]
@@ -579,7 +585,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                 (b"RADIO_HI", (2.31, -0.6, 273.95), 0, 147)):
             poses.append((models[name], pages, tuple(int(p*4096) for p in location),
                           int(pitch*4096/360), int(yaw*4096/360)))
-        # FieldPickupBatch + event slot, in the order stored by cafe_pickups.
+        # One prop per event slot, in the order stored by cafe_pickups.
         for state, (model, pages, location, pitch, yaw) in enumerate(poses, 42):
             x, y, z = (p >> 4 for p in location)
             a, b = radians(yaw*360/4096), radians(pitch*360/4096)
@@ -697,9 +703,10 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     if len(palette) > 64*32:
         raise ValueError(f"Old Town scenery palettes overlap Harry at {coordinates}")
 
-    if len(groups) > 128 or 4*sum(map(len, groups.values())) > 24000:
+    if len(groups) > LIMITS["RoomBatchLimit"] or 4*sum(map(len, groups.values())) > LIMITS["StreetVertexLimit"]:
         raise ValueError(f"Old Town geometry exceeds the renderer limits at {coordinates}")
-    geometry = (shaded_geometry if lit else packed_geometry)(groups, page_map, row_map)
+    local, props = prop_table(pivots, TOWN_PROPS)
+    geometry = (shaded_geometry if lit else packed_geometry)(groups, page_map, row_map, local)
     flags = ROOM_EDGE_HEIGHTS | (ROOM_NORMALS if lit else 0)
     height_cylinders = room == 57 or (4, -3) in coordinates
     if height_cylinders:
@@ -721,7 +728,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         result.extend(samples)
     bounds = (origin[0]-dx, origin[1]-dz, origin[0]+dx, origin[1]+dz)
     return bounds, encode(room, flags, len(slot0), origin, pages, len(groups), texture, palette,
-                          result, b"", prop_table(pivots), geometry, sector=True)
+                          result, b"", props, geometry, sector=True)
 
 
 def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None):

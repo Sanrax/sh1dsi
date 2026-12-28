@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include "map_layout.h"
 #include "radio.h"
-#include "room_prop.h"
 #include "pickup.h"
 #include "field_event.h"
 #include "glyph.h"

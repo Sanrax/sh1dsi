@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 10 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–9 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 77 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 78 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
 
 ## Installer
 
@@ -101,27 +101,11 @@ Follow [consolidation](sh1dsi-engine-consolidation-plan.md), [scalability](sh1ds
 
 At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. These sizes exclude runtime heap use.
 
-Version 9 host tests passed all 11 slots and 540 interrupted lengths. The original shell check rejected a valid 200-shell stack without basement flags. The new check accepts it, rejects 201 shells, overfilled magazines and loaded rounds without the weapon. Event access rejects IDs outside 0–1663. The package build passed with 182 assets.
-
-Inventory, kills, enemy masks, difficulty and puzzle, door and pickup flags now live in the session record. Health, saturation, equipment, magazines and switches update the same record. Pose still comes from the movement controller. Version 10 moves pickup completion to the original event IDs. Host tests covered reset, six Cafe pickups, six puzzle uses and 51 door edges. In visible melonDS 1.1 DSi mode on virtual DLDI the piano shortcut passed silver, both door directions, the east latch, infirmary re-entry, two saves and two cold loads with supplies. Resuming the second checkpoint and returning to title cleared the latch and collected items on a fresh piano start.
-
-Host checks passed damage, medicine, saturation, independent magazine reloads, Hyper Blaster, radio preemption and reset. Focused melonDS cold loads restored the synthetic infirmary notebook at 41 HP with nine handgun and four shotgun rounds, and an existing Cafe notebook at 100 HP with 15 handgun rounds. Both matched the notebook inventory, equipment, radio switch, enemy masks and kill totals.
-
-Manifest 75 built and verified 183 assets. The 64,202-byte player file contains the original model, animation clips, 32 KiB skin and 26 palettes from the old music room package. A byte comparison matched all payloads after the split. The other 181 manifest entries were identical. In melonDS cold Continue passed in the Cafe and infirmary, followed by a title restart to the piano.
-
-New Game, the school shortcut, Continue, doors and scripted swaps share room entry. Resource loading is separate from arrival scenes. Title return and failed entries release the field and room buffers. Host tests covered 82 descriptors, six restored variants and ten camera overlays. The visible melonDS DSi replay repeated the school segment through both supplies and restarted from title. All five notebook sites passed cold loads, including synthetic Gordon, church and bridge saves. The Cafe restored one enemy slot and the bridge restored its lowered span and loaded panel. No arrival dialogue started. The synthetic saves do not establish progression. Mid-load media removal remains untested.
-
-The boiler, valve and church bell now retry preempted loops. A host mixer with 16 occupied channels verified initial starvation, displacement by dialogue, reacquisition with the requested volume and pan, no stale updates and owner cleanup. Field banks, radio, mono and stereo checks passed. Confirm audible timing separately on DSi.
-
-The boot contract now comes from the host packager’s 183 required filenames and format tags. Four untagged door notices retain prefix and length checks. Repeat conversion reproduced the version 75 manifest. Synthetic host tests rejected missing or substituted entries, wrong versions, altered tags, truncation and same-size corruption. Boot deliberately reads only prefixes and sizes. In melonDS a missing record with corrected count and a wrong version both produced the manifest error. The valid package restored the Cafe.
-
 ### Consolidation gate
 
-- **Build** — At the bounds change, `make -j4 sdcard` verified 183 assets. ARM9 text, data and BSS measured 375,968, 564 and 1,020,152 bytes.
-- **Host** — The real door prompt reader reproduced a New Game failure hidden by the door fixture’s text stub. Prompts now initialize and check the shared FONT16.TIM palette independently of inspection models. Malformed pickups, bad sector indices, bad transitions, truncation and reload passed. The disc comparison confirmed 76 paired doors including seven latches. Host traversal passed 120 runs, 14 opening and 21 school sectors. All 193 stamps and 28 visit triggers passed.
-- **Capacity** — 254/256 transitions, 152/160 paired ends, 26/32 interactions, 28/48 visits, 6/8 Cafe pickups and 4/4 tiles. The largest street block uses 522,940/524,288 bytes. Manifest capacity follows the generated list.
-- **melonDS** — Normal New Game originally stopped at the first opening frame with invalid door notices. After the fix it passed the opening skip, sighting, both gates, match dialogue, fence, three attackers, defeat and Cafe wake. The skipped conversation awarded a handgun with 15 rounds and returned to road 74. Cold infirmary Continue and title restart passed again.
-- **Scope** — Ready for scalability. This checks progression within the existing segments. Unresolved PS1 motion and audio differences above, mixed Old Town stress, connected Act 1 progression and physical DSi/DSpico checks remain open.
+- Inventory, damage, equipment and story progress share the session record. The controller samples pose. Host checks covered 11 slots, 540 interrupted writes, 200 shells independent of story flags, 51 door edges, six item uses and preemption on all 16 audio channels. Boiler, valve and bell loops reacquire lost channels.
+- Room entry and cleanup cover new starts, Continue and transitions. Harry’s 64,202-byte player file matched the original payload. In visible melonDS 1.1 DSi mode all five notebook sites passed cold loads including synthetic saves. The school shortcut passed re-entry, supplies and title restart. New Game passed the ambush and Cafe wake after fixing an unintended dependency between door text and the pickup palette.
+- The converter and boot loader share 183 required filenames and tags. Boot checks sizes and prefixes. The host verifies full checksums. DSi mode rejected a missing record and wrong version. Mid-load media removal, audible timing and physical DSi/DSpico testing remain open. See the archive for the individual checks.
 
 ### Room scalability
 
@@ -134,10 +118,14 @@ Pickup completion now uses the 18 USA MAP_EVENTS flags from MAP1_S00–03, MAP1_
 
 Package 77 uses the same pickup records for the Cafe, school, Gordon and church. The original points include both approaches to the picture card and ball. ARM9 BSS fell from 1,020,180 to 751,388 bytes. Inspection models now consume heap only in their room. The build verified 183 assets. Host checks covered all 24 rewards, declines and visibility. The visible DSi school shortcut reached gold with supplies. Cold synthetic loads passed for the infirmary, Gordon, church and bridge.
 
+Package 78 assigns local prop IDs in SHR8. The Cafe uses 10 of 16 prop slots. Geometry matched all 114 previous payloads after mapping IDs back, including 193,253 lighting points and 261,145 quads. The host reader rejected invalid slot references. The build verified 183 assets with 749,852 bytes of ARM9 BSS.
+
+Normal New Game passed the Cafe notebook, including both drinks, the map, knife, Air Screamer defeat and radio. The running replay still expected version 9. The updated host check passed the actual version 10 record, including story flags and kill. A separate visible cold Continue restored 259,282 Q12 health and ten rounds. The infirmary cold load also passed.
+
 ## Next work
 
-1. Localize prop IDs and measure table and VRAM headroom.
-2. Bound growing transition and interaction tables.
+1. Load growing event and transition tables by overlay.
+2. Check converter and runtime capacity limits together.
 3. Check event ownership and camera handoff across existing consumers.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
