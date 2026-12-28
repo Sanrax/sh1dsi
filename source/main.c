@@ -16,20 +16,17 @@
 #include "field_controls.h"
 #include "statue.h"
 #include "weapon.h"
-#include "arena.h"
-#include "enemy.h"
 #include "vram_layout.h"
 #include "game_over.h"
 #include "game_menu.h"
 #include "church_bell.h"
-#include "field_event.h"
+#include "field_session.h"
 #include "cinematic.h"
 #include "field_door.h"
 #include "inventory_ui.h"
 #include "paper_map.h"
 #include "map_layout.h"
 #include "map_discovery.h"
-#include "valve.h"
 #include "inspection.h"
 
 static struct {
@@ -52,15 +49,6 @@ static FILE *openAsset(const char *name)
     char path[40];
     snprintf(path, sizeof path, "%s/%s.dat", assetDir, name);
     return fopen(path, "rb");
-}
-
-static FILE *openRoom(RoomId room)
-{
-    const char *name = roomAssetName(room);
-    if (!name) return NULL;
-    FILE *file = openAsset(name);
-    if (file) setvbuf(file, NULL, _IOFBF, 16*1024);
-    return file;
 }
 
 static bool loadPiano(void)
@@ -100,200 +88,11 @@ static void prepareWeapon(void)
     if (!weaponPrepare(assetDir)) stop("Missing or invalid equipment data.\nRun the asset converter.");
 }
 
-static const char *loadRoomEnemies(RoomId room)
-{
-    FILE *files[EnemyTextureSlots];
-    unsigned count = 0;
-    for (unsigned i = 0; i < EnemyTextureSlots; i++) {
-        const char *name = roomEnemyAsset(room, i);
-        if (!name) continue;
-        FILE *file = openAsset(name);
-        if (!file) {
-            while (count) fclose(files[--count]);
-            return "Missing enemy encounter data.\nRun the asset converter.";
-        }
-        files[count++] = file;
-    }
-    if (!count) return NULL;
-    bool valid = enemyLoad(files, count, roomOverlay(room));
-    while (count) fclose(files[--count]);
-    return valid ? NULL : "Invalid enemy encounter data.\nRun the asset converter.";
-}
-
-static void playDrainSound(void)
-{
-    fieldAudioPlay(DrainBallSound);
-}
-
-static int waterChannel = -1, boilerChannel = -1;
-// The valve cue survives starvation and preemption, even at zero gain.
-static bool waterRunning;
-
-static const char *selectRoomAudio(RoomId room, const GameState *state)
-{
-    FieldBank bank = roomAudioBank(room);
-    if (!fieldAudioSelect(bank, openAsset)) return "Missing or invalid field sound bank.";
-    if (!fieldMusicSelect(roomOverlay(room), state, openAsset)) return "Missing or invalid music bank.";
-    if (bank != FxRoof) {
-        waterRunning = false;
-        waterChannel = -1;
-    }
-    if (bank != FxBoiler) boilerChannel = -1;
-    return NULL;
-}
-
-static void playValveSound(ValveSound sound)
-{
-    if (sound == ValveCreak || sound == ValveClick) {
-        fieldAudioPlay(sound == ValveCreak ? ValveCreakSound : ValveClickSound);
-        return;
-    }
-    audioStop(waterChannel);
-    waterRunning = sound == ValveStartWater;
-    waterChannel = waterRunning ? fieldAudioLoop(ValveWaterSound, 0) : -1;
-}
-
-static void updateValveWater(void)
-{
-    if (!waterRunning) return;
-    unsigned volume = roofValveVolume()*fieldAudioVolume(ValveWaterSound)/4096;
-    waterChannel = fieldAudioMaintain(waterChannel, ValveWaterSound, volume);
-}
-
-static void playSlotSound(bool unlocked)
-{
-    fieldAudioPlay(unlocked ? CardUnlock : CardSlide);
-}
-
-static void updateBoilerHum(void)
-{
-    unsigned volume = boilerVolume()*fieldAudioVolume(BoilerHum)/127;
-    if (volume) boilerChannel = fieldAudioMaintain(boilerChannel, BoilerHum, volume);
-    else {
-        audioStop(boilerChannel);
-        boilerChannel = -1;
-    }
-}
-
-static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
-    [RoomSoundDoor] = {DoorOpen, DoorClose},
-    [RoomSoundHall] = {HallOpen, HallClose},
-    [RoomSoundTower] = {TowerOpening},
-    [RoomSoundGate] = {CherylGate},
-    [RoomSoundLanding] = {LandingDoorOpen, LandingDoorClose},
-    [RoomSoundAlley] = {AlleyGateOpen, AlleyGateClose},
-    [RoomSoundSideHall] = {SideHallOpen, SideHallClose},
-    [RoomSoundOtherworld] = {OtherworldDoorOpen, OtherworldDoorClose},
-    [RoomSoundRoof] = {RoofDoorOpen, RoofDoorClose},
-    [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
-};
-
-static void endSession(int bg)
-{
-    paperMapClose();
-    inventoryUiHide();
-    fieldEventAbandon(bg);
-    enemyUnload();
-    radioSilence();
-    fieldAudioReset();
-    musicStop();
-    churchBellUnloadAudio();
-    roomRelease();
-    waterRunning = false;
-    waterChannel = boilerChannel = -1;
-}
-
-static const char *loadOverlayTables(RoomId from, RoomId next)
-{
-    MapOverlay layout = roomDescription(next)->overlay, active = roomOverlay(next);
-    if (from && layout == roomDescription(from)->overlay && active == roomOverlay(from)) return NULL;
-    FILE *file = openAsset("transitions");
-    bool ok = file && roomLoadTransitions(file, layout, active);
-    if (file) fclose(file);
-    if (!ok) return "Missing or invalid transitions.dat.";
-    file = openAsset("interactions");
-    ok = file && fieldEventLoadInteractions(file, layout, active);
-    if (file) fclose(file);
-    return ok ? NULL : "Missing or invalid interactions.dat.";
-}
-
-// GameBoot_InGameStartup distinguishes LoadSave from RoomTransition.
-// Both use the same map resources. Only transitions play door sounds and
-// wait for the loading screen. Scripted swaps may keep the current sector.
-static const char *enterRoom(EntryReason reason, RoomExit exit)
-{
-    bool transition = reason == EntryDoor || reason == EntryScript;
-    RoomId from = transition ? roomCurrent() : 0, next = exit.room;
-    if (!roomDescription(next) || (unsigned)exit.soundPair >= RoomSoundCount)
-        return "Invalid room transition.";
-    FieldArrival entry = {reason, from, next, reason == EntryContinue ? RoomSceneNone : roomEntryScene(from, next)};
-    if (transition) {
-        paperMapClose();
-        radioSilence();
-        weaponSilence();
-        fieldEventLeaveRoom(from);
-        enemyUnload();
-        if (doorTones[exit.soundPair].open) fieldAudioPlay(doorTones[exit.soundPair].open);
-    }
-    uint32_t start = systemCounterGetTicks();
-    if (transition) {
-        // Retire the last geometry submission before remapping texture VRAM.
-        setBrightness(1, -16);
-        bgHide(0);
-        swiWaitForVBlank();
-    } else {
-        gameStateRestore();
-        if (!weaponPrepare(assetDir)) return "Missing or invalid equipment data.";
-        FILE *player = openAsset("player");
-        bool loaded = player && roomLoadPlayer(player);
-        if (player) fclose(player);
-        if (!loaded) return "Missing or invalid player.dat.";
-    }
-    // The paired door pointers belong to the departing overlay. Resolve
-    // relative placement before replacing them for destination collision.
-    RoomArrival pose;
-    int x = activeGame.x, z = activeGame.z;
-    bool door = exit.arrival != NULL;
-    if (door) {
-        pose = roomDoorSpawn(from, exit.arrival, x, z);
-        x = exit.arrival->x;
-        z = exit.arrival->z;
-    }
-    const char *error = loadOverlayTables(from, next);
-    if (error) return error;
-    error = selectRoomAudio(next, &activeGame);
-    if (error) return error;
-    FILE *file = openRoom(next);
-    if (!file) return "Missing room data.\nRun the asset converter.";
-    if (!roomLoad(file, next, x, z)) return "Invalid room data.";
-    if (!transition) lightingReset(inventoryAmount(ItemFlashlight) && lightingEnabled());
-    if (entry.scene == RoomSceneOtherworldIntro) lightingReset(true);
-    if (roomOverlay(from) != roomOverlay(next)) playerHoldMatch(false);
-    if ((roomFeatures(next) & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
-    error = fieldEventLoadRoom(entry, &activeGame, assetDir, openAsset);
-    if (error) return error;
-    if (!transition || entry.scene == RoomSceneCafeWake) playerStart(&activeGame);
-    else playerEnterRoom(from, exit.stairs, door ? &pose : NULL);
-    error = loadRoomEnemies(next);
-    if (error) return error;
-    error = fieldEventBeginArrival(entry, openAsset);
-    if (error) return error;
-    updateBoilerHum();
-    if (transition) {
-        // GameBoot_InGameStartup step 11 includes time spent reading data.
-        if (!roomKeepsOverlay(from, next))
-            while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
-                swiWaitForVBlank();
-        if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
-    }
-    return fieldEventStartRoom(entry, &activeGame, assetDir, openAsset);
-}
-
 static void changeRoom(int bg, EntryReason reason, RoomExit exit)
 {
-    const char *error = enterRoom(reason, exit);
+    const char *error = fieldSessionEnter(reason, exit, assetDir, openAsset);
     if (error) {
-        endSession(bg);
+        fieldSessionEnd(bg);
         stop(error);
     }
 }
@@ -425,7 +224,7 @@ int main(void)
         }
         if (returnToTitle || defeated) {
             followMap = false;
-            endSession(bg);
+            fieldSessionEnd(bg);
             if (!returnToTitle && !gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             returnToTitle = false;
             launch = titleMenu(assetDir, bg, NULL, &activeGame);
@@ -556,9 +355,8 @@ int main(void)
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && inventoryAmount(ItemFlashlight) &&
                                             !fieldEventLocksFlashlight());
-            static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
-            if (inRoom && fieldEventTick(pressed, &activeGame, &sounds, &event)) {
+            if (inRoom && fieldEventTick(pressed, &activeGame, &fieldSessionSounds, &event)) {
                 radioSceneTick(activeGame.x, activeGame.z, playerView());
                 weaponSilence();
                 if (event.audioError) stop("Could not read scene dialogue audio.");
@@ -688,7 +486,7 @@ int main(void)
             playerSavePose(&pose);
             int changed = roomStreamUpdate(pose.x, pose.z);
             if (changed < 0) {
-                endSession(bg);
+                fieldSessionEnd(bg);
                 stop("Invalid sector data.");
             }
             if (changed) {
@@ -711,9 +509,7 @@ int main(void)
         }
         if (inRoom) {
             fieldEventDraw(bg);
-            updateBoilerHum();
-            churchBellUpdateAudio();
-            updateValveWater();
+            fieldSessionUpdateAudio();
         }
         previousImage = imageIndex;
         oamSetXY(&oamMain, 0, ((piano.x >> 12) + 160) * 4 / 5,

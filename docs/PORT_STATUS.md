@@ -132,9 +132,15 @@ The dispatcher keeps the selected field callback until completion, departure or 
 
 Camera selection now returns one DSi pose, up vector, projection and near plane. A host fixture checked independent phone and stall lens changes, automatic roll, vertical shots, weather, map and medallion views. In 463 USA matrix trace samples on roads 67–70, the maximum Q12 component errors were 3 for orientation, 2 for the warp and 29 for continuous tracking. Visible DSi mode passed the sighting and an infirmary cold load with title restart.
 
+Idle preparation now uses the movement result. Two visible New Game runs through Cafe wake reduced alley cinematic submissions from 808 to 723 and idle-step draws from 248 to 163. Intervals rose from 17.43/37.78 to 17.54/49.47 ms median/worst. Both finished without clipped ticks. No throughput gain established.
+
+Field session entry, teardown and ambient maintenance now share one module. Player movement, combat and animation order are unchanged. The SD build verified 183 assets. The school shortcut passed both supplies, cold restores and title restart. Ten room preparations took 64.17/176.60 ms median/worst.
+
+Across scalability, ARM9 BSS fell from 1,020,152 to 741,700 bytes. Sampled live heap rose from 922,780 to 938,544 in school and 2,505,444 to 2,505,464 on the street. School free holes rose from 43,840 to 64,696 bytes. Geometry held at 5,574 vertices and 1,417 polygons. Corridor intervals rose from 33.43/36.14 to 33.43/50.20 ms. Street cinematic intervals changed from 16.76/75.39 to 16.76/71.99 ms. These are instrumented melonDS DSi runs. Keep the variable worst intervals under review.
+
 ## Next work
 
-1. Check redraws during cinematic preparation.
+1. Verify interrupted and skipped scenes and close the scalability gate.
 2. Exercise the school callbacks, input lock and camera handoff.
 3. Profile the existing segments and coordinate the Act 1 replay gates.
 

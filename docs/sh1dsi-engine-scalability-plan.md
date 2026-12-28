@@ -42,11 +42,11 @@
 ## 4. Focused module separation
 
 - [x] Extract room decoding and transition handling from room rendering where it removes proven coupling.
-- [ ] Separate session/field orchestration from main.c and player movement/animation/combat responsibilities only where necessary for the above changes.
-- [ ] Keep public interfaces small; avoid churn caused solely by file length or naming.
+- [x] Separate session/field orchestration from main.c and player movement/animation/combat responsibilities only where necessary for the above changes.
+- [x] Keep public interfaces small; avoid churn caused solely by file length or naming.
 
 ## Acceptance gate
 
-- [ ] Build and validate assets; run focused regression checks after each migration. No new room-ID branches for generic behavior.
-- [ ] Compare memory/VRAM budgets and timing against the pre-change baseline; report regressions and consciously retained exceptions.
+- [x] Build and validate assets; run focused regression checks after each migration. No new room-ID branches for generic behavior.
+- [x] Compare memory/VRAM budgets and timing against the pre-change baseline; report regressions and consciously retained exceptions.
 - [ ] Update PORT_STATUS.md and stop at the existing Act 1 scope boundary; do not begin unrelated content work.
