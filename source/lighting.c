@@ -4,6 +4,7 @@
 #include <string.h>
 #include <nds.h>
 #include "lighting.h"
+#include "game_state.h"
 
 enum { BeamStep = 256, FullBeam = 15*BeamStep };
 static uint32_t projection[512];
@@ -11,7 +12,6 @@ static uint16_t shading[256], scenery[256];
 static bool expanded;
 static int lampLevel = FullBeam, sceneLevel = -1, previousBeam = -1;
 static int blendLevel(void) { return sceneLevel >= 0 ? sceneLevel : lampLevel; }
-static bool enabled = true;
 static int intensity, ambient, shadedBeam, levelLimit;
 static Flashlight shadedLamp;
 static const RoomEnvironment *environment;
@@ -71,7 +71,8 @@ void lightingTransition(EnvironmentPair pair, unsigned fraction)
 
 void lightingReset(bool value)
 {
-    enabled = value;
+    if (value) activeGame.itemToggles &= ~FlashlightOff;
+    else activeGame.itemToggles |= FlashlightOff;
     lampLevel = value ? FullBeam : 0;
     invalidate();
 }
@@ -84,23 +85,24 @@ void lightingFlash(void) { flash = lightingAllowsFlashlight(); }
 
 bool lightingTick(bool toggle)
 {
-    if (toggle) enabled = !enabled;
+    if (toggle) activeGame.itemToggles ^= FlashlightOff;
+    bool enabled = lightingEnabled();
     int target = enabled ? FullBeam : 0;
     if (lampLevel == target) return flash || previousFlash;
     lampLevel += enabled ? BeamStep : -BeamStep;
     return true;
 }
 
-bool lightingEnabled(void) { return enabled; }
+bool lightingEnabled(void) { return !(activeGame.itemToggles & FlashlightOff); }
 
 void lightingEnableFlashlight(void)
 {
-    enabled = true;
+    activeGame.itemToggles &= ~FlashlightOff;
 }
 
 void lightingExtinguishFlashlight(void)
 {
-    enabled = false;
+    activeGame.itemToggles |= FlashlightOff;
     lampLevel = 0;
 }
 

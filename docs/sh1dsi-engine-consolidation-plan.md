@@ -14,7 +14,7 @@
 **Why:** Persistent data is split between GameState and module globals; the legacy flag banks are nearly full and save validation assumes specific pickups.
 
 - [x] Audit persistent fields in game_state, pickup, doors, props and event modules. Make GameState the authority; use named existing event IDs where suitable, without inventing mappings.
-- [ ] Migrate legacy flags and duplicate persistent state incrementally. Keep transient animation, audio and resource state local to modules.
+- [x] Migrate legacy flags and duplicate persistent state incrementally. Keep transient animation, audio and resource state local to modules.
 - [x] Remove location-specific inventory validation assumptions (e.g. shotgun ammunition tied to two pickups); retain meaningful structural and bounds checks. Centralize save validation and bump the schema if needed.
 - [x] Test reset, collection, unlocks, save/restore and return to title. Preserve the dual-generation checkpoint mechanism.
 

@@ -1,7 +1,6 @@
 #include "game_state.h"
 #include "map_discovery.h"
 #include "radio.h"
-#include "lighting.h"
 #include "drawbridge.h"
 #include "inspection.h"
 #include "player.h"
@@ -29,13 +28,10 @@ void gameEnemyDefeat(unsigned map, unsigned slot)
     if (map < EnemyMapCount && slot < 32) activeGame.enemyAlive[map] &= ~(1u<<slot);
 }
 
-// The player controller owns the current motion and weapon animations.
-// Snapshot the pose and equipment before showing the map or notebook.
+// Sample the movement controller before deriving the notebook and map marks.
 void gameStateCapture(void)
 {
     playerSavePose(&activeGame);
-    weaponSave(&activeGame);
-    activeGame.itemToggles = (radioEnabled() ? RadioOn : 0) | (lightingEnabled() ? 0 : FlashlightOff);
     mapStoryMarks(&activeGame);
 }
 
@@ -45,6 +41,6 @@ void gameStateRestore(void)
     lockerRestore();
     slotCancel();
     inventoryRestore(&activeGame.inventory);
-    radioSetEnabled(activeGame.itemToggles & RadioOn);
-    weaponRestore(&activeGame);
+    radioSilence();
+    weaponRestore();
 }

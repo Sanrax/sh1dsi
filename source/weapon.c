@@ -36,7 +36,6 @@ static struct {
     bool melee;
 } asset;
 
-static ItemId equipped;
 static bool readyLatched;
 
 enum { ContactLoop, EngineLoop, DrillLoop, MotorTicks = 60*60, FadeTicks = 32 };
@@ -48,26 +47,27 @@ static struct {
 
 static bool motorModel(void)
 {
-    return equipped == ItemChainsaw || equipped == ItemRockDrill;
+    return activeGame.equippedWeapon == ItemChainsaw || activeGame.equippedWeapon == ItemRockDrill;
 }
 
 static void selectWeapon(ItemId item)
 {
     weaponInterrupt();
-    if (item == equipped) return;
+    activeGame.equippedWeapon = item;
+    const WeaponModel *melee = meleeModel(item);
+    const WeaponModel *model = melee ? melee : firearmModel(item);
+    if (model == asset.model) return;
     audioFree(asset.samples);
     free(asset.data);
     memset(&asset, 0, sizeof asset);
-    equipped = item;
-    asset.model = meleeModel(item);
-    asset.melee = asset.model != NULL;
-    if (!asset.melee) asset.model = firearmModel(item);
+    asset.model = model;
+    asset.melee = melee != NULL;
 }
 
 bool weaponPrepare(const char *dir)
 {
     const WeaponModel *model = asset.model;
-    if (!equipped || asset.data) return true;
+    if (!activeGame.equippedWeapon || asset.data) return true;
     if (!model) return false;
     char path[64];
     int length = snprintf(path, sizeof path, "%s/%s.dat", dir, model->asset);
@@ -76,10 +76,10 @@ bool weaponPrepare(const char *dir)
     if (!file) return false;
 
     const char *magic = asset.melee ? "SHW2" : "SHF1";
-    unsigned sounds = firearmAmmunition(equipped) ? EffectCount : 1;
+    unsigned sounds = firearmAmmunition(activeGame.equippedWeapon) ? EffectCount : 1;
     if (motorModel()) {
         magic = "SHP1";
-        sounds = equipped == ItemChainsaw ? 2 : 3;
+        sounds = activeGame.equippedWeapon == ItemChainsaw ? 2 : 3;
     }
     Header header;
     bool valid = fread(&header, sizeof header, 1, file) == 1 &&
@@ -147,7 +147,7 @@ void weaponCheckUnlocks(void)
 
 const CombatFirearm *weaponBeam(void)
 {
-    return equipped == ItemHyperBlaster && asset.data ? firearmBeam() : NULL;
+    return activeGame.equippedWeapon == ItemHyperBlaster && asset.data ? firearmBeam() : NULL;
 }
 
 void weaponCollect(ItemId item)
@@ -158,26 +158,20 @@ void weaponCollect(ItemId item)
     firearmCollect(item);
 }
 
-ItemId weaponEquipped(void) { return equipped; }
+ItemId weaponEquipped(void) { return activeGame.equippedWeapon; }
 
 bool weaponToggleEquip(ItemId item)
 {
     if (item == ItemHyperBlaster && !firearmBlasterUnlocked()) return false;
     if ((!firearmModel(item) && !meleeModel(item)) || !inventoryAmount(item)) return false;
-    selectWeapon(equipped == item ? ItemNone : item);
+    selectWeapon(activeGame.equippedWeapon == item ? ItemNone : item);
     return true;
 }
 
-void weaponSave(GameState *point)
+void weaponRestore(void)
 {
-    point->equippedWeapon = equipped;
-    firearmSave(point);
-}
-
-void weaponRestore(const GameState *point)
-{
-    selectWeapon(point->equippedWeapon);
-    firearmRestore(point);
+    selectWeapon(activeGame.equippedWeapon);
+    firearmRestore();
 }
 
 void weaponPlayEffect(unsigned id)
@@ -242,7 +236,7 @@ static void motorTick(void)
     }
     if (weaponPowered()) motorLoop(EngineLoop, 32);
     else if (motor.ticks == FadeTicks) motorLoop(EngineLoop, 0);
-    if (equipped == ItemRockDrill && motor.ticks <= MotorTicks+FadeTicks-2)
+    if (activeGame.equippedWeapon == ItemRockDrill && motor.ticks <= MotorTicks+FadeTicks-2)
         motorLoop(DrillLoop, motor.ticks < FadeTicks ? motor.ticks : FadeTicks);
     motor.muted = false;
 }
@@ -258,8 +252,8 @@ bool weaponLocksMovement(void) { return asset.melee && meleeFullBody(); }
 
 bool weaponLocksWalking(void)
 {
-    return weaponActive() && (equipped == ItemHammer || equipped == ItemKatana ||
-                              equipped == ItemRockDrill || equipped == ItemHuntingRifle);
+    return weaponActive() && (activeGame.equippedWeapon == ItemHammer || activeGame.equippedWeapon == ItemKatana ||
+                              activeGame.equippedWeapon == ItemRockDrill || activeGame.equippedWeapon == ItemHuntingRifle);
 }
 
 int weaponAttackSpeed(int speed, int dt)

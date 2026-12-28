@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "radio.h"
+#include "game_state.h"
 #include "audio.h"
 #include "audio_spatial.h"
 #include "enemy.h"
@@ -13,7 +14,6 @@ enum { Voices = 2 };
 static AudioTone tones[Voices];
 static uint16_t repeat[Voices];
 static uint8_t *samples;
-static bool radioOn;
 static CameraVector sourcePosition;
 static unsigned sourceLevel;
 static struct {
@@ -40,7 +40,7 @@ bool radioLoad(FILE *file)
     return true;
 }
 
-bool radioEnabled(void) { return radioOn; }
+bool radioEnabled(void) { return activeGame.itemToggles & RadioOn; }
 bool radioActive(void) { return audioOwnsChannel(noise[0].handle) || audioOwnsChannel(noise[1].handle); }
 
 static void stopVoice(unsigned i)
@@ -56,8 +56,11 @@ void radioSilence(void)
 
 void radioSetEnabled(bool on)
 {
-    radioOn = on;
-    if (!radioOn) radioSilence();
+    if (on) activeGame.itemToggles |= RadioOn;
+    else {
+        activeGame.itemToggles &= ~RadioOn;
+        radioSilence();
+    }
 }
 
 static void playVoice(unsigned i, SpatialMix mix)
@@ -119,7 +122,7 @@ void radioTick(int x, int z, const CameraPose *camera, bool interior)
         radioSceneTick(x,z,camera);
         return;
     }
-    if (!radioOn || !samples) return;
+    if (!radioEnabled() || !samples) return;
     EnemyRadioSource sources[EnemyRadioLimit];
     unsigned count = enemyRadioSources(x, z, interior, sources);
     if (count > EnemyRadioLimit) count = EnemyRadioLimit;

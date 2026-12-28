@@ -9,6 +9,7 @@ enum { Shot, ReloadSound, EmptyClick };
 typedef enum { Lowered, Raising, Aiming, Firing, Recovering, Reloading, Lowering, Repeating } FirearmPhase;
 typedef struct {
     ItemId weapon, ammo;
+    uint8_t *magazine; // NULL for the Hyper Blaster.
     WeaponModel model;
     unsigned capacity;
     unsigned raiseAge, fireAge, holdAge, releaseAge, dryAge;
@@ -19,6 +20,7 @@ typedef struct {
 static const FirearmSpec specs[FirearmCount] = {
     [Handgun] = {
         .weapon = ItemHandgun, .ammo = ItemHandgunBullets, .capacity = HandgunCapacity,
+        .magazine = &activeGame.handgunLoaded,
         .model = {"handgun", 658, true},
         .raiseAge = 20, .fireAge = 34, .holdAge = 62, .releaseAge = 62, .dryAge = 46,
         .repeatAge = 32, .dryRepeatAge = 14, .recoverAge = 22, .reloadSoundAge = 76,
@@ -26,12 +28,14 @@ static const FirearmSpec specs[FirearmCount] = {
     },
     [Shotgun] = {
         .weapon = ItemShotgun, .ammo = ItemShotgunShells, .capacity = ShotgunCapacity,
+        .magazine = &activeGame.shotgunLoaded,
         .model = {"shotgun", 641, false},
         .raiseAge = 18, .fireAge = 36, .holdAge = 68, .releaseAge = 66, .dryAge = 48,
         .repeatAge = 34, .recoverAge = 18, .reloadSoundAge = 85, .reloadAge = 130, .lowerAge = 24
     },
     [Rifle] = {
         .weapon = ItemHuntingRifle, .ammo = ItemRifleShells, .capacity = RifleCapacity,
+        .magazine = &activeGame.rifleLoaded,
         .model = {"rifle", 642, false},
         .raiseAge = 28, .fireAge = 6, .holdAge = 47, .releaseAge = 44, .dryAge = 23,
         .repeatAge = 43, .dryRepeatAge = 19, .recoverAge = 2, .reloadSoundAge = 74,
@@ -79,7 +83,6 @@ bool firearmLoad(FILE *file, unsigned lastFrame)
     return true;
 }
 
-static unsigned magazines[FirearmCount];
 static unsigned firearmAge, aimTicks;
 static FirearmPhase firearmPhase;
 static bool emptyShot;
@@ -100,7 +103,7 @@ const WeaponModel *firearmModel(ItemId weapon)
 void firearmCollect(ItemId weapon)
 {
     int index = firearmIndex(weapon);
-    if (index >= 0 && specs[index].ammo) magazines[index] = specs[index].capacity;
+    if (index >= 0 && specs[index].ammo) *specs[index].magazine = specs[index].capacity;
 }
 
 ItemId firearmForItem(ItemId item)
@@ -121,40 +124,31 @@ ItemId firearmAmmunition(ItemId weapon)
 unsigned firearmLoaded(ItemId weapon)
 {
     int index = firearmIndex(weapon);
-    return index < 0 ? 0 : magazines[index];
+    return index < 0 || !specs[index].magazine ? 0 : *specs[index].magazine;
 }
 
 bool firearmCanReload(ItemId weapon)
 {
     int index = firearmIndex(weapon);
-    return index >= 0 && inventoryAmount(weapon) && magazines[index] < specs[index].capacity && inventoryAmount(specs[index].ammo);
+    return index >= 0 && specs[index].magazine && inventoryAmount(weapon) &&
+           *specs[index].magazine < specs[index].capacity && inventoryAmount(specs[index].ammo);
 }
 
 bool firearmReload(ItemId weapon)
 {
     int index = firearmIndex(weapon);
     if (index < 0 || !specs[index].ammo || !inventoryAmount(weapon)) return false;
-    unsigned amount = specs[index].capacity-magazines[index];
+    unsigned amount = specs[index].capacity - *specs[index].magazine;
     unsigned reserve = inventoryAmount(specs[index].ammo);
     if (amount > reserve) amount = reserve;
     if (!inventoryRemove(specs[index].ammo, amount)) return false;
-    magazines[index] += amount;
+    *specs[index].magazine += amount;
     return true;
 }
 
-void firearmSave(GameState *point)
+void firearmRestore(void)
 {
-    point->handgunLoaded = magazines[Handgun];
-    point->shotgunLoaded = magazines[Shotgun];
-    point->rifleLoaded = magazines[Rifle];
-}
-
-void firearmRestore(const GameState *point)
-{
-    magazines[Handgun] = point->handgunLoaded;
-    magazines[Shotgun] = point->shotgunLoaded;
-    magazines[Rifle] = point->rifleLoaded;
-    beamColor = gameBlasterUnlocked(point) ? BeamRed+point->completion.beam : BeamNone;
+    beamColor = gameBlasterUnlocked(&activeGame) ? BeamRed+activeGame.completion.beam : BeamNone;
 }
 
 static void setPhase(FirearmPhase next)
@@ -169,7 +163,7 @@ static void continueFire(unsigned index, bool held)
     const FirearmSpec *spec = &specs[index];
     FirearmPhase next = Recovering;
     if (held) {
-        if (!spec->ammo || magazines[index]) next = Repeating;
+        if (!spec->ammo || *specs[index].magazine) next = Repeating;
         else if (inventoryAmount(spec->ammo)) next = Reloading;
         else if (spec->dryRepeatAge) next = Repeating;
     }
@@ -195,7 +189,7 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
     int index = firearmIndex(equipped);
     if (index < 0 || (index == Blaster && !beamColor)) return NULL;
     const FirearmSpec *spec = &specs[index];
-    unsigned *magazine = &magazines[index];
+    uint8_t *magazine = spec->magazine;
     attack.beam = index == Blaster ? beamColor : BeamNone;
     bool fired = false;
     bool held = aim && trigger;

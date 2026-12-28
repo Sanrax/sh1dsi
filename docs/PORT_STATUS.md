@@ -103,11 +103,13 @@ At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and 
 
 Version 9 host tests passed all 11 slots and 540 interrupted lengths. The original shell check rejected a valid 200-shell stack without basement flags. The new check accepts it, rejects 201 shells, overfilled magazines and loaded rounds without the weapon. Event access rejects IDs outside 0–1663. The package build passed with 182 assets.
 
-Inventory, kills, enemy masks, difficulty and puzzle, door and pickup flags now live in the session record. The player controller still snapshots pose, health, equipment and switches. Host tests covered reset, six Cafe pickups, six puzzle uses and 51 door edges. In visible melonDS 1.1 DSi mode on virtual DLDI the piano shortcut passed silver, both door directions, the east latch, infirmary re-entry, two saves and two cold loads with supplies. Resuming the second checkpoint and returning to title cleared the latch and collected items on a fresh piano start.
+Inventory, kills, enemy masks, difficulty and puzzle, door and pickup flags now live in the session record. Health, saturation, equipment, magazines and switches update the same record. Pose still comes from the movement controller. Legacy bitfields retain their version 9 layout pending data-driven pickup conversion. Host tests covered reset, six Cafe pickups, six puzzle uses and 51 door edges. In visible melonDS 1.1 DSi mode on virtual DLDI the piano shortcut passed silver, both door directions, the east latch, infirmary re-entry, two saves and two cold loads with supplies. Resuming the second checkpoint and returning to title cleared the latch and collected items on a fresh piano start.
+
+Host checks passed damage, medicine, saturation, independent magazine reloads, Hyper Blaster, radio preemption and reset. Focused melonDS cold loads restored the synthetic infirmary notebook at 41 HP with nine handgun and four shotgun rounds, and an existing Cafe notebook at 100 HP with 15 handgun rounds. Both matched the notebook inventory, equipment, radio switch, enemy masks and kill totals.
 
 ## Next work
 
-1. Consolidate persistent state and test notebook validation and session resets.
+1. Separate the shared player model, skin and animations from the music room.
 2. Share room entry and release across transitions and cold starts.
 3. Check ambient channel ownership, manifest completeness and table bounds.
 
