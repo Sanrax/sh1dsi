@@ -9,7 +9,7 @@
 
 ## Installer
 
-The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages separately from campaign work. System Python and the Linux wizard verified 182 assets at manifest version 69. The local ROM copy matched SHA-256. The Linux converter with minimal FFmpeg 9.1 reproduced all assets byte for byte. The [manual release build](https://github.com/Sanrax/sh1dsi/actions/runs/51829369437) built and launched all five installers with Python 3.14.11 and skipped publishing. Both Mac builds launched on macOS 26 and report a minimum of macOS 11. Runtime compatibility with macOS 11, live tagged downloads and physical SD cards remain untested.
+The [installer checklist](Old%20Docs/sh1dsi-installer-spec.md) tracks the desktop packages separately from campaign work. System Python and the Linux wizard verified 182 assets at manifest version 69. The local ROM copy matched SHA-256. The Linux converter with minimal FFmpeg 9.1 reproduced all assets byte for byte. The [manual release build](https://github.com/Sanrax/sh1dsi/actions/runs/51829369437) built and launched all five installers with Python 3.14.11 and skipped publishing. Both Mac builds launched on macOS 26 and report a minimum of macOS 11. Runtime compatibility with macOS 11, live tagged downloads and physical SD cards remain untested.
 
 ## Boot and title
 
@@ -95,10 +95,16 @@ The [installer checklist](sh1dsi-installer-spec.md) tracks the desktop packages 
 - The lower screen swaps between Status and a paused map with floor selection, 2× zoom and drag controls. Optional Live mode tracks the current floor during play. The piano start assumes both Old Town and Midwich maps were collected.
 - A short Power press now requests a DSi restart from ARM7. The launcher return chord remains L + R + START + SELECT. The owner confirmed the short Power restart on a physical DSi with DSpico.
 
+## Engine preparation
+
+Follow [consolidation](sh1dsi-engine-consolidation-plan.md), [scalability](sh1dsi-engine-scalability-plan.md) and [validation](sh1dsi-engine-validation-plan.md) in order. Campaign expansion is on hold. Reuse the Act 1 stress and segmented replay gates when their scenes exist. Physical DSi checks remain pending.
+
+At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. These sizes exclude runtime heap use.
+
 ## Next work
 
-1. Retest the version 74 package on DSi with Pico-Launcher and DSpico, including both running approaches and the nightmare camera.
-2. Implement the Cafe window glass and check the revised rendering on DSpico.
-3. Connect the Cafe to the pre-school Old Town streets.
+1. Consolidate persistent state and test notebook validation and session resets.
+2. Share room entry and release across transitions and cold starts.
+3. Check ambient channel ownership, manifest completeness and table bounds.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
