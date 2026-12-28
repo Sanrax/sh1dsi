@@ -24,10 +24,10 @@
 
 **Why:** startGame() and changeRoom() use different initialization paths, risking missing resources on Continue and stale state on restart.
 
-- [ ] Share room resource initialization/teardown between New Game, Continue and ordinary/scripted transitions.
-- [ ] Pass an explicit entry reason; separate resource loading from one-time event activation. Ensure cancellation and failure cleanup are consistent.
+- [x] Share room resource initialization/teardown between New Game, Continue and ordinary/scripted transitions.
+- [x] Pass an explicit entry reason; separate resource loading from one-time event activation. Ensure cancellation and failure cleanup are consistent.
 - [x] Decouple shared player assets from the music room package. Regenerate the manifest with the new format.
-- [ ] Verify cold load, normal transition, repeat entry and return-to-title/restart using existing supported locations.
+- [x] Verify cold load, normal transition, repeat entry and return-to-title/restart using existing supported locations.
 
 **Done when:** Equivalent room state loads equivalent required resources regardless of entry path, and one-time events are not replayed accidentally.
 

@@ -35,14 +35,19 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
 // ItemNone selects the contextual shortcut, never an arbitrary inventory slot.
 FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, ItemId item);
 
-// Prepare resources before positioning Harry, then start the arrival scene.
+typedef enum { EntryNew, EntryShortcut, EntryContinue, EntryDoor, EntryScript } EntryReason;
+typedef struct {
+    EntryReason reason;
+    RoomId from, room;
+    RoomEntryScene scene;
+} FieldArrival;
+
 void fieldEventLeaveRoom(RoomId from);
 void fieldEventCollect(GameState *state, unsigned flag);
 bool fieldEventDefeat(GameState *state);
-const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
-const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open);
-const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
-                                const char *directory, FieldEventAsset open);
+const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char *directory, FieldEventAsset open);
+const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open);
+const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char *directory, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
 bool fieldEventActive(void);
 void fieldEventAbandon(int bg);

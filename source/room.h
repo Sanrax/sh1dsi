@@ -111,7 +111,7 @@ bool roomLoad(FILE *file, RoomId room, int x, int z);
 bool roomLoadPlayer(FILE *file);
 bool roomStreaming(void);
 int roomStreamUpdate(int x, int z);
-void roomStreamRelease(void);
+void roomRelease(void);
 void roomDraw(const Medallion *medal);
 
 #endif

@@ -787,12 +787,24 @@ static bool loadRoom(FILE *file, RoomId room, long sectionEnd, const uint8_t *me
 
 static SectorStream stream;
 
-void roomStreamRelease(void) { sectorStreamClose(&stream); }
+void roomRelease(void)
+{
+    sectorStreamClose(&stream);
+    free(lightPoints);
+    free(lightColors);
+    free(litGeometry);
+    free(geometry);
+    lightPoints = NULL;
+    lightColors = NULL;
+    litGeometry = NULL;
+    geometry = NULL;
+    visibilityValid = false;
+}
 bool roomStreaming(void) { return stream.file != NULL; }
 
 bool roomLoad(FILE *file, RoomId room, int x, int z)
 {
-    roomStreamRelease();
+    roomRelease();
     const RoomDescription *info = roomDescription(room);
     MapOverlay map = roomOverlay(room);
     if (!info || !lightingEnter(map, roomEnvironmentPair(info), info->lightOrigin)) {
@@ -800,7 +812,6 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
         return false;
     }
     particlesEnter(environmentForMap(map), &info->snow);
-    if (roomEntryScene(current, room) == RoomSceneOtherworldIntro) lightingReset(true);
     RoomStorage storage = info->storage;
     if (storage == RoomFlat) {
         bool ok = loadRoom(file, room, 0, NULL);
@@ -809,7 +820,7 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
     }
     long end = sectorStreamOpen(&stream, file, roomFileSize(file, 0), x, z, storage == RoomStreamed);
     bool ok = end > 0 && loadRoom(file, room, end, NULL);
-    if (!ok || storage != RoomStreamed) roomStreamRelease();
+    if (!ok || storage != RoomStreamed) sectorStreamClose(&stream);
     return ok;
 }
 

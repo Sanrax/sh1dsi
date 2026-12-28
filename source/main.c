@@ -100,9 +100,8 @@ static void prepareWeapon(void)
     if (!weaponPrepare(assetDir)) stop("Missing or invalid equipment data.\nRun the asset converter.");
 }
 
-static void loadRoomEnemies(RoomId room)
+static const char *loadRoomEnemies(RoomId room)
 {
-    enemyUnload();
     FILE *files[EnemyTextureSlots];
     unsigned count = 0;
     for (unsigned i = 0; i < EnemyTextureSlots; i++) {
@@ -111,14 +110,14 @@ static void loadRoomEnemies(RoomId room)
         FILE *file = openAsset(name);
         if (!file) {
             while (count) fclose(files[--count]);
-            stop("Missing enemy encounter data.\nRun the asset converter.");
+            return "Missing enemy encounter data.\nRun the asset converter.";
         }
         files[count++] = file;
     }
-    if (!count) return;
+    if (!count) return NULL;
     bool valid = enemyLoad(files, count, roomOverlay(room));
     while (count) fclose(files[--count]);
-    if (!valid) stop("Invalid enemy encounter data.\nRun the asset converter.");
+    return valid ? NULL : "Invalid enemy encounter data.\nRun the asset converter.";
 }
 
 static void playDrainSound(void)
@@ -128,13 +127,14 @@ static void playDrainSound(void)
 
 static int waterChannel = -1, boilerChannel = -1;
 
-static void selectRoomAudio(RoomId room, const GameState *state)
+static const char *selectRoomAudio(RoomId room, const GameState *state)
 {
     FieldBank bank = roomAudioBank(room);
-    if (!fieldAudioSelect(bank, openAsset)) stop("Missing or invalid field sound bank.");
-    if (!fieldMusicSelect(roomOverlay(room), state, openAsset)) stop("Missing or invalid music bank.");
+    if (!fieldAudioSelect(bank, openAsset)) return "Missing or invalid field sound bank.";
+    if (!fieldMusicSelect(roomOverlay(room), state, openAsset)) return "Missing or invalid music bank.";
     if (bank != FxRoof) waterChannel = -1;
     if (bank != FxBoiler) boilerChannel = -1;
+    return NULL;
 }
 
 static void playValveSound(ValveSound sound)
@@ -195,48 +195,93 @@ static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
     [RoomSoundBoiler] = {BoilerDoorOpen, BoilerDoorClose},
 };
 
-static void changeRoom(RoomExit exit, GameState *point)
+static void endSession(int bg)
 {
     paperMapClose();
+    inventoryUiHide();
+    fieldEventAbandon(bg);
+    enemyUnload();
     radioSilence();
-    weaponSilence();
-    RoomId from = roomCurrent(), next = exit.room;
-    FILE *file = openRoom(next);
-    if (!file) stop("Missing room data.\nRun the asset converter.");
-    fieldEventLeaveRoom(from);
-    if (doorTones[exit.soundPair].open) fieldAudioPlay(doorTones[exit.soundPair].open);
-    uint32_t start = systemCounterGetTicks();
-    // Let the last geometry submission retire before remapping texture VRAM.
-    setBrightness(1, -16);
-    bgHide(0);
-    swiWaitForVBlank();
-    selectRoomAudio(next, point);
-    // A scripted scenery change keeps the player's current sector.
-    bool ok = roomLoad(file, next, exit.arrival ? exit.arrival->x : point->x,
-                       exit.arrival ? exit.arrival->z : point->z);
-    if (!ok) {
-        setBrightness(1, 0);
-        stop("Invalid room data.");
-    }
-    const char *error = fieldEventPrepareArrival(from, next, assetDir, openAsset);
-    if (error) stop(error);
-    playerEnterRoom(from, exit);
-    loadRoomEnemies(next);
-    error = fieldEventBeginArrival(from, next, assetDir, openAsset);
-    if (error) stop(error);
-    updateBoilerHum();
-    // GameBoot_InGameStartup step 11 keeps the load screen for at least
-    // one second, including time already spent on disc or card reads.
-    if (!roomKeepsOverlay(from, next))
-        while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
-            swiWaitForVBlank();
-    if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
-    error = fieldEventStartRoom(next, from, point, assetDir, openAsset);
-    if (error) stop(error);
+    fieldAudioReset();
+    musicStop();
+    churchBellUnloadAudio();
+    roomRelease();
+    waterChannel = boilerChannel = -1;
 }
 
-static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAction launch)
+// GameBoot_InGameStartup distinguishes LoadSave from RoomTransition.
+// Both use the same map resources. Only transitions play door sounds and
+// wait for the loading screen. Scripted swaps may keep the current sector.
+static const char *enterRoom(EntryReason reason, RoomExit exit)
 {
+    bool transition = reason == EntryDoor || reason == EntryScript;
+    RoomId from = transition ? roomCurrent() : 0, next = exit.room;
+    if (!roomDescription(next) || (unsigned)exit.soundPair >= RoomSoundCount)
+        return "Invalid room transition.";
+    FieldArrival entry = {reason, from, next, reason == EntryContinue ? RoomSceneNone : roomEntryScene(from, next)};
+    if (transition) {
+        paperMapClose();
+        radioSilence();
+        weaponSilence();
+        fieldEventLeaveRoom(from);
+        enemyUnload();
+        if (doorTones[exit.soundPair].open) fieldAudioPlay(doorTones[exit.soundPair].open);
+    }
+    uint32_t start = systemCounterGetTicks();
+    if (transition) {
+        // Retire the last geometry submission before remapping texture VRAM.
+        setBrightness(1, -16);
+        bgHide(0);
+        swiWaitForVBlank();
+    } else {
+        gameStateRestore();
+        if (!weaponPrepare(assetDir)) return "Missing or invalid equipment data.";
+        FILE *player = openAsset("player");
+        bool loaded = player && roomLoadPlayer(player);
+        if (player) fclose(player);
+        if (!loaded) return "Missing or invalid player.dat.";
+    }
+    const char *error = selectRoomAudio(next, &activeGame);
+    if (error) return error;
+    FILE *file = openRoom(next);
+    if (!file) return "Missing room data.\nRun the asset converter.";
+    if (!roomLoad(file, next, exit.arrival ? exit.arrival->x : activeGame.x,
+                  exit.arrival ? exit.arrival->z : activeGame.z)) return "Invalid room data.";
+    if (!transition) lightingReset(inventoryAmount(ItemFlashlight) && lightingEnabled());
+    if (entry.scene == RoomSceneOtherworldIntro) lightingReset(true);
+    if (roomOverlay(from) != roomOverlay(next)) playerHoldMatch(false);
+    if ((roomFeatures(next) & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
+    error = fieldEventLoadRoom(entry, &activeGame, assetDir, openAsset);
+    if (error) return error;
+    if (!transition || entry.scene == RoomSceneCafeWake) playerStart(&activeGame);
+    else playerEnterRoom(from, exit);
+    error = loadRoomEnemies(next);
+    if (error) return error;
+    error = fieldEventBeginArrival(entry, openAsset);
+    if (error) return error;
+    updateBoilerHum();
+    if (transition) {
+        // GameBoot_InGameStartup step 11 includes time spent reading data.
+        if (!roomKeepsOverlay(from, next))
+            while ((uint32_t)(systemCounterGetTicks()-start) < systemCounterUsecsToTicks(1000000))
+                swiWaitForVBlank();
+        if (doorTones[exit.soundPair].close) fieldAudioPlay(doorTones[exit.soundPair].close);
+    }
+    return fieldEventStartRoom(entry, &activeGame, assetDir, openAsset);
+}
+
+static void changeRoom(int bg, EntryReason reason, RoomExit exit)
+{
+    const char *error = enterRoom(reason, exit);
+    if (error) {
+        endSession(bg);
+        stop(error);
+    }
+}
+
+static void startGame(int bg, Piano *piano, Medallion *medal, LaunchAction launch)
+{
+    GameState *point = &activeGame;
     if (launch == LaunchFailed) stop("Missing or invalid menu data.");
     *piano = (Piano){0};
     *medal = (Medallion){0};
@@ -263,24 +308,10 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
         point->yaw = 2048;
         point->itemToggles = FlashlightOff;
     }
-    gameStateRestore();
-    prepareWeapon();
-    FILE *player = openAsset("player");
-    bool loaded = player && roomLoadPlayer(player);
-    if (player) fclose(player);
-    if (!loaded) stop("Missing or invalid player.dat.");
-    FILE *roomFile = openRoom(point->room);
-    if (!roomFile) stop("Missing starting room data.");
-    if (!roomLoad(roomFile, point->room, point->x, point->z)) stop("Invalid starting room data.");
     piano->solved = (point->flags & PianoSolved) != 0;
     medal->phase = piano->solved ? MedalFinished : MedalHanging;
-    selectRoomAudio(roomCurrent(), point);
-    playerStart(point);
-    loadRoomEnemies(roomCurrent());
-    lightingReset(inventoryAmount(ItemFlashlight) && !(point->itemToggles & FlashlightOff));
-    const char *error = fieldEventStartRoom(point->room, 0, point, assetDir, openAsset);
-    if (error) stop(error);
-    return true;
+    EntryReason reason = saved ? EntryContinue : launch == LaunchQuick ? EntryShortcut : EntryNew;
+    changeRoom(bg, reason, (RoomExit){.room = point->room});
 }
 
 int main(void)
@@ -353,11 +384,11 @@ int main(void)
     Piano piano = {0};
     Medallion medal = {0};
     LaunchAction launch = titleMenu(assetDir, bg, openAsset, &activeGame);
-    bool hasRoom = startGame(&piano, &medal, &activeGame, launch);
+    startGame(bg, &piano, &medal, launch);
     FILE *notices = openAsset("jammeddoors");
     if (!notices || !fieldDoorLoadNotices(notices)) stop("Missing or invalid door notices.");
     fclose(notices);
-    bool inRoom = hasRoom;
+    bool inRoom = true;
     int previousImage = -1;
     bool enteringRoom = false;
     bool followMap = false;
@@ -370,10 +401,10 @@ int main(void)
     const uint32_t step = systemCounterUsecsToTicks(stepUs);
     for (;;) {
         swiWaitForVBlank();
-        if (hasRoom) fieldMusicUpdate(&activeGame, !inRoom, inventoryUiActive());
+        fieldMusicUpdate(&activeGame, !inRoom, inventoryUiActive());
         bool defeated = playerGameOverReady();
         if (!returnToTitle && defeated && fieldEventDefeat(&activeGame)) {
-            changeRoom((RoomExit){.room = activeGame.room}, &activeGame);
+            changeRoom(bg, EntryScript, (RoomExit){.room = activeGame.room});
             enteringRoom = !fieldEventOwnsEntry();
             previousImage = -1;
             suppress = keysHeld();
@@ -383,21 +414,12 @@ int main(void)
         }
         if (returnToTitle || defeated) {
             followMap = false;
-            paperMapClose();
-            inventoryUiHide();
-            fieldEventAbandon(bg);
-            enemyUnload();
-            radioSilence();
-            weaponInterrupt();
-            fieldAudioReset();
-            musicStop();
-            churchBellUnloadAudio();
-            roomStreamRelease();
-            waterChannel = boilerChannel = -1;
+            endSession(bg);
             if (!returnToTitle && !gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             returnToTitle = false;
             launch = titleMenu(assetDir, bg, NULL, &activeGame);
-            inRoom = hasRoom = startGame(&piano, &medal, &activeGame, launch);
+            startGame(bg, &piano, &medal, launch);
+            inRoom = true;
             suppress = keysHeld();
             previousImage = -1;
             inspectionFade = 0;
@@ -531,7 +553,7 @@ int main(void)
                 if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {
                     playerSavePose(&activeGame);
-                    changeRoom((RoomExit){.room = event.destination}, &activeGame);
+                    changeRoom(bg, EntryScript, (RoomExit){.room = event.destination});
                     enteringRoom = event.revealRoom;
                 }
                 if (event.fade) inspectionFadeLength = inspectionFade = event.fade;
@@ -600,7 +622,7 @@ int main(void)
                     if (interaction.error) stop(interaction.error);
                     activeGame.schoolFlags |= interaction.townFlags;
                     if (interaction.exit.room) {
-                        changeRoom(interaction.exit, &activeGame);
+                        changeRoom(bg, EntryDoor, interaction.exit);
                         enteringRoom = !fieldEventOwnsEntry();
                     } else if (interaction.notebook) {
                         radioSilence();
@@ -627,14 +649,14 @@ int main(void)
                         debt = step;
                     }
                 }
-            } else if (!piano.checking && (pressed & KEY_B) && hasRoom) {
+            } else if (!piano.checking && (pressed & KEY_B)) {
                 inRoom = true;
             } else {
                 sound = pianoUpdate(&piano, &assets.keys,
                         !!(held & KEY_RIGHT) - !!(held & KEY_LEFT),
                         !!(held & KEY_DOWN) - !!(held & KEY_UP),
                         pressed & KEY_A, pressed & KEY_B, stepUs);
-                if (!piano.checking && hasRoom) {
+                if (!piano.checking) {
                     inRoom = true;
                     if (piano.solved) {
                         activeGame.flags |= PianoSolved;
@@ -654,7 +676,10 @@ int main(void)
             GameState pose;
             playerSavePose(&pose);
             int changed = roomStreamUpdate(pose.x, pose.z);
-            if (changed < 0) stop("Invalid sector data.");
+            if (changed < 0) {
+                endSession(bg);
+                stop("Invalid sector data.");
+            }
             if (changed) {
                 previousTime = systemCounterGetTicks();
                 roomChanged = true;

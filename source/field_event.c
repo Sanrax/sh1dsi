@@ -379,61 +379,73 @@ void fieldEventCollect(GameState *state, unsigned flag)
     }
 }
 
-void fieldEventLeaveRoom(RoomId from)
+static void releaseRoomData(void)
 {
     pickupUnloadField();
     cherylUnload();
     cafeWindowUnload();
     statueUnload();
-    if (roomFeatures(from) & RoomFeatureDrawbridge) drawbridgeUnload();
 }
 
-const char *fieldEventPrepareArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open)
+void fieldEventLeaveRoom(RoomId from)
+{
+    releaseRoomData();
+    unsigned features = roomFeatures(from);
+    if (features & RoomFeatureDrawbridge) drawbridgeUnload();
+    if (features & RoomFeaturePhone) phoneUnload();
+    if (features & RoomFeatureLocker) lockerBodyUnload();
+    if (features & RoomFeatureBoilerLift) {
+        boilerGateUnload();
+        arenaUnloadLift();
+    }
+    if (features & RoomFeatureArena) arenaUnload();
+}
+
+const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char *directory, FieldEventAsset open)
 {
     static bool latchLoaded;
-    if (roomOverlay(from) != roomOverlay(next)) playerHoldMatch(false);
-    unsigned entering = roomFeatures(next);
-    if ((entering & RoomFeatureWestLatch) && !latchLoaded) {
+    RoomId room = entry.room;
+    const RoomDescription *info = roomDescription(room);
+    unsigned features = info->features;
+    if ((features & RoomFeatureWestLatch) && !latchLoaded) {
         FILE *file = open("westlatch");
         if (!file) return "Missing westlatch.dat.";
         latchLoaded = westLatchLoad(file) && fgetc(file) == EOF && !ferror(file);
         fclose(file);
         if (!latchLoaded) return "Invalid westlatch.dat.";
     }
-    if ((entering & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
-    unsigned features = roomFeatures(from);
-    if (features & RoomFeaturePhone) phoneUnload();
-    if (next != from) {
-        if (features & RoomFeatureLocker) lockerBodyUnload();
-        if (features & RoomFeatureBoilerLift) {
-            boilerGateUnload();
-            arenaUnloadLift();
-        }
-        if (features & RoomFeatureArena) arenaUnload();
-    }
-    if ((entering & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(directory))
+    if ((features & RoomFeaturePhone) && !phoneComplete() && !phoneLoad(directory))
         return "Missing or invalid phone.dat.\nRun the asset converter.";
+    if ((features & RoomFeatureArena) && !splitHeadLoad(directory))
+        return "Missing or invalid splithead.dat.\nRun the asset converter.";
+    if ((features & RoomFeatureChurch) && !readAsset(open, "churchitems", pickupLoadChurchItems))
+        return "Missing or invalid church item data.";
+    if ((features & RoomFeatureDrawbridge) && !readAsset(open, "bridgepanel", drawbridgeLoad))
+        return "Missing or invalid bridge panel data.";
+    if (!fieldMessageLoad(info->messages, open)) return "Invalid field messages.";
+    if (info->pickups) {
+        FILE *file = open(info->pickups);
+        bool ok = file && pickupLoadField(file, state);
+        if (file) fclose(file);
+        if (!ok) return "Missing or invalid pickup data.";
+    }
+    if (room == Cafe) cafeWindowRestore(state);
+    if (!(features & RoomFeatureBell) || !arenaCleared()) churchBellUnloadAudio();
+    else if ((entry.scene != RoomSceneChurchBell || churchBellMarked()) && !churchBellHasAudio() &&
+             !readAsset(open, "churchbell", churchBellLoadAudio))
+        return "Missing or invalid church bell data.";
     return NULL;
 }
 
-const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directory, FieldEventAsset open)
+// These shots take the camera after positioning the player, before the door closes.
+const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open)
 {
-    unsigned features = roomFeatures(next);
-    RoomEntryScene scene = roomEntryScene(from, next);
-    if ((features & RoomFeatureBell) && arenaCleared()) {
-        bool playScene = scene == RoomSceneChurchBell && !churchBellMarked();
-        if ((playScene || !churchBellHasAudio()) &&
-            !readAsset(open, "churchbell", playScene ? churchBellStart : churchBellLoadAudio))
-            return "Missing or invalid church bell data.";
-    } else {
-        churchBellUnloadAudio();
-    }
-    if (scene == RoomSceneOtherworldIntro && !otherworldStartIntro(open))
+    if (entry.scene == RoomSceneChurchBell && arenaCleared() && !churchBellMarked() &&
+        !readAsset(open, "churchbell", churchBellStart))
+        return "Missing or invalid church bell data.";
+    if (entry.scene == RoomSceneOtherworldIntro && !otherworldStartIntro(open))
         return "Missing or invalid courtyard dialogue.";
-    if (features & RoomFeatureArena) {
-        if (!splitHeadLoad(directory)) return "Missing or invalid splithead.dat.\nRun the asset converter.";
-        arenaEnter(false);
-    }
+    if (roomFeatures(entry.room) & RoomFeatureArena) arenaEnter(entry.reason == EntryContinue);
     return NULL;
 }
 
@@ -452,48 +464,35 @@ static void fieldMovie(const char *directory, FieldEventAsset open, const char *
     }
 }
 
-const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
-                                const char *directory, FieldEventAsset open)
+const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char *directory, FieldEventAsset open)
 {
-    RoomEntryScene entry = roomEntryScene(from, room);
+    if (entry.reason == EntryContinue) return NULL;
+    RoomId room = entry.room;
     if ((room == AlleyEntrance || room == NightmareAlley || room == AlleyDeadEnd || room == AlleyAmbush) &&
-        !alleyEnter(room, from, open)) return "Missing or invalid alley data.";
-    if (!fieldMessageLoad(roomDescription(room)->messages,open)) return "Invalid field messages.";
-    const char *pickups = roomDescription(room)->pickups;
-    if (pickups) {
-        FILE *file = open(pickups);
-        bool ok = file && pickupLoadField(file,state);
-        if (file) fclose(file);
-        if (!ok) return "Missing or invalid pickup data.";
-    }
-    if (room == Cafe) cafeWindowRestore(state);
-    if (entry == RoomSceneCafeWake) {
-        playerStart(state);
+        !alleyEnter(room, entry.from, open)) return "Missing or invalid alley data.";
+    if (entry.scene == RoomSceneCafeWake) {
         fieldMovie(directory, open, "cafefilm");
         gameSetEvent(state,39,true);
         if (!cafeStart(open)) return "Missing or invalid Cafe scene.";
         gameSetEvent(state,40,true);
     }
-    if (entry == RoomSceneBoilerReturn) {
+    if (entry.scene == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
         return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";
     }
-    if (entry == RoomSceneOpening) {
+    if (entry.scene == RoomSceneOpening) {
         fieldMovie(directory, open, "openingfilm");
         if (!cherylLoad(open)) return "Missing or invalid Cheryl data.";
         if (!openingStart(open)) return "Missing or invalid opening scene.";
     }
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
-        if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
-        if (from && !(state->schoolFlags & ChurchFilmSeen)) {
+        if (!(state->schoolFlags & ChurchFilmSeen)) {
             fieldMovie(directory, open, "churchfilm");
             state->schoolFlags |= ChurchFilmSeen;
         }
         if (!(state->schoolFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";
     }
-    if ((features & RoomFeatureDrawbridge) && !readAsset(open, "bridgepanel", drawbridgeLoad))
-        return "Missing or invalid bridge panel data.";
     return NULL;
 }
 
@@ -688,10 +687,7 @@ void fieldEventAbandon(int bg)
     for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
-    pickupUnloadField();
-    cherylUnload();
-    cafeWindowUnload();
-    statueUnload();
+    releaseRoomData();
     weaponInterrupt();
     bgHide(bg);
 }
