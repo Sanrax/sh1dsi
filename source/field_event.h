@@ -28,7 +28,7 @@ typedef struct {
 
 typedef FILE *(*FieldEventAsset)(const char *name);
 
-bool fieldEventLoadInteractions(FILE *file);
+bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active);
 FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open, GameState *state,
                                     unsigned pressed, bool pianoSolved);
 // ItemNone selects the contextual shortcut, never an arbitrary inventory slot.

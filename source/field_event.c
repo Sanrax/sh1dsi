@@ -27,6 +27,8 @@
 #include "phone.h"
 #include "pickup.h"
 #include "room_catalog.h"
+#include "room_contract.h"
+#include "overlay_table.h"
 #include "weapon.h"
 #include "shotgun_stall.h"
 #include "split_head.h"
@@ -57,7 +59,7 @@ typedef enum {
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
     InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit, InteractionCount
 } Interaction;
-_Static_assert(InteractionCount < 32, "interaction coverage mask");
+_Static_assert((int)InteractionCount == InteractionKinds, "interaction IDs");
 
 typedef struct {
     int32_t x, z;
@@ -65,34 +67,32 @@ typedef struct {
 } InteractionPoint;
 
 _Static_assert(sizeof(InteractionPoint) == 12, "interaction point layout");
-enum { MaxInteractionPoints = 32 };
-static InteractionPoint interactionPoints[MaxInteractionPoints];
+static InteractionPoint interactionPoints[InteractionLimit];
 static unsigned interactionCount;
 
-bool fieldEventLoadInteractions(FILE *file)
+bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active)
 {
-    struct { char magic[4]; uint16_t version, count; uint32_t visits; } header;
-    InteractionPoint points[MaxInteractionPoints];
-    if (fread(&header, sizeof header, 1, file) != 1 || memcmp(header.magic, "SHIE", 4) ||
-        header.version != 2 || !header.count || header.count > MaxInteractionPoints ||
-        fread(points, sizeof points[0], header.count, file) != header.count ||
-        !mapLoadVisits(file, header.visits) ||
-        fgetc(file) != EOF || ferror(file))
+    interactionCount = 0;
+    OverlayTables blocks;
+    if (!overlayTablesRead(file, "SHIE", 3, sizeof *interactionPoints, VisitBytes,
+                           layout, active, &blocks)) return false;
+    unsigned count = blocks.layout.first;
+    if (count > InteractionLimit || fseek(file, blocks.layout.offset, SEEK_SET) ||
+        (count && fread(interactionPoints, sizeof *interactionPoints, count, file) != count))
         return false;
-
-    unsigned actions = 0;
     const int limit = 512*4096;
-    for (unsigned i = 0; i < header.count; i++) {
-        const InteractionPoint *point = &points[i];
-        if (!roomAssetName(point->room) || point->action >= InteractionCount ||
+    for (unsigned i = 0; i < count; i++) {
+        const InteractionPoint *point = &interactionPoints[i];
+        const RoomDescription *info = roomDescription(point->room);
+        if (!info || info->overlay != layout || point->action >= InteractionCount ||
             point->axis >= 4 || !point->width ||
             point->x < -limit || point->x > limit || point->z < -limit || point->z > limit)
             return false;
-        actions |= 1u << point->action;
     }
-    if (actions != (1u << InteractionCount)-1) return false;
-    memcpy(interactionPoints, points, header.count*sizeof points[0]);
-    interactionCount = header.count;
+    if ((active != layout && fseek(file, blocks.active.offset +
+                                  blocks.active.first*sizeof *interactionPoints, SEEK_SET)) ||
+        !mapLoadVisits(file, blocks.active.second, active)) return false;
+    interactionCount = count;
     return true;
 }
 

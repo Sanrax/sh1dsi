@@ -1,5 +1,7 @@
 #include <nds.h>
 #include "room_catalog.h"
+#include "room_contract.h"
+#include "overlay_table.h"
 #include "map_discovery.h"
 #include "pickup.h"
 #include "otherworld.h"
@@ -104,7 +106,7 @@ static const struct { Door door; unsigned arrival; } directedDoors[] = {
     {{AlleyDeadEnd, NightmareAlley, -778240, 919142, 0, 1, 4096}, 5}
 };
 enum { StaticDoorCount = PairedDoorCount + sizeof directedDoors/sizeof directedDoors[0] };
-static Door mapDoors[160];
+static Door mapDoors[DoorEndLimit];
 unsigned roomDoorCount = StaticDoorCount;
 
 const Door *roomDoor(unsigned index)
@@ -131,16 +133,15 @@ _Static_assert(sizeof(RoomTransition) == 24, "room transition format");
 enum { TransitionRail = 1, TransitionInward = 2, TransitionRelative = 4,
        TransitionPlacement = TransitionInward | TransitionRelative, TransitionSoundShift = 3 };
 
-static RoomTransition transitions[256];
+static RoomTransition transitions[TransitionLimit];
 static unsigned transitionCount;
 
 // Each link references a transition and its reciprocal arrival. The
 // reverse heading gives the inward normal on this side of the doorway.
-static bool loadMapDoors(FILE *file, unsigned count)
+static bool loadMapDoors(FILE *file, unsigned count, unsigned n)
 {
     static const int8_t normal[4][2] = {{0,1}, {1,0}, {0,-1}, {-1,0}};
-    uint16_t n;
-    if (fread(&n, sizeof n, 1, file) != 1 || !n || (n & 1) || n > sizeof mapDoors/sizeof *mapDoors)
+    if ((n & 1) || n > DoorEndLimit)
         return false;
     for (unsigned i = 0; i < n; i += 2) {
         struct { uint16_t index; uint8_t room, extent; } pair[2];
@@ -166,27 +167,20 @@ static bool loadMapDoors(FILE *file, unsigned count)
                 door->lock.options |= DoorClosedAfterSplitHead;
         }
     }
-    if (fgetc(file) != EOF || ferror(file)) return false;
     roomDoorCount = StaticDoorCount + n;
     return true;
 }
 
-bool roomLoadTransitions(FILE *file)
+static bool loadTransitions(FILE *file, OverlayBlock block, MapOverlay overlay)
 {
-    char magic[4];
-    uint16_t version, count;
-    transitionCount = 0;
-    roomDoorCount = StaticDoorCount;
-    if (fread(magic, 1, 4, file) != 4 || memcmp(magic, "SHTR", 4) ||
-        fread(&version, sizeof version, 1, file) != 1 || version != 5 ||
-        fread(&count, sizeof count, 1, file) != 1 || !count || count > sizeof transitions/sizeof transitions[0] ||
-        fread(transitions, sizeof transitions[0], count, file) != count)
-        return false;
+    unsigned count = block.first;
+    if (count > TransitionLimit || fseek(file, block.offset, SEEK_SET) ||
+        (count && fread(transitions, sizeof *transitions, count, file) != count)) return false;
     for (unsigned i = 0; i < count; i++) {
         const RoomTransition *entry = &transitions[i];
         if (!roomPointValid(entry->sourceX, entry->sourceZ) ||
             !roomPointValid(entry->arrivalX, entry->arrivalZ) ||
-            entry->sourceMap >= MapOverlayCount ||
+            entry->sourceMap != overlay ||
             entry->arrivalMap >= MapOverlayCount ||
             (entry->openMark && !mapMarkValid(entry->openMark)) ||
             (entry->lockedMark && !mapMarkValid(entry->lockedMark)) ||
@@ -194,8 +188,24 @@ bool roomLoadTransitions(FILE *file)
             (entry->flags & TransitionPlacement) == TransitionPlacement)
             return false;
     }
-    if (!loadMapDoors(file, count)) return false;
-    transitionCount = count;
+    return true;
+}
+
+bool roomLoadTransitions(FILE *file, MapOverlay layout, MapOverlay active)
+{
+    transitionCount = 0;
+    roomDoorCount = StaticDoorCount;
+    OverlayTables blocks;
+    if (!overlayTablesRead(file, "SHTR", 6, sizeof *transitions, 4, layout, active, &blocks) ||
+        !loadTransitions(file, blocks.layout, layout) ||
+        !loadMapDoors(file, blocks.layout.first, blocks.layout.second)) return false;
+    // Restored layouts keep their physical doors, but use the current
+    // overlay's marks, sounds and arrival rules.
+    if (active != layout && !loadTransitions(file, blocks.active, active)) {
+        roomDoorCount = StaticDoorCount;
+        return false;
+    }
+    transitionCount = blocks.active.first;
     return true;
 }
 

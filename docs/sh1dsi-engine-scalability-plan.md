@@ -25,8 +25,8 @@
 
 - [x] Standardize on the existing data-driven pickup path; migrate legacy pickups without changing their current behavior or reward semantics.
 - [x] Use local prop IDs and reusable behavior/visibility descriptors. Keep genuinely specialized behavior in its owning module, not a global renderer switch.
-- [ ] Review manifest (256), interaction (32), visit (48), transition (256), pickup (8) and tile (4) limits. Move growing data tables to bounded overlay-local loading where appropriate.
-- [ ] Retain measured hardware caps; share capacity checks between host conversion and runtime, and reject unsupported sizes clearly.
+- [x] Review manifest (256), interaction (32), visit (48), transition (256), pickup (8) and tile (4) limits. Move growing data tables to bounded overlay-local loading where appropriate.
+- [x] Retain measured hardware caps; share capacity checks between host conversion and runtime, and reject unsupported sizes clearly.
 
 **Done when:** Adding ordinary data records requires no new renderer/loader branches; memory use remains bounded.
 

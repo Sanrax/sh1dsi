@@ -45,6 +45,7 @@ build/room_contract.h: tools/room_format.py
 	@python3 $< $@.tmp
 	@mv $@.tmp $@
 
-ROOM_OBJECTS := $(addprefix $(BUILDDIR)/source/,room.c.o room_prop.c.o room_asset.c.o sector_index.c.o pickup.c.o)
+ROOM_OBJECTS := $(addprefix $(BUILDDIR)/source/,room.c.o room_prop.c.o room_asset.c.o sector_index.c.o pickup.c.o \
+    room_transition.c.o field_event.c.o map_discovery.c.o)
 $(ROOM_OBJECTS): build/room_contract.h
 $(ROOM_OBJECTS): CFLAGS += -Ibuild

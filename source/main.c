@@ -203,6 +203,20 @@ static void endSession(int bg)
     waterChannel = boilerChannel = -1;
 }
 
+static const char *loadOverlayTables(RoomId from, RoomId next)
+{
+    MapOverlay layout = roomDescription(next)->overlay, active = roomOverlay(next);
+    if (from && layout == roomDescription(from)->overlay && active == roomOverlay(from)) return NULL;
+    FILE *file = openAsset("transitions");
+    bool ok = file && roomLoadTransitions(file, layout, active);
+    if (file) fclose(file);
+    if (!ok) return "Missing or invalid transitions.dat.";
+    file = openAsset("interactions");
+    ok = file && fieldEventLoadInteractions(file, layout, active);
+    if (file) fclose(file);
+    return ok ? NULL : "Missing or invalid interactions.dat.";
+}
+
 // GameBoot_InGameStartup distinguishes LoadSave from RoomTransition.
 // Both use the same map resources. Only transitions play door sounds and
 // wait for the loading screen. Scripted swaps may keep the current sector.
@@ -235,12 +249,23 @@ static const char *enterRoom(EntryReason reason, RoomExit exit)
         if (player) fclose(player);
         if (!loaded) return "Missing or invalid player.dat.";
     }
-    const char *error = selectRoomAudio(next, &activeGame);
+    // The paired door pointers belong to the departing overlay. Resolve
+    // relative placement before replacing them for destination collision.
+    RoomArrival pose;
+    int x = activeGame.x, z = activeGame.z;
+    bool door = exit.arrival != NULL;
+    if (door) {
+        pose = roomDoorSpawn(from, exit.arrival, x, z);
+        x = exit.arrival->x;
+        z = exit.arrival->z;
+    }
+    const char *error = loadOverlayTables(from, next);
+    if (error) return error;
+    error = selectRoomAudio(next, &activeGame);
     if (error) return error;
     FILE *file = openRoom(next);
     if (!file) return "Missing room data.\nRun the asset converter.";
-    if (!roomLoad(file, next, exit.arrival ? exit.arrival->x : activeGame.x,
-                  exit.arrival ? exit.arrival->z : activeGame.z)) return "Invalid room data.";
+    if (!roomLoad(file, next, x, z)) return "Invalid room data.";
     if (!transition) lightingReset(inventoryAmount(ItemFlashlight) && lightingEnabled());
     if (entry.scene == RoomSceneOtherworldIntro) lightingReset(true);
     if (roomOverlay(from) != roomOverlay(next)) playerHoldMatch(false);
@@ -248,7 +273,7 @@ static const char *enterRoom(EntryReason reason, RoomExit exit)
     error = fieldEventLoadRoom(entry, &activeGame, assetDir, openAsset);
     if (error) return error;
     if (!transition || entry.scene == RoomSceneCafeWake) playerStart(&activeGame);
-    else playerEnterRoom(from, exit);
+    else playerEnterRoom(from, exit.stairs, door ? &pose : NULL);
     error = loadRoomEnemies(next);
     if (error) return error;
     error = fieldEventBeginArrival(entry, openAsset);
@@ -336,21 +361,11 @@ int main(void)
     bool validCameras = playerLoadCameraRoads(cameras);
     fclose(cameras);
     if (!validCameras) stop("Invalid camera data.\nRun the asset converter.");
-    FILE *transitions = openAsset("transitions");
-    if (!transitions) stop("Missing transition data.\nRun the asset converter.");
-    bool validTransitions = roomLoadTransitions(transitions);
-    fclose(transitions);
-    if (!validTransitions) stop("Invalid transition data.\nRun the asset converter.");
     FILE *notices = openAsset("jammeddoors");
     if (!notices) stop("Missing door notices.");
     bool validNotices = fieldDoorLoadNotices(notices);
     fclose(notices);
     if (!validNotices) stop("Invalid door notices.");
-    FILE *interactions = openAsset("interactions");
-    if (!interactions) stop("Missing interaction data.\nRun the asset converter.");
-    bool validInteractions = fieldEventLoadInteractions(interactions);
-    fclose(interactions);
-    if (!validInteractions) stop("Invalid interaction data.\nRun the asset converter.");
     FILE *movement = openAsset("movement");
     if (!movement) stop("Missing movement data.\nRun the asset converter.");
     bool validMovement = playerLoadMovement(movement);

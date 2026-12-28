@@ -1398,7 +1398,7 @@ static const StairExit stairExits[] = {
     {RoofStairs, OtherworldUpperWestHall, -258048, -70451, 6144, 6144, -413696, 303104, 1024}
 };
 
-void playerEnterRoom(RoomId from, RoomExit exit)
+void playerEnterRoom(RoomId from, const StairExit *stairs, const RoomArrival *arrival)
 {
     RoomId to = roomCurrent();
     if (from == SplitHeadArena && to == BoilerRoom) {
@@ -1431,17 +1431,14 @@ void playerEnterRoom(RoomId from, RoomExit exit)
         warpToLadder();
         return;
     }
-    const Door *d = exit.arrival;
-    const StairExit *stairs = exit.stairs;
     if (stairs) {
         warp(stairs->arrivalX, stairs->arrivalZ, stairs->arrivalYaw);
         startArrivalCamera(CameraArrivalWarp);
         return;
     }
-    if (!d) return;
-    RoomArrival arrival = roomDoorSpawn(from, d, x, z);
-    warp(arrival.x, arrival.z, arrival.heading);
-    startArrivalCamera(arrival.camera);
+    if (!arrival) return;
+    warp(arrival->x, arrival->z, arrival->heading);
+    startArrivalCamera(arrival->camera);
 }
 
 static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz);

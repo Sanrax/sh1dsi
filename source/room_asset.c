@@ -15,6 +15,12 @@ typedef struct {
 _Static_assert(sizeof(RoomHeader) == RoomHeaderBytes && sizeof(Page) == RoomPageBytes,
                "room section layout");
 
+_Static_assert((int)SceneBankC == HarryTextureOffset && (int)SceneBankD == TextureBankBytes &&
+               (int)ChurchBankD == ChurchItemOffset && (int)ScenePaletteRows == HarryFirstPalette &&
+               (int)PaletteRowBytes == TexturePaletteBytes &&
+               ItemAtlasBytes == TextureBankBytes-HarryTextureOffset-HarryTextureBytes,
+               "converter texture layout");
+
 _Static_assert(sizeof(PropRecord) == 10, "prop record layout");
 
 bool roomAssetProps(RoomInput *input, PropRecord props[RoomPropLimit], uint16_t *count)

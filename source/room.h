@@ -86,7 +86,7 @@ unsigned roomDoorMark(const Door *door, const Door *arrival, bool locked);
 RoomSoundPair roomDoorSound(unsigned index);
 bool roomDoorAvailable(const Door *door);
 bool roomDoorUnlocked(const DoorLock *lock);
-bool roomLoadTransitions(FILE *file);
+bool roomLoadTransitions(FILE *file, MapOverlay layout, MapOverlay active);
 typedef enum { CameraArrivalWarp, CameraArrivalRail } RoomCameraArrival;
 typedef struct {
     int x, z, heading;

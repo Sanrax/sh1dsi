@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 10 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–9 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 78 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 79 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
 
 ## Installer
 
@@ -122,10 +122,14 @@ Package 78 assigns local prop IDs in SHR8. The Cafe uses 10 of 16 prop slots. Ge
 
 Normal New Game passed the Cafe notebook, including both drinks, the map, knife, Air Screamer defeat and radio. The running replay still expected version 9. The updated host check passed the actual version 10 record, including story flags and kill. A separate visible cold Continue restored 259,282 Q12 health and ten rounds. The infirmary cold load also passed.
 
+Package 79 indexes transitions, paired doors, interactions and visits by overlay. Original layouts keep their doors after the boss. Host comparisons preserved all 254 transitions, 152 door ends, seven latches, 26 interactions and 28 visits in local order. Peak counts are 59/80, 46/64, 6/16 and 18/32 respectively. The SD build verified 183 assets twice with identical manifests. ARM9 text, data and BSS are 372,020, 560 and 741,724 bytes. Visible DSi mode passed the school shortcut with supplies, title restart and all five cold notebook sites including synthetic saves.
+
+The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 private tiles, 68/128 batches, 23,240/24,000 street corners and 10,592/11,000 flat room corners. The largest sector uses 522,964/524,288 bytes. Some scenes fill 80 KiB in C, 128 KiB in D or all 64 scenery palette rows. Keep the current visual quality and check limits before adding data.
+
 ## Next work
 
-1. Load growing event and transition tables by overlay.
-2. Check converter and runtime capacity limits together.
-3. Check event ownership and camera handoff across existing consumers.
+1. Make field event ownership explicit across starts, updates and cancellation.
+2. Resolve the final camera pose, up vector and projection together.
+3. Profile the existing segments and coordinate the Act 1 replay gates.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

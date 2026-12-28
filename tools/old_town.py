@@ -4,14 +4,14 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
-from room_format import encode, HEIGHT_CYLINDERS, LIMITS
+from room_format import bank_d_bytes, encode, HEIGHT_CYLINDERS, LIMITS
 from room import (ROOM_EDGE_HEIGHTS, ROOM_NORMALS, RAISED_SPAN, controlled_edges, edge_stream,
                   batch_order, model_directory, prop_table, mesh_normals, corner_normal, lit_geometry)
 
 CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
 MAX_STEP_HEIGHT = 115
-TEXTURE_CAPACITY = (80+128)*1024
+TEXTURE_CAPACITY = LIMITS["SceneBankC"]+LIMITS["SceneBankD"]
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
 FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 1, 2
 DRAWBRIDGE_SPAN_BATCH, WHEELCHAIR_BATCH = 3, 4
@@ -673,7 +673,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     resize_texture_pages(groups, textures)
     groups = normalize_cutouts(groups, textures, cluts)
     resident = {key[0] for key in groups}
-    while len(resident) > 7 or sum(len(textures[i]) for i in resident) > TEXTURE_CAPACITY:
+    while len(resident) > LIMITS["RoomPageLimit"] or sum(len(textures[i]) for i in resident) > TEXTURE_CAPACITY:
         groups = compact_pages(groups, textures, cluts)
         resident = {key[0] for key in groups}
     used = defaultdict(set)
@@ -682,7 +682,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     # Harry occupies part of slot 0. Fill it with whole pages and map the
     # remaining pages into the dedicated slot 1 bank.
     # Dahlia's skin and the two inspection models share the end of bank D.
-    capacity0, capacity1 = 80*1024, (108 if room == 56 else 128)*1024
+    capacity0, capacity1 = LIMITS["SceneBankC"], bank_d_bytes(room)
     slot0 = next((p for k in range(len(used), 0, -1) for p in combinations(sorted(used), k)
                   if sum(len(textures[i]) for i in p) <= capacity0 and
                   sum(len(textures[i]) for i in used if i not in p) <= capacity1), None)
@@ -700,7 +700,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         for index, row in enumerate(rows):
             row_map[original, row] = index
             palette.extend(struct.pack("<16H", *cluts[original][row]))
-    if len(palette) > 64*32:
+    if len(palette) > LIMITS["ScenePaletteRows"]*LIMITS["PaletteRowBytes"]:
         raise ValueError(f"Old Town scenery palettes overlap Harry at {coordinates}")
 
     if len(groups) > LIMITS["RoomBatchLimit"] or 4*sum(map(len, groups.values())) > LIMITS["StreetVertexLimit"]:

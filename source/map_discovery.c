@@ -5,6 +5,7 @@
 #include "map_discovery.h"
 #include "map_trigger.h"
 #include "room.h"
+#include "room_contract.h"
 
 // USA e_EventFlag values referenced by map-specific scripts.
 enum {
@@ -21,20 +22,19 @@ typedef struct {
     uint16_t required, flag;
     uint8_t overlay, trigger, param0, param1;
 } Visit;
-_Static_assert(sizeof(Visit) == 16, "map visit layout");
+_Static_assert(sizeof(Visit) == VisitBytes, "map visit layout");
 
-enum { MaxVisits = 48 };
-static Visit visits[MaxVisits];
+static Visit visits[VisitLimit];
 static unsigned visitCount;
 
-bool mapLoadVisits(FILE *file, unsigned count)
+bool mapLoadVisits(FILE *file, unsigned count, MapOverlay overlay)
 {
     visitCount = 0;
-    if (count > MaxVisits || fread(visits, sizeof *visits, count, file) != count) return false;
+    if (count > VisitLimit || fread(visits, sizeof *visits, count, file) != count) return false;
     for (unsigned i = 0; i < count; i++) {
         const Visit *v = &visits[i];
         if (!roomPointValid(v->x, v->z) || !mapMarkValid(v->flag) || v->required >= GameEventWords*32 ||
-            v->overlay >= MapOverlayCount || (v->trigger != MapTriggerBox && v->trigger != MapTriggerOriented) ||
+            v->overlay != overlay || (v->trigger != MapTriggerBox && v->trigger != MapTriggerOriented) ||
             !v->param1) return false;
     }
     visitCount = count;

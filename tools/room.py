@@ -175,6 +175,21 @@ def school_links(map_id, entries, points, data):
             yield (x, z, dx, dz, map_id, map_id), room, width | (latch << 6)
 
 
+def overlay_tables(magic, version, first, second, first_limit, second_limit):
+    # Directory entries use USA e_MapIdx. An empty packaged overlay still
+    # has a valid offset. Zero denotes an overlay absent from this build.
+    result = bytearray(struct.pack("<4sHH", magic, version, len(MAP_NAMES)))
+    result.extend(bytes(8*len(MAP_NAMES)))
+    for overlay, name in ROUTE_OVERLAYS:
+        rows, links = first[overlay], second[overlay]
+        if len(rows) > LIMITS[first_limit] or len(links) > LIMITS[second_limit]:
+            raise ValueError(f"{name} exceeds {magic!r} capacity ({len(rows)}, {len(links)})")
+        struct.pack_into("<IHH", result, 8+8*overlay, len(result), len(rows), len(links))
+        result.extend(b"".join(rows))
+        result.extend(b"".join(links))
+    return result
+
+
 def map_transitions(disc):
     record_bytes = 12
     routes = dict(ROUTE_OVERLAYS)
@@ -213,14 +228,17 @@ def map_transitions(disc):
             if transitions.setdefault(key, settings) != settings:
                 raise ValueError(f"conflicting arrival data in {name}")
         links.extend(school_links(map_id, entries, points, data))
-    result = bytearray(struct.pack("<4sHH", b"SHTR", 5, len(transitions)))
-    indices = {key: i for i, key in enumerate(sorted(transitions))}
-    for key in indices:
-        result.extend(struct.pack("<4i4BHH", *key, *transitions[key]))
-    result.extend(struct.pack("<H", len(links)))
+    records, doors = defaultdict(list), defaultdict(list)
+    indices = {}
+    for key in sorted(transitions):
+        out = records[key[4]]
+        indices[key] = len(out)
+        out.append(struct.pack("<4i4BHH", *key, *transitions[key]))
     for key, room, extent in links:
-        result.extend(struct.pack("<HBB", indices[key], room, extent))
-    return result
+        if key[4] != key[5]:
+            raise ValueError("paired door crosses overlays")
+        doors[key[4]].append(struct.pack("<HBB", indices[key], room, extent))
+    return overlay_tables(b"SHTR", 6, records, doors, "TransitionLimit", "DoorEndLimit")
 
 
 def field_messages(disc, name, indices):
@@ -293,7 +311,8 @@ def map_interactions(disc):
             (16, piano, ((button, 0, callback, 9), (button, 0, callback, 10))),
         )),
     )
-    records = []
+    records = defaultdict(list)
+    actions = set()
     for name, room, points_to_export in scenes:
         data, points, point_count, offset = map_point_tables(disc, name)
         events = defaultdict(set)
@@ -306,8 +325,11 @@ def map_interactions(disc):
             angle, width = (params >> 16) & 255, params >> 24
             if angle % 64 or not width:
                 raise ValueError(f"unsupported facing edge at {name} point {point}")
-            records.append(struct.pack("<iiBBBB", x, z, room, interaction, angle // 64, width))
-    visits = []
+            actions.add(interaction)
+            records[MAP_NAMES.index(name)].append(struct.pack("<iiBBBB", x, z, room, interaction, angle // 64, width))
+    if actions != set(range(LIMITS["InteractionKinds"])):
+        raise ValueError("missing field interaction")
+    visits = defaultdict(list)
     for overlay, name in ROUTE_OVERLAYS:
         data, points, count, events = map_point_tables(disc, name)
         for trigger, point, _, action, required, done in map_events(data, events, name):
@@ -317,10 +339,10 @@ def map_interactions(disc):
             if point >= count:
                 raise ValueError(f"invalid discovery point in {name}")
             x, params, z = struct.unpack_from("<iIi", data, points + 12*point)
-            visits.append(struct.pack("<iiHH4B", x, z, required, done, overlay, trigger & 15,
+            visits[overlay].append(struct.pack("<iiHH4B", x, z, required, done, overlay, trigger & 15,
                                       (params >> 16) & 255, params >> 24))
-    return (struct.pack("<4sHHI", b"SHIE", 2, len(records), len(visits)) +
-            b"".join(records) + b"".join(visits))
+    return overlay_tables(b"SHIE", 3, records, visits, "InteractionLimit", "VisitLimit")
+
 
 
 ROOM_LAYOUTS = {
@@ -1567,9 +1589,9 @@ def school_room(disc, room=39, *, boiler_return=False):
 
     chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
     split = 0
-    if room in CELL_ASSETS and len(pages) > 80*1024:
+    if room in CELL_ASSETS and len(pages) > LIMITS["SceneBankC"]:
         # Bank C retains Harry's skin from 80 KiB onwards.
-        split = max(i for i, page in enumerate(page_info) if page[0] <= 80*1024)
+        split = max(i for i, page in enumerate(page_info) if page[0] <= LIMITS["SceneBankC"])
     flags = (layout or ROOM_NORMALS) | (ROOM_WIDE_VERTICES if wide else 0)
     if sum(map(len, groups.values()))//8 > LIMITS["RoomVertexLimit"]:
         raise ValueError(f"room {room} geometry exceeds vertex capacity")

@@ -102,7 +102,7 @@ typedef struct {
     RoomSoundPair soundPair;
 } RoomExit;
 RoomExit playerDestination(bool action);
-void playerEnterRoom(RoomId from, RoomExit exit);
+void playerEnterRoom(RoomId from, const StairExit *stairs, const RoomArrival *arrival);
 unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);

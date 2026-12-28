@@ -8,7 +8,10 @@ HEADER = struct.Struct("<4sHHIIBBHiiBBH5I")
 PAGE = struct.Struct("<IHHI")
 # Offsets are relative to the payload, independent of sector placement.
 SECTIONS = ("Textures", "Collision", "Resources", "Props", "Geometry")
-LIMITS = dict(RoomPropLimit=16, RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
+LIMITS = dict(SceneBankC=80*1024, SceneBankD=128*1024, ChurchBankD=108*1024,
+              ItemAtlasBytes=16*1024, ScenePaletteRows=64, PaletteRowBytes=32,
+              TransitionLimit=80, DoorEndLimit=64, InteractionLimit=16, VisitLimit=32, InteractionKinds=19,
+              RoomPropLimit=16, RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
               RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
               StreetVertexLimit=24000, SectorByteLimit=512*1024)
 EDGE_HEIGHTS, FLOOR_PLANES, WIDE_VERTICES, GROUND_PLANES = 1, 2, 4, 8
@@ -42,24 +45,31 @@ KINDS = ("None", *sorted(set(RESOURCES.values()) | {"Gordon"}))
 EMPTY = {"None", "Phone", "Rain"}
 
 
+def bank_d_bytes(room):
+    # Balkan Church reserves two item tiles and Dahlia.
+    return LIMITS["ChurchBankD" if room == 56 else "SceneBankD"]
+
+
 def encode(room, flags, split, origin, pages, batches, texture, palette, collision,
            resources, props, geometry, *, restored=False, sector=False):
+    row_bytes = LIMITS["PaletteRowBytes"]
     kind = "Gordon" if restored else RESOURCES.get(room, "None")
     atlas = ATLASES.get(kind, ())
     scene = len(pages)-len(atlas)
     if not (0 < scene <= len(pages) <= LIMITS["RoomPageLimit"] and
             0 < batches <= LIMITS["RoomBatchLimit"] and 0 <= split < scene and
-            len(palette) % 32 == 0 and len(palette) <= 64*32 and len(texture) % 8 == 0 and
+            len(palette) % row_bytes == 0 and len(palette) <= LIMITS["ScenePaletteRows"]*row_bytes and
+            len(texture) % 8 == 0 and
             bool(resources) == (kind not in EMPTY)):
         raise ValueError(f"invalid room sections for {room} ({kind})")
     scene_bytes = pages[scene][0] if atlas else len(texture)
     bank_c = pages[split][0] if split else scene_bytes
-    bank_d = 108 if room == 56 else 128  # Balkan Church reserves two item tiles and Dahlia.
-    if (bank_c > 80*1024 or scene_bytes-bank_c > bank_d*1024 or
-            len(texture)-scene_bytes > 16*1024 or (split and atlas)):
+    bank_d = bank_d_bytes(room)//1024
+    if (bank_c > LIMITS["SceneBankC"] or scene_bytes-bank_c > bank_d*1024 or
+            len(texture)-scene_bytes > LIMITS["ItemAtlasBytes"] or (split and atlas)):
         raise ValueError(f"room {room} exceeds texture banks")
     for i, (start, width, first, rows) in enumerate(pages):
-        if not rows or first+rows > len(palette)//32 or start % 8:
+        if not rows or first+rows > len(palette)//row_bytes or start % 8:
             raise ValueError(f"room {room} invalid page {i}")
         if i < scene:
             limit = bank_c if i < split else scene_bytes
