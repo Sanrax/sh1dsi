@@ -73,7 +73,7 @@ static bool waitForStop(void)
 
 static bool prepareMatch(void)
 {
-    return darken() && cinematicBorderShade() == 4095 && waitForStop();
+    return cinematicPrepareStep(darken()) && cinematicBorderShade() == 4095 && waitForStop();
 }
 
 static bool advance(unsigned age)
@@ -132,7 +132,7 @@ static bool idle(unsigned age)
     return playerTick(0, 0, PlayerMove);
 }
 
-static bool prepareDeadEnd(void) { return playerPathTick(&path) && waitForStop(); }
+static bool prepareDeadEnd(void) { return cinematicPrepareStep(playerPathTick(&path)) && waitForStop(); }
 
 static const Cinematic match = {
     .border = BorderFade,
@@ -161,7 +161,7 @@ static void setCamera(CameraPose target, bool cut, int maxYawSpeed)
 static bool approachBody(void)
 {
     if (motion.active && !path.count) return true;
-    if (!playerPathTick(&path)) return false;
+    if (!cinematicPrepareStep(playerPathTick(&path))) return false;
     if (!path.count && !motion.active) {
         if (cinematicBorderShade() < 4095) return false;
         if (waitForStop())

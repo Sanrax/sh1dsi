@@ -53,6 +53,9 @@ bool cinematicPlaying(const Cinematic *scene);
 unsigned cinematicAge(void);
 // Repeat the current scene tick while an actor is following a path.
 void cinematicHoldClock(void);
+// In prepare(), pass through the movement tick and suppress the scene's
+// redraw on an idle half-step. The field still updates weather and fades.
+bool cinematicPrepareStep(bool advanced);
 const CameraVector *cinematicStreamCenter(void);
 CameraPose cinematicView(void);
 int cinematicProjection(void);

@@ -222,7 +222,7 @@ static bool waited(int delay)
 
 static bool listen(void)
 {
-    if (!playerPathTick(&path)) return false;
+    if (!cinematicPrepareStep(playerPathTick(&path))) return false;
     distantStep();
     if (turning) return !path.count;
     if (waited(3*4096)) {
@@ -301,7 +301,7 @@ unsigned openingChasePoint(GameState *state)
 
 static bool brake(void)
 {
-    return playerPathTick(&path) && waited(1228);
+    return cinematicPrepareStep(playerPathTick(&path)) && waited(1228);
 }
 
 static bool redirectTick(unsigned age)
