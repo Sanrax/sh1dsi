@@ -137,4 +137,7 @@ def player_data(disc):
     if (magic, flags, colors, rows, width, height, length) != (16, 8, 16, 15, 64, 192, 24588):
         raise ValueError("unexpected HERO texture")
     pixels = tim[image+12:image+length] + bytes(128*64)
-    return data, *equipped_tiles(disc, pixels, tim[20:image])
+    skin, palettes = equipped_tiles(disc, pixels, tim[20:image])
+    if len(skin) != 256*256//2 or len(palettes) != 26*32:
+        raise ValueError("unexpected player texture or palette size")
+    return b"SHP1" + skin + palettes + data

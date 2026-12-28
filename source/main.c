@@ -240,8 +240,6 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
     if (launch == LaunchFailed) stop("Missing or invalid menu data.");
     *piano = (Piano){0};
     *medal = (Medallion){0};
-    FILE *roomFile = openRoom(MusicRoom);
-    if (!roomFile) return false;
     bool saved = launch == LaunchSaved && !gameIsClearSave(point);
     if (point->completion.clears) optionsUnlockEndings(assetDir, point->completion.endings);
     if (launch == LaunchQuick) {
@@ -267,14 +265,12 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
     }
     gameStateRestore();
     prepareWeapon();
-    // The converted music room contains shared character data.
-    if (point->room != MusicRoom) {
-        bool ok = roomLoadShared(roomFile);
-        fclose(roomFile);
-        if (!ok) stop("Invalid shared player data.");
-        roomFile = openRoom(point->room);
-        if (!roomFile) stop("Missing starting room data.");
-    }
+    FILE *player = openAsset("player");
+    bool loaded = player && roomLoadPlayer(player);
+    if (player) fclose(player);
+    if (!loaded) stop("Missing or invalid player.dat.");
+    FILE *roomFile = openRoom(point->room);
+    if (!roomFile) stop("Missing starting room data.");
     if (!roomLoad(roomFile, point->room, point->x, point->z)) stop("Invalid starting room data.");
     piano->solved = (point->flags & PianoSolved) != 0;
     medal->phase = piano->solved ? MedalFinished : MedalHanging;

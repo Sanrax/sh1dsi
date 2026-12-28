@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. The route from the Cafe to school remains unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 9 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–8 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 74 for all six LM drawing priorities. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 75 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
 
 ## Installer
 
@@ -107,9 +107,11 @@ Inventory, kills, enemy masks, difficulty and puzzle, door and pickup flags now 
 
 Host checks passed damage, medicine, saturation, independent magazine reloads, Hyper Blaster, radio preemption and reset. Focused melonDS cold loads restored the synthetic infirmary notebook at 41 HP with nine handgun and four shotgun rounds, and an existing Cafe notebook at 100 HP with 15 handgun rounds. Both matched the notebook inventory, equipment, radio switch, enemy masks and kill totals.
 
+Manifest 75 built and verified 183 assets. The 64,202-byte player file contains the original model, animation clips, 32 KiB skin and 26 palettes from the old music room package. A byte comparison matched all payloads after the split. The other 181 manifest entries were identical. In melonDS cold Continue passed in the Cafe and infirmary, followed by a title restart to the piano.
+
 ## Next work
 
-1. Separate the shared player model, skin and animations from the music room.
+1. Verify room resources for each supported cold load.
 2. Share room entry and release across transitions and cold starts.
 3. Check ambient channel ownership, manifest completeness and table bounds.
 

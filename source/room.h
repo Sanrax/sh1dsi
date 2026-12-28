@@ -108,7 +108,7 @@ static inline size_t roomRead(void *out, size_t size, size_t count, RoomInput *i
 
 // Takes ownership of file, including on error. Coordinates are world Q12.
 bool roomLoad(FILE *file, RoomId room, int x, int z);
-bool roomLoadShared(FILE *file);
+bool roomLoadPlayer(FILE *file);
 bool roomStreaming(void);
 int roomStreamUpdate(int x, int z);
 void roomStreamRelease(void);

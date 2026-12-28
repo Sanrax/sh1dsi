@@ -8,6 +8,7 @@
 // C, D and B map to texture slots 0, 1 and 2. E holds 16-color CLUT rows.
 enum {
     TextureBankBytes = 128*1024, TexturePaletteBankBytes = 64*1024,
+    HarryTextureOffset = 80*1024, HarryTextureBytes = 256*256/2,
     TexturePaletteBytes = 32, HarryFirstPalette = 64, HarryPaletteRows = 26,
     ActorFirstPalette = HarryFirstPalette + HarryPaletteRows,
     ChurchActorPaletteRows = 11, ChurchFirstItemPalette = ActorFirstPalette + ChurchActorPaletteRows,
@@ -21,6 +22,7 @@ enum {
 };
 
 _Static_assert(ChurchItemOffset+ChurchItemCount*ChurchItemTileBytes == ChurchSkinOffset, "church texture layout");
+_Static_assert(HarryTextureOffset+HarryTextureBytes <= FieldItemOffset, "player texture layout");
 _Static_assert(EffectTextureOffset+EffectTextureBytes <= TextureBankBytes, "enemy texture layout");
 _Static_assert((EffectFirstPalette+2)*TexturePaletteBytes <=
                TexturePaletteBankBytes, "enemy palette layout");

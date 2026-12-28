@@ -4,7 +4,7 @@ from pathlib import Path
 import math
 import struct
 
-from harry import courtyard_look_frames, ladder_frames, player_data, pour_frames
+from harry import courtyard_look_frames, ladder_frames, pour_frames
 from boiler import boiler_gate_data
 from arena import fire_texture, lift_data, arena_data
 from phone import receiver_texture
@@ -1502,7 +1502,7 @@ def school_room(disc, room=39, *, boiler_return=False):
             pages.extend(pixels)
             palettes.extend(colors)
     else:
-        magic = b"SHR5"
+        magic = b"SHR6"
         # Map_WorldObjectsInit and Map_WorldObjectsUpdate, EventFlag_71 set.
         def local(x,y,z):
             return round((x+120)*256), round(y*256), round(z*256)
@@ -1513,14 +1513,10 @@ def school_room(disc, room=39, *, boiler_return=False):
         c, s = round(math.cos(angle)*4096), round(math.sin(angle)*4096)
         add_model(b"SILVER_H", (c,-s,0,0,0,4096,-s,-c,0), local(-98.8,0,22.8), 2)
 
-        player, skin, cluts = player_data(disc)
-        page_info.append((len(pages), 256, len(palettes)//32, len(cluts)//32))
-        pages.extend(skin)
-        palettes.extend(cluts)
-        pickup, texture, clut = silver_pickup(disc)
+        extra, texture, clut = silver_pickup(disc)
+        page_info.append((len(pages), 64, len(palettes)//32, 1))
         pages.extend(texture)
         palettes.extend(clut)
-        extra = player + pickup
     # PS1 transparency uses a zero palette word. The DS can key only index 0,
     # so convert the texels and CLUTs together after all textured batches are known.
     for page, (name, size, cluts) in enumerate(scene_textures):

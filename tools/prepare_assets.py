@@ -11,7 +11,7 @@ from disc import body_program, open_disc
 from environment import room_environments
 from music import field_music
 from game_over import game_over_data
-from harry import card_slot_frames, movement_data
+from harry import card_slot_frames, movement_data, player_data
 from notebook import notebook_data
 from paper_map import paper_map_data
 from inventory import inventory_data
@@ -318,6 +318,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         inventory = inventory_data(disc, body, indexed_tim)
         transitions = map_transitions(disc)
         interactions = map_interactions(disc)
+        player = player_data(disc)
         movement = movement_data(disc)
         maps = paper_map_data(disc, body, indexed_tim, menu_image)
         overlay = disc.read("VIN/MAP1_S01.BIN")
@@ -460,6 +461,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         "particles.dat": particles,
         "transitions.dat": transitions,
         "interactions.dat": interactions,
+        "player.dat": player,
         "movement.dat": movement,
         "papermap.dat": maps,
         "notebook.dat": notebook,

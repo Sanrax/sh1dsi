@@ -49,7 +49,7 @@ static struct {
     uint16_t pages, batches;
     uint32_t textureBytes, paletteBytes;
 } header;
-static Page pages[7], skin;
+static Page pages[7];
 enum { RoomEdgeHeights = 1, RoomFloorPlanes = 2, RoomWideVertices = 4, RoomGroundPlanes = 8, RoomBoilerEvent = 16, RoomDoorNotice = 32, RoomLadderAscent = 64, RoomNormals = 128 };
 static RoomId current = MusicRoom;
 static RoomOrigin currentOrigin = {-100*4096, 20*4096};
@@ -511,7 +511,7 @@ static long roomFileSize(FILE *file, long position)
     return fseek(file, position, SEEK_SET) ? -1 : size;
 }
 
-static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, const uint8_t *memory)
+static bool loadRoom(FILE *file, RoomId room, long sectionEnd, const uint8_t *memory)
 {
     RoomInput input = {file, memory, memory ? memory+sectionEnd : NULL};
     const RoomDescription *info = roomDescription(room);
@@ -576,10 +576,10 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
            WaterTileBytes = 128*128/2, GutterTileBytes = 64*128/2 };
     bool phoneRoom = room == TeachersNorth;
     unsigned itemPages = pour || classroomKey ? 2 :
-                         chemical || medical || lobby || pictureCard || rubberBall || phoneRoom ||
+                         music || chemical || medical || lobby || pictureCard || rubberBall || phoneRoom ||
                          roof || locker || restoredBoiler || basementItems || shotgun || arena ? 1 : 0;
     unsigned itemBytes = classroomKey ? KeyTileBytes+GutterTileBytes : pour ? KeyTileBytes+SmokeTileBytes :
-                         (chemical || pictureCard || rubberBall || phoneRoom || locker || restoredBoiler || shotgun) ? KeyTileBytes :
+                         (music || chemical || pictureCard || rubberBall || phoneRoom || locker || restoredBoiler || shotgun) ? KeyTileBytes :
                          medical || basementItems ? 64*256/2 : lobby ? SupplyTileBytes : roof || arena ? WaterTileBytes : 0;
     unsigned itemOffset = TextureBankBytes-itemBytes;
     if (header.textureBytes < itemBytes) return false;
@@ -587,20 +587,19 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     if (header.pages <= itemPages) return false;
     unsigned scenePages = streamed ? header.pages-itemPages :
                           room == UpperNorthHall || pour ? 2 : 3;
-    if ((music ? header.pages != 4 :
-         (header.pages != scenePages + itemPages || !playerReady() ||
-          (!layout.pageSplit && sceneBytes > skin.offset) || header.paletteBytes > skin.firstPalette*(unsigned)TexturePaletteBytes)) ||
+    if (header.pages != scenePages + itemPages || !playerReady() ||
+        (!layout.pageSplit && sceneBytes > HarryTextureOffset) ||
+        header.paletteBytes > HarryFirstPalette*TexturePaletteBytes ||
         !header.pages || header.pages > (street ? sizeof pages/sizeof pages[0] : 5) ||
         (layout.pageSplit && (header.pages <= layout.pageSplit || itemPages)) ||
         header.batches > MaxBatches || !header.batches ||
         header.textureBytes > (street ? 2u : 1u)*TextureBankBytes || (header.textureBytes & 7) ||
-        header.paletteBytes > EffectFirstPalette*TexturePaletteBytes || (header.paletteBytes % TexturePaletteBytes) ||
+        (header.paletteBytes % TexturePaletteBytes) ||
         roomRead(pages, sizeof(Page), header.pages, &input) != header.pages)
         return false;
-    if (info->pickups &&
-        (itemPages || skin.offset + 256*256/2 + 2048 > FieldItemOffset)) return false;
+    if (info->pickups && itemPages) return false;
     unsigned bankSplit = layout.pageSplit ? pages[layout.pageSplit].offset : sceneBytes;
-    if (layout.pageSplit && (bankSplit > skin.offset || bankSplit > sceneBytes ||
+    if (layout.pageSplit && (bankSplit > HarryTextureOffset || bankSplit > sceneBytes ||
                    sceneBytes-bankSplit > (room == BalkanChurch ? ChurchItemOffset : TextureBankBytes))) return false;
     for (unsigned i = 0; i < header.pages; i++) {
         const Page *p = &pages[i];
@@ -623,12 +622,9 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
             p->palettes > header.paletteBytes/TexturePaletteBytes - p->firstPalette)
             return false;
     }
-    // On Continue, the saved room will provide its own scenery textures.
-    unsigned textureStart = !scenery ? pages[3].offset : 0;
-    if (textureStart > bankSplit || (textureStart && fseek(file, textureStart, SEEK_CUR))) return false;
     vramSetBankC(VRAM_C_LCD);
     vramSetBankE(VRAM_E_LCD);
-    if (!upload(&input, (uint8_t *)VRAM_C + textureStart, bankSplit-textureStart)) return false;
+    if (!upload(&input, VRAM_C, bankSplit)) return false;
     if (layout.pageSplit) {
         vramSetBankD(VRAM_D_LCD);
         if (!upload(&input, VRAM_D, sceneBytes-bankSplit)) return false;
@@ -637,29 +633,17 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         vramSetBankD(VRAM_D_TEXTURE_SLOT1);
     }
     if (itemPages) {
-        // Keep Harry and his silver pickup resident in texture bank C.
-        if (skin.offset + 256*256/2 + 2048 > itemOffset ||
+        if (HarryTextureOffset + HarryTextureBytes > itemOffset ||
             !upload(&input, (uint8_t *)VRAM_C + itemOffset, itemBytes)) return false;
         for (unsigned i = scenePages; i < header.pages; i++) pages[i].offset += itemOffset-sceneBytes;
     }
     if (!upload(&input, VRAM_E, header.paletteBytes)) return false;
     bool shaded = !street || (layout.flags & RoomNormals);
-    if (scenery && shaded) {
+    if (shaded) {
         // Item close-ups, effects and Harry use their original palettes.
         unsigned bytes = scenePages < header.pages ?
                          pages[scenePages].firstPalette*TexturePaletteBytes : header.paletteBytes;
         lightingScenePalette((uint16_t *)VRAM_E, bytes/2);
-    }
-    if (music) {
-        // Keep actor CLUTs above the largest streamed scenery palette.
-        // The music room file also has item data directly after its skin.
-        skin = pages[3];
-        if (skin.palettes != HarryPaletteRows || skin.firstPalette + skin.palettes > HarryFirstPalette ||
-            skin.firstPalette + skin.palettes > header.paletteBytes/TexturePaletteBytes)
-            return false;
-        memcpy((uint8_t *)VRAM_E + HarryFirstPalette*TexturePaletteBytes,
-               (uint8_t *)VRAM_E + skin.firstPalette*TexturePaletteBytes, skin.palettes*TexturePaletteBytes);
-        skin.firstPalette = HarryFirstPalette;
     }
     vramSetBankC(VRAM_C_TEXTURE_SLOT0);
     vramSetBankE(VRAM_E_TEX_PALETTE);
@@ -688,9 +672,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
     if (shotgun && (!playerLoadShotgunAnimation(file) ||
                     !pickupLoad(file, RestroomShotgun, itemOffset, pages[scenePages].firstPalette)))
         return false;
-    if (music && (skin.width != 256 || !playerLoad(file) ||
-                  header.textureBytes < 2048 || header.paletteBytes < 32 ||
-                  !pickupLoad(file, SilverMedallion, header.textureBytes-2048, header.paletteBytes/32-1)))
+    if (music && !pickupLoad(file, SilverMedallion, itemOffset, pages[scenePages].firstPalette))
         return false;
     if (medical && (!pickupLoad(file, HealthDrink, itemOffset, pages[scenePages].firstPalette+1) ||
                     !pickupLoad(file, FirstAidKit, itemOffset, pages[scenePages].firstPalette)))
@@ -713,8 +695,6 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
                  !pickupLoadEmptyHand(file)))
         return false;
 
-    // Continue reads only the shared player and pickup data here.
-    if (!scenery) return true;
     if (!loadParts(&input)) return false;
     free(lightPoints);
     free(lightColors);
@@ -781,7 +761,7 @@ static bool loadRoom(FILE *file, RoomId room, bool scenery, long sectionEnd, con
         if (roomRead(b, sizeof *b, 1, &input) != 1 || b->page >= header.pages ||
             b->state > maxState || (b->flags >> BatchLayerShift) >= sizeof layerRank/sizeof *layerRank || (!streamed && (b->flags & 4)) ||
             b->palette >= pages[b->page].palettes ||
-            ((chemical || pour || phoneRoom || rubberBall || roof || classroomKey || locker) && b->page >= scenePages) ||
+            ((music || chemical || pour || phoneRoom || rubberBall || roof || classroomKey || locker) && b->page >= scenePages) ||
             (rubberBall && b->state != StaticBatch && b->state != RubberBallBatch) ||
             (phoneRoom && b->state != StaticBatch && b->state != PhoneDeskBatch) ||
             (roof && b->state != StaticBatch && b->state != RoofBallBatch && b->state != RoofValveBatch) ||
@@ -823,12 +803,12 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
     if (roomEntryScene(current, room) == RoomSceneOtherworldIntro) lightingReset(true);
     RoomStorage storage = info->storage;
     if (storage == RoomFlat) {
-        bool ok = loadRoom(file, room, true, 0, NULL);
+        bool ok = loadRoom(file, room, 0, NULL);
         fclose(file);
         return ok;
     }
     long end = sectorStreamOpen(&stream, file, roomFileSize(file, 0), x, z, storage == RoomStreamed);
-    bool ok = end > 0 && loadRoom(file, room, true, end, NULL);
+    bool ok = end > 0 && loadRoom(file, room, end, NULL);
     if (!ok || storage != RoomStreamed) roomStreamRelease();
     return ok;
 }
@@ -864,7 +844,7 @@ int roomStreamUpdate(int x, int z)
     }
     REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | MODE_VRAM_A;
     holdingFrame = true;
-    if (!loadRoom(NULL, current, true, stream.read, stream.buffer)) {
+    if (!loadRoom(NULL, current, stream.read, stream.buffer)) {
         releaseFrame();
         return -1;
     }
@@ -872,9 +852,21 @@ int roomStreamUpdate(int x, int z)
     return 1;
 }
 
-bool roomLoadShared(FILE *file)
+// HERO.ILM, HERO.TIM and shared animation clips are independent of room entry.
+// Only scenery below 80 KiB and item tiles above Harry change between rooms.
+bool roomLoadPlayer(FILE *file)
 {
-    return loadRoom(file, MusicRoom, false, 0, NULL);
+    char magic[4];
+    if (fread(magic, sizeof magic, 1, file) != 1 || memcmp(magic, "SHP1", 4)) return false;
+    RoomInput input = {.file = file};
+    vramSetBankC(VRAM_C_LCD);
+    vramSetBankE(VRAM_E_LCD);
+    bool ok = upload(&input, (uint8_t *)VRAM_C + HarryTextureOffset, HarryTextureBytes) &&
+              upload(&input, (uint8_t *)VRAM_E + HarryFirstPalette*TexturePaletteBytes,
+                     HarryPaletteRows*TexturePaletteBytes);
+    vramSetBankC(VRAM_C_TEXTURE_SLOT0);
+    vramSetBankE(VRAM_E_TEX_PALETTE);
+    return ok && playerLoad(file) && fgetc(file) == EOF && !ferror(file);
 }
 
 static bool updateRoomFrustum(ClipPlane planes[6], int scale)
@@ -1090,7 +1082,7 @@ void roomDraw(const Medallion *medal)
     int geometryScale = street ? 4 : wideGeometry ? 2 : 1;
     const ClipPlane *updated = updateRoomFrustum(planes, geometryScale) ? planes : NULL;
     if (playerReady() && !roofValveHidePlayer()) {
-        GFX_TEX_FORMAT = (skin.offset >> 3) | (TEXTURE_SIZE_256 << 20)
+        GFX_TEX_FORMAT = (HarryTextureOffset >> 3) | (TEXTURE_SIZE_256 << 20)
                          | (TEXTURE_SIZE_256 << 23) | (GL_RGB16 << 26);
         unsigned receiverTexture = 0, receiverPalette = 0;
         if (phoneHolding()) {
@@ -1099,7 +1091,7 @@ void roomDraw(const Medallion *medal)
                               (TEXTURE_SIZE_64 << 23) | (GL_RGB16 << 26);
             receiverPalette = receiver->firstPalette;
         }
-        showLamp = playerDraw(skin.firstPalette, fog, lit ? &lamp : NULL, &beam, &held, receiverTexture,
+        showLamp = playerDraw(HarryFirstPalette, fog, lit ? &lamp : NULL, &beam, &held, receiverTexture,
                               receiverPalette, !lockerBodyActive() && !stall && !cinematicHidesPlayer());
     }
     if (arena) splitHeadDraw();
