@@ -54,13 +54,6 @@ static uint32_t checksum(const Record *r, size_t length)
     return hash;
 }
 
-static unsigned shellSupply(unsigned flags)
-{
-    // The player can lower Bullet Adjust after collecting a box.
-    unsigned boxes = !!(flags & BasementShellsTaken)+!!(flags & BasementSpareShellsTaken);
-    return boxes*ShotgunCapacity*settingsBulletLimit(EndingMask);
-}
-
 static bool validCompletion(Completion c)
 {
     if (!c.clears) return !c.endings && !c.latest && !c.beam;
@@ -123,6 +116,23 @@ const char *checkpointLocation(const GameState *p)
     return NULL;
 }
 
+// MAP1_S02 and MAP1_S03 both call Event_CommonItemTake for shells.
+// Pickup flags control visibility. Inventory and magazines have their own limits.
+static bool validInventory(const GameState *p)
+{
+    const Inventory *items = &p->inventory;
+    return inventoryValid(items) &&
+           (p->equippedWeapon == ItemNone ||
+            (inventoryItemKind(p->equippedWeapon) == ItemWeapon &&
+             inventoryStoredAmount(items, p->equippedWeapon))) &&
+           p->handgunLoaded <= (inventoryStoredAmount(items, ItemHandgun) ? HandgunCapacity : 0) &&
+           p->rifleLoaded <= (inventoryStoredAmount(items, ItemHuntingRifle) ? RifleCapacity : 0) &&
+           p->shotgunLoaded <= (inventoryStoredAmount(items, ItemShotgun) ? ShotgunCapacity : 0) &&
+           (!inventoryStoredAmount(items, ItemHyperBlaster) || gameBlasterUnlocked(p)) &&
+           !(p->itemToggles & ~(RadioOn | FlashlightOff)) &&
+           (!(p->itemToggles & RadioOn) || inventoryStoredAmount(items, ItemPocketRadio));
+}
+
 static bool validGame(const GameState *p)
 {
     if (!validCompletion(p->completion) || p->kills.fighting > KillLimit || p->kills.shooting > KillLimit ||
@@ -144,23 +154,11 @@ static bool validGame(const GameState *p)
         }
         return !memcmp(&p->inventory, &(Inventory){0}, sizeof p->inventory);
     }
-    unsigned initialAmmo = p->schoolFlags & ShotgunTaken ? ShotgunCapacity : 0;
     return checkpointLocation(p) && p->yaw < 4096 && p->saves &&
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
            p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
-           (p->equippedWeapon == ItemNone ||
-            (inventoryItemKind(p->equippedWeapon) == ItemWeapon &&
-             inventoryStoredAmount(&p->inventory, p->equippedWeapon))) &&
-           p->handgunLoaded <= (inventoryStoredAmount(&p->inventory, ItemHandgun) ? HandgunCapacity : 0) &&
-           p->rifleLoaded <= (inventoryStoredAmount(&p->inventory, ItemHuntingRifle) ? RifleCapacity : 0) &&
-           (!inventoryStoredAmount(&p->inventory, ItemHyperBlaster) || gameBlasterUnlocked(p)) &&
-           !(p->paperMapFlags & ~0x00fffffeu) && inventoryValid(&p->inventory) &&
-           (!!inventoryStoredAmount(&p->inventory, ItemShotgun) == !!(p->schoolFlags & ShotgunTaken)) &&
+           validInventory(p) && !(p->paperMapFlags & ~0x00fffffeu) &&
            !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&
-           !(p->itemToggles & ~(RadioOn | FlashlightOff)) &&
-           inventoryStoredAmount(&p->inventory, ItemFlashlight) <= 1 &&
-           inventoryStoredAmount(&p->inventory, ItemPocketRadio) <= 1 &&
-           (!(p->itemToggles & RadioOn) || inventoryStoredAmount(&p->inventory, ItemPocketRadio)) &&
            (!gameEvent(p, PictureCardDoorOpened) || (p->flags & PictureCardHeld)) &&
            !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
            (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&
@@ -178,7 +176,6 @@ static bool validGame(const GameState *p)
            (!(p->schoolFlags & DrawbridgePowered) || (p->schoolFlags & DrawbridgeKeyTaken)) &&
            (!(p->schoolFlags & DrawbridgeLowered) || (p->schoolFlags & DrawbridgePowered)) &&
            !(p->lockerFlags & ~LockerFlags) &&
-           p->shotgunLoaded <= initialAmmo && inventoryStoredAmount(&p->inventory, ItemShotgunShells) <= shellSupply(p->schoolFlags) &&
            (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
            (!(p->lockerFlags & LockerBodyFell) || (p->lockerFlags & CatLockerOpened)) &&
            (!(p->lockerFlags & LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&

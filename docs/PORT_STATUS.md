@@ -101,6 +101,8 @@ Follow [consolidation](sh1dsi-engine-consolidation-plan.md), [scalability](sh1ds
 
 At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. These sizes exclude runtime heap use.
 
+Version 9 host tests passed all 11 slots and 540 interrupted lengths. The original shell check rejected a valid 200-shell stack without basement flags. The new check accepts it, rejects 201 shells, overfilled magazines and loaded rounds without the weapon. Event access rejects IDs outside 0–1663. The package build passed with 182 assets.
+
 ## Next work
 
 1. Consolidate persistent state and test notebook validation and session resets.

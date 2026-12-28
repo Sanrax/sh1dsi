@@ -95,14 +95,16 @@ static inline bool gameIsClearSave(const GameState *state)
 
 static inline bool gameEvent(const GameState *state, unsigned id)
 {
-    return (state->eventFlags[id/32] & (1u << (id%32))) != 0;
+    return id < GameEventWords*32 && (state->eventFlags[id/32] & (1u << (id%32))) != 0;
 }
 
-static inline void gameSetEvent(GameState *state, unsigned id, bool enabled)
+static inline bool gameSetEvent(GameState *state, unsigned id, bool enabled)
 {
+    if (id >= GameEventWords*32) return false;
     uint32_t mask = 1u << (id%32);
     if (enabled) state->eventFlags[id/32] |= mask;
     else state->eventFlags[id/32] &= ~mask;
+    return true;
 }
 
 void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags);
