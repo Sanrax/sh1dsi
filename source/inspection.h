@@ -20,7 +20,6 @@ unsigned towerInspect(const char *dir, TowerPoint point);
 bool towerCanPlace(TowerPoint point);
 unsigned towerPlace(const char *dir, TowerPoint point, void (*playSound)(bool chime));
 unsigned towerFlags(void);
-void towerRestore(unsigned flags);
 unsigned handInspect(const char *dir);
 unsigned teacherDirectoryInspect(const char *dir, bool hasKey);
 
@@ -32,7 +31,7 @@ bool lockerTick(unsigned pressed);
 bool lockerView(struct CameraPose *out);
 int lockerAngle(void);
 unsigned lockerFlags(void);
-void lockerRestore(unsigned flags);
+void lockerRestore(void);
 void lockerSetFlags(unsigned flags);
 
 enum { SlotRevealVBlanks = 24 };
@@ -41,15 +40,12 @@ bool slotStart(const char *dir);
 bool slotActive(void);
 void slotCancel(void);
 bool slotUnlocked(void);
-bool slotInspected(void);
-void slotRestore(bool inspected, bool unlocked);
 bool slotTick(unsigned pressed, void (*playSound)(bool unlocked));
 void slotDrawPrompt(int bg);
 
 typedef enum { NoDrainPoint, HangingKeyDrain, RubberBallDrain } DrainPoint;
 enum { RoofDrainRevealVBlanks = 27 };
 unsigned roofDrainFlags(void);
-void roofDrainRestore(unsigned flags);
 void roofDrainSetFlags(unsigned flags);
 bool roofDrainCanPlug(DrainPoint point);
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug);

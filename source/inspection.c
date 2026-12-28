@@ -30,15 +30,13 @@ typedef struct {
     Message lock, inscription;
 } Art;
 enum { ClockTen, EmptySun, EmptyMoon, FilledSun, FilledMoon, ClockTwelve, ClockFive };
-static unsigned placed;
 
-unsigned towerFlags(void) { return placed; }
-void towerRestore(unsigned flags) { placed = flags & TowerFlags; }
+unsigned towerFlags(void) { return activeGame.flags & TowerFlags; }
 
 bool towerCanPlace(TowerPoint point)
 {
-    if (point == GoldenSun) return inventoryAmount(ItemGoldMedallion) && !(placed & SunPlaced);
-    if (point == SilverMoon) return inventoryAmount(ItemSilverMedallion) && !(placed & MoonPlaced);
+    if (point == GoldenSun) return inventoryAmount(ItemGoldMedallion) && !(activeGame.flags & SunPlaced);
+    if (point == SilverMoon) return inventoryAmount(ItemSilverMedallion) && !(activeGame.flags & MoonPlaced);
     return false;
 }
 
@@ -82,10 +80,10 @@ static bool readTower(const char *dir, TowerPoint point, Art *art, Background *f
     unsigned image = point-TowerDoor, message = point;
     if (updated && !filled) {
         if (point == TowerDoor) {
-            if (placed & MoonPlaced) { image = ClockFive; message = 5; }
-            else if (placed & SunPlaced) { image = ClockTwelve; message = 4; }
-        } else if (point == GoldenSun && (placed & SunPlaced)) image = FilledSun;
-        else if (point == SilverMoon && (placed & MoonPlaced)) image = FilledMoon;
+            if (activeGame.flags & MoonPlaced) { image = ClockFive; message = 5; }
+            else if (activeGame.flags & SunPlaced) { image = ClockTwelve; message = 4; }
+        } else if (point == GoldenSun && (activeGame.flags & SunPlaced)) image = FilledSun;
+        else if (point == SilverMoon && (activeGame.flags & MoonPlaced)) image = FilledMoon;
     }
     ok = ok && (!filled || updated) && fread(messages, sizeof messages[0], count, file) == count &&
          readImage(file, header, image, &art->scene) &&
@@ -424,7 +422,7 @@ unsigned towerPlace(const char *dir, TowerPoint point, void (*playSound)(bool ch
     showMessage(screen, &art->inscription, 1);
     fade(33, true);
     closeScreen();
-    placed |= point == GoldenSun ? SunPlaced : MoonPlaced;
+    activeGame.flags |= point == GoldenSun ? SunPlaced : MoonPlaced;
     free(art);
     return 57;
 }
@@ -477,12 +475,11 @@ static struct {
     Message text;
 } *drainArt;
 static enum { DrainIdle, DrainStopping, DrainKneeling, DrainReveal, DrainRising } drainPhase;
-static unsigned drainFlags, drainReveal;
+static unsigned drainReveal;
 static bool drainPlug;
 
-unsigned roofDrainFlags(void) { return drainFlags; }
-void roofDrainRestore(unsigned flags) { drainFlags = flags & RoofFlags; }
-void roofDrainSetFlags(unsigned flags) { drainFlags |= flags & RoofFlags; }
+unsigned roofDrainFlags(void) { return activeGame.schoolFlags & RoofFlags; }
+void roofDrainSetFlags(unsigned flags) { activeGame.schoolFlags |= flags & RoofFlags; }
 bool roofDrainActive(void) { return drainPhase != DrainIdle; }
 
 void roofDrainCancel(void)
@@ -494,17 +491,17 @@ void roofDrainCancel(void)
 
 bool roofDrainCanPlug(DrainPoint point)
 {
-    return point == RubberBallDrain && inventoryAmount(ItemRubberBall) && !(drainFlags & RoofBallPlugged);
+    return point == RubberBallDrain && inventoryAmount(ItemRubberBall) && !(activeGame.schoolFlags & RoofBallPlugged);
 }
 
 bool roofDrainStart(const char *dir, DrainPoint point, bool plug)
 {
     enum { KeyHole, EmptyHole, PluggedHole, FlushedHole, DrainImageCount };
     enum { HangingKey, NothingSpecial, BallInPipe, BallUsed, KeyDownDrain, DrainMessageCount };
-    bool plugged = drainFlags & RoofBallPlugged;
+    bool plugged = activeGame.schoolFlags & RoofBallPlugged;
     unsigned image = point == HangingKeyDrain ? KeyHole : plugged || plug ? PluggedHole : EmptyHole;
     unsigned text = point == HangingKeyDrain ? HangingKey : plug ? BallUsed : plugged ? BallInPipe : NothingSpecial;
-    if (point == HangingKeyDrain && (drainFlags & RoofKeyFlushed)) {
+    if (point == HangingKeyDrain && (activeGame.schoolFlags & RoofKeyFlushed)) {
         image = FlushedHole;
         text = KeyDownDrain;
     }
@@ -529,7 +526,7 @@ bool roofDrainStart(const char *dir, DrainPoint point, bool plug)
         drainArt = NULL;
         return false;
     }
-    if (point == HangingKeyDrain) drainFlags |= RoofKeySeen;
+    if (point == HangingKeyDrain) activeGame.schoolFlags |= RoofKeySeen;
     drainPlug = plug;
     drainPhase = DrainStopping;
     return true;
@@ -558,7 +555,7 @@ bool roofDrainTick(bool *revealRoom, void (*playSound)(void))
     fade(26, true);
     bgHide(0);
     if (drainPlug) {
-        drainFlags |= RoofBallPlugged;
+        activeGame.schoolFlags |= RoofBallPlugged;
         playSound();
     }
     uint16_t *screen = openScreen();
@@ -577,7 +574,6 @@ bool roofDrainTick(bool *revealRoom, void (*playSound)(void))
 }
 
 enum { SlotFirst, SlotRepeat, SlotSurprise, SlotClose, SlotMessages };
-static bool slotSeen, cardDoorOpen;
 static Message insertMessage;
 static enum { SlotInactive, SlotInsert, SlotMessage, SlotRecover, SlotBlackout } slotPhase;
 static unsigned slotAge, slotShown;
@@ -622,10 +618,10 @@ unsigned slotInspect(const char *dir)
     InspectionOverlay overlay = openInspectionOverlay(&art->view[1]);
     bgShow(3);
     fade(19, false);
-    showMessage(screen, &art->text[slotSeen ? SlotRepeat : SlotFirst], 1);
+    showMessage(screen, &art->text[gameEvent(&activeGame, CardSlotInspected) ? SlotRepeat : SlotFirst], 1);
     drawBackground(screen, &art->view[0]);
     startInspectionBlend(&overlay);
-    if (!slotSeen) {
+    if (!gameEvent(&activeGame, CardSlotInspected)) {
         showMessageAcrossViews(screen, &art->text[SlotSurprise], 1, &overlay);
         // Finish the authored transition if the player dismissed the line
         // while the two backgrounds were still blending.
@@ -645,24 +641,17 @@ unsigned slotInspect(const char *dir)
     fade(23, true);
     closeScreen();
     free(art);
-    slotSeen = true;
+    gameSetEvent(&activeGame, CardSlotInspected, true);
     return SlotRevealVBlanks;
 }
 
-bool slotUnlocked(void) { return cardDoorOpen; }
-bool slotInspected(void) { return slotSeen; }
-void slotRestore(bool inspected, bool unlocked)
-{
-    slotSeen = inspected;
-    cardDoorOpen = unlocked;
-    slotPhase = SlotInactive;
-}
+bool slotUnlocked(void) { return gameEvent(&activeGame, PictureCardDoorOpened); }
 bool slotActive(void) { return slotPhase != SlotInactive; }
 void slotCancel(void) { slotPhase = SlotInactive; }
 
 bool slotStart(const char *dir)
 {
-    if (cardDoorOpen || !inventoryAmount(ItemPictureCard)) return false;
+    if (slotUnlocked() || !inventoryAmount(ItemPictureCard)) return false;
     uint32_t offset;
     FILE *file = openSlot(dir, &offset);
     if (!file) return false;
@@ -729,7 +718,7 @@ bool slotTick(unsigned pressed, void (*playSound)(bool unlocked))
             setBrightness(1, -16);
             cinematicBorderEnd();
             playerFinishSlot();
-            cardDoorOpen = true;
+            gameSetEvent(&activeGame, PictureCardDoorOpened, true);
             slotPhase = SlotInactive;
             return true;
         }
@@ -777,23 +766,23 @@ static struct {
     uint8_t samples[];
 } *lockerArt;
 
-static unsigned lockerAge, lockerState;
+static unsigned lockerAge;
 static int catDoorAngle, lockerChannel = -1;
 static const CameraPose lockerCloseup = {-246415, -11059, 80936, -238100, -163, 71966};
 
 bool lockerActive(void) { return lockerArt != NULL; }
 int lockerAngle(void) { return catDoorAngle; }
-unsigned lockerFlags(void) { return lockerState; }
+unsigned lockerFlags(void) { return activeGame.lockerFlags; }
 
-void lockerRestore(unsigned flags)
+void lockerRestore(void)
 {
-    lockerState = flags & LockerFlags;
-    catDoorAngle = lockerState ? -1792 : 0;
+    catDoorAngle = activeGame.lockerFlags ? -1792 : 0;
 }
 
 void lockerSetFlags(unsigned flags)
 {
-    lockerRestore(lockerState | flags);
+    activeGame.lockerFlags |= flags & LockerFlags;
+    lockerRestore();
 }
 
 bool lockerStart(const char *dir)
@@ -837,7 +826,7 @@ static void playLockerSound(unsigned sound)
 
 bool lockerView(CameraPose *out)
 {
-    if (!lockerActive() || lockerState || lockerAge < 5) return false;
+    if (!lockerActive() || activeGame.lockerFlags || lockerAge < 5) return false;
     *out = lockerCloseup;
     return true;
 }
@@ -848,13 +837,13 @@ void lockerCancel(void)
     lockerChannel = -1;
     audioFree(lockerArt);
     lockerArt = NULL;
-    lockerRestore(lockerState);
+    lockerRestore();
 }
 
 static void finishLocker(bool first)
 {
     if (first) playerBeginLocker();
-    lockerState |= CatLockerOpened;
+    activeGame.lockerFlags |= CatLockerOpened;
     lockerCancel();
     if (first) {
         cinematicBorderEnd();
@@ -879,7 +868,7 @@ static void showLockerPicture(bool first)
 
 bool lockerTick(unsigned pressed)
 {
-    if (lockerState) {
+    if (activeGame.lockerFlags) {
         showLockerPicture(false);
         finishLocker(false);
         return true;

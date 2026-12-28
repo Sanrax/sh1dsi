@@ -9,6 +9,5 @@ bool shotgunStallTick(void);
 bool shotgunStallView(CameraPose *view);
 int shotgunStallAngle(void);
 bool shotgunStallOpened(void);
-void shotgunStallRestore(bool open);
 
 #endif

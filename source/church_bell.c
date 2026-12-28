@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MAP1_S06 event 6 and paper map projection. Copyright (C) 2026 shdecompilations.
 #include <nds.h>
+#include "game_state.h"
 #include "audio.h"
 #include <stdlib.h>
 #include <string.h>
@@ -35,7 +36,7 @@ static struct { uint16_t x, y, width, height; } marker;
 static uint16_t markerInk[MaxMarker], markerBase[MaxMarker], *mapPixels;
 static const CameraPose landingView = {436551, -14827, 185262, 447242, -5611, 176947};
 static int bellAge = -1, fadeStart, fadeDuration, fadeDarkness, landingHeading;
-static bool markedChurch, mapShown;
+static bool mapShown;
 static uint8_t savedBank;
 
 bool churchBellHasAudio(void) { return bellSamples != NULL; }
@@ -111,8 +112,7 @@ bool churchBellView(CameraPose *view)
 }
 
 bool churchBellMapActive(void) { return bellAge >= MapReveal; }
-bool churchBellMarked(void) { return markedChurch; }
-void churchBellRestore(bool marked) { markedChurch = marked; }
+bool churchBellMarked(void) { return activeGame.campaignFlags & ChurchMarked; }
 
 bool churchBellStart(FILE *file)
 {
@@ -192,7 +192,7 @@ void churchBellTick(unsigned pressed)
     if (bellAge >= fadeStart+fadeDuration) {
         cinematicBorderEnd();
         releaseMap();
-        markedChurch = true;
+        activeGame.campaignFlags |= ChurchMarked;
         playerResumeSceneCamera(landingView, landingHeading, 4096/30, 4096);
         setBrightness(1, -16);
         return;

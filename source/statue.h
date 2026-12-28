@@ -11,8 +11,6 @@ void statueUnload(void);
 bool statueCamera(void);
 bool statueView(CameraPose *view);
 bool statueOpened(void);
-void statueRestore(unsigned flags);
-unsigned statueFlags(void);
 bool statueStart(void);
 bool statueTick(unsigned pressed);
 void statueDrawSmoke(void);

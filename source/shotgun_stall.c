@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include "cinematic.h"
 #include <nds.h>
+#include "game_state.h"
 #include "audio.h"
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +12,6 @@
 enum { StallFullyOpen = -1280, StallCameraAge = 8, StallEndAge = 523 };
 static int stallAge = -1, stallAngle;
 static uint8_t *stallAudio;
-static bool stallOpened;
 
 bool shotgunStallStart(const char *dir)
 {
@@ -37,10 +37,9 @@ bool shotgunStallStart(const char *dir)
     return true;
 }
 
-bool shotgunStallOpened(void) { return stallOpened; }
-void shotgunStallRestore(bool open) { stallOpened = open; }
+bool shotgunStallOpened(void) { return activeGame.schoolFlags & ShotgunStallOpen; }
 bool shotgunStallActive(void) { return stallAge >= 0; }
-int shotgunStallAngle(void) { return stallOpened ? StallFullyOpen : stallAngle; }
+int shotgunStallAngle(void) { return shotgunStallOpened() ? StallFullyOpen : stallAngle; }
 
 void shotgunStallCancel(void)
 {
@@ -73,7 +72,7 @@ bool shotgunStallTick(void)
         cinematicBorderEnd();
         playerResumeSceneCamera(stallCamera(), playerRoadHeading(), 4096/30, 4096);
         shotgunStallCancel();
-        stallOpened = true;
+        activeGame.schoolFlags |= ShotgunStallOpen;
         return true;
     }
     if (age == StallCameraAge) cinematicBorderStart(BorderFade);

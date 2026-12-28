@@ -10,6 +10,5 @@ bool boilerGateTick(unsigned pressed);
 void boilerGateDrawPrompt(int bg);
 unsigned boilerGateAngle(unsigned leaf);
 bool boilerGateOpened(void);
-void boilerGateRestore(bool open);
 
 #endif

@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include "cinematic.h"
 #include <nds.h>
+#include "game_state.h"
 #include <stdlib.h>
 #include "audio.h"
 #include "statue.h"
@@ -24,7 +25,7 @@ static unsigned smokeTexture, smokePalette;
 static int channel = -1;
 
 static unsigned age, fadeStart;
-static bool closeCamera, fumes, opened;
+static bool closeCamera, fumes;
 static int previousCameraHeading;
 static const CameraPose pourView = {-244162, -1679, 399278, -240025, -9379, 413163};
 
@@ -79,13 +80,11 @@ bool statueView(CameraPose *view)
     return true;
 }
 
-bool statueOpened(void) { return opened; }
-unsigned statueFlags(void) { return opened ? HandOpened : 0; }
-void statueRestore(unsigned flags) { opened = (flags & HandOpened) != 0; }
+bool statueOpened(void) { return activeGame.flags & HandOpened; }
 
 bool statueStart(void)
 {
-    if (!samples || age || opened || !inventoryAmount(ItemChemical)) return false;
+    if (!samples || age || statueOpened() || !inventoryAmount(ItemChemical)) return false;
     cinematicBorderStart(BorderFade);
     age = 1;
     fadeStart = 0;
@@ -115,7 +114,7 @@ bool statueTick(unsigned pressed)
         if (fade >= FadeLength) {
             setBrightness(1, -16);
             cinematicBorderEnd();
-            opened = true;
+            activeGame.flags |= HandOpened;
             if (closeCamera)
                 playerResumeSceneCamera(pourView, previousCameraHeading, 4096/20, 0);
             closeCamera = false;

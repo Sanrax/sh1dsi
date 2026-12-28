@@ -16,7 +16,6 @@ bool churchBellActive(void);
 bool churchBellView(struct CameraPose *view);
 bool churchBellMapActive(void);
 bool churchBellMarked(void);
-void churchBellRestore(bool marked);
 void churchBellTick(unsigned pressed);
 void churchBellDraw(int bg);
 

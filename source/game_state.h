@@ -107,8 +107,11 @@ static inline bool gameSetEvent(GameState *state, unsigned id, bool enabled)
     return true;
 }
 
-void gameStateCapture(GameState *state, bool pianoSolved, unsigned townFlags);
-void gameStateRestore(const GameState *state);
+// The title menu initializes or loads this record before each session.
+// Notebook candidates and map previews can still use independent copies.
+extern GameState activeGame;
+void gameStateCapture(void);
+void gameStateRestore(void);
 int gameDifficulty(void);
 void gameRecordKill(KillType type);
 bool gameEnemyAlive(unsigned map, unsigned slot);

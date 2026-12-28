@@ -2,6 +2,7 @@
 // Adapted from MAP1_S02 event 18 and Map_WorldObjectsUpdate.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "game_state.h"
 #include "audio.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -29,7 +30,7 @@ static uint8_t *samples;
 static unsigned selected, majorLeaf, age, viewAge, speed, moved[2], angles[2], repeat;
 static unsigned drawnSelection = GateOptions;
 static int motorChannel = -1;
-static bool opened, watching;
+static bool watching;
 
 bool boilerGateLoad(FILE *file)
 {
@@ -61,7 +62,7 @@ bool boilerGateLoad(FILE *file)
     boilerGateUnload();
     samples = buffer;
     repeat = header.repeat;
-    angles[0] = opened ? 2048 : 1024;
+    angles[0] = boilerGateOpened() ? 2048 : 1024;
     angles[1] = 2048;
     DC_FlushRange(samples, header.bytes);
     return true;
@@ -77,8 +78,7 @@ void boilerGateUnload(void)
     watching = false;
 }
 
-bool boilerGateOpened(void) { return opened; }
-void boilerGateRestore(bool open) { opened = open; }
+bool boilerGateOpened(void) { return activeGame.schoolFlags & BasementGateOpen; }
 unsigned boilerGateAngle(unsigned leaf) { return angles[leaf]; }
 bool boilerGateActive(void) { return gatePhase != GateIdle; }
 
@@ -119,7 +119,8 @@ static void turnGate(void)
     if (moved[0] == 2048 && moved[1] == 1024) {
         if (motorChannel >= 0) audioStop(motorChannel);
         motorChannel = -1;
-        opened = angles[0] == 2048 && angles[1] == 2048;
+        if (angles[0] == 2048 && angles[1] == 2048) activeGame.schoolFlags |= BasementGateOpen;
+        else activeGame.schoolFlags &= ~BasementGateOpen;
         gatePhase = GateMenu;
         selected = age = 0;
     }

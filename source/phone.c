@@ -2,6 +2,7 @@
 // MAP1_S02 event 14, timed against the original USA 1.1 room replay.
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
+#include "game_state.h"
 #include "audio.h"
 #include <stdlib.h>
 #include <string.h>
@@ -46,12 +47,10 @@ static int effectChannel = -1;
 static int phoneAge = -1, skipAge, recoveryAge = -1;
 static unsigned shown;
 static Caption caption;
-static bool phoneCompleted;
 static GameState launch;
 static int preSceneHeading;
 
-bool phoneComplete(void) { return phoneCompleted; }
-void phoneRestore(bool completed) { phoneCompleted = completed; }
+bool phoneComplete(void) { return gameEvent(&activeGame, PhoneCallCompleted); }
 bool phoneActive(void) { return phoneAge >= 0; }
 
 bool phoneLoad(const char *directory)
@@ -131,7 +130,7 @@ static void playEffect(unsigned id)
 
 bool phoneStart(void)
 {
-    if (!phoneSamples || phoneCompleted) return false;
+    if (!phoneSamples || phoneComplete()) return false;
     playerSavePose(&launch);
     phoneAge = skipAge = 0;
     shown = 0;
@@ -186,7 +185,7 @@ static void finish(bool skip)
     int heading = phoneAge < WalkView ? playerRoadHeading() : preSceneHeading;
     if (skip) cinematicBorderReset();
     playerFinishPhone(skip, heading, deskView);
-    phoneCompleted = true;
+    gameSetEvent(&activeGame, PhoneCallCompleted, true);
     phoneAge = -1;
     setBrightness(1, -16);
 }

@@ -44,7 +44,6 @@ const char *fieldEventBeginArrival(RoomId from, RoomId next, const char *directo
 const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
                                 const char *directory, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
-void fieldEventRestoreChurch(unsigned flags);
 bool fieldEventActive(void);
 void fieldEventAbandon(int bg);
 bool fieldEventLocksFlashlight(void);

@@ -1,7 +1,5 @@
-#include "inventory.h"
+#include "game_state.h"
 #include <string.h>
-
-static Inventory inventory;
 
 typedef struct { uint8_t kind, order, packaged; } ItemInfo;
 static const ItemInfo catalog[256] = {
@@ -29,11 +27,11 @@ static unsigned limit(ItemId id)
 // Keep the original menu order without sorting all 40 slots on each pickup.
 static void insert(unsigned index, ItemStack item)
 {
-    while (index && catalog[inventory.slots[index-1].id].order > catalog[item.id].order) {
-        inventory.slots[index] = inventory.slots[index-1];
+    while (index && catalog[activeGame.inventory.slots[index-1].id].order > catalog[item.id].order) {
+        activeGame.inventory.slots[index] = activeGame.inventory.slots[index-1];
         index--;
     }
-    inventory.slots[index] = item;
+    activeGame.inventory.slots[index] = item;
 }
 
 static unsigned findSlot(const Inventory *items, ItemId id)
@@ -50,14 +48,14 @@ unsigned inventoryStoredAmount(const Inventory *items, ItemId id)
     return index < InventorySlots ? items->slots[index].count : 0;
 }
 
-unsigned inventoryAmount(ItemId id) { return inventoryStoredAmount(&inventory, id); }
+unsigned inventoryAmount(ItemId id) { return inventoryStoredAmount(&activeGame.inventory, id); }
 
 bool inventoryAdd(ItemId id, unsigned count)
 {
     if (!inventoryPackaged(id) || !count || count > limit(id)) return false;
-    unsigned index = findSlot(&inventory, id);
+    unsigned index = findSlot(&activeGame.inventory, id);
     if (index == InventorySlots) return false;
-    ItemStack *slot = &inventory.slots[index];
+    ItemStack *slot = &activeGame.inventory.slots[index];
     if (slot->id) {
         unsigned total = slot->count+count;
         slot->count = total > limit(id) ? limit(id) : total;
@@ -80,23 +78,23 @@ bool inventoryCollect(ItemStack item, unsigned multiplier, bool easy)
 
 bool inventoryRemove(ItemId id, unsigned count)
 {
-    unsigned index = findSlot(&inventory, id);
-    if (!count || index == InventorySlots || count > inventory.slots[index].count) return false;
-    inventory.slots[index].count -= count;
-    if (!inventory.slots[index].count) {
-        memmove(inventory.slots+index, inventory.slots+index+1,
-                (InventorySlots-index-1)*sizeof inventory.slots[0]);
-        inventory.slots[InventorySlots-1] = (ItemStack){0};
+    unsigned index = findSlot(&activeGame.inventory, id);
+    if (!count || index == InventorySlots || count > activeGame.inventory.slots[index].count) return false;
+    activeGame.inventory.slots[index].count -= count;
+    if (!activeGame.inventory.slots[index].count) {
+        memmove(activeGame.inventory.slots+index, activeGame.inventory.slots+index+1,
+                (InventorySlots-index-1)*sizeof activeGame.inventory.slots[0]);
+        activeGame.inventory.slots[InventorySlots-1] = (ItemStack){0};
     }
     return true;
 }
 
-const Inventory *inventoryCurrent(void) { return &inventory; }
+const Inventory *inventoryCurrent(void) { return &activeGame.inventory; }
 void inventoryRestore(const Inventory *items)
 {
-    inventory = *items;
-    for (unsigned i = 1; i < InventorySlots && inventory.slots[i].id; i++)
-        insert(i, inventory.slots[i]);
+    activeGame.inventory = *items;
+    for (unsigned i = 1; i < InventorySlots && activeGame.inventory.slots[i].id; i++)
+        insert(i, activeGame.inventory.slots[i]);
 }
 
 bool inventoryValid(const Inventory *items)

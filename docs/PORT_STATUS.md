@@ -103,6 +103,8 @@ At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and 
 
 Version 9 host tests passed all 11 slots and 540 interrupted lengths. The original shell check rejected a valid 200-shell stack without basement flags. The new check accepts it, rejects 201 shells, overfilled magazines and loaded rounds without the weapon. Event access rejects IDs outside 0–1663. The package build passed with 182 assets.
 
+Inventory, kills, enemy masks, difficulty and puzzle, door and pickup flags now live in the session record. The player controller still snapshots pose, health, equipment and switches. Host tests covered reset, six Cafe pickups, six puzzle uses and 51 door edges. In visible melonDS 1.1 DSi mode on virtual DLDI the piano shortcut passed silver, both door directions, the east latch, infirmary re-entry, two saves and two cold loads with supplies. Resuming the second checkpoint and returning to title cleared the latch and collected items on a fresh piano start.
+
 ## Next work
 
 1. Consolidate persistent state and test notebook validation and session resets.

@@ -5,8 +5,7 @@
 
 bool drawbridgeLoad(FILE *file);
 void drawbridgeUnload(void);
-void drawbridgeRestore(unsigned flags);
-unsigned drawbridgeFlags(void);
+void drawbridgeRestore(void);
 bool drawbridgeLowered(void);
 int drawbridgeAngle(void);
 bool drawbridgeStart(bool useKey);

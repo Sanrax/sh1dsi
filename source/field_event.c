@@ -50,8 +50,6 @@ typedef struct {
     void (*cancel)(void);
 } FieldEvent;
 
-static unsigned churchFlags;
-
 // IDs emitted by map_interactions in tools/room.py.
 typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
@@ -348,12 +346,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
     return result;
 }
 
-unsigned fieldEventChurchFlags(void) { return churchFlags; }
-
-void fieldEventRestoreChurch(unsigned flags)
-{
-    churchFlags = flags & (ChurchFilmSeen | DahliaSeen);
-}
+unsigned fieldEventChurchFlags(void) { return activeGame.schoolFlags & (ChurchFilmSeen | DahliaSeen); }
 
 static bool readAsset(FieldEventAsset open, const char *name, bool (*read)(FILE *))
 {
@@ -493,11 +486,11 @@ const char *fieldEventStartRoom(RoomId room, RoomId from, GameState *state,
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
         if (!readAsset(open, "churchitems", pickupLoadChurchItems)) return "Missing or invalid church item data.";
-        if (from && !(churchFlags & ChurchFilmSeen)) {
+        if (from && !(state->schoolFlags & ChurchFilmSeen)) {
             fieldMovie(directory, open, "churchfilm");
-            churchFlags |= ChurchFilmSeen;
+            state->schoolFlags |= ChurchFilmSeen;
         }
-        if (!(churchFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";
+        if (!(state->schoolFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";
     }
     if ((features & RoomFeatureDrawbridge) && !readAsset(open, "bridgepanel", drawbridgeLoad))
         return "Missing or invalid bridge panel data.";
@@ -531,7 +524,7 @@ static void updateCinematic(FieldEventUpdate *event)
     }
     event->result->clearOverlay = true;
     if (church) {
-        churchFlags |= DahliaSeen;
+        event->state->schoolFlags |= DahliaSeen;
         event->result->fade = DahliaReturnFade;
         event->result->blackout = true;
     } else setBrightness(1, 0);

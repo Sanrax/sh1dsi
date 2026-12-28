@@ -32,7 +32,7 @@ static uint8_t *effects;
 static uint8_t *loopsPcm[LoopCount];
 static int playing[LoopCount] = {-1, -1};
 static enum { Free, Notice, StartingMotor, Ask, PressedSwitch, Lowering } panelPhase;
-static unsigned stateFlags, ticks, shown, selected, message;
+static unsigned ticks, shown, selected, message;
 static unsigned oldShown, oldSelection;
 static int spanAngle = Raised;
 static bool fastFade, panelLoaded;
@@ -104,33 +104,31 @@ bool drawbridgeLoad(FILE *file)
         drawbridgeUnload();
         return false;
     }
-    if (stateFlags & DrawbridgePowered) startLoop(Hum, loops[Hum].volume*3/4);
+    if (activeGame.schoolFlags & DrawbridgePowered) startLoop(Hum, loops[Hum].volume*3/4);
     panelLoaded = true;
     return true;
 }
 
-unsigned drawbridgeFlags(void) { return stateFlags; }
-bool drawbridgeLowered(void) { return (stateFlags & DrawbridgeLowered) != 0; }
+bool drawbridgeLowered(void) { return (activeGame.schoolFlags & DrawbridgeLowered) != 0; }
 int drawbridgeAngle(void) { return spanAngle; }
 bool drawbridgeActive(void) { return panelPhase != Free; }
 
-void drawbridgeRestore(unsigned flags)
+void drawbridgeRestore(void)
 {
     drawbridgeUnload();
-    stateFlags = flags & DrawbridgeFlags;
     spanAngle = drawbridgeLowered() ? 0 : Raised;
 }
 
 bool drawbridgeStart(bool useKey)
 {
     if (!panelLoaded || panelPhase != Free) return false;
-    bool powered = (stateFlags & DrawbridgePowered) != 0;
+    bool powered = (activeGame.schoolFlags & DrawbridgePowered) != 0;
     if (useKey && (powered || !inventoryAmount(ItemDrawbridgeKey))) return false;
     fastFade = useKey;
     selected = shown = ticks = oldShown = 0;
     oldSelection = 2;
     if (useKey) {
-        stateFlags |= DrawbridgePowered;
+        activeGame.schoolFlags |= DrawbridgePowered;
         sound(KeyTurn);
         startLoop(Hum, 0);
         panelPhase = StartingMotor;
@@ -175,7 +173,7 @@ void drawbridgeTick(unsigned pressed)
         if (playing[Motor] >= 0) audioSetVolume(playing[Motor], loops[Motor].volume*fade/volume);
         if (spanAngle >= 0) {
             spanAngle = 0;
-            stateFlags |= DrawbridgeLowered;
+            activeGame.schoolFlags |= DrawbridgeLowered;
             stopChannel(&playing[Motor]);
             sound(SpanStop);
             panelPhase = Free;

@@ -99,8 +99,6 @@ static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, Latch
               WestLatchNotice, WestLockedNotice, SchoolDoorNotice } phase;
 static PickupItem activeItem;
 static unsigned ticks, selected, flash, shown;
-static unsigned collected, supplies, churchItems;
-static bool gordonKeyTaken;
 
 typedef struct {
     int32_t x, z;
@@ -136,14 +134,12 @@ static Glyph scatteredCardsGlyphs[24], fanGlyphs[2][48];
 static uint16_t scatteredCardsCount;
 static uint16_t fanCount[2];
 static unsigned fanPage;
-static bool unlocked, powered;
 static Glyph westDoorGlyphs[2][24];
 static uint16_t westDoorCount[2];
-static bool westLatchOpen;
 static Glyph schoolDoorGlyphs[DoorMessageCount][48];
 static uint16_t schoolDoorCount[DoorMessageCount];
 static DoorMessage doorMessage;
-static unsigned pendingDoorFlag, openSchoolDoors;
+static unsigned pendingDoorFlag;
 static Glyph boilerQuestion[48], boilerNoEffect[24], boilerRunning[24];
 static uint16_t boilerCount, boilerLength, boilerNoEffectCount, boilerRunningCount;
 // MAP1_S00 callbacks 18 and 19, measured from switch confirmation.
@@ -315,11 +311,11 @@ void boilerStart(void)
     phase = BoilerStopping;
 }
 
-bool boilerPowered(void) { return powered; }
+bool boilerPowered(void) { return activeGame.flags & BoilerPowered; }
 
 bool boilerGlow(void)
 {
-    if (powered) return true;
+    if (boilerPowered()) return true;
     return phase == BoilerStarting && (towerFlags() & MoonPlaced) &&
            ticks >= BoilerBlinkAge && (ticks-BoilerBlinkAge)%51 < 27;
 }
@@ -327,13 +323,13 @@ bool boilerGlow(void)
 unsigned boilerVolume(void)
 {
     if (arenaCleared()) return 0;
-    if (roomCurrent() == BasementStair) return powered ? 25 : 0;
+    if (roomCurrent() == BasementStair) return boilerPowered() ? 25 : 0;
     if (roomCurrent() != BoilerRoom || !(towerFlags() & MoonPlaced)) return 0;
     if (phase == BoilerStarting) {
         unsigned volume = 12 + ticks*8/25;
         return volume < 127 ? volume : 127;
     }
-    return powered ? 127 : 12;
+    return boilerPowered() ? 127 : 12;
 }
 
 bool towerDoorLoad(FILE *file) { return loadNotice(file, towerDoorGlyphs, 24, &towerDoorCount); }
@@ -368,14 +364,13 @@ bool westLatchLoad(FILE *file)
 
 bool westLatchStart(bool unlock)
 {
-    if (westLatchOpen || !westDoorCount[unlock] || pickupActive()) return false;
+    if (westLatchUnlocked() || !westDoorCount[unlock] || pickupActive()) return false;
     phase = unlock ? WestLatchNotice : WestLockedNotice;
     ticks = shown = 0;
     return true;
 }
 
-bool westLatchUnlocked(void) { return westLatchOpen; }
-void westLatchRestore(bool unlocked) { westLatchOpen = unlocked; }
+bool westLatchUnlocked(void) { return gameEvent(&activeGame, WestHallUnlatched); }
 
 static bool loadDoorMessage(FILE *file, DoorMessage message)
 {
@@ -409,7 +404,8 @@ static ItemId doorKey(DoorMessage message)
 
 bool schoolDoorStart(DoorMessage message, unsigned flag)
 {
-    if (!schoolDoorCount[message] || pickupActive()) return false;
+    if ((unsigned)message >= DoorMessageCount || (flag & ~SchoolDoorFlags) ||
+        !schoolDoorCount[message] || pickupActive()) return false;
     ItemId key = doorKey(message);
     if (key != ItemNone && !inventoryAmount(key)) return false;
     doorMessage = message;
@@ -419,12 +415,7 @@ bool schoolDoorStart(DoorMessage message, unsigned flag)
     return true;
 }
 
-unsigned schoolDoorFlags(void) { return openSchoolDoors; }
-
-void schoolDoorRestore(unsigned flags)
-{
-    openSchoolDoors = flags & SchoolDoorFlags;
-}
+unsigned schoolDoorFlags(void) { return activeGame.schoolFlags & SchoolDoorFlags; }
 
 bool pickupLoadEmptyShelf(FILE *file) { return loadNotice(file, emptyShelfGlyphs, 24, &emptyShelfCount); }
 
@@ -437,32 +428,15 @@ bool pickupLoadScatteredCards(FILE *file)
 
 bool latchStart(void)
 {
-    if (unlocked || !latchCount || pickupActive()) return false;
+    if (latchUnlocked() || !latchCount || pickupActive()) return false;
     phase = LatchNotice;
     ticks = shown = 0;
     return true;
 }
 
-bool latchUnlocked(void) { return unlocked; }
+bool latchUnlocked(void) { return activeGame.flags & LatchOpen; }
 
-unsigned pickupFlags(void)
-{
-    return collected;
-}
-
-void pickupRestore(unsigned flags)
-{
-    collected = flags & PickupFlags;
-    unlocked = (flags & LatchOpen) != 0;
-    powered = (flags & BoilerPowered) != 0;
-}
-
-unsigned pickupSupplyFlags(void) { return supplies; }
-void pickupRestoreSupplies(unsigned flags) { supplies = flags & SupplyFlags; }
-bool pickupGordonKeyTaken(void) { return gordonKeyTaken; }
-void pickupRestoreGordonKey(bool taken) { gordonKeyTaken = taken; }
-unsigned pickupChurchFlags(void) { return churchItems; }
-void pickupRestoreChurch(unsigned flags) { churchItems = flags & (FlaurosTaken | DrawbridgeKeyTaken); }
+bool pickupGordonKeyTaken(void) { return activeGame.campaignFlags & GordonKeyTaken; }
 
 bool pickupActive(void)
 {
@@ -506,7 +480,7 @@ void pickupStart(void)
     }
     if (roomCurrent() == EquipmentRoom) {
         if (!models[Chemical].loaded || !playerFacingChemical()) return;
-        if (collected & ChemicalTaken) {
+        if (activeGame.flags & ChemicalTaken) {
             phase = EmptyShelfNotice;
             ticks = shown = 0;
         } else {
@@ -516,7 +490,7 @@ void pickupStart(void)
     }
     if (roomCurrent() == ChemistryLab) {
         if (!statueOpened() || !fieldEventFacingHand()) return;
-        if (collected & GoldHeld) {
+        if (activeGame.flags & GoldHeld) {
             phase = EmptyHandNotice;
             ticks = shown = 0;
         } else {
@@ -600,12 +574,12 @@ bool pickupHidden(PickupItem item)
     if (item == LibraryReserveKey)
         return !(lockerFlags() & LockerBodyFell) || (lockerFlags() & LibraryReserveKeyTaken);
     if (item == GordonKey)
-        return !arenaCleared() || gordonKeyTaken;
+        return !arenaCleared() || pickupGordonKeyTaken();
     if (item == Flauros || item == DrawbridgeKey)
-        return (churchItems & pickups[item].flag) ||
+        return (activeGame.schoolFlags & pickups[item].flag) ||
                (item == Flauros && dahliaActive() && !dahliaFlaurosPlaced());
-    if (item >= BasementAmpoule) return (supplies & pickups[item].flag) != 0;
-    return (collected & pickups[item].flag) != 0;
+    if (item >= BasementAmpoule) return (activeGame.schoolFlags & pickups[item].flag) != 0;
+    return (activeGame.flags & pickups[item].flag) != 0;
 }
 
 PickupSound pickupTick(unsigned pressed)
@@ -649,19 +623,19 @@ PickupSound pickupTick(unsigned pressed)
         if (shown < count) {
             shown = advance ? count : shown+1;
         } else if (advance) {
-            if (latch) unlocked = true;
-            if (phase == WestLatchNotice) westLatchOpen = true;
+            if (latch) activeGame.flags |= LatchOpen;
+            if (phase == WestLatchNotice) gameSetEvent(&activeGame, WestHallUnlatched, true);
             if (schoolDoor) {
                 inventoryRemove(doorKey(doorMessage), 1);
                 if (doorMessage == LibraryKeyMessage) lockerSetFlags(LibraryReserveUnlocked);
-                openSchoolDoors |= pendingDoorFlag;
+                activeGame.schoolFlags |= pendingDoorFlag;
             }
             phase = Inactive;
         }
         break;
     }
     case BoilerStopping:
-        if (playerStopped()) phase = powered ? BoilerRunning : BoilerPrompt;
+        if (playerStopped()) phase = boilerPowered() ? BoilerRunning : BoilerPrompt;
         break;
     case BoilerPrompt:
         if (shown < boilerCount) {
@@ -691,7 +665,7 @@ PickupSound pickupTick(unsigned pressed)
             if (ticks >= 31) phase = BoilerNoEffect;
         } else {
             if (ticks == BoilerStartAge) return PickupBoilerStart;
-            if (ticks == BoilerPowerAge) powered = true;
+            if (ticks == BoilerPowerAge) activeGame.flags |= BoilerPowered;
             if (ticks >= BoilerFinishAge) phase = Inactive;
         }
         break;
@@ -739,12 +713,9 @@ PickupSound pickupTick(unsigned pressed)
                         if (reward.id == ItemPocketRadio) radioSetEnabled(true);
                     } else if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
                     else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
-                    else if (activeItem == GordonKey) gordonKeyTaken = true;
-                    else if (activeItem == Flauros || activeItem == DrawbridgeKey) churchItems |= pickups[activeItem].flag;
-                    else if (activeItem >= BasementAmpoule) {
-                        supplies |= pickups[activeItem].flag;
-                    }
-                    else collected |= pickups[activeItem].flag;
+                    else if (activeItem == GordonKey) activeGame.campaignFlags |= GordonKeyTaken;
+                    else if (activeItem >= BasementAmpoule) activeGame.schoolFlags |= pickups[activeItem].flag;
+                    else activeGame.flags |= pickups[activeItem].flag;
                     ItemId item = reward.id;
                     if (inventoryItemKind(item) == ItemWeapon) weaponCollect(item);
                 }

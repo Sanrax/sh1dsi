@@ -45,7 +45,6 @@ static const int pickupSounds[] = {
     [PickupMove] = PromptMove, [PickupCancel] = PromptCancel, [PickupConfirm] = PromptConfirm,
     [PickupBoilerSwitch] = BoilerSwitchSound, [PickupBoilerStart] = BoilerStartSound
 };
-static unsigned schoolDirectoryFlags;
 static const char *assetDir;
 
 static FILE *openAsset(const char *name)
@@ -266,7 +265,7 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
         point->yaw = 2048;
         point->itemToggles = FlashlightOff;
     }
-    gameStateRestore(point);
+    gameStateRestore();
     prepareWeapon();
     // The converted music room contains shared character data.
     if (point->room != MusicRoom) {
@@ -282,7 +281,6 @@ static bool startGame(Piano *piano, Medallion *medal, GameState *point, LaunchAc
     selectRoomAudio(roomCurrent(), point);
     playerStart(point);
     loadRoomEnemies(roomCurrent());
-    schoolDirectoryFlags = point->schoolFlags & GordonAddressMarked;
     lightingReset(inventoryAmount(ItemFlashlight) && !(point->itemToggles & FlashlightOff));
     const char *error = fieldEventStartRoom(point->room, 0, point, assetDir, openAsset);
     if (error) stop(error);
@@ -358,9 +356,8 @@ int main(void)
     optionsLoad(assetDir);
     Piano piano = {0};
     Medallion medal = {0};
-    GameState point = {0};
-    LaunchAction launch = titleMenu(assetDir, bg, openAsset, &point);
-    bool hasRoom = startGame(&piano, &medal, &point, launch);
+    LaunchAction launch = titleMenu(assetDir, bg, openAsset, &activeGame);
+    bool hasRoom = startGame(&piano, &medal, &activeGame, launch);
     FILE *notices = openAsset("jammeddoors");
     if (!notices || !fieldDoorLoadNotices(notices)) stop("Missing or invalid door notices.");
     fclose(notices);
@@ -377,10 +374,10 @@ int main(void)
     const uint32_t step = systemCounterUsecsToTicks(stepUs);
     for (;;) {
         swiWaitForVBlank();
-        if (hasRoom) fieldMusicUpdate(&point, !inRoom, inventoryUiActive());
+        if (hasRoom) fieldMusicUpdate(&activeGame, !inRoom, inventoryUiActive());
         bool defeated = playerGameOverReady();
-        if (!returnToTitle && defeated && fieldEventDefeat(&point)) {
-            changeRoom((RoomExit){.room = point.room}, &point);
+        if (!returnToTitle && defeated && fieldEventDefeat(&activeGame)) {
+            changeRoom((RoomExit){.room = activeGame.room}, &activeGame);
             enteringRoom = !fieldEventOwnsEntry();
             previousImage = -1;
             suppress = keysHeld();
@@ -403,8 +400,8 @@ int main(void)
             waterChannel = boilerChannel = -1;
             if (!returnToTitle && !gameOver(assetDir)) stop("Missing or invalid gameover.dat.\nRun the asset converter.");
             returnToTitle = false;
-            launch = titleMenu(assetDir, bg, NULL, &point);
-            inRoom = hasRoom = startGame(&piano, &medal, &point, launch);
+            launch = titleMenu(assetDir, bg, NULL, &activeGame);
+            inRoom = hasRoom = startGame(&piano, &medal, &activeGame, launch);
             suppress = keysHeld();
             previousImage = -1;
             inspectionFade = 0;
@@ -441,7 +438,7 @@ int main(void)
                 paperMapClose();
             } else {
                 MapResult action = inventoryAvailable ? paperMapInput(down) : MapLive;
-                if (action == MapLive) paperMapTrack(&point);
+                if (action == MapLive) paperMapTrack(&activeGame);
                 else {
                     paperMapClose();
                     followMap = false;
@@ -466,9 +463,9 @@ int main(void)
             inventoryUiHide();
             radioSilence();
             weaponSilence();
-            gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
+            gameStateCapture();
             FILE *map = openAsset("papermap");
-            MapResult result = paperMapShow(map, assetDir, &point, resumeMap);
+            MapResult result = paperMapShow(map, assetDir, &activeGame, resumeMap);
             followMap = result == MapLive;
             if (map) fclose(map);
             if (result == MapFailed) stop("Invalid paper map data.\nRun the asset converter.");
@@ -525,20 +522,20 @@ int main(void)
         bool roomChanged = false;
         while (debt >= step) {
             int sound = -1;
-            if (point.ticks != UINT32_MAX) point.ticks++;
-            if (inRoom) roomChanged |= particlesTick(point.x, point.z);
+            if (activeGame.ticks != UINT32_MAX) activeGame.ticks++;
+            if (inRoom) roomChanged |= particlesTick(activeGame.x, activeGame.z);
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && inventoryAmount(ItemFlashlight) &&
                                             !pickupActive() && !fieldEventLocksFlashlight());
             static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
-            if (inRoom && fieldEventTick(pressed, &point, &sounds, &event)) {
-                radioSceneTick(point.x, point.z, playerView());
+            if (inRoom && fieldEventTick(pressed, &activeGame, &sounds, &event)) {
+                radioSceneTick(activeGame.x, activeGame.z, playerView());
                 weaponSilence();
                 if (event.audioError) stop("Could not read scene dialogue audio.");
                 if (event.destination != roomCurrent()) {
-                    playerSavePose(&point);
-                    changeRoom((RoomExit){.room = event.destination}, &point);
+                    playerSavePose(&activeGame);
+                    changeRoom((RoomExit){.room = event.destination}, &activeGame);
                     enteringRoom = event.revealRoom;
                 }
                 if (event.fade) inspectionFadeLength = inspectionFade = event.fade;
@@ -594,8 +591,8 @@ int main(void)
                     roomTick();
                     roomChanged = true;
                 }
-                playerSavePose(&point);
-                mapDiscover(&point);
+                playerSavePose(&activeGame);
+                mapDiscover(&activeGame);
                 PickupSound pickupSound = pickupTick(pressed);
                 if (pickupSound != PickupQuiet) sound = pickupSounds[pickupSound];
                 if (phase == MedalDrop && medal.phase == MedalImpact)
@@ -603,19 +600,19 @@ int main(void)
                 bool canInteract = !wasActive && !combat && !playerCombatLocked() && phase == medal.phase &&
                                    (phase == MedalHanging || phase == MedalFinished);
                 if (canInteract) {
-                    FieldInteraction interaction = fieldEventInteract(assetDir, openAsset, &point, pressed, piano.solved);
+                    FieldInteraction interaction = fieldEventInteract(assetDir, openAsset, &activeGame, pressed, piano.solved);
                     if (interaction.error) stop(interaction.error);
-                    schoolDirectoryFlags |= interaction.townFlags;
+                    activeGame.schoolFlags |= interaction.townFlags;
                     if (interaction.exit.room) {
-                        changeRoom(interaction.exit, &point);
+                        changeRoom(interaction.exit, &activeGame);
                         enteringRoom = !fieldEventOwnsEntry();
                     } else if (interaction.notebook) {
                         radioSilence();
                         weaponSilence();
-                        gameStateCapture(&point, piano.solved, schoolDirectoryFlags);
+                        gameStateCapture();
                         paperMapClose();
                         inventoryUiHide();
-                        if (notebookMenu(assetDir, false, -1, &point) == NotebookMissingArt)
+                        if (notebookMenu(assetDir, false, -1, &activeGame) == NotebookMissingArt)
                             stop("Missing notebook.dat");
                     } else if (interaction.piano) {
                         weaponSilence();
@@ -644,6 +641,7 @@ int main(void)
                 if (!piano.checking && hasRoom) {
                     inRoom = true;
                     if (piano.solved) {
+                        activeGame.flags |= PianoSolved;
                         playerWarpForMedal();
                         cinematicBorderStart(BorderFade);
                         medallionStart(&medal);

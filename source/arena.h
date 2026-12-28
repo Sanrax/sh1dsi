@@ -20,7 +20,6 @@ bool arenaIntroActive(void);
 void arenaTick(bool skip);
 bool arenaTickVictory(void);
 bool arenaCleared(void);
-void arenaRestore(bool cleared);
 int arenaLight(void);
 int arenaPropAngle(bool sphere);
 void arenaDrawFire(unsigned texture, unsigned palette);

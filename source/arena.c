@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include "cinematic.h"
 #include <nds.h>
+#include "game_state.h"
 #include "audio.h"
 #include <stdlib.h>
 #include "arena.h"
@@ -29,7 +30,6 @@ static uint8_t *deathPcm;
 static int deathChannels[2] = {-1,-1};
 static int liftAge = -1, arenaIntroAge = IntroEnd, propClock, fireClock;
 static int victoryAge = -1, victoryBase;
-static bool clearedArena;
 
 static void unload(Loop *loop)
 {
@@ -150,8 +150,7 @@ void arenaEnter(bool skip)
     play(&fireSound, 0);
 }
 
-bool arenaCleared(void) { return clearedArena; }
-void arenaRestore(bool cleared) { clearedArena = cleared; }
+bool arenaCleared(void) { return activeGame.campaignFlags & SplitHeadCleared; }
 
 bool arenaIntroActive(void) { return arenaIntroAge < IntroEnd; }
 
@@ -202,7 +201,7 @@ bool arenaTickVictory(void)
     int fade = victoryAge-VictoryHold-VictoryDrain;
     if (fade > 0) setBrightness(1, -16*fade/VictoryFade);
     if (fade < VictoryFade) return false;
-    clearedArena = true;
+    activeGame.campaignFlags |= SplitHeadCleared;
     return true;
 }
 
