@@ -111,10 +111,12 @@ Manifest 75 built and verified 183 assets. The 64,202-byte player file contains 
 
 New Game, the school shortcut, Continue, doors and scripted swaps share room entry. Resource loading is separate from arrival scenes. Title return and failed entries release the field and room buffers. Host tests covered 82 descriptors, six restored variants and ten camera overlays. The visible melonDS DSi replay repeated the school segment through both supplies and restarted from title. All five notebook sites passed cold loads, including synthetic Gordon, church and bridge saves. The Cafe restored one enemy slot and the bridge restored its lowered span and loaded panel. No arrival dialogue started. The synthetic saves do not establish progression. Check scripted transitions and failure paths separately.
 
+The boiler, valve and church bell now retry preempted loops. A host mixer with 16 occupied channels verified initial starvation, displacement by dialogue, reacquisition with the requested volume and pan, no stale updates and owner cleanup. Field banks, radio, mono and stereo checks passed. Confirm audible timing separately on DSi.
+
 ## Next work
 
-1. Test ambient loop recovery under channel pressure.
-2. Check the required package entries and schemas on host and device.
+1. Verify package completeness against the converter and boot checker.
+2. Confirm missing entries and schema errors fail before play.
 3. Audit remaining bounds and verify affected scripted entries.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

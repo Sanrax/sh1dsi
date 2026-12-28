@@ -134,9 +134,14 @@ unsigned fieldAudioVolume(unsigned id)
 
 int fieldAudioLoop(unsigned id, unsigned volume)
 {
+    return fieldAudioMaintain(-1, id, volume);
+}
+
+int fieldAudioMaintain(int handle, unsigned id, unsigned volume)
+{
     if (!area || id >= ToneCount || tones[id].owner != area || !tones[id].repeat || volume > 127) return -1;
     unsigned repeat = tones[id].repeat;
     const AudioTone *tone = &tones[id].tone;
-    return audioPlayOwned(area, area + tone->offset, tone->bytes-2u*repeat,
-                          tone->rate, volume, tone->pan, true, repeat/2);
+    return audioMaintainLoop(handle, area, area + tone->offset, tone->bytes-2u*repeat,
+                             tone->rate, volume, tone->pan, repeat/2);
 }

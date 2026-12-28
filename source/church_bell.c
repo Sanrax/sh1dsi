@@ -23,7 +23,7 @@ static struct {
 } bell;
 _Static_assert(sizeof bell == 12, "bell sound layout");
 static uint8_t *bellSamples;
-static int bellChannel = -1, bellVolume, bellPan;
+static int bellChannel = -1;
 static unsigned lobbyAge;
 static Caption caption;
 
@@ -92,15 +92,8 @@ void churchBellUpdateAudio(void)
     // The stairwell and entrance share the same loop. The entrance shot
     // puts most of the source on the right in the original stereo mix.
     int pan = room == FirstFloor ? 92 : 64;
-    if (bellChannel < 0) {
-        bellChannel = audioPlayOwned(bellSamples, bellSamples, bell.bytes-2u*bell.repeat,
-                                      bell.rate, volume, pan, true, bell.repeat/2);
-    } else {
-        if (volume != bellVolume) audioSetVolume(bellChannel, volume);
-        if (pan != bellPan) audioSetPan(bellChannel, pan);
-    }
-    bellVolume = volume;
-    bellPan = pan;
+    bellChannel = audioMaintainLoop(bellChannel, bellSamples, bellSamples, bell.bytes-2u*bell.repeat,
+                                    bell.rate, volume, pan, bell.repeat/2);
 }
 
 bool churchBellActive(void) { return bellAge >= 0; }

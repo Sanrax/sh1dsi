@@ -126,13 +126,18 @@ static void playDrainSound(void)
 }
 
 static int waterChannel = -1, boilerChannel = -1;
+// The valve cue survives starvation and preemption, even at zero gain.
+static bool waterRunning;
 
 static const char *selectRoomAudio(RoomId room, const GameState *state)
 {
     FieldBank bank = roomAudioBank(room);
     if (!fieldAudioSelect(bank, openAsset)) return "Missing or invalid field sound bank.";
     if (!fieldMusicSelect(roomOverlay(room), state, openAsset)) return "Missing or invalid music bank.";
-    if (bank != FxRoof) waterChannel = -1;
+    if (bank != FxRoof) {
+        waterRunning = false;
+        waterChannel = -1;
+    }
     if (bank != FxBoiler) boilerChannel = -1;
     return NULL;
 }
@@ -143,23 +148,16 @@ static void playValveSound(ValveSound sound)
         fieldAudioPlay(sound == ValveCreak ? ValveCreakSound : ValveClickSound);
         return;
     }
-    if (waterChannel >= 0) {
-        audioStop(waterChannel);
-        waterChannel = -1;
-    }
-    if (sound == ValveStartWater) waterChannel = fieldAudioLoop(ValveWaterSound, 0);
+    audioStop(waterChannel);
+    waterRunning = sound == ValveStartWater;
+    waterChannel = waterRunning ? fieldAudioLoop(ValveWaterSound, 0) : -1;
 }
 
 static void updateValveWater(void)
 {
-    static unsigned previous;
-    if (waterChannel < 0) {
-        previous = 0;
-        return;
-    }
+    if (!waterRunning) return;
     unsigned volume = roofValveVolume()*fieldAudioVolume(ValveWaterSound)/4096;
-    if (volume != previous) audioSetVolume(waterChannel, volume);
-    previous = volume;
+    waterChannel = fieldAudioMaintain(waterChannel, ValveWaterSound, volume);
 }
 
 static void playSlotSound(bool unlocked)
@@ -169,17 +167,12 @@ static void playSlotSound(bool unlocked)
 
 static void updateBoilerHum(void)
 {
-    static unsigned previousVolume;
     unsigned volume = boilerVolume()*fieldAudioVolume(BoilerHum)/127;
-    if (!volume) {
-        if (boilerChannel >= 0) audioStop(boilerChannel);
+    if (volume) boilerChannel = fieldAudioMaintain(boilerChannel, BoilerHum, volume);
+    else {
+        audioStop(boilerChannel);
         boilerChannel = -1;
-    } else if (boilerChannel < 0) {
-        boilerChannel = fieldAudioLoop(BoilerHum, volume);
-    } else if (previousVolume != volume) {
-        audioSetVolume(boilerChannel, volume);
     }
-    previousVolume = volume;
 }
 
 static const struct { uint8_t open, close; } doorTones[RoomSoundCount] = {
@@ -206,6 +199,7 @@ static void endSession(int bg)
     musicStop();
     churchBellUnloadAudio();
     roomRelease();
+    waterRunning = false;
     waterChannel = boilerChannel = -1;
 }
 

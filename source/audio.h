@@ -19,6 +19,10 @@ int audioPlay(const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume, ui
               bool loop, uint16_t repeat);
 int audioPlayOwned(const void *owner, const void *pcm, uint32_t bytes, uint16_t rate, uint8_t volume,
                    uint8_t pan, bool loop, uint16_t repeat);
+// Maintain one loop until its owner stops it or releases the bank.
+// A negative return means all channels are busy. Retry on the next update.
+int audioMaintainLoop(int handle, const void *owner, const void *pcm, uint32_t bytes,
+                      uint16_t rate, uint8_t volume, uint8_t pan, uint16_t repeat);
 void audioStop(int handle);
 void audioSetVolume(int handle, uint8_t volume);
 void audioSetRate(int handle, uint16_t rate);

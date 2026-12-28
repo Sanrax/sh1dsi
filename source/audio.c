@@ -118,6 +118,17 @@ bool audioOwnsChannel(int handle)
     return ownedChannel(handle) >= 0;
 }
 
+int audioMaintainLoop(int handle, const void *owner, const void *pcm, uint32_t bytes,
+                      uint16_t rate, uint8_t volume, uint8_t pan, uint16_t repeat)
+{
+    if (!audioOwnsChannel(handle))
+        return audioPlayOwned(owner, pcm, bytes, rate, volume, pan, true, repeat);
+    unsigned channel = handle % Channels;
+    if (channels[channel].volume != volume) audioSetVolume(handle, volume);
+    if (channels[channel].pan != pan) audioSetPan(handle, pan);
+    return handle;
+}
+
 void audioStop(int handle)
 {
     int channel = ownedChannel(handle);

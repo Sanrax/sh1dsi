@@ -23,6 +23,7 @@ void fieldAudioReset(void);
 void fieldAudioPlay(int id);
 void fieldAudioPlayMixed(unsigned id, unsigned volume, unsigned pan);
 unsigned fieldAudioVolume(unsigned id);
+int fieldAudioMaintain(int handle, unsigned id, unsigned volume);
 int fieldAudioLoop(unsigned id, unsigned volume);
 
 #endif
