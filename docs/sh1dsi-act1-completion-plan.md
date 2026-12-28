@@ -14,8 +14,9 @@
 
 * [x] **Opening & Cheryl chase:** Wire New Game into the opening crash/awakening and Old Town approach to the alley using existing `movie.c`, `cinematic.c`, `environment.c`, and sector streaming.
 * [x] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
-* [ ] **Opening presentation and traversal** — Verify title selection alignment, notebook lettering, animated dialogue and the post-sighting diagonal run on DSpico. Compare the street fog transition, scripted borders, alley takeover, weather, flies at both bodies, closed-gate touch controls and wall fixtures including the Cafe poster against USA 1.1.
-* [ ] **Alley camera fidelity** — Reproduce the reported missing tilt and angle changes against USA 1.1. Compare turns, both gates, the match, corpse approach, reveal and return to play at matched positions, headings and ticks. Trace MAP0_S00 road selection, `MapEvent_CutsceneAlleyNightmare`, waypoint execution and the shared camera transforms. Fix the first divergence and verify framing, roll and timing in melonDS against PS1.
+* [x] Check the reported title alignment, small text, caption rollout, borders, fog, gate controls, rain, insect groups and Cafe poster in focused host and melonDS tests. See [port status](PORT_STATUS.md) for the measurements and remaining differences.
+* [x] Reproduce the street collision stop and missing camera tilt. Test the intersection, scripted takeovers, match controls and wheelchair view against USA 1.1. Compare the fence approach and reveal in melonDS.
+* [ ] Retest the display, audio, diagonal run and west approach on DSpico with regenerated assets. Check matched-input movement timing, camera handoff, enemy activation and the fence geometry swap before signing off on fidelity.
 * [x] **Cafe 5to2 progression** — The New Game replay verified Cybil’s handgun, flashlight, kitchen knife, Old Town map, first Air Screamer fight, Pocket Radio and cold Continue. Check flight and dialogue timing and restore window debris separately.
 
 **Done when:** New Game plays continuously from the opening through Cafe 5to2, Harry acquires his starting gear authentically, and the Air Screamer validates flying movement, 3D vertical hit queries, and `EnemySpecies` in real play.

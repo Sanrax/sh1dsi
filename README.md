@@ -55,6 +55,7 @@ From the `dist` folder, copy `sh1dsi.nds` and the `sh1dsi` folder to the root of
 | B + Up or Down | Run forward or jump backward while the weapon is lowered |
 | L, L + Left/Right, L + Down | Look ahead, sidestep, quick turn |
 | A / B | Interact or confirm / cancel |
+| A or B during an untimed alley message | Reveal the rest of the line, then press again to dismiss it. |
 | Hold R + press A | Ready the equipped weapon and attack. For melee, tap A, hold A or press again during a tap for a follow-up. |
 | Tap or hold A near a downed enemy | Face the enemy and tap A to kick or hold A to stomp. Lower a readied firearm first. |
 | X / Y | Open the map / toggle the flashlight |
