@@ -16,7 +16,7 @@ typedef struct {
     uint16_t version, bytes;
 } Format;
 
-static const Format gameFormat = {{'S','H','G','S'}, 9, sizeof(GameState)};
+static const Format gameFormat = {{'S','H','G','S'}, 10, sizeof(GameState)};
 static const Format optionsFormat = {{'S','H','O','P'}, 1, sizeof(Settings)};
 typedef struct {
     Format format;
@@ -158,31 +158,32 @@ static bool validGame(const GameState *p)
            p->playerHealth > 0 && p->playerHealth <= MaxPlayerHealth &&
            p->healthSaturation >= 0 && p->healthSaturation <= AmpouleDuration &&
            validInventory(p) && !(p->paperMapFlags & ~0x00fffffeu) &&
-           !(p->campaignFlags & ~(SplitHeadCleared | GordonKeyTaken | ChurchMarked)) &&
-           (!gameEvent(p, PictureCardDoorOpened) || (p->flags & PictureCardHeld)) &&
-           !(p->flags & ~(PianoSolved | PickupFlags | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
-           (!(p->flags & SilverHeld) || (p->flags & PianoSolved)) &&
-           (!(p->flags & HandOpened) || (p->flags & ChemicalTaken)) &&
-           (!(p->flags & GoldHeld) || (p->flags & HandOpened)) &&
-           (!(p->flags & SunPlaced) || (p->flags & GoldHeld)) &&
-           (!(p->flags & MoonPlaced) || (p->flags & SilverHeld)) &&
+           !(p->campaignFlags & ~(SplitHeadCleared | ChurchMarked)) &&
+           (!gameEvent(p, PictureCardDoorOpened) || gameEvent(p, PictureCardHeld)) &&
+           !(p->flags & ~(PianoSolved | LatchOpen | NotebookRead | HandOpened | TowerFlags | BoilerPowered)) &&
+           (!gameEvent(p, SilverHeld) || (p->flags & PianoSolved)) &&
+           (!(p->flags & HandOpened) || gameEvent(p, ChemicalTaken)) &&
+           (!gameEvent(p, GoldHeld) || (p->flags & HandOpened)) &&
+           (!(p->flags & SunPlaced) || gameEvent(p, GoldHeld)) &&
+           (!(p->flags & MoonPlaced) || gameEvent(p, SilverHeld)) &&
            (!(p->flags & BoilerPowered) || (p->flags & MoonPlaced)) &&
-           (!(p->campaignFlags & (GordonKeyTaken | ChurchMarked)) || (p->campaignFlags & SplitHeadCleared)) &&
-           !(p->schoolFlags & ~(UINT16_MAX | RestoredSchoolFlags)) &&
+           (!(gameEvent(p, GordonKeyTaken) || (p->campaignFlags & ChurchMarked)) || (p->campaignFlags & SplitHeadCleared)) &&
+           !(p->schoolFlags & ~(RoofPuzzleFlags | SchoolDoorFlags | BasementGateOpen | ShotgunStallOpen |
+                                RestoredSchoolFlags)) &&
            (!(p->schoolFlags & RestoredSchoolFlags) || (p->campaignFlags & SplitHeadCleared)) &&
-           (!(p->schoolFlags & (GordonAddressMarked | GordonDoorUnlocked)) || (p->campaignFlags & GordonKeyTaken)) &&
+           (!(p->schoolFlags & (GordonAddressMarked | GordonDoorUnlocked)) || gameEvent(p, GordonKeyTaken)) &&
            (!(p->schoolFlags & DahliaSeen) || (p->schoolFlags & ChurchFilmSeen)) &&
-           (!(p->schoolFlags & (FlaurosTaken | DrawbridgeKeyTaken)) || (p->schoolFlags & DahliaSeen)) &&
-           (!(p->schoolFlags & DrawbridgePowered) || (p->schoolFlags & DrawbridgeKeyTaken)) &&
+           (!(gameEvent(p, FlaurosTaken) || gameEvent(p, DrawbridgeKeyTaken)) || (p->schoolFlags & DahliaSeen)) &&
+           (!(p->schoolFlags & DrawbridgePowered) || gameEvent(p, DrawbridgeKeyTaken)) &&
            (!(p->schoolFlags & DrawbridgeLowered) || (p->schoolFlags & DrawbridgePowered)) &&
            !(p->lockerFlags & ~LockerFlags) &&
-           (!(p->schoolFlags & ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
+           (!gameEvent(p, ShotgunTaken) || (p->schoolFlags & ShotgunStallOpen)) &&
            (!(p->lockerFlags & LockerBodyFell) || (p->lockerFlags & CatLockerOpened)) &&
-           (!(p->lockerFlags & LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&
-           (!(p->lockerFlags & LibraryReserveUnlocked) || (p->lockerFlags & LibraryReserveKeyTaken)) &&
-           (!(p->schoolFlags & RoofBallPlugged) || (p->flags & RubberBallHeld)) &&
-           (!(p->schoolFlags & ClassroomDoorUnlocked) || (p->schoolFlags & ClassroomKeyTaken)) &&
-           (!(p->schoolFlags & (RoofKeyFlushed | ClassroomKeyTaken)) ||
+           (!gameEvent(p, LibraryReserveKeyTaken) || (p->lockerFlags & LockerBodyFell)) &&
+           (!(p->lockerFlags & LibraryReserveUnlocked) || gameEvent(p, LibraryReserveKeyTaken)) &&
+           (!(p->schoolFlags & RoofBallPlugged) || gameEvent(p, RubberBallHeld)) &&
+           (!(p->schoolFlags & ClassroomDoorUnlocked) || gameEvent(p, ClassroomKeyTaken)) &&
+           (!((p->schoolFlags & RoofKeyFlushed) || gameEvent(p, ClassroomKeyTaken)) ||
             (p->schoolFlags & RoofPuzzleFlags) == RoofPuzzleFlags);
 }
 

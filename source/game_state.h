@@ -5,18 +5,20 @@
 #include "inventory.h"
 #include "map_overlay.h"
 
-enum { PianoSolved = 1, SilverHeld = 2, LatchOpen = 4, NotebookRead = 8 };
-enum { DrinkHeld = 16, KitHeld = 32, ChemicalTaken = 64 };
-enum { HandOpened = 128, GoldHeld = 256 };
+enum { PianoSolved = 1, LatchOpen = 4, NotebookRead = 8, HandOpened = 128 };
 enum { SunPlaced = 512, MoonPlaced = 1024, TowerFlags = SunPlaced | MoonPlaced };
 enum { BoilerPowered = 2048 };
-enum { LobbyKitHeld = 4096, LobbyBulletsHeld = 8192, PictureCardHeld = 16384, RubberBallHeld = 32768 };
-enum { PickupFlags = SilverHeld | DrinkHeld | KitHeld | ChemicalTaken | GoldHeld |
-                     LobbyKitHeld | LobbyBulletsHeld | PictureCardHeld | RubberBallHeld };
+// USA 1.1 MAP_EVENTS completion IDs. Common boxes are distinct even
+// when their rewards share an inventory slot or inspection model.
+enum {
+    ChemicalTaken = 68, GoldHeld = 69, SilverHeld = 70, PictureCardHeld = 93,
+    ShotgunTaken = 95, LibraryReserveKeyTaken = 108, RubberBallHeld = 110,
+    ClassroomKeyTaken = 114, GordonKeyTaken = 137, FlaurosTaken = 177, DrawbridgeKeyTaken = 178,
+    DrinkHeld = 608, KitHeld = 609, BasementAmpouleTaken = 615, BasementShellsTaken = 616,
+    BasementSpareShellsTaken = 617, LobbyKitHeld = 618, LobbyBulletsHeld = 619
+};
 enum { RoofKeySeen = 1, RoofBallPlugged = 2, RoofValveSign = 4, RoofKeyFlushed = 8 };
-enum { ClassroomKeyTaken = 16 };
 enum { RoofPuzzleFlags = RoofKeySeen | RoofBallPlugged | RoofValveSign | RoofKeyFlushed };
-enum { RoofFlags = RoofPuzzleFlags | ClassroomKeyTaken };
 enum { ClassroomDoorUnlocked = 32, ClassroomExitUnlatched = 64,
        UpperEastNorthUnlatched = 128, UpperEastSouthUnlatched = 256,
        LowerEastUnlatched = 512 };
@@ -24,21 +26,18 @@ enum { EastHallLatches = UpperEastNorthUnlatched | UpperEastSouthUnlatched };
 enum { RestoredEastLatch = 1u<<16, RestoredLobbyLatch = 1u<<17,
        SchoolExitWestLatch = 1u<<18, SchoolExitEastLatch = 1u<<19, GordonAddressMarked = 1u<<20,
        GordonDoorUnlocked = 1u<<21, ChurchFilmSeen = 1u<<22, DahliaSeen = 1u<<23,
-       FlaurosTaken = 1u<<24, DrawbridgeKeyTaken = 1u<<25,
        DrawbridgePowered = 1u<<26, DrawbridgeLowered = 1u<<27 };
 enum { RestoredDoorFlags = RestoredEastLatch | RestoredLobbyLatch | SchoolExitWestLatch | SchoolExitEastLatch,
-       ChurchFlags = ChurchFilmSeen | DahliaSeen | FlaurosTaken | DrawbridgeKeyTaken,
+       ChurchFlags = ChurchFilmSeen | DahliaSeen,
        DrawbridgeFlags = DrawbridgePowered | DrawbridgeLowered,
        RestoredSchoolFlags = RestoredDoorFlags | GordonAddressMarked | GordonDoorUnlocked | ChurchFlags | DrawbridgeFlags,
        SchoolDoorFlags = ClassroomDoorUnlocked | ClassroomExitUnlatched | EastHallLatches |
                          LowerEastUnlatched | RestoredDoorFlags | GordonDoorUnlocked };
 enum { BasementGateOpen = 1024 };
-enum { BasementAmpouleTaken = 2048, BasementShellsTaken = 4096, BasementSpareShellsTaken = 8192 };
-enum { ShotgunTaken = 16384, ShotgunStallOpen = 32768 };
-enum { SupplyFlags = BasementAmpouleTaken | BasementShellsTaken | BasementSpareShellsTaken | ShotgunTaken };
+enum { ShotgunStallOpen = 32768 };
 enum { HandgunCapacity = 15, RifleCapacity = 6, ShotgunCapacity = 6 };
-enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveKeyTaken = 4, LibraryReserveUnlocked = 8 };
-enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveKeyTaken | LibraryReserveUnlocked };
+enum { CatLockerOpened = 1, LockerBodyFell = 2, LibraryReserveUnlocked = 8 };
+enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveUnlocked };
 // IDs from the USA 1.1 savegame.
 enum { KatanaRoomUnlocked = 57, ChannelingStoneUnlocked = 58, ChainsawFueled = 61,
        GasolineUnlocked = 62, RockDrillFueled = 183 };
@@ -46,7 +45,7 @@ enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
-enum { SplitHeadCleared = 1, GordonKeyTaken = 2, ChurchMarked = 4 };
+enum { SplitHeadCleared = 1, ChurchMarked = 4 };
 enum { RadioOn = 1, FlashlightOff = 2 };
 enum { EnemyMapCount = MapOverlayCount };
 enum { EndingGoodPlus = 1, EndingGood = 2, EndingBadPlus = 4, EndingBad = 8, EndingUfo = 16 };

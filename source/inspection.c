@@ -478,8 +478,8 @@ static enum { DrainIdle, DrainStopping, DrainKneeling, DrainReveal, DrainRising 
 static unsigned drainReveal;
 static bool drainPlug;
 
-unsigned roofDrainFlags(void) { return activeGame.schoolFlags & RoofFlags; }
-void roofDrainSetFlags(unsigned flags) { activeGame.schoolFlags |= flags & RoofFlags; }
+unsigned roofDrainFlags(void) { return activeGame.schoolFlags & RoofPuzzleFlags; }
+void roofDrainSetFlags(unsigned flags) { activeGame.schoolFlags |= flags & RoofPuzzleFlags; }
 bool roofDrainActive(void) { return drainPhase != DrainIdle; }
 
 void roofDrainCancel(void)

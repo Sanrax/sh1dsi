@@ -53,16 +53,16 @@ static const struct {
     [PictureCard] = {0, 0, PictureCardHeld, cardCorners, sizeof cardCorners/sizeof(Corner)},
     [RubberBall] = {0, 0, RubberBallHeld, ballCorners, sizeof ballCorners/sizeof(Corner)},
     // MAP1_S02 point 103.
-    [ClassroomKey] = {-66355, -211353, 0, classroomKeyCorners, sizeof classroomKeyCorners/sizeof(Corner)},
+    [ClassroomKey] = {-66355, -211353, ClassroomKeyTaken, classroomKeyCorners, sizeof classroomKeyCorners/sizeof(Corner)},
     // MAP1_S03 point 82.
-    [LibraryReserveKey] = {-247070, 82862, 0, libraryKeyCorners, sizeof libraryKeyCorners/sizeof(Corner)},
+    [LibraryReserveKey] = {-247070, 82862, LibraryReserveKeyTaken, libraryKeyCorners, sizeof libraryKeyCorners/sizeof(Corner)},
     // MAP1_S02 points 107–109. Both shell boxes share the inspection model.
     [BasementAmpoule] = {78028, -238223, BasementAmpouleTaken, ampouleCorners, sizeof ampouleCorners/sizeof(Corner)},
     [BasementShells] = {78438, -236462, BasementShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
     [BasementSpareShells] = {78233, -235110, BasementSpareShellsTaken, shellCorners, sizeof shellCorners/sizeof(Corner)},
     [RestroomShotgun] = {73318, 243712, ShotgunTaken, shotgunCorners, sizeof shotgunCorners/sizeof(Corner)},
     // MAP1_S06 point 10.
-    [GordonKey] = {85606, -70696, 0, gordonKeyCorners, sizeof gordonKeyCorners/sizeof(Corner)},
+    [GordonKey] = {85606, -70696, GordonKeyTaken, gordonKeyCorners, sizeof gordonKeyCorners/sizeof(Corner)},
     // MAP2_S01 point 1 shares a single facing trigger between the altar items.
     [Flauros] = {0, 0, FlaurosTaken, flaurosCorners, sizeof flaurosCorners/sizeof(Corner)},
     [DrawbridgeKey] = {0, 0, DrawbridgeKeyTaken, drawbridgeKeyCorners, sizeof drawbridgeKeyCorners/sizeof(Corner)},
@@ -462,7 +462,7 @@ bool latchStart(void)
 
 bool latchUnlocked(void) { return activeGame.flags & LatchOpen; }
 
-bool pickupGordonKeyTaken(void) { return activeGame.campaignFlags & GordonKeyTaken; }
+bool pickupGordonKeyTaken(void) { return gameEvent(&activeGame, GordonKeyTaken); }
 
 bool pickupActive(void)
 {
@@ -506,7 +506,7 @@ void pickupStart(void)
     }
     if (roomCurrent() == EquipmentRoom) {
         if (!models[Chemical].loaded || !playerFacingChemical()) return;
-        if (activeGame.flags & ChemicalTaken) {
+        if (gameEvent(&activeGame, ChemicalTaken)) {
             phase = EmptyShelfNotice;
             ticks = shown = 0;
         } else {
@@ -516,7 +516,7 @@ void pickupStart(void)
     }
     if (roomCurrent() == ChemistryLab) {
         if (!statueOpened() || !fieldEventFacingHand()) return;
-        if (activeGame.flags & GoldHeld) {
+        if (gameEvent(&activeGame, GoldHeld)) {
             phase = EmptyHandNotice;
             ticks = shown = 0;
         } else {
@@ -596,17 +596,11 @@ bool pickupHidden(PickupItem item)
 {
     if ((unsigned)item >= FieldPickup) return true;
     if (phase == Inspecting && activeItem == item) return true;
-    if (item == ClassroomKey)
-        return !(roofDrainFlags() & RoofKeyFlushed) || (roofDrainFlags() & ClassroomKeyTaken);
-    if (item == LibraryReserveKey)
-        return !(lockerFlags() & LockerBodyFell) || (lockerFlags() & LibraryReserveKeyTaken);
-    if (item == GordonKey)
-        return !arenaCleared() || pickupGordonKeyTaken();
-    if (item == Flauros || item == DrawbridgeKey)
-        return (activeGame.schoolFlags & pickups[item].flag) ||
-               (item == Flauros && dahliaActive() && !dahliaFlaurosPlaced());
-    if (item >= BasementAmpoule) return (activeGame.schoolFlags & pickups[item].flag) != 0;
-    return (activeGame.flags & pickups[item].flag) != 0;
+    if (gameEvent(&activeGame, pickups[item].flag)) return true;
+    if (item == ClassroomKey) return !(roofDrainFlags() & RoofKeyFlushed);
+    if (item == LibraryReserveKey) return !(lockerFlags() & LockerBodyFell);
+    if (item == GordonKey) return !arenaCleared();
+    return item == Flauros && dahliaActive() && !dahliaFlaurosPlaced();
 }
 
 PickupSound pickupTick(unsigned pressed)
@@ -738,11 +732,7 @@ PickupSound pickupTick(unsigned pressed)
                         fieldEventCollect(field.state,entry->flag);
                         if (entry->page) mapCollect(field.state,entry->page);
                         if (reward.id == ItemPocketRadio) radioSetEnabled(true);
-                    } else if (activeItem == ClassroomKey) roofDrainSetFlags(ClassroomKeyTaken);
-                    else if (activeItem == LibraryReserveKey) lockerSetFlags(LibraryReserveKeyTaken);
-                    else if (activeItem == GordonKey) activeGame.campaignFlags |= GordonKeyTaken;
-                    else if (activeItem >= BasementAmpoule) activeGame.schoolFlags |= pickups[activeItem].flag;
-                    else activeGame.flags |= pickups[activeItem].flag;
+                    } else fieldEventCollect(&activeGame, pickups[activeItem].flag);
                     ItemId item = reward.id;
                     if (inventoryItemKind(item) == ItemWeapon) weaponCollect(item);
                 }

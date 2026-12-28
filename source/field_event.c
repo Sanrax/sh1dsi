@@ -137,7 +137,7 @@ static FieldInteraction trigger(void)
 
 static FieldInteraction drain(const char *directory, DrainPoint point, bool plug)
 {
-    if ((point == HangingKeyDrain && (roofDrainFlags() & ClassroomKeyTaken)) ||
+    if ((point == HangingKeyDrain && gameEvent(&activeGame, ClassroomKeyTaken)) ||
         (plug && !roofDrainCanPlug(point))) return (FieldInteraction){0};
     bool ok = roofDrainStart(directory, point, plug);
     if (ok) setBrightness(1, 0);

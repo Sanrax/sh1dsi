@@ -74,7 +74,7 @@ void mapStoryMarks(GameState *state)
     if (story & GordonAddressMarked) gameSetEvent(state, MarkGordonSign, true);
     if (story & GordonDoorUnlocked) gameSetEvent(state, MarkGordonArrows, true);
     if (state->campaignFlags & ChurchMarked) gameSetEvent(state, MarkChurchCircle, true);
-    if (state->room == BalkanChurch) gameSetEvent(state, MarkChurchCheck, story & DrawbridgeKeyTaken);
+    if (state->room == BalkanChurch) gameSetEvent(state, MarkChurchCheck, gameEvent(state, DrawbridgeKeyTaken));
     if (story & DrawbridgeLowered && gameEvent(state, MarkBridgeCross)) {
         gameSetEvent(state, MarkBridgeCorrection, true);
         gameSetEvent(state, MarkBridgeArrow, true);
