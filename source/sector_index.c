@@ -1,3 +1,4 @@
+#include "room_contract.h"
 #include "sector_index.h"
 #include <stdlib.h>
 #include <string.h>
@@ -60,7 +61,7 @@ bool sectorIndexLoad(SectorIndex *index, FILE *file, long fileBytes)
     uint32_t offset = sizeof header+header.count*sizeof *sectors;
     for (unsigned i = 0; valid && i < header.count; i++) {
         WorldSector *s = &sectors[i];
-        valid = s->offset == offset && s->size && s->size <= 512*1024 &&
+        valid = s->offset == offset && s->size && s->size <= SectorByteLimit &&
                 s->size <= (uint32_t)fileBytes-offset && validSector(s);
         if (valid) offset += s->size;
     }

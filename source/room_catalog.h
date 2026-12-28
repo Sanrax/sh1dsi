@@ -20,7 +20,6 @@ typedef struct {
     const char *enemyAssets[EnemyTextureSlots];
     const char *messages;
     const char *pickups; // Optional event-ordered pickup bank.
-    const char *format; // SHM2 by default for non-sector rooms.
     RoomStorage storage;
     FieldBank audio;
     RoomId sharedLayout;

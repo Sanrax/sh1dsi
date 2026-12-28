@@ -4,6 +4,7 @@ from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
 
+from room_format import encode, HEIGHT_CYLINDERS
 from room import (ROOM_EDGE_HEIGHTS, ROOM_NORMALS, RAISED_SPAN, controlled_edges, edge_stream,
                   batch_order, model_directory, prop_table, mesh_normals, corner_normal, lit_geometry)
 
@@ -701,12 +702,9 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     geometry = (shaded_geometry if lit else packed_geometry)(groups, page_map, row_map)
     flags = ROOM_EDGE_HEIGHTS | (ROOM_NORMALS if lit else 0)
     height_cylinders = room == 57 or (4, -3) in coordinates
-    result = bytearray(struct.pack("<4sHHII", b"SHMF" if height_cylinders else b"SHME",
-                                   len(pages), len(groups), len(texture), len(palette)))
-    result.extend(struct.pack("<BBHii", room, flags, len(slot0), *origin))
-    result.extend(b"".join(struct.pack("<IHHI", *p) for p in pages))
-    result.extend(texture)
-    result.extend(palette)
+    if height_cylinders:
+        flags |= HEIGHT_CYLINDERS
+    result = bytearray()
     walls = b"".join(struct.pack("<8h", *edge) for edge in edges)
     if (5, -3) in coordinates:
         # MAP2_S00 enables group 3 until event 166 lowers the bridge.
@@ -722,7 +720,8 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         result.extend(b"".join(struct.pack("<5h", rx, y, rz, sx, sz) for rx, y, rz, _, sx, sz in planes))
         result.extend(samples)
     bounds = (origin[0]-dx, origin[1]-dz, origin[0]+dx, origin[1]+dz)
-    return bounds, result + prop_table(pivots) + geometry
+    return bounds, encode(room, flags, len(slot0), origin, pages, len(groups), texture, palette,
+                          result, b"", prop_table(pivots), geometry, sector=True)
 
 
 def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None):

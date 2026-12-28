@@ -8,7 +8,7 @@ from pathlib import Path
 
 NAME = "manifest.dat"
 # Increment when the package gains a required asset or changes a file schema.
-VERSION = 75
+VERSION = 76
 HEADER = struct.Struct("<4sHH")
 ENTRY = struct.Struct("<32sI4sI")
 
@@ -36,19 +36,16 @@ FORMATS = {
     "SHEF": "alleyenemies bird courtyardenemies",
     "SHF1": "handgun hprgun rifle shotgun",
     "SHF2": "fxboiler fxcafe fxcommon fxkeys fxmedals fxopening fxroof fxslot",
-    "SHF4": "firstfloor",
     "SHFX": "particles",
     "SHGO": "gameover",
-    "SHH1": "uppernorth",
     "SHI2": "inventory",
-    "SHI3": "infirmary",
     "SHIE": "interactions",
     "SHJ3": "jammeddoors",
-    "SHL3": "laboratory",
     "SHLI": "locker",
-    "SHM2": (
+    "SHM2": "music",
+    "SHR7": (
         "basement boiler classroomnorth classroomsouth clockroom corridor courtyard east "
-        "eastclassroomnorth eastclassroomsouth fartower library libraryreserve music "
+        "eastclassroomnorth eastclassroomsouth fartower library libraryreserve "
         "otherworldbasement otherworldeast otherworldentrance otherworldinfirmary "
         "otherworldlobby otherworldnorth otherworldside otherworldsouth otherworlduppereast "
         "otherworlduppermens otherworlduppernorth otherworlduppersouth otherworldupperwest "
@@ -57,15 +54,10 @@ FORMATS = {
         "schoolreception schoolreserve schoolrestroom schoolwest south splitheadarena "
         "storageroom teachersnorth teacherssouth uppermensroom uppernortheast uppernorthwest "
         "upperrestroom uppersoutheast uppersouthwest upperwest westclassroomnorth "
-        "westclassroomsouth"
+        "westclassroomsouth firstfloor uppernorth infirmary laboratory rooftop otherworld "
+        "otherworldlocker basementstorage mensrestroom otherworldboiler restoredboiler equipment room north"
     ),
-    "SHM3": "rooftop",
-    "SHM4": "otherworld",
-    "SHM5": "otherworldlocker",
-    "SHM6": "basementstorage",
-    "SHM7": "mensrestroom movement",
-    "SHM8": "otherworldboiler",
-    "SHMA": "restoredboiler",
+    "SHM7": "movement",
     "SHMU": "song11 song18 song26 song27 song3 song30 song6 song8 song9",
     "SHN1": "notebook",
     "SHNT": "cafenotices",
@@ -75,9 +67,7 @@ FORMATS = {
     "SHPH": "phone",
     "SHPI": "cafeitems",
     "SHPL": "piano",
-    "SHQ2": "equipment",
     "SHR1": "cardslot",
-    "SHR6": "room",
     "SHRA": "radio",
     "SHRS": "shotgunstall",
     "SHS1": "score",
@@ -88,7 +78,6 @@ FORMATS = {
     "SHT2": "tower",
     "SHTD": "teacherdirectory",
     "SHTR": "transitions",
-    "SHU1": "north",
     "SHUI": "options title",
     "SHV1": "hand",
     "SHV2": "roofvalve",

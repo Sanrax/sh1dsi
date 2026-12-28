@@ -5,7 +5,7 @@
 #include <stdio.h>
 
 typedef enum { NoFloorData, CountedFloorPlanes, CountedGroundPlanes } FloorLayout;
-typedef enum { FixedEdges, CountedEdges, HeightEdges, HeightEdgesAndCylinders } EdgeLayout;
+typedef enum { CountedEdges, HeightEdges, HeightEdgesAndCylinders } EdgeLayout;
 bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLayout floorLayout,
                    RoomOrigin origin);
 typedef struct { int height, slopeX, slopeZ; } Floor;

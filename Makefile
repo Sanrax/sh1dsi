@@ -39,3 +39,12 @@ build/revision.h: revision
 
 $(BUILDDIR)/source/game_menu.c.o: build/revision.h
 $(BUILDDIR)/source/game_menu.c.o: CFLAGS += -include build/revision.h
+
+build/room_contract.h: tools/room_format.py
+	@mkdir -p build
+	@python3 $< $@.tmp
+	@mv $@.tmp $@
+
+ROOM_OBJECTS := $(addprefix $(BUILDDIR)/source/,room.c.o room_asset.c.o sector_index.c.o)
+$(ROOM_OBJECTS): build/room_contract.h
+$(ROOM_OBJECTS): CFLAGS += -Ibuild

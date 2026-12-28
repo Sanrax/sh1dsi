@@ -12,10 +12,10 @@
 
 **Why:** loadRoom() and the converter branch on legacy room IDs and format magics for textures, geometry, collision and embedded resources.
 
-- [ ] Define one versioned, bounded section-based room format for geometry, collision, resource references and prop metadata; retain flat/indexed/streamed storage where useful.
-- [ ] Make loading/validation section-driven rather than room-ID-driven. Preserve VRAM allocation rules, streamed block bounds and the existing hardware rendering path.
-- [ ] Migrate existing legacy formats gradually. Remove superseded branches only after the migrated consumers pass focused checks.
-- [ ] Share schema constants and validate counts, offsets, resource requirements and converter/runtime compatibility.
+- [x] Define one versioned, bounded section-based room format for geometry, collision, resource references and prop metadata; retain flat/indexed/streamed storage where useful.
+- [x] Make loading/validation section-driven rather than room-ID-driven. Preserve VRAM allocation rules, streamed block bounds and the existing hardware rendering path.
+- [x] Migrate existing legacy formats gradually. Remove superseded branches only after the migrated consumers pass focused checks.
+- [x] Share schema constants and validate counts, offsets, resource requirements and converter/runtime compatibility.
 
 **Done when:** Ordinary rooms use the same loader and format; room-specific resources are declared in data or their owning modules.
 
@@ -41,7 +41,7 @@
 
 ## 4. Focused module separation
 
-- [ ] Extract room decoding and transition handling from room rendering where it removes proven coupling.
+- [x] Extract room decoding and transition handling from room rendering where it removes proven coupling.
 - [ ] Separate session/field orchestration from main.c and player movement/animation/combat responsibilities only where necessary for the above changes.
 - [ ] Keep public interfaces small; avoid churn caused solely by file length or naming.
 

@@ -101,19 +101,6 @@ static bool loadFloorPlanes(RoomInput *input, FloorLayout layout, int maxZ)
     return true;
 }
 
-static unsigned fixedEdgeCount(RoomId room)
-{
-    switch (room) {
-    case Infirmary: return 45;
-    case NorthHall: return 24;
-    case UpperNorthHall: return 32;
-    case ChemistryLab: return 30;
-    case EquipmentRoom: return 32;
-    case MusicRoom: return 51;
-    default: return 0;
-    }
-}
-
 bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLayout floorLayout,
                    RoomOrigin origin)
 {
@@ -122,36 +109,27 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
     floorPlaneCount = 0;
     Passage passage = {0};
     uint16_t count;
-    if (edgeLayout >= CountedEdges) {
-        if (roomRead(&count, sizeof count, 1, input) != 1) return false;
-        if (count & 0x8000) {
-            count &= 0x7fff;
-            if (edgeLayout < HeightEdges ||
-                roomRead(&passage, sizeof passage, 1, input) != 1 ||
-                !passage.controller || passage.controller >= sizeof passageOpen/sizeof passageOpen[0] ||
-                !passage.count || passage.count >= count) return false;
-        }
-    } else {
-        count = fixedEdgeCount(room);
+    if (roomRead(&count, sizeof count, 1, input) != 1) return false;
+    if (count & 0x8000) {
+        count &= 0x7fff;
+        if (edgeLayout < HeightEdges ||
+            roomRead(&passage, sizeof passage, 1, input) != 1 ||
+            !passage.controller || passage.controller >= sizeof passageOpen/sizeof passageOpen[0] ||
+            !passage.count || passage.count >= count) return false;
     }
     if (!count || count > sizeof edges/sizeof edges[0]) return false;
     edgeCount = count;
     heightEdgeCount = edgeLayout >= HeightEdges ? count : 0;
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
-    int scale = room == MusicRoom ? 1 : 16;
     // These streams include seams just beyond the chunk boundary.
     bool street = roomStorage(room) != RoomFlat;
-    bool hallSeam = room == SchoolWestHall || room == SchoolUpperWestHall ||
-                    room == OtherworldEastHall || room == OtherworldWestHall ||
-                    room == OtherworldEastLanding || room == OtherworldUpperEastHall || room == OtherworldUpperWestHall;
-    int maxZ = street ? 42*4096 : room == FirstFloor || hallSeam ? 21*4096 : 20*4096;
-    bool wideHall = room == NorthHall || room == OtherworldNorthHall || room == OtherworldUpperEastHall;
-    int maxX = street ? 42*4096 : wideHall ? 17*4096 : 16*4096;
+    int maxZ = (street ? 42 : 21)*4096;
+    int maxX = (street ? 42 : 17)*4096;
     for (unsigned i = 0; i < edgeCount; i++) {
         int16_t in[8] = {0};
         if (roomRead(in, sizeof in[0], wordsPerEdge, input) != wordsPerEdge) return false;
         Edge *e = &edges[i];
-        *e = (Edge){in[0]*scale, in[1]*scale, in[2]*scale, in[3]*scale, in[4], in[5], in[6], in[7]};
+        *e = (Edge){in[0]*16, in[1]*16, in[2]*16, in[3]*16, in[4], in[5], in[6], in[7]};
         if (abs(e->ax) > maxX || abs(e->az) > maxZ ||
             abs(e->bx) > maxX || abs(e->bz) > maxZ ||
             abs(e->tx) > 4096 || abs(e->tz) > 4096 ||
@@ -164,15 +142,12 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
         e->az += origin.z;
         e->bz += origin.z;
     }
-    if (room == ChemistryLab || room == SplitHeadArena || room == SchoolLobby || room == SchoolReception || street) {
-        cylinderCount = room == ChemistryLab ? 15 : 1;
-        if (street) {
-            uint16_t n;
-            if (roomRead(&n, sizeof n, 1, input) != 1 || n > sizeof cylinders/sizeof cylinders[0])
-                return false;
-            cylinderCount = n;
-        }
-        int maxRadius = room == SplitHeadArena || street ? 512 : 255;
+    uint16_t n;
+    if (roomRead(&n, sizeof n, 1, input) != 1 || n > sizeof cylinders/sizeof cylinders[0])
+        return false;
+    cylinderCount = n;
+    if (n) {
+        int maxRadius = 512;
         int cylinderX = street ? maxX/16 : 5120;
         int cylinderZ = street ? maxZ/16 : 5120;
         bool hasHeight = edgeLayout == HeightEdgesAndCylinders;
@@ -206,7 +181,7 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
                     return false;
         }
     }
-    int floorZ = hallSeam ? 21*256 : 20*256;
+    int floorZ = maxZ/16;
     if (floorLayout != NoFloorData && !loadFloorPlanes(input, floorLayout, floorZ)) return false;
     floorPlaneRoom = room;
     barrier = passage;

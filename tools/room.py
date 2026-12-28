@@ -15,14 +15,9 @@ from pickup import (basement_pickups, chemical_pickup, classroom_key, gold_picku
 from vab import statue_sound
 
 
-ROOM_EDGE_HEIGHTS = 1
-ROOM_FLOOR_PLANES = 2
-ROOM_WIDE_VERTICES = 4
-ROOM_GROUND_PLANES = 8
-ROOM_BOILER_EVENT = 16
-ROOM_DOOR_NOTICE = 32
-ROOM_LADDER_ASCENT = 64
-ROOM_NORMALS = 128
+from room_format import (encode, EDGE_HEIGHTS as ROOM_EDGE_HEIGHTS, FLOOR_PLANES as ROOM_FLOOR_PLANES,
+                         GROUND_PLANES as ROOM_GROUND_PLANES, WIDE_VERTICES as ROOM_WIDE_VERTICES,
+                         NORMALS as ROOM_NORMALS)
 
 # USA 1.1 e_MapIdx, matching source/map_overlay.h. Only read the overlays
 # referenced by the packaged room catalog, excluding unbuilt and test maps.
@@ -333,7 +328,7 @@ ROOM_LAYOUTS = {
     75: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_WIDE_VERTICES | ROOM_GROUND_PLANES,
     76: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_WIDE_VERTICES | ROOM_GROUND_PLANES,
     52: ROOM_WIDE_VERTICES,
-    2: ROOM_BOILER_EVENT,
+    2: 0,
     3: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES,
     4: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     5: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
@@ -361,9 +356,9 @@ ROOM_LAYOUTS = {
     19: ROOM_EDGE_HEIGHTS | ROOM_NORMALS,
     36: ROOM_EDGE_HEIGHTS | ROOM_WIDE_VERTICES | ROOM_NORMALS,
     37: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_WIDE_VERTICES | ROOM_GROUND_PLANES | ROOM_NORMALS,
-    20: ROOM_DOOR_NOTICE,
+    20: 0,
     21: 0,
-    22: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES | ROOM_LADDER_ASCENT,
+    22: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_GROUND_PLANES,
     23: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES,
     24: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_NORMALS,
     25: ROOM_EDGE_HEIGHTS | ROOM_FLOOR_PLANES | ROOM_WIDE_VERTICES | ROOM_GROUND_PLANES | ROOM_NORMALS,
@@ -659,11 +654,18 @@ def collision_edges(ipd, room):
             raise ValueError("unsupported school collision flags or slope")
         tx = ((tx ^ 8192) - 8192)
         tz = ((tz ^ 8192) - 8192)
-        scale = 16 if room == 39 else 1
-        output.extend(struct.pack("<6h", (ax-5120)*scale, (az-5120)*scale,
-                                  (bx-5120)*scale, (bz-5120)*scale, tx, tz))
+        output.extend(struct.pack("<6h", (ax-5120), (az-5120),
+                                  (bx-5120), (bz-5120), tx, tz))
         if edge_heights:
             output.extend(struct.pack("<2h", ay, by))
+    stride = 16 if edge_heights else 12
+    if room in (49, 50):
+        trigger = BOILER_GATE if room == 49 else STALL_DOOR
+        perimeter = controlled_edges(ipd, (x+5120, z+5120), trigger)
+        output = edge_stream(output, stride, trigger, perimeter)
+    else:
+        output = edge_stream(output, stride)
+    output = bytearray(output) + struct.pack("<H", cylinders)
     if room == 34:
         cylinder_offset, = struct.unpack_from("<I", collision, 0x18)
         for i in range(cylinders):
@@ -671,14 +673,6 @@ def collision_edges(ipd, room):
             if flags != 1 or py != -147 or not 0 < radius < 256:
                 raise ValueError("unexpected lab obstacle cylinder")
             output.extend(struct.pack("<3h", px-5120, pz-5120, radius))
-    if layout is not None or room == 12:
-        stride = 16 if edge_heights else 12
-        if room in (49, 50):
-            trigger = BOILER_GATE if room == 49 else STALL_DOOR
-            perimeter = controlled_edges(ipd, (x+5120, z+5120), trigger)
-            output = edge_stream(output, stride, trigger, perimeter)
-        else:
-            output = edge_stream(output, stride)
     if room == 51:
         cylinder_offset, = struct.unpack_from("<I", collision, 0x18)
         flags, px, py, pz, radius = struct.unpack_from("<H4h", collision, cylinder_offset)
@@ -1336,13 +1330,8 @@ def school_room(disc, room=39, *, boiler_return=False):
             add_model(name, (c,0,s,0,4096,0,-s,0,c), ((x>>4)-10240, y>>4, (z>>4)-30720), state,
                       item_page=page)
     if room != 39:
-        magic = b"SHM2" if layout is not None else {
-            9: b"SHI3", 12: b"SHF4", 13: b"SHS2", 16: b"SHU1", 32: b"SHC1",
-            33: b"SHH1", 34: b"SHL3", 35: b"SHQ2"
-        }[room]
         extra = b""
         if room == 49:
-            magic = b"SHM8"
             extra = boiler_gate_data(disc) + lift_data(disc)
         if room == 51:
             pixels, colors = fire_texture(disc)
@@ -1351,7 +1340,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             palettes.extend(colors)
             extra = arena_data(disc)
         if room == 48:
-            magic = b"SHM6"
             extra = basement_pickups(disc)
         if room == 50:
             source = disc.read("ANIM/HB_M1S02.ANM")
@@ -1364,7 +1352,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             pages.extend(pixels)
             palettes.extend(colors)
             extra = motion + item
-            magic = b"SHM7"
         if boiler_return:
             # MAP1_S06 keeps the red switch housing and puts KEY_HIDE on the floor.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
@@ -1384,7 +1371,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             pages.extend(pixels)
             palettes.extend(colors)
             extra = motion + item
-            magic = b"SHMA"
         elif room == 2:
             # MAP1_S00 places the two switch models and the green indicator.
             chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
@@ -1420,7 +1406,6 @@ def school_room(disc, room=39, *, boiler_return=False):
                 pages.extend(texture)
                 palettes.extend(palette)
             extra += motion + key
-            magic = b"SHM4"
         elif room == 38:
             # WorldObject_Init for the Library Reserve Key after the body falls.
             yaw, roll = (int(v*4096/360)*math.tau/4096 for v in (53.2, 5.3))
@@ -1436,7 +1421,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             pages.extend(pixels)
             palettes.extend(colors)
             extra = motion + key + locker_body_data(disc)
-            magic = b"SHM5"
         elif room == 29:
             # Map_WorldObjectsInit places the card with a 46.2-degree yaw.
             angle = int(46.2*4096/360)*math.tau/4096
@@ -1466,7 +1450,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             page_info.append((len(pages), 128, len(palettes)//32, 1))
             pages.extend(water)
             palettes.extend(water_colors)
-            magic = b"SHM3"
         elif room == 26:
             extra = lobby_pickups(disc) + b"".join(
                 prompt_data(disc, n, choices=False, map_bearings=True, otherworld=True) for n in (48, 49)
@@ -1502,7 +1485,6 @@ def school_room(disc, room=39, *, boiler_return=False):
             pages.extend(pixels)
             palettes.extend(colors)
     else:
-        magic = b"SHR6"
         # Map_WorldObjectsInit and Map_WorldObjectsUpdate, EventFlag_71 set.
         def local(x,y,z):
             return round((x+120)*256), round(y*256), round(z*256)
@@ -1554,20 +1536,12 @@ def school_room(disc, room=39, *, boiler_return=False):
                 struct.pack("<16H", *(clut[idx ^ key] for idx in range(16))) for clut in cluts
             )
 
-    result = bytearray(struct.pack("<4sHHII", magic, len(page_info), len(groups), len(pages), len(palettes)))
-    if layout is not None:
-        chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
-        split = 0
-        if room in CELL_ASSETS and len(pages) > 80*1024:
-            # Bank C retains Harry's skin from 80 KiB onwards.
-            split = max(i for i, page in enumerate(page_info) if page[0] <= 80*1024)
-        result.extend(struct.pack("<BBHii", room, layout, split, chunk_x+5120, chunk_z+5120))
-    for page in page_info:
-        result.extend(struct.pack("<IHHI", *page))
-    result.extend(pages)
-    result.extend(palettes)
-    result.extend(collision_edges(data, room))
-    result.extend(extra)
-    result.extend(prop_table(pivots, modes))
-    result.extend(lit_geometry(groups, normals))
-    return result
+    chunk_x, chunk_z = struct.unpack_from("<ii", data, 0x54)
+    split = 0
+    if room in CELL_ASSETS and len(pages) > 80*1024:
+        # Bank C retains Harry's skin from 80 KiB onwards.
+        split = max(i for i, page in enumerate(page_info) if page[0] <= 80*1024)
+    flags = (layout or ROOM_NORMALS) | (ROOM_WIDE_VERTICES if wide else 0)
+    return encode(room, flags, split, (chunk_x+5120, chunk_z+5120), page_info, len(groups),
+                  pages, palettes, collision_edges(data, room), extra, prop_table(pivots, modes),
+                  lit_geometry(groups, normals), restored=boiler_return)
