@@ -15,7 +15,6 @@
 #include "locker_body.h"
 #include "locker_camera.h"
 #include "boiler_gate.h"
-#include "shotgun_stall.h"
 #include "weapon.h"
 #include "options.h"
 #include "fixed_angle.h"
@@ -116,7 +115,6 @@ static int cameraEventRate;
 static CameraMotion roadCamera;
 static LockerCameraState lockerCamera;
 static CameraDoorRail arrivalRail;
-static const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516, -98304};
 static const CameraPose chancelCamera = {80158, -11919, 97935, 84746, 3768, 99205};
 static int hurtVelocity, hurtDirection;
 static int speed, moveHeading;
@@ -124,11 +122,7 @@ static bool ready, halfFrame, quickTurnRequested;
 static int jumpOffset, fallSpeed;
 static int quickTurnTarget;
 
-static CameraPose renderedView;
-static CameraPose mapView;
-static int mapProjection;
 static bool chancelView;
-static const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
 
 static int limitToRoad(int value, int low, int high)
 {
@@ -386,7 +380,7 @@ static void advanceRoadCamera(int dt, int yawDelta)
         if (roadIndex != CameraNoRoad && tickArrivalRail(roads, &subject, nearEnemy ? &focus : NULL, dt)) return;
         arrivalRail.active = false;
     }
-    if (room == OtherworldLockerRoom && tickLockerCamera(roads, dt, yawDelta)) return;
+    if ((roomFeatures(room) & RoomFeatureLocker) && tickLockerCamera(roads, dt, yawDelta)) return;
     if (ladderAge >= 0 || churchBellActive()) return;
     CameraSubject subject = roadSubject(dt, yawDelta);
     subject.nearEnemy = nearEnemy;
@@ -395,16 +389,6 @@ static void advanceRoadCamera(int dt, int yawDelta)
         selfAim = previousSelf;
         selfEye = cameraSelfView(&selfAim, roadCamera.road, &subject, &head, nearEnemy ? &focus : NULL, dt);
     }
-}
-
-const CameraPose *playerView(void) { return &renderedView; }
-
-int playerMapProjection(void) { return mapProjection ? mapProjection : 224; }
-
-void playerSetMapCamera(const CameraPose *view, int projection)
-{
-    mapProjection = view ? projection : 0;
-    if (view) mapView = *view;
 }
 
 int playerSpeedAlong(int direction)
@@ -1126,8 +1110,8 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     if (next != JumpBackward) jumpOffset = fallSpeed = 0;
     int yawDelta = ((yaw-previousYaw+2048)&4095)-2048;
     advanceRoadCamera(dt, yawDelta);
-    enemySoundTick(x, z, &renderedView, dt);
-    if (playerHealth() > 0) radioTick(x, z, &renderedView, lightingInterior());
+    enemySoundTick(x, z, playerView(), dt);
+    if (playerHealth() > 0) radioTick(x, z, playerView(), lightingInterior());
     else radioSilence();
     if (next != clip) {
         blendFrom = firstFrame[clip] + (frameQ12 >> 12);
@@ -1592,33 +1576,6 @@ bool playerFacingPoint(int worldX, int worldZ)
     return along > 0 && abs(dx*sz-dz*sx) <= (int)(((int64_t)along*2365) >> 12);
 }
 
-static int setCameraPoseUp(const CameraPose *view, int origin, int originZ, CameraVector up)
-{
-    renderedView = *view;
-    particlesCamera(view);
-    int height = -view->y/2;
-    gluLookAtf32((view->x-origin)/2, height, (originZ-view->z)/2,
-                 (view->watchX-origin)/2, -view->watchY/2,
-                 (originZ-view->watchZ)/2, up.x, up.y, up.z);
-    return height;
-}
-
-static int setCameraPose(const CameraPose *view, int origin, int originZ)
-{
-    CameraVector up = {0, 4096, 0};
-    int dx = view->watchX - view->x, dz = view->watchZ - view->z;
-    int vertical = view->watchY - view->y;
-    int horizontal = abs(dx) > abs(dz) ? abs(dx) : abs(dz);
-    if (abs(vertical)/16 > horizontal) {
-        // A near-vertical forward vector loses precision in the cross
-        // product with world up. Its horizontal projection keeps the roll.
-        int sign = vertical > 0 ? 4096 : -4096;
-        up = horizontal ? (CameraVector){(int64_t)sign*dx/horizontal, 0, -(int64_t)sign*dz/horizontal}
-                        : (CameraVector){0, 0, 4096};
-    }
-    return setCameraPoseUp(view, origin, originZ, up);
-}
-
 unsigned playerRoadLight(void) { return roadCamera.road ? roadCamera.road->mode & 15 : 0; }
 bool playerDoorCameraActive(void) { return arrivalRail.active; }
 int playerCameraEventProjection(void) { return cameraEventProjection(cameraEventRate); }
@@ -1656,44 +1613,16 @@ bool playerLoadCameraRoads(FILE *file)
     return true;
 }
 
-int playerSetCamera(void)
+CameraPose playerAutomaticCamera(CameraVector *up)
 {
-    RoomId room = roomCurrent();
-    RoomOrigin roomOffset = roomOrigin();
-    int origin = roomOffset.x, originZ = roomOffset.z;
-    if (cinematicOwnsCamera()) {
-        CameraPose view = cinematicView();
-        return setCameraPose(&view, origin, originZ);
-    }
-    if (mapProjection) return setCameraPose(&mapView, origin, originZ);
-    CameraPose bell;
-    if (churchBellView(&bell)) return setCameraPose(&bell, origin, originZ);
-    if (slotActive()) return setCameraPose(&slotView, origin, originZ);
-    CameraPose phone;
-    if (phoneView(&phone)) return setCameraPose(&phone, origin, originZ);
-    CameraPose valve;
-    if (roofValveView(&valve)) return setCameraPose(&valve, origin, originZ);
-    if (shotgunStallView(&valve)) return setCameraPose(&valve, origin, originZ);
-    if (room == BalkanChurch && chancelView)
-        return setCameraPose(&chancelCamera, origin, originZ);
-    if (room == SplitHeadArena && arenaIntroActive())
-        return setCameraPose(&arenaIntroView, origin, originZ);
-    CameraPose locker;
-    if (lockerView(&locker) || lockerBodyView(&locker))
-        return setCameraPose(&locker, origin, originZ);
-    if (room == TowerPassage && onLadder())
-        return setCameraPose(ladderAscending ? &ladderAscentView : &ladderDescentView, origin, originZ);
-    CameraPose pour;
-    if (statueView(&pour)) return setCameraPose(&pour, origin, originZ);
+    if (chancelView) return chancelCamera;
+    if (onLadder()) return ladderAscending ? ladderAscentView : ladderDescentView;
     if (roadCamera.active && roadCamera.aim.active) {
         const CameraAim *aim = selfAim.active ? &selfAim : &roadCamera.aim;
-        CameraVector up;
-        CameraPose view = cameraOrientedView(selfAim.active ? selfEye : roadCamera.eye, aim, &up);
-        return setCameraPoseUp(&view, origin, originZ, up);
+        return cameraOrientedView(selfAim.active ? selfEye : roadCamera.eye, aim, up);
     }
     const CameraSubject subject = roadSubject(0, 0);
-    CameraPose view = cameraInitialView(&subject);
-    return setCameraPose(&view, origin, originZ);
+    return cameraInitialView(&subject);
 }
 
 static ActorFrame sceneMotion;

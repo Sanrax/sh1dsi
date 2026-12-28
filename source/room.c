@@ -9,7 +9,7 @@
 #include "statue.h"
 #include "otherworld.h"
 #include "cinematic.h"
-#include "church_bell.h"
+#include "field_camera.h"
 #include "dahlia.h"
 #include "cheryl.h"
 #include "cafe.h"
@@ -18,7 +18,6 @@
 #include "valve.h"
 #include "inspection.h"
 #include "locker_body.h"
-#include "boiler_gate.h"
 #include "shotgun_stall.h"
 #include "arena.h"
 #include "split_head.h"
@@ -586,39 +585,25 @@ static void ditherFog(int horizontal, int vertical, int near)
 
 void roomDraw(const Medallion *medal)
 {
-    bool solved = medal->phase >= MedalLanded;
-    bool gameplay = playerReady() && (medal->phase == MedalHanging || medal->phase == MedalFinished);
-    bool slot = slotActive(), phone = phoneActive();
     bool stall = shotgunStallActive();
-    bool arena = current == SplitHeadArena;
+    bool arena = roomFeatures(current) & RoomFeatureArena;
     bool street = roomStorage(current) != RoomFlat;
-    bool descent = arenaLiftActive(), arenaIntro = arena && arenaIntroActive();
-    bool schoolEvent = churchBellActive();
     bool dahlia = dahliaActive();
+    FieldCamera frame = fieldCameraResolve(medal, currentOrigin);
     // Open the PS1 framing vertically without changing the camera's focal length.
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    const int distance = cinematicBorderZoom() ? cameraEventProjection(cinematicBorderShade()) :
-                         cinematicOwnsCamera() ? cinematicProjection() : phone ? phoneProjection() :
-                         descent ? arenaLiftProjection() :
-                         statueCamera() || slot || stall || arenaIntro || schoolEvent || roofValveCloseCamera() ? 376 :
-                         arena ? playerCameraEventProjection() : gameplay ? playerMapProjection() :
-                         medal->phase == MedalHanging ? 353 : medal->projection;
-    const int near = playerDoorCameraActive() ? 512 : 1024; // Q12 scene units.
+    const int distance = frame.projection, near = frame.nearPlane;
     int horizontal = 160 * near / distance;
     int vertical = 120 * near / distance;
     glFrustumf32(-horizontal, horizontal, -vertical, vertical, near, inttof32(street ? 9 : 16));
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-    // Medallion scene cameras in the renderer's Q12 coordinates.
-    int eyeY = solved ? 5345 : 4853;
-    if (gameplay) {
-        eyeY = playerSetCamera();
-    } else if (solved)
-        gluLookAtf32(-2846, eyeY, -4362, 3276, 286, -6348, 0, 4096, 0);
-    else
-        gluLookAtf32(5529, eyeY, -4034, -757, 4505, -9277, 0, 4096, 0);
+    const CameraPose *pose = &frame.pose;
+    int eyeY = pose->y;
+    gluLookAtf32(pose->x, eyeY, pose->z, pose->watchX, pose->watchY, pose->watchZ,
+                 frame.up.x, frame.up.y, frame.up.z);
 
     // vbSetWorldScreenMatrix applies the PS1 224/240 vertical correction
     // to camera-relative world coordinates before rotating them.
@@ -664,8 +649,7 @@ void roomDraw(const Medallion *medal)
     cafeWindowDraw(fog, color);
     if (dahlia) dahliaDraw(fog, color);
     if (lit && roofValveHidePlayer()) {
-        CameraPose camera;
-        roofValveView(&camera);
+        CameraPose camera = *playerView();
         int dx = (camera.watchX-camera.x)/16, dy = (camera.watchY-camera.y)/16,
             dz = (camera.watchZ-camera.z)/16;
         int length = sqrt32(dx*dx+dy*dy+dz*dz);
@@ -749,7 +733,7 @@ void roomDraw(const Medallion *medal)
         arenaDrawFire((fire->offset >> 3) | (TEXTURE_SIZE_128 << 20) | (TEXTURE_SIZE_128 << 23) |
                       (GL_RGB16 << 26) | GL_TEXTURE_COLOR0_TRANSPARENT, fire->firstPalette);
     }
-    if (current == OtherworldLockerRoom) lockerBodyDraw(fog, &lamp);
+    if (roomFeatures(current) & RoomFeatureLocker) lockerBodyDraw(fog, &lamp);
     statueDrawSmoke();
     if (geometryScale != 1) glPopMatrix(1);
     particlesDraw(visibilityMatrix, horizontal, vertical, near, distance,

@@ -75,7 +75,6 @@ int playerRoadHeading(void);
 const CameraPose *playerView(void);
 CameraVector playerHeadPosition(int offsetQ8);
 void playerSetMapCamera(const CameraPose *view, int projection);
-int playerMapProjection(void);
 int playerSpeedAlong(int direction);
 bool playerAdvanceSceneEye(CameraVector target, const CameraMoveParams *params, int dt);
 void playerResumeSceneCamera(CameraPose scene, int previousHeading, int dt, int eventRate);
@@ -106,7 +105,7 @@ void playerEnterRoom(RoomId from, const StairExit *stairs, const RoomArrival *ar
 unsigned playerRoadLight(void);
 bool playerDoorCameraActive(void);
 int playerCameraEventProjection(void);
-int playerSetCamera(void);
+CameraPose playerAutomaticCamera(CameraVector *up);
 bool playerDraw(unsigned firstPalette, unsigned fog, Flashlight *lamp, CombatBeam *beam, PropGlow *glow,
                 unsigned receiverTexture, unsigned receiverPalette, bool visible);
 

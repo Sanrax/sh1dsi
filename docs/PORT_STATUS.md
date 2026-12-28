@@ -130,10 +130,12 @@ The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 pr
 
 The dispatcher keeps the selected field callback until completion, departure or cancellation. Pickups and the statue still advance with player motion. Six puzzle-item fixtures passed, including failed starts and a second use during a modal event. Cinematic fixtures passed preparation, held captions, skip and cancellation. A visible instrumented New Game through Cafe wake recorded 7,814 field steps and no disagreement with the old callback checks. This run exercised dialogue. School callback coverage remains open.
 
+Camera selection now returns one DSi pose, up vector, projection and near plane. A host fixture checked independent phone and stall lens changes, automatic roll, vertical shots, weather, map and medallion views. In 463 USA matrix trace samples on roads 67–70, the maximum Q12 component errors were 3 for orientation, 2 for the warp and 29 for continuous tracking. Visible DSi mode passed the sighting and an infirmary cold load with title restart.
+
 ## Next work
 
 1. Check redraws during cinematic preparation.
-2. Resolve the final camera pose, up vector and projection together.
+2. Exercise the school callbacks, input lock and camera handoff.
 3. Profile the existing segments and coordinate the Act 1 replay gates.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).

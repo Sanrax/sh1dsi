@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+extern const struct CameraPose arenaIntroView;
 bool arenaLoadLift(FILE *file);
 bool arenaLoad(FILE *file);
 void arenaUnloadLift(void);

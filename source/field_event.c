@@ -716,6 +716,43 @@ void fieldEventAbandon(int bg)
     bgHide(bg);
 }
 
+bool fieldEventCamera(CameraPose *view, int *projection)
+{
+    switch (owner) {
+    case Dialogue:
+        if (!cinematicOwnsCamera()) return false;
+        *projection = cinematicProjection();
+        *view = cinematicView();
+        return true;
+    case ChurchBell:
+        *projection = 376;
+        return churchBellView(view);
+    case CardSlot:
+        *projection = 376;
+        *view = slotView;
+        return true;
+    case PhoneCall:
+        *projection = phoneProjection();
+        return phoneView(view);
+    case RoofValve:
+        if (roofValveCloseCamera()) *projection = 376;
+        return roofValveView(view);
+    case ShotgunStall:
+        *projection = 376;
+        return shotgunStallView(view);
+    case ArenaLift:
+        *projection = arenaLiftProjection();
+        return false;
+    case ArenaIntro:
+        *projection = 376;
+        *view = arenaIntroView;
+        return true;
+    case Locker: return lockerView(view);
+    case LockerBody: return lockerBodyView(view);
+    default: return false;
+    }
+}
+
 bool fieldEventModal(void)
 {
     return owner || pickupActive() || statueActive() || inArenaVictory();

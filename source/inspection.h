@@ -36,6 +36,7 @@ void lockerSetFlags(unsigned flags);
 
 enum { SlotRevealVBlanks = 24 };
 unsigned slotInspect(const char *dir);
+extern const struct CameraPose slotView;
 bool slotStart(const char *dir);
 bool slotActive(void);
 void slotCancel(void);

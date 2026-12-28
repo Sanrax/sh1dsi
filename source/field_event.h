@@ -49,6 +49,8 @@ const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open);
 const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char *directory, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
 bool fieldEventModal(void);
+// An event can change the lens before taking the pose.
+bool fieldEventCamera(CameraPose *view, int *projection);
 void fieldEventAbandon(int bg);
 bool fieldEventLocksFlashlight(void);
 bool fieldEventOwnsEntry(void);

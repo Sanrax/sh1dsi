@@ -15,6 +15,8 @@
 #include "game_state.h"
 #include "player.h"
 
+const CameraPose slotView = {248176, -3399, 75120, 232529, -5939, 79216};
+
 typedef struct {
     uint16_t count, length, palette[16];
 } PageHeader;

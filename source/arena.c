@@ -11,6 +11,8 @@
 #include "particles.h"
 #include "split_head.h"
 
+const CameraPose arenaIntroView = {80773, -21299, -113049, 80773, -13516, -98304};
+
 enum { LiftEnd = 288, LiftPose = 25, Ignition = 106, LightPeak = 721, IntroEnd = 841,
        DeathBytes = 85*4032, VictoryHold = 90, VictoryDrain = 690, VictoryFade = 33 };
 typedef struct {
