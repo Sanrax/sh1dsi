@@ -34,7 +34,7 @@
 
 **Why:** Event dispatch and camera pose/projection selection currently consult overlapping module-specific conditions.
 
-- [ ] Use explicit active-event ownership and consistent start/update/finish/cancel semantics over the existing callback system.
+- [x] Use explicit active-event ownership and consistent start/update/finish/cancel semantics over the existing callback system.
 - [ ] Keep authored conditions local to their owning handlers. Centralize modal input, pause and camera ownership rules.
 - [ ] Consolidate camera ownership, pose, projection and handoff around cameraOrientedView() and cameraTrackRoadAim(); retain the new shared rotation math and cinematic prepare() interface. The renderer consumes the resolved description.
 - [ ] Verify normal, modal, skipped, interrupted and resumed paths; check preparation termination and avoid unnecessary redraws.

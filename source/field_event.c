@@ -43,14 +43,33 @@ typedef struct {
 
 enum { LockFlashlight = 1, OwnEntry = 2 };
 
+typedef enum {
+    NoFieldEvent, Dialogue, ChurchBell, LockerBody, Locker, RoofDrain, RoofValve,
+    BoilerGate, ShotgunStall, ArenaLift, ArenaIntro, ArenaVictory,
+    DrawbridgePanel, PhoneCall, CardSlot, Ladder, FieldEventCount
+} EventId;
+
+// Event_Update selects one callback. SysState_EventCallback_Update keeps
+// that selection until the handler returns control to gameplay. The DS
+// still ticks pickups and statue motion alongside the player.
+static EventId owner;
+
+static bool begin(EventId id, bool started)
+{
+    if (!started || owner) return false;
+    owner = id;
+    return true;
+}
+
 typedef struct {
     bool (*active)(void);
     void (*update)(FieldEventUpdate *event);
     void (*draw)(int bg);
     unsigned flags;
-    bool (*overlayVisible)(void);
     void (*cancel)(void);
 } FieldEvent;
+
+static const FieldEvent events[FieldEventCount];
 
 // IDs emitted by map_interactions in tools/room.py.
 typedef enum {
@@ -128,9 +147,9 @@ static FieldInteraction trigger(void)
     unsigned features = roomFeatures(roomCurrent());
     if ((features & RoomFeatureBoilerLift) && playerOnBoilerLift())
         return (FieldInteraction){.handled = true, .changed = true,
-            .error = arenaStartLift() ? NULL : "Update the boiler room with the asset converter."};
-    bool active = ((features & RoomFeaturePhone) && facingAction(AnswerPhone) && phoneStart()) ||
-                  ((features & RoomFeatureLocker) && lockerBodyStart());
+            .error = begin(ArenaLift, arenaStartLift()) ? NULL : "Update the boiler room with the asset converter."};
+    bool active = ((features & RoomFeaturePhone) && facingAction(AnswerPhone) && begin(PhoneCall, phoneStart())) ||
+                  ((features & RoomFeatureLocker) && begin(LockerBody, lockerBodyStart()));
     return (FieldInteraction){.handled = active, .changed = active};
 }
 
@@ -138,7 +157,7 @@ static FieldInteraction drain(const char *directory, DrainPoint point, bool plug
 {
     if ((point == HangingKeyDrain && gameEvent(&activeGame, ClassroomKeyTaken)) ||
         (plug && !roofDrainCanPlug(point))) return (FieldInteraction){0};
-    bool ok = roofDrainStart(directory, point, plug);
+    bool ok = begin(RoofDrain, roofDrainStart(directory, point, plug));
     if (ok) setBrightness(1, 0);
     return started(ok, "Missing or invalid roofdrain.dat.");
 }
@@ -162,10 +181,10 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
             return result;
         case TurnNorthValve:
         case TurnSouthValve:
-            result.changed = boilerGateStart(point->action == TurnNorthValve ? 1 : 2);
+            result.changed = begin(BoilerGate, boilerGateStart(point->action == TurnNorthValve ? 1 : 2));
             return result;
         case TurnRoofValve:
-            if (!roofValveStart(directory)) return started(false, "Missing or invalid roofvalve.dat.");
+            if (!begin(RoofValve, roofValveStart(directory))) return started(false, "Missing or invalid roofvalve.dat.");
             setBrightness(1, 0);
             return started(true, NULL);
         case InspectKeyDrain: return drain(directory, HangingKeyDrain, false);
@@ -179,9 +198,9 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
             return inspected(slotInspect(directory), "Missing or invalid cardslot.dat.");
         case InspectStall:
             if (shotgunStallOpened()) continue;
-            return started(shotgunStallStart(directory), "Missing or invalid shotgunstall.dat.");
+            return started(begin(ShotgunStall, shotgunStallStart(directory)), "Missing or invalid shotgunstall.dat.");
         case InspectLocker:
-            if (!lockerStart(directory)) return started(false, "Missing or invalid locker.dat.");
+            if (!begin(Locker, lockerStart(directory))) return started(false, "Missing or invalid locker.dat.");
             setBrightness(1, 0);
             return started(true, NULL);
         case InspectDirectory: {
@@ -191,7 +210,7 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower)
             return result;
         }
         case InspectBridge:
-            drawbridgeStart(false);
+            begin(DrawbridgePanel, drawbridgeStart(false));
             return result;
         case InspectScore:
             return inspected(scoreInspect(directory), "Missing or invalid score.dat.");
@@ -228,7 +247,7 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
         [InspectBallDrain] = ItemRubberBall, [InspectBridge] = ItemDrawbridgeKey
     };
     FieldInteraction none = {0};
-    if (item && !inventoryAmount(item)) return none;
+    if (owner || (item && !inventoryAmount(item))) return none;
     // The shortcut historically includes the Gordon key. Other keyed doors
     // accept the explicit inventory choice or the regular door action.
     ItemId key = item ? item : ItemGordonKey;
@@ -245,11 +264,11 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
             return usePuzzleItem(need, started(true, NULL));
         case InspectSlot:
             if (slotUnlocked()) return none;
-            return usePuzzleItem(need, started(slotStart(directory), "Missing or invalid cardslot.dat."));
+            return usePuzzleItem(need, started(begin(CardSlot, slotStart(directory)), "Missing or invalid cardslot.dat."));
         case InspectBallDrain:
             return usePuzzleItem(need, drain(directory, RubberBallDrain, true));
         case InspectBridge:
-            return drawbridgeStart(true) ? usePuzzleItem(need, started(true, NULL)) : none;
+            return begin(DrawbridgePanel, drawbridgeStart(true)) ? usePuzzleItem(need, started(true, NULL)) : none;
         }
     }
     TowerPoint tower = playerFacingTower();
@@ -263,8 +282,8 @@ static void fieldMovie(const char *directory, FieldEventAsset open, const char *
 
 // A trigger owns its input tick. Stairs may fire without A, but a blocked
 // door must never fall through to a pickup or another facing interaction.
-FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open, GameState *state,
-                                    unsigned pressed, bool pianoSolved)
+static FieldInteraction interact(const char *directory, FieldEventAsset open, GameState *state,
+                                 unsigned pressed, bool pianoSolved)
 {
     if (roomOverlay(roomCurrent()) == Map0S00 && gameEvent(state, 1)) {
         if (roomCurrent() == AlleyEntrance) openingAlleyTick(state);
@@ -333,7 +352,7 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         return (FieldInteraction){.exit = exit, .handled = true, .changed = true, .resetClock = true};
     }
     if (!action) return result;
-    if (playerStartAscent()) return (FieldInteraction){.handled = true, .changed = true};
+    if (begin(Ladder, playerStartAscent())) return (FieldInteraction){.handled = true, .changed = true};
     if (fieldMessageInspect(open,state,&result)) return result;
     result = inspect(directory, tower);
     if (result.handled) return result;
@@ -343,6 +362,16 @@ FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open,
         pickupStart();
         if (!pickupPreviewMap(open)) result.error = "Missing or invalid map preview.";
     }
+    return result;
+}
+
+FieldInteraction fieldEventInteract(const char *directory, FieldEventAsset open, GameState *state,
+                                    unsigned pressed, bool pianoSolved)
+{
+    if (owner) return (FieldInteraction){0};
+    FieldInteraction result = interact(directory, open, state, pressed, pianoSolved);
+    // Includes the closed-gate reminder started by fieldDoorBlocks.
+    if (result.handled && !result.error && !owner) begin(Dialogue, cinematicActive());
     return result;
 }
 
@@ -389,6 +418,8 @@ static void releaseRoomData(void)
 
 void fieldEventLeaveRoom(RoomId from)
 {
+    if (events[owner].cancel) events[owner].cancel();
+    owner = NoFieldEvent;
     releaseRoomData();
     unsigned features = roomFeatures(from);
     if (features & RoomFeatureDrawbridge) drawbridgeUnload();
@@ -441,11 +472,15 @@ const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char 
 const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open)
 {
     if (entry.scene == RoomSceneChurchBell && arenaCleared() && !churchBellMarked() &&
-        !readAsset(open, "churchbell", churchBellStart))
+        !begin(ChurchBell, readAsset(open, "churchbell", churchBellStart)))
         return "Missing or invalid church bell data.";
-    if (entry.scene == RoomSceneOtherworldIntro && !otherworldStartIntro(open))
+    if (entry.scene == RoomSceneOtherworldIntro && !begin(Dialogue, otherworldStartIntro(open)))
         return "Missing or invalid courtyard dialogue.";
-    if (roomFeatures(entry.room) & RoomFeatureArena) arenaEnter(entry.reason == EntryContinue);
+    if (roomFeatures(entry.room) & RoomFeatureArena) {
+        arenaEnter(entry.reason == EntryContinue);
+        begin(ArenaIntro, arenaIntroActive());
+    }
+    begin(Ladder, playerLadderActive());
     return NULL;
 }
 
@@ -473,17 +508,17 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
     if (entry.scene == RoomSceneCafeWake) {
         fieldMovie(directory, open, "cafefilm");
         gameSetEvent(state,39,true);
-        if (!cafeStart(open)) return "Missing or invalid Cafe scene.";
+        if (!begin(Dialogue, cafeStart(open))) return "Missing or invalid Cafe scene.";
         gameSetEvent(state,40,true);
     }
     if (entry.scene == RoomSceneBoilerReturn) {
         fieldMovie(directory, open, "alessa");
-        return boilerReturnStart(open) ? NULL : "Missing or invalid boiler room dialogue data.";
+        return begin(Dialogue, boilerReturnStart(open)) ? NULL : "Missing or invalid boiler room dialogue data.";
     }
     if (entry.scene == RoomSceneOpening) {
         fieldMovie(directory, open, "openingfilm");
         if (!cherylLoad(open)) return "Missing or invalid Cheryl data.";
-        if (!openingStart(open)) return "Missing or invalid opening scene.";
+        if (!begin(Dialogue, openingStart(open))) return "Missing or invalid opening scene.";
     }
     unsigned features = roomFeatures(room);
     if (features & RoomFeatureChurch) {
@@ -491,7 +526,7 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
             fieldMovie(directory, open, "churchfilm");
             state->schoolFlags |= ChurchFilmSeen;
         }
-        if (!(state->schoolFlags & DahliaSeen) && !dahliaStart(open)) return "Missing or invalid church scene data.";
+        if (!(state->schoolFlags & DahliaSeen) && !begin(Dialogue, dahliaStart(open))) return "Missing or invalid church scene data.";
     }
     return NULL;
 }
@@ -624,11 +659,6 @@ static void updateDrawbridge(FieldEventUpdate *event)
     event->result->changed = true;
 }
 
-static bool phoneOverlayVisible(void)
-{
-    return roomFeatures(roomCurrent()) & RoomFeaturePhone;
-}
-
 static void updatePhone(FieldEventUpdate *event)
 {
     event->result->changed = phoneTick(event->pressed);
@@ -655,36 +685,30 @@ static void updateLadder(FieldEventUpdate *event)
     if (!playerLadderActive()) event->result->fade = LadderRevealVBlanks;
 }
 
-enum {
-    Dialogue, ChurchBell, LockerBody, Locker, RoofDrain, RoofValve,
-    BoilerGate, ShotgunStall, ArenaLift, ArenaIntro, ArenaVictory,
-    DrawbridgePanel, PhoneCall, CardSlot, Ladder
-};
-
-// An overlay can outlast its update, as in the held phone shot.
-static const FieldEvent events[] = {
-    [Dialogue] = {cinematicActive, updateCinematic, cinematicDraw, LockFlashlight | OwnEntry, NULL, cinematicCancel},
-    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, NULL, churchBellCancel},
-    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, NULL, lockerBodyUnload},
-    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, NULL, lockerCancel},
-    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, NULL, roofDrainCancel},
-    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, NULL, roofValveCancel},
-    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, NULL, boilerGateUnload},
-    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, NULL, shotgunStallCancel},
-    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, NULL, arenaUnloadLift},
-    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, NULL, arenaUnload},
-    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL, NULL},
-    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, NULL, drawbridgeUnload},
-    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneOverlayVisible, phoneUnload},
-    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, NULL, slotCancel},
-    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, NULL, playerLadderCancel},
+static const FieldEvent events[FieldEventCount] = {
+    [Dialogue] = {cinematicActive, updateCinematic, cinematicDraw, LockFlashlight | OwnEntry, cinematicCancel},
+    [ChurchBell] = {churchBellActive, updateChurchBell, churchBellDraw, OwnEntry, churchBellCancel},
+    [LockerBody] = {lockerBodyActive, updateLockerBody, NULL, LockFlashlight, lockerBodyUnload},
+    [Locker] = {lockerActive, updateLocker, NULL, LockFlashlight, lockerCancel},
+    [RoofDrain] = {roofDrainActive, updateRoofDrain, NULL, LockFlashlight, roofDrainCancel},
+    [RoofValve] = {roofValveActive, updateRoofValve, roofValveDrawPrompt, LockFlashlight, roofValveCancel},
+    [BoilerGate] = {boilerGateActive, updateBoilerGate, boilerGateDrawPrompt, LockFlashlight, boilerGateUnload},
+    [ShotgunStall] = {shotgunStallActive, updateShotgunStall, NULL, LockFlashlight, shotgunStallCancel},
+    [ArenaLift] = {arenaLiftActive, updateArenaLift, NULL, LockFlashlight, arenaUnloadLift},
+    [ArenaIntro] = {inArenaIntro, updateArenaIntro, NULL, LockFlashlight, arenaUnload},
+    [ArenaVictory] = {inArenaVictory, updateArenaVictory, NULL, LockFlashlight, NULL},
+    [DrawbridgePanel] = {drawbridgeActive, updateDrawbridge, drawbridgeDrawPrompt, 0, drawbridgeUnload},
+    [PhoneCall] = {phoneActive, updatePhone, phoneDrawText, LockFlashlight, phoneUnload},
+    [CardSlot] = {slotActive, updateCardSlot, slotDrawPrompt, LockFlashlight, slotCancel},
+    [Ladder] = {playerLadderActive, updateLadder, NULL, OwnEntry, playerLadderCancel},
 };
 
 void fieldEventAbandon(int bg)
 {
+    owner = NoFieldEvent;
     cinematicBorderReset();
     // Room resources can remain loaded after their event becomes inactive.
-    for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
+    for (unsigned i = 1; i < FieldEventCount; i++)
         if (events[i].cancel) events[i].cancel();
     pickupCancel();
     releaseRoomData();
@@ -692,60 +716,43 @@ void fieldEventAbandon(int bg)
     bgHide(bg);
 }
 
-static const FieldEvent *activeEvent(void)
+bool fieldEventModal(void)
 {
-    for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
-        if (events[i].active()) return &events[i];
-    return NULL;
-}
-
-bool fieldEventActive(void)
-{
-    return activeEvent() != NULL;
-}
-
-static bool hasFlag(unsigned flag)
-{
-    for (unsigned i = 0; i < sizeof events/sizeof events[0]; i++)
-        if ((events[i].flags & flag) && events[i].active()) return true;
-    return false;
+    return owner || pickupActive() || statueActive() || inArenaVictory();
 }
 
 bool fieldEventLocksFlashlight(void)
 {
-    return (roomFeatures(roomCurrent()) & RoomFeatureArena) || hasFlag(LockFlashlight);
+    return pickupActive() || (roomFeatures(roomCurrent()) & RoomFeatureArena) ||
+           (events[owner].flags & LockFlashlight);
 }
 
 bool fieldEventOwnsEntry(void)
 {
-    return hasFlag(OwnEntry);
+    return (events[owner].flags & OwnEntry) != 0;
 }
 
 bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result)
 {
-    const FieldEvent *event = activeEvent();
-    if (!event) {
+    // Combat can start the victory sequence without an interaction.
+    if (!owner && inArenaVictory()) owner = ArenaVictory;
+    if (!owner) {
         if (roomFeatures(roomCurrent()) & RoomFeatureArena) arenaTick(false);
         return false;
     }
     *result = (FieldEventResult){.destination = roomCurrent()};
     FieldEventUpdate update = {pressed, state, sounds, result};
+    const FieldEvent *event = &events[owner];
     event->update(&update);
+    if (result->destination != roomCurrent() || !event->active()) owner = NoFieldEvent;
     return true;
 }
 
-bool fieldEventDraw(int bg)
+void fieldEventDraw(int bg)
 {
-    static const unsigned overlayOrder[] = {
-        Dialogue, DrawbridgePanel, ChurchBell,
-        PhoneCall, CardSlot, RoofValve, BoilerGate
-    };
-    for (unsigned i = 0; i < sizeof overlayOrder/sizeof overlayOrder[0]; i++) {
-        const FieldEvent *event = &events[overlayOrder[i]];
-        if (event->overlayVisible ? event->overlayVisible() : event->active()) {
-            event->draw(bg);
-            return true;
-        }
-    }
-    return false;
+    const FieldEvent *event = &events[owner];
+    if (event->draw) event->draw(bg);
+    // The held phone shot can outlast its modal update.
+    else if (roomFeatures(roomCurrent()) & RoomFeaturePhone) phoneDrawText(bg);
+    else pickupDrawPrompt(bg);
 }

@@ -48,11 +48,11 @@ const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char 
 const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open);
 const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char *directory, FieldEventAsset open);
 unsigned fieldEventChurchFlags(void);
-bool fieldEventActive(void);
+bool fieldEventModal(void);
 void fieldEventAbandon(int bg);
 bool fieldEventLocksFlashlight(void);
 bool fieldEventOwnsEntry(void);
 bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result);
-bool fieldEventDraw(int bg);
+void fieldEventDraw(int bg);
 
 #endif

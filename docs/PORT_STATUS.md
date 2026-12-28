@@ -126,9 +126,13 @@ Package 79 indexes transitions, paired doors, interactions and visits by overlay
 
 The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 private tiles, 68/128 batches, 23,240/24,000 street corners and 10,592/11,000 flat room corners. The largest sector uses 522,964/524,288 bytes. Some scenes fill 80 KiB in C, 128 KiB in D or all 64 scenery palette rows. Keep the current visual quality and check limits before adding data.
 
+### Event ownership
+
+The dispatcher keeps the selected field callback until completion, departure or cancellation. Pickups and the statue still advance with player motion. Six puzzle-item fixtures passed, including failed starts and a second use during a modal event. Cinematic fixtures passed preparation, held captions, skip and cancellation. A visible instrumented New Game through Cafe wake recorded 7,814 field steps and no disagreement with the old callback checks. This run exercised dialogue. School callback coverage remains open.
+
 ## Next work
 
-1. Make field event ownership explicit across starts, updates and cancellation.
+1. Check redraws during cinematic preparation.
 2. Resolve the final camera pose, up vector and projection together.
 3. Profile the existing segments and coordinate the Act 1 replay gates.
 

@@ -451,8 +451,8 @@ int main(void)
         pressed |= down;
         suppress &= keysHeld();
         unsigned held = fieldKeys(keysHeld() & ~suppress, controls);
-        bool inventoryAvailable = inRoom && !enteringRoom && !inspectionFade && !pickupActive() && !statueActive() &&
-                                  !fieldEventActive() && playerHealth() > 0 &&
+        bool modal = !inRoom || fieldEventModal();
+        bool inventoryAvailable = !modal && !enteringRoom && !inspectionFade && playerHealth() > 0 &&
                                   (medal.phase == MedalHanging || medal.phase == MedalFinished);
         bool inventoryWasOpen = inventoryUiActive();
         if (inventoryAvailable && !inventoryWasOpen && (down & KEY_START)) {
@@ -462,7 +462,7 @@ int main(void)
             down = pressed = 0;
         }
         if (paperMapActive()) {
-            if (!inRoom || fieldEventActive() || statueActive() || pickupActive()) {
+            if (modal) {
                 // Suspend for modal field events. Reopen on the current floor.
                 paperMapClose();
             } else {
@@ -555,7 +555,7 @@ int main(void)
             if (inRoom) roomChanged |= particlesTick(activeGame.x, activeGame.z);
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && inventoryAmount(ItemFlashlight) &&
-                                            !pickupActive() && !fieldEventLocksFlashlight());
+                                            !fieldEventLocksFlashlight());
             static const FieldEventSounds sounds = {playDrainSound, playValveSound, playSlotSound};
             FieldEventResult event;
             if (inRoom && fieldEventTick(pressed, &activeGame, &sounds, &event)) {
@@ -710,7 +710,7 @@ int main(void)
             memcpy(BG_PALETTE, image->palette, sizeof image->palette);
         }
         if (inRoom) {
-            if (!fieldEventDraw(bg)) pickupDrawPrompt(bg);
+            fieldEventDraw(bg);
             updateBoilerHum();
             churchBellUpdateAudio();
             updateValveWater();
