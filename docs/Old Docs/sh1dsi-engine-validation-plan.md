@@ -59,7 +59,7 @@ Heap samples at room entry, sector swaps and every 32 submissions use mallinfo. 
 
 The opening segment followed New Game through the ambush, Cafe, supplies, knife, first Air Screamer and Pocket Radio. A cold Continue restored the notebook's gear, flags and defeat. The school segment used the piano shortcut, both supplies and cold notebook restores. Paired emulator and save checkpoints carried medallion progress, equipment, enemy masks and health of 348,004 through the boiler and tower. Both the full dialogue and skip returned to road 54 and walking. Full playback preserved eye position and velocity into chase. Skip used a warp.
 
-These are instrumented runs during validation. Opening totals precede the weather change. The resumed school counters include the supply notebook checkpoint once. The sighting, new session and tower checks below and in [port status](PORT_STATUS.md) cover the later changes. Consecutive geometry timings use the last 8,192 intervals at most. Paired times are median/worst in ms.
+These are instrumented runs during validation. Opening totals precede the weather change. The resumed school counters include the supply notebook checkpoint once. The sighting, new session and tower checks below and in [port status](../PORT_STATUS.md) cover the later changes. Consecutive geometry timings use the last 8,192 intervals at most. Paired times are median/worst in ms.
 
 | Measurement | Opening through Cafe notebook | Resumed school through courtyard dialogue |
 | --- | ---: | ---: |
@@ -90,6 +90,6 @@ Native A3I5 alpha approximates additive CLUTs. To avoid a synchronous framebuffe
 
 ### Scope and remaining checks
 
-Reuse these legs and the isolated Split Head and bridge checks in [Act 1](sh1dsi-act1-completion-plan.md). The Cafe connector, mixed street stress run and continuous route through Orridge Bridge remain open. Physical DSi/DSpico checks still include display and motion, movie pacing, actual SD stalls, frame timing, voice sync and live mix.
+Reuse these legs and the isolated Split Head and bridge checks in [Act 1](../sh1dsi-act1-completion-plan.md). The Cafe connector, mixed street stress run and continuous route through Orridge Bridge remain open. Physical DSi/DSpico checks still include display and motion, movie pacing, actual SD stalls, frame timing, voice sync and live mix.
 
 **Stop gate:** Report architecture readiness, regression results, measured limits and unresolved issues. Wait for approval before expanding beyond the active campaign scope.

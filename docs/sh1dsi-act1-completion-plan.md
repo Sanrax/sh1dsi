@@ -31,7 +31,7 @@
 
 ## 3. Worst-Case DSi Budget & Stress Gate (Replaces Synthetic Section 10 Check)
 
-Reuse the [engine validation results](sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets) for the opening, school, Split Head and bridge checks. Profile the mixed street when both species are present. The piano shortcut and isolated starts leave the connected regression open.
+Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets) for the opening, school, Split Head and bridge checks. Profile the mixed street when both species are present. The piano shortcut and isolated starts leave the connected regression open.
 
 * [ ] **Measure real worst-case budgets:** Profile streamed Old Town with snow + fog + layered BGM + Pocket Radio + mixed Air Screamer/Groaner encounters (and Split Head arena) for:
   * Peak Main RAM & heap fragmentation (music bank + field audio + weapon + enemies + sector buffer)
