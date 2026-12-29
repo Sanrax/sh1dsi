@@ -7,6 +7,7 @@
 
 // Load a room's species assets into an empty encounter.
 bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map);
+void enemySpawnOnEntry(int x, int z);
 void enemyUnload(void);
 // Hand an actor back to simulation at the end of a scripted track.
 bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw);

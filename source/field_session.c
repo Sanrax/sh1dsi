@@ -38,7 +38,10 @@ static const char *loadRoomEnemies(RoomId room, FieldEventAsset openAsset)
     if (!count) return NULL;
     bool valid = enemyLoad(files, count, roomOverlay(room));
     while (count) fclose(files[--count]);
-    return valid ? NULL : "Invalid enemy encounter data.\nRun the asset converter.";
+    if (!valid) return "Invalid enemy encounter data.\nRun the asset converter.";
+    playerSavePose(&activeGame);
+    enemySpawnOnEntry(activeGame.x, activeGame.z);
+    return NULL;
 }
 
 static void playDrainSound(void)

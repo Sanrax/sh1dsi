@@ -96,6 +96,13 @@ bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
     return true;
 }
 
+static void spawnActor(EnemySlotRef ref)
+{
+    EnemySlot *slot = enemySlot(ref);
+    ref.encounter->species->spawn(ref.index, &slot->spawn);
+    slot->active = true;
+}
+
 bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw)
 {
     if (position.y < INT16_MIN || position.y > INT16_MAX) return false;
@@ -103,27 +110,39 @@ bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw)
         EnemySlot *actor = enemySlot(actors[i]);
         EnemySpawn *spawn = &actor->spawn;
         if (spawn->slot != slot || !spawn->scripted) continue;
+        if (spawn->difficulty > gameDifficulty() || !gameEnemyAlive(actors[i].encounter->map, slot))
+            return false;
         spawn->x = position.x;
         spawn->y = position.y;
         spawn->z = position.z;
         spawn->yaw = yaw&4095;
+        // A scripted actor is already present, even inside the 20 m exclusion.
         spawn->scripted = 0;
+        spawnActor(actors[i]);
         return true;
     }
     return false;
 }
 
-static void enemyActivateSlot(EnemySlotRef ref, int x, int z)
+// USA Game_NpcRoomInitSpawn and Math_Distance2dCheck (npc_main.c).
+// GameBoot_NpcInit and GameBoot_InGameInit include the inner circle.
+// The running field only admits new spawns in the outer two metres.
+static void activateSlot(EnemySlotRef ref, int x, int z, bool entering)
 {
-    EnemySlot *slot = enemySlot(ref);
-    const EnemySpawn *spawn = &slot->spawn;
-    const int distance = 22*4096;
-    if (spawn->scripted || spawn->difficulty > gameDifficulty() || !gameEnemyAlive(ref.encounter->map, spawn->slot) ||
-        abs(spawn->x-x) > distance || abs(spawn->z-z) > distance ||
-        enemyDistance(spawn->x-x, spawn->z-z) > distance)
-        return;
-    ref.encounter->species->spawn(ref.index, spawn);
-    slot->active = true;
+    const EnemySpawn *spawn = &enemySlot(ref)->spawn;
+    if (spawn->scripted || spawn->difficulty > gameDifficulty() ||
+        !gameEnemyAlive(ref.encounter->map, spawn->slot)) return;
+    int dx = spawn->x-x, dz = spawn->z-z;
+    if (abs(dx) > 22*4096 || abs(dz) > 22*4096) return;
+    // Truncate each squared Q12 component separately before adding.
+    int squared = ((int64_t)dx*dx >> 12) + ((int64_t)dz*dz >> 12);
+    if (squared <= 22*22*4096 && (entering || squared > 20*20*4096)) spawnActor(ref);
+}
+
+void enemySpawnOnEntry(int x, int z)
+{
+    for (unsigned i = 0; i < actorCount; i++)
+        if (!enemySlot(actors[i])->active) activateSlot(actors[i], x, z, true);
 }
 
 void enemyRecordDefeat(const EnemyEncounter *current, unsigned index)
@@ -216,7 +235,7 @@ static void updateActiveSlots(int x, int z)
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
         if (!enemySlot(ref)->active) {
-            enemyActivateSlot(ref, x, z);
+            activateSlot(ref, x, z, false);
             continue;
         }
         const EnemySpecies *species = ref.encounter->species;
