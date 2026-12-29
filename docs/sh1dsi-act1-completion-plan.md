@@ -1,12 +1,12 @@
 # SH1DSi — Act 1 Completion Plan (Intro to Orridge Bridge)
 
-**Baseline:** `master` (`637b53d`) **Reference:** Pinned PS1 decomp + USA 1.1 disc. **Goal:** Complete the continuous Act 1 campaign from New Game (opening crash → Alley Nightmare → Cafe 5to2 → Old Town → full Midwich Elementary → Orridge Bridge), using real encounters to finish enemy validation and measure real-world DSi budgets before expanding into Central Silent Hill and Alchemilla Hospital.
+**Resumed from `master` at `e49b24b`** **Reference:** Pinned PS1 decomp + USA 1.1 disc. **Goal:** Complete the continuous Act 1 campaign from New Game (opening crash → Alley Nightmare → Cafe 5to2 → Old Town → full Midwich Elementary → Orridge Bridge), using real encounters to finish enemy validation and measure real-world DSi budgets before expanding into Central Silent Hill and Alchemilla Hospital.
 
 ## Ground Rules & Token Hygiene
 
 * Target Nintendo DSi only; preserve native 256×192 rendering and original PS1 frame pacing.
 * Build strictly on existing shared systems (`room_catalog.c`, `field_door.c`, `field_event.c`, `cinematic.c`, `enemy.c`, `weapon.c`, `environment.c`, `particles.c`, `music.c`, `radio.c`, `inventory_ui.c`). Flag and fix any leftover shared-engine coupling exposed while adding rooms.
-* Move New Game to the real opening sequence while keeping a fast dev quick-entry hook for testing Midwich/later rooms.
+* Preserve the normal New Game start and separate L shortcut. Only an unseeded route counts toward continuous progression.
 * Use focused host/melonDS fixtures per milestone; do **not** run repeated full-route replays. Use `/proc/<pid>/mem`, savestate checkpoints, and `--quiet` in `diagnostics/school_replay.py`.
 * Keep `docs/PORT_STATUS.md` and active plans under \~150 lines by periodically offloading older verification notes to `docs/VERIFICATION_ARCHIVE.md` (do not read the archive during routine work). Make small, 1-sentence commits.
 
@@ -23,6 +23,8 @@
 
 ## 2. Pre-School Old Town & Mixed Street Encounters
 
+* [x] Match the shared entry and moving spawn ranges in Game_NpcRoomInitSpawn. Test the Q12 boundaries, scripted release and re-entry with a saved defeat mask.
+* [x] Separate the overlay's 32 spawn records from active actors. Verify selection across three MAP2_S00 tables, all difficulties and two defeat masks using stationary test actors. The event-driven swaps between tables and real species remain open.
 * [ ] **Old Town route & key hunt:** Connect Cafe 5to2 through the Old Town streets, alley (**Steel Pipe**), Levin Street / doghouse / house key puzzle, and Midwich Elementary entrance using `room_catalog.c` and extracted transitions/doors.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
@@ -33,6 +35,7 @@
 
 Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets) for the opening, school, Split Head and bridge checks. Profile the mixed street when both species are present. The piano shortcut and isolated starts leave the connected regression open.
 
+* [x] Run a diagnostic street crossing under fog and snow with layered music, both radio voices and three full enemy texture slots. Record heap, geometry, draw intervals and streaming latency separately from the live enemy gate.
 * [ ] **Measure real worst-case budgets:** Profile streamed Old Town with snow + fog + layered BGM + Pocket Radio + mixed Air Screamer/Groaner encounters (and Split Head arena) for:
   * Peak Main RAM & heap fragmentation (music bank + field audio + weapon + enemies + sector buffer)
   * VRAM/palette margins (Banks B/C/D/E/F) and geometry/vertex counts
@@ -52,5 +55,8 @@ Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.m
 ## 5. Optional Polish & Act 1 Acceptance Gate
 
 * [x] Add **Chainsaw** and **Rock Drill** profiles to finish the Next Fear weapon roster.
+* [x] Replay New Game through the Cafe notebook and cold Continue on the resumed engine. Verify inventory, magazine, health, story flags, radio and defeat state through paired checkpoints.
+* [x] On the separate piano route, check both infirmary notebook loads and carry the supplies through the Chemical, gold medallion, courtyard encounter, boiler and tower into Otherworld Midwich.
+* [x] Check Otherworld intro playback and skip from the same checkpoint. Exercise the arena intro, shotgun, phone and drawbridge separately in melonDS. Boss defeat and the intervening traversal still need a linked pass.
 * [ ] **One segmented Act 1 regression pass:** Run checkpointed `.ml8`/`.sav` segments from New Game → Cafe 5to2 → Old Town → Midwich → Split Head → Restored School → Gordon House → Balkan Church → Orridge Bridge.
 * [ ] **Stop gate:** Report Act 1 readiness (completed milestones, measured budgets, and physical hardware checks needed) and wait for approval before expanding past Orridge Bridge into Central Silent Hill and Alchemilla Hospital.

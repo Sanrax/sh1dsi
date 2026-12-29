@@ -2216,3 +2216,37 @@ Package 78 assigns local prop IDs in SHR8. The Cafe uses 10 of 16 prop slots. Ge
 Normal New Game passed the Cafe notebook, including both drinks, the map, knife, Air Screamer defeat and radio. The running replay still expected version 9. The updated host check passed the actual version 10 record, including story flags and kill. A separate visible cold Continue restored 259,282 Q12 health and ten rounds. The infirmary cold load also passed.
 
 The package 79 session run reached a corridor worst interval of 50.20 ms with the same median. The increased worst case also occurred in the package 76 run. No single cause was established.
+
+## Engine consolidation and scalability through e49b24b
+
+At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. At `2434a4b` they are 373,444, 560 and 741,708 respectively, saving 278,296 bytes of BSS. These sizes exclude runtime heap use.
+
+### Consolidation gate
+
+- Inventory, damage, equipment and story progress share the session record. The controller samples pose. Host checks covered 11 slots, 540 interrupted writes, 200 shells independent of story flags, 51 door edges, six item uses and preemption on all 16 audio channels. Boiler, valve and bell loops reacquire lost channels.
+- Room entry and cleanup cover new starts, Continue and transitions. Harry’s 64,202-byte player file matched the original payload. In visible melonDS 1.1 DSi mode all five notebook sites passed cold loads including synthetic saves. The school shortcut passed re-entry, supplies and title restart. New Game passed the ambush and Cafe wake after fixing an unintended dependency between door text and the pickup palette.
+- The converter and boot loader share 183 required filenames and tags. Boot checks sizes and prefixes. The host verifies full checksums. DSi mode rejected a missing record and wrong version. Mid-load media removal, audible timing and physical DSi/DSpico testing remain open. See the archive for the individual checks.
+
+### Room scalability
+
+Flat and streamed rooms use the same checked sections. All 114 payloads matched after normalizing collision and remapping prop IDs. Host checks covered 82 descriptors, malformed headers, 120 street crossings, 39,854 camera selections and all 24 rewards. Version 10 keeps two 540-byte generations and uses the 18 USA pickup flags including separate shell boxes. Inspection models now load with their room. The Cafe uses 10/16 local props. See the archive for packages 76–78.
+
+Package 79 indexes transitions, paired doors, interactions and visits by overlay. Original layouts keep their doors after the boss. Host comparisons preserved all 254 transitions, 152 door ends, seven latches, 26 interactions and 28 visits in local order. Peak counts are 59/80, 46/64, 6/16 and 18/32 respectively. The SD build verified 183 assets twice with identical manifests. At the overlay migration ARM9 text, data and BSS were 372,020, 560 and 741,724 bytes. Visible DSi mode passed the school shortcut with supplies, title restart and all five cold notebook sites including synthetic saves.
+
+The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 private tiles, 68/128 batches, 23,240/24,000 street corners and 10,592/11,000 flat room corners. The largest sector uses 522,964/524,288 bytes. Some scenes fill 80 KiB in C, 128 KiB in D or all 64 scenery palette rows. Keep the current visual quality and check limits before adding data.
+
+### Event ownership
+
+The dispatcher keeps the selected field callback until completion, departure or cancellation. Pickups and the statue still advance with player motion. Six puzzle-item fixtures passed, including failed starts and a second use during a modal event. Cinematic fixtures passed preparation, held captions, skip and cancellation. A visible instrumented New Game through Cafe wake recorded 7,814 field steps and no disagreement with the old callback checks. This run exercised dialogue.
+
+Camera selection now returns one DSi pose, up vector, projection and near plane. A host fixture checked independent phone and stall lens changes, automatic roll, vertical shots, weather, map and medallion views. In 463 USA matrix trace samples on roads 67–70, the maximum Q12 component errors were 3 for orientation, 2 for the warp and 29 for continuous tracking. Visible DSi mode passed the sighting and an infirmary cold load with title restart.
+
+Idle preparation now uses the movement result. Two visible New Game runs through Cafe wake reduced alley cinematic submissions from 808 to 723 and idle-step draws from 248 to 163. Intervals rose from 17.43/37.78 to 17.54/49.47 ms median/worst. Both finished without clipped ticks. No throughput gain established.
+
+Field session entry, teardown and ambient maintenance now share one module. Player movement, combat and animation order are unchanged. The SD build verified 183 assets. The school shortcut passed both supplies, cold restores and title restart. Ten room preparations took 64.17/176.60 ms median/worst.
+
+Across scalability, ARM9 BSS fell from 1,020,152 to 741,700 bytes. Sampled live heap rose from 922,780 to 938,544 in school and 2,505,444 to 2,505,464 on the street. School free holes rose from 43,840 to 64,696 bytes. Geometry held at 5,574 vertices and 1,417 polygons. Corridor intervals rose from 33.43/36.14 to 33.43/50.20 ms. Street cinematic intervals changed from 16.76/75.39 to 16.76/71.99 ms. These are instrumented melonDS DSi runs. Keep the variable worst intervals under review.
+
+In visible melonDS DSi mode the isolated Split Head intro passed full playback and START skip after the guard. Input stayed locked during the shot. Both regained road 70 and movement, then fired one shotgun shell. The bridge lowered and returned to road 94. Forced return to title mid-call and mid-lowering released channel handles, samples and panel state. Both restarted at the piano with 938,544 live heap bytes. No callback conflict in these runs. These starts only test existing scenes.
+
+The three completed engine plans moved to [Old Docs](Old%20Docs/sh1dsi-engine-validation-plan.md) in `37f04ea`.

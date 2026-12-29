@@ -97,37 +97,9 @@ The [installer checklist](Old%20Docs/sh1dsi-installer-spec.md) tracks the deskto
 
 ## Engine preparation
 
-The existing engine passed [consolidation](Old%20Docs/sh1dsi-engine-consolidation-plan.md), [scalability](Old%20Docs/sh1dsi-engine-scalability-plan.md) and [validation](Old%20Docs/sh1dsi-engine-validation-plan.md) for the available scenes. Campaign expansion is paused. Physical DSi and DSpico display, movie, SD latency, frame timing and live audio checks remain pending.
+The existing engine passed [consolidation](Old%20Docs/sh1dsi-engine-consolidation-plan.md), [scalability](Old%20Docs/sh1dsi-engine-scalability-plan.md) and [validation](Old%20Docs/sh1dsi-engine-validation-plan.md) for the available scenes. Act 1 integration has resumed at the Cafe exit. Physical DSi and DSpico display, movie, SD latency, frame timing and live audio checks remain pending.
 
-At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. At `2434a4b` they are 373,444, 560 and 741,708 respectively, saving 278,296 bytes of BSS. These sizes exclude runtime heap use.
-
-### Consolidation gate
-
-- Inventory, damage, equipment and story progress share the session record. The controller samples pose. Host checks covered 11 slots, 540 interrupted writes, 200 shells independent of story flags, 51 door edges, six item uses and preemption on all 16 audio channels. Boiler, valve and bell loops reacquire lost channels.
-- Room entry and cleanup cover new starts, Continue and transitions. Harry’s 64,202-byte player file matched the original payload. In visible melonDS 1.1 DSi mode all five notebook sites passed cold loads including synthetic saves. The school shortcut passed re-entry, supplies and title restart. New Game passed the ambush and Cafe wake after fixing an unintended dependency between door text and the pickup palette.
-- The converter and boot loader share 183 required filenames and tags. Boot checks sizes and prefixes. The host verifies full checksums. DSi mode rejected a missing record and wrong version. Mid-load media removal, audible timing and physical DSi/DSpico testing remain open. See the archive for the individual checks.
-
-### Room scalability
-
-Flat and streamed rooms use the same checked sections. All 114 payloads matched after normalizing collision and remapping prop IDs. Host checks covered 82 descriptors, malformed headers, 120 street crossings, 39,854 camera selections and all 24 rewards. Version 10 keeps two 540-byte generations and uses the 18 USA pickup flags including separate shell boxes. Inspection models now load with their room. The Cafe uses 10/16 local props. See the archive for packages 76–78.
-
-Package 79 indexes transitions, paired doors, interactions and visits by overlay. Original layouts keep their doors after the boss. Host comparisons preserved all 254 transitions, 152 door ends, seven latches, 26 interactions and 28 visits in local order. Peak counts are 59/80, 46/64, 6/16 and 18/32 respectively. The SD build verified 183 assets twice with identical manifests. At the overlay migration ARM9 text, data and BSS were 372,020, 560 and 741,724 bytes. Visible DSi mode passed the school shortcut with supplies, title restart and all five cold notebook sites including synthetic saves.
-
-The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 private tiles, 68/128 batches, 23,240/24,000 street corners and 10,592/11,000 flat room corners. The largest sector uses 522,964/524,288 bytes. Some scenes fill 80 KiB in C, 128 KiB in D or all 64 scenery palette rows. Keep the current visual quality and check limits before adding data.
-
-### Event ownership
-
-The dispatcher keeps the selected field callback until completion, departure or cancellation. Pickups and the statue still advance with player motion. Six puzzle-item fixtures passed, including failed starts and a second use during a modal event. Cinematic fixtures passed preparation, held captions, skip and cancellation. A visible instrumented New Game through Cafe wake recorded 7,814 field steps and no disagreement with the old callback checks. This run exercised dialogue.
-
-Camera selection now returns one DSi pose, up vector, projection and near plane. A host fixture checked independent phone and stall lens changes, automatic roll, vertical shots, weather, map and medallion views. In 463 USA matrix trace samples on roads 67–70, the maximum Q12 component errors were 3 for orientation, 2 for the warp and 29 for continuous tracking. Visible DSi mode passed the sighting and an infirmary cold load with title restart.
-
-Idle preparation now uses the movement result. Two visible New Game runs through Cafe wake reduced alley cinematic submissions from 808 to 723 and idle-step draws from 248 to 163. Intervals rose from 17.43/37.78 to 17.54/49.47 ms median/worst. Both finished without clipped ticks. No throughput gain established.
-
-Field session entry, teardown and ambient maintenance now share one module. Player movement, combat and animation order are unchanged. The SD build verified 183 assets. The school shortcut passed both supplies, cold restores and title restart. Ten room preparations took 64.17/176.60 ms median/worst.
-
-Across scalability, ARM9 BSS fell from 1,020,152 to 741,700 bytes. Sampled live heap rose from 922,780 to 938,544 in school and 2,505,444 to 2,505,464 on the street. School free holes rose from 43,840 to 64,696 bytes. Geometry held at 5,574 vertices and 1,417 polygons. Corridor intervals rose from 33.43/36.14 to 33.43/50.20 ms. Street cinematic intervals changed from 16.76/75.39 to 16.76/71.99 ms. These are instrumented melonDS DSi runs. Keep the variable worst intervals under review.
-
-In visible melonDS DSi mode the isolated Split Head intro passed full playback and START skip after the guard. Input stayed locked during the shot. Both regained road 70 and movement, then fired one shotgun shell. The bridge lowered and returned to road 94. Forced return to title mid-call and mid-lowering released channel handles, samples and panel state. Both restarted at the piano with 938,544 live heap bytes. No callback conflict in these runs. These starts only test existing scenes.
+The converter and loader share limits. Peaks include 6/8 pickups, 4/4 private tiles, 68/128 batches, 23,240/24,000 street corners and 10,592/11,000 flat room corners. Package 79 retains 254 transitions, 152 paired door ends, seven latches, 26 interactions and 28 visit triggers. Earlier engine measurements are in the [verification archive](VERIFICATION_ARCHIVE.md).
 
 ### Validation
 
@@ -139,10 +111,29 @@ The shirt no longer clips the flashlight halo in the sampled Otherworld courtyar
 
 Normal New Game through the Cafe notebook and cold Continue preserved gear and the Air Screamer defeat. Separate school checkpoints preserved health, inventory, flags and defeats through the tower. Full playback and skip returned to road 54. Neither measured leg clipped ticks or lost mixer channels. Seven virtual SD swaps took 31.31/53.87 ms median/worst. Peak sampled live heap was 6,133,608 bytes during the phone test. School geometry left as few as 267 vertices and 547 polygons free. See the [segment budgets](Old%20Docs/sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets).
 
+## Act 1 integration
+
+- A visible melonDS 1.1 DSi run with virtual DLDI passed New Game through both gates, the match, ambush, Cafe supplies, first fight and Pocket Radio. Two checkpoint restores checked progress before input. Cold Continue retained 259,282 Q12 health, ten loaded rounds, the map, gear, radio and one shooting kill. This run includes the spawn range change in `f033cc5` and precedes the larger roster. A fresh cold load on `570f4a5` also passed.
+- USA 1.1 Game_NpcRoomInitSpawn checks the full 22 m circle on entry and only the outer two metres during play. The previous distance calculation admitted a point just beyond 22 m. Host checks cover the precise Q12 boundaries, scripted handoff and distance unload. The verified disc also matched 254 transitions, 76 reciprocal pairs, seven latches and 26 interaction points.
+- In `2ecf2bb`, 32 authored slots share a bounded actor pool. MAP2_S00 reserves another NPC separately, leaving two, three or four enemies by difficulty. Host comparisons matched 20,088 entry and moving selections across the three disc tables (31, 27 and 10 populated records) with stationary actors. Live Groaner and outdoor Air Screamer control, set changes and per-set defeat masks remain open.
+- The Cafe exit still lacks its destination. MAP0_S01 event 6 requires the Pocket Radio at point 6. SysState_LoadArea_Update copies point 7 from the departing overlay before loading MAP2_S00. Its reverse event 40 uses points 1 and 0. First exit needs MAP2_S00 event 47, MapEvent_CutsceneExitCafe, including the camera, paper map marks, skip paths and return of control. The existing school street covers the post-boss route. The piano shortcut assumes both maps. Neither proves the key hunt or school admission.
+- On the separate piano route both infirmary saves loaded cold. Continuing from the supply notebook through the Chemical and gold medallion, Harry placed both medals with two Grey Children present. The route follows the centre stairs around the raised landing. The South Hall checkpoint retained 271,007 Q12 health and both supplies through the boiler and tower. Full playback preserved eye and velocity into road 54 and started all three voice cues on time. Skip after tick 8 also restored movement.
+- One earlier courtyard attempt stopped behind the sun wall. A second trace caught a grab near the landing. The first push was not captured. A synthetic 1,800 Q12 displacement from one radius away reproduced crossing a wall. In `570f4a5` the shared solver projects the remainder along the split as in USA func_8006D01C. The DSi adaptation traces centre crossings on large moves and retains the endpoint solver. Swept cylinders, corner response and NPC damping still need matched PS1 input. Host checks passed both sides, a corner and a flying actor above and below the wall. A separate melonDS push against the tower held Z at −276,532 and moved X by 96.
+
+### Act 1 budget samples
+
+Visible melonDS 1.1 DSi mode with virtual DLDI, school segment on `2ecf2bb` and isolated fixtures on `570f4a5`. Times below give median and maximum in ms. All 183 assets and the host package tests also passed with `570f4a5`.
+
+- From the infirmary notebook through the full Otherworld intro, 22,619 steps included 60 catch-ups. The courtyard measured 33.42/50.92 and the intro 33.43/38.67. The 25 preparations took 64.26/164.69. Peaks were 1,616,688 live heap bytes, 77,888 free bytes inside the heap, 5,877/6,144 vertices and 1,501/2,048 polygons.
+- An isolated street test crossed sectors 16–18 with original test markers, 300 snow particles, fog, ten music channels and both radio voices. Three 32 KiB uploads and 48 palette rows exercised bank B alongside its 32 KiB effect reservation. Sector 17 filled the 80 KiB scenery area in C and all 128 KiB of D, using 49 of 64 scenery rows in E. See [bank allocations](Old%20Docs/sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets) for E and F.
+- The street peaked at 1,583,080 live bytes, 2,070,592 arena bytes, 546,136 interior free bytes, five free chunks, 2,591 vertices and 711 polygons. Field submissions measured 33.43/44.97. Update and streaming took 0.48/39.13 and draw took 3.22/14.16, including waits. The 108 staged reads took 2.02/4.02 and two swaps 37.03/38.62. Neither leg lost simulation ticks or denied or stole audio channels.
+- In separate fixtures, the courtyard replay again placed both medals. Full and skipped Split Head intros handed off to road 70 and allowed a shotgun round. The full intro measured 33.43/34.15 and combat 33.42/34.34. The arena peaked at 2,298,720 live bytes and 3,677 vertices / 995 polygons. Startup took 512.76 ms. Interrupting the phone and moving bridge released their audio and allowed restart. The phone peaked at 6,133,608 live bytes out of 15,540,184. The complete lowering returned to road 94 and measured 16.80/17.10.
+- These samples leave real mixed-species CPU cost and peak pressure open. On physical DSi and DSpico, repeat the crossing and arena under load, compare frame intervals to synchronized USA gameplay, check SD latency, movie read-ahead, sound balance and sync, fog, dark scenes, small text and notebook writes after power cycling.
+
 ## Next work
 
-1. After approval, resume the Cafe exit and Old Town key hunt through Midwich.
-2. Profile real Groaner and Air Screamer encounters with snow, fog, layered music, radio and sector streaming before populating further areas.
+1. Connect the Cafe door through the original Old Town street sectors, pickups, locks and key hunt to Midwich.
+2. Complete outdoor flight, Groaner behavior and encounter set changes. Profile both species with snow, fog, layered music, radio and streaming before adding school content.
 3. Complete the school encounters and extend the linked regression through Split Head, restored Midwich, Gordon’s house, church and Orridge Bridge.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
