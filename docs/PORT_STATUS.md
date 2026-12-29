@@ -129,6 +129,10 @@ Across scalability, ARM9 BSS fell from 1,020,152 to 741,700 bytes. Sampled live 
 
 In visible melonDS DSi mode the isolated Split Head intro passed full playback and START skip after the guard. Input stayed locked during the shot. Both regained road 70 and movement, then fired one shotgun shell. The bridge lowered and returned to road 94. Forced return to title mid-call and mid-lowering released channel handles, samples and panel state. Both restarted at the piano with 938,544 live heap bytes. No callback conflict in these runs. These starts only test existing scenes.
 
+### Validation
+
+The production SD build verified all 183 assets. The source-only host group and package suite passed. After Continue, Options and Return to Title, the player clock at idle tick 60 retained a different remainder (23,936 versus 14,080 at cold start). Resetting the half-step and Q12 remainder on new and loaded sessions restored 14,080 in both cases in visible DSi mode. Room transitions and the Cafe wake retain their existing timing.
+
 ## Next work
 
 1. Run the existing checkpointed school and opening segments with timing probes.

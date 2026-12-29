@@ -42,7 +42,7 @@ uint8_t *playerReadEnemyDamage(FILE *file);
 void playerInstallEnemyDamage(const uint8_t *motion);
 void playerHoldMatch(bool held);
 bool playerMatchHandQ8(CameraVector *point);
-void playerStart(const GameState *point);
+void playerStart(const GameState *point, bool newSession);
 bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);

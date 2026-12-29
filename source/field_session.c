@@ -202,7 +202,7 @@ const char *fieldSessionEnter(EntryReason reason, RoomExit exit, const char *ass
     if ((roomFeatures(next) & RoomFeatureFlashlightOff) && arenaCleared()) lightingExtinguishFlashlight();
     error = fieldEventLoadRoom(entry, &activeGame, assetDir, openAsset);
     if (error) return error;
-    if (!transition || entry.scene == RoomSceneCafeWake) playerStart(&activeGame);
+    if (!transition || entry.scene == RoomSceneCafeWake) playerStart(&activeGame, !transition);
     else playerEnterRoom(from, exit.stairs, door ? &pose : NULL);
     error = loadRoomEnemies(next, openAsset);
     if (error) return error;

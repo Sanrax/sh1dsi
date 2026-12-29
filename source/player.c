@@ -1554,8 +1554,14 @@ bool playerMatchHandQ8(CameraVector *point)
     return true;
 }
 
-void playerStart(const GameState *point)
+void playerStart(const GameState *point, bool newSession)
 {
+    // GameBoot_InGameStartup initializes the player on New Game and LoadSave.
+    // The DSi half-rate controller must not inherit the last session's phase.
+    if (newSession) {
+        halfFrame = false;
+        tickFraction = 0;
+    }
     matchHeld = false;
     playerHealthRestore(point);
     exhaustion = 0;

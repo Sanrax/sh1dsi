@@ -12,23 +12,31 @@
 
 **Why:** Fast local tests catch core regressions before expensive emulator replays.
 
-- [ ] Run local ROM builds and asset-independent host checks with the installed toolchain. Use focused melonDS DSi checkpoints for runtime behavior.
-- [ ] Cover fixed-point math, collision, inventory, checkpoint encoding/validation, sector selection, manifest completeness, event transitions and audio handle ownership with small deterministic fixtures.
-- [ ] Include malformed/truncated data and boundary cases. Avoid fixtures derived solely from current implementation output.
+- [x] Run local ROM builds and asset-independent host checks with the installed toolchain. Use focused melonDS DSi checkpoints for runtime behavior.
+- [x] Cover fixed-point math, collision, inventory, checkpoint encoding/validation, sector selection, manifest completeness, event transitions and audio handle ownership with small deterministic fixtures.
+- [x] Include malformed/truncated data and boundary cases. Avoid fixtures derived solely from current implementation output.
 
 **Done when:** Local builds and host tests catch core regressions, with affected behavior checked in melonDS.
+
+The local diagnostics branch provides `bash "$TESTS/engine_checks.sh"` from the production checkout, with `TESTS` set to its diagnostics directory. The first group passed with only the source tree. It includes 289 integer headings with a host atan shim, interrupted notebook writes, inventory limits, combat contacts, mixer ownership and synthetic texture uploads. After `make -j4 sdcard`, add `--package` for the converted data, including truncated and out-of-bounds cases. The separate disc comparison checked all 254 transitions, 152 door ends and 26 interactions.
 
 ## 2. Timing and resource stability
 
 **Why:** Main simulation, player updates, rendering, music and SD reads use different clocks; blocking loads may discard simulation time or desynchronize subsystems.
 
 - [ ] Document clock domains, intended rates and pause/load policy. Measure tick debt and discarded time, input consumption, event ordering and audio synchronization.
-- [ ] Correct demonstrated timing inconsistencies while preserving intended update cadence. Avoid replacing all clocks with one fixed frame rate.
+- [x] Correct demonstrated timing inconsistencies while preserving intended update cadence. Avoid replacing all clocks with one fixed frame rate.
 - [ ] Measure peak main RAM, heap fragmentation, VRAM/palette usage, polygon/vertex counts, audio contention and emulated SD read/swap latency; do not claim these are physical hardware results.
 - [ ] Exercise existing worst-case scenes with interacting systems enabled, repeated transitions, menus, save/restore and restart; identify resource leaks or growing allocations.
 - [ ] Profile first, then optimize only measured bottlenecks. Preserve fixed-point math, culling, batching and sector prefetching.
 
 **Done when:** Resource margins and timing distributions are recorded, and demonstrated instability is corrected or bounded.
+
+### Clock policy
+
+- The USA game loop uses elapsed scanlines and a variable VBlank interval. The port collects field input at VBlank and adds up to four 16,683 μs steps per iteration. It consumes new presses once, retains held input, and updates player movement every other step with a 33,366 μs Q12 accumulator. Room geometry is submitted on change. The keyboard updates sprites independently.
+- Menus and blocking inspections suspend the field. Entry and scripted waits rebase the clock. A sector swap excludes the blocking interval but keeps fractional debt. Streaming reads one to four 8 KiB pages per update. The door timer includes preparation before enforcing the overlay wait.
+- Music uses its own 16,667 μs counter, including in menus. After a gap over eight steps it resumes with one tick. Scene preparation or an explicit hold can delay the dialogue clock. Voice data streams up to 16 KiB per update. Probes compare each play request to its authored scene tick. Hardware output latency and audible balance remain unverified.
 
 ## 3. Act 1 acceptance coordination
 
@@ -36,5 +44,13 @@
 - [ ] Compare representative frame intervals with the documented reference baseline. Report median, worst interval, dropped ticks and load stalls separately.
 - [ ] Distinguish host and melonDS results from physical hardware claims. Defer physical DSi/DSpico checks for now and list them as pending.
 - [ ] Update PORT_STATUS.md with concise results, remaining blockers and the next three actions; archive older diagnostics per AGENTS.md.
+
+### Measurement notes
+
+The existing USA 1.1 Beetle PSX traces used the owner's SCPH-7001 BIOS. The core reported a different hash from its expected 5501 image. Treat these as emulator references. At 59.94 Hz, after trimming 30 samples per end, street frames 4064–4803 gave 368 buffer changes separated by two VBlanks (33.367 ms). The seeded piano event at step 8 gave 1,322 intervals of one VBlank (16.683 ms) on frames 3048–4371. Each matched the game's uncapped count.
+
+In visible melonDS 1.1 DSi mode, the local budget probe uses the system counter and a private virtual DLDI card. Compare consecutive submissions in the same room and event, separating load and menu resets. The active piano cursor gave 439 OAM intervals of 16.715/16.881 ms median/worst. The first school leg included 5,746 field steps, 22 catch-up steps and 143 input edges consumed once. Peak debt was 43.27 ms. No elapsed time hit the four-step cap. Explicit waits excluded 15.195 s and dropped 56.13 ms of accumulated remainder across resets. Music rebased nine times.
+
+Heap samples at room entry, sector swaps and every 32 submissions use mallinfo. Interior free space excludes the top chunk. Values are observed peaks and can miss short-lived allocations. Split Head with effects and shotgun fire reached 2,298,720 live bytes and 3,677 vertices / 995 polygons. The full intro measured 33.430/34.166 ms and combat 33.415/34.353 ms median/worst.
 
 **Stop gate:** Report architecture readiness, regression results, measured limits and unresolved issues. Wait for approval before expanding beyond the active campaign scope.
