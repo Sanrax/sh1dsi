@@ -37,7 +37,7 @@
 - [x] Use explicit active-event ownership and consistent start/update/finish/cancel semantics over the existing callback system.
 - [x] Keep authored conditions local to their owning handlers. Centralize modal input, pause and camera ownership rules.
 - [x] Consolidate camera ownership, pose, projection and handoff around cameraOrientedView() and cameraTrackRoadAim(); retain the new shared rotation math and cinematic prepare() interface. The renderer consumes the resolved description.
-- [ ] Verify normal, modal, skipped, interrupted and resumed paths; check preparation termination and avoid unnecessary redraws.
+- [x] Verify normal, modal, skipped, interrupted and resumed paths; check preparation termination and avoid unnecessary redraws.
 
 ## 4. Focused module separation
 
@@ -49,4 +49,4 @@
 
 - [x] Build and validate assets; run focused regression checks after each migration. No new room-ID branches for generic behavior.
 - [x] Compare memory/VRAM budgets and timing against the pre-change baseline; report regressions and consciously retained exceptions.
-- [ ] Update PORT_STATUS.md and stop at the existing Act 1 scope boundary; do not begin unrelated content work.
+- [x] Update PORT_STATUS.md and stop at the existing Act 1 scope boundary; do not begin unrelated content work.

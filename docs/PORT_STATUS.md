@@ -109,18 +109,7 @@ At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and 
 
 ### Room scalability
 
-- **Package 76** — SHR7 gives flat files and SHST sectors the same relative section ends for textures, collision, resources, props and geometry. The converter generates the C contract. Door transition handling is independent of rendering. The original Q8 IPD coordinates now cover all edges including the music room. The draw path still uses lit batches or packed hardware lists.
-- **Host** — Two conversions produced identical manifests. All 114 payloads from 81 files matched the prior texture, prop, event and geometry data. Collision matched after accounting for counts and scale. The C reader passed the 82 descriptors, restored layouts, malformed headers and truncated payloads. Host checks passed walls, passages, ramps, 120 street crossings, 21 school sectors and 14 opening sectors. All 39,854 sampled street floor positions selected a camera road.
-- **melonDS** — Cold infirmary and Cafe loads and a fresh piano restart passed. The instrumented opening through the sighting passed before and after. Median/worst intervals between cinematic geometry submissions went from 16.759/75.389 to 16.762/72.815 ms. Three swaps peaked at 47.522 then 44.340 ms. Peak sampled live heap grew by 20 bytes to 2,505,464. Geometry held at 2,546 vertices and 694 polygons. Neither run clipped a simulation step or denied an audio request. Virtual DLDI results include profiling overhead.
-- **School shortcut** — Both profiling runs passed the infirmary supplies, two cold loads and title restart. Peak sampled live heap was 922,780 then 922,776 bytes with 5,574 vertices and 1,417 polygons. Corridor median stayed at 33.43 ms. Worst changed from 36.14 to 50.19 ms. Repeat before attributing this to the loader. Ten room preparations peaked at 174.82 then 173.91 ms, excluding the minimum door wait. Piano and notebook intervals include modal pauses.
-
-Pickup completion now uses the 18 USA MAP_EVENTS flags from MAP1_S00–03, MAP1_S06 and MAP2_S01. Version 10 keeps both 540-byte generations. Host tests passed 11 slots, interrupted writes, version 9 rejection and the prior inventory and door checks. Flags 616 and 617 address the two shell boxes independently.
-
-Package 77 uses the same pickup records for the Cafe, school, Gordon and church. The original points include both approaches to the picture card and ball. ARM9 BSS fell from 1,020,180 to 751,388 bytes. Inspection models now consume heap only in their room. The build verified 183 assets. Host checks covered all 24 rewards, declines and visibility. The visible DSi school shortcut reached gold with supplies. Cold synthetic loads passed for the infirmary, Gordon, church and bridge.
-
-Package 78 assigns local prop IDs in SHR8. The Cafe uses 10 of 16 prop slots. Geometry matched all 114 previous payloads after mapping IDs back, including 193,253 lighting points and 261,145 quads. The host reader rejected invalid slot references. The build verified 183 assets with 749,852 bytes of ARM9 BSS.
-
-Normal New Game passed the Cafe notebook, including both drinks, the map, knife, Air Screamer defeat and radio. The running replay still expected version 9. The updated host check passed the actual version 10 record, including story flags and kill. A separate visible cold Continue restored 259,282 Q12 health and ten rounds. The infirmary cold load also passed.
+Flat and streamed rooms use the same checked sections. All 114 payloads matched after normalizing collision and remapping prop IDs. Host checks covered 82 descriptors, malformed headers, 120 street crossings, 39,854 camera selections and all 24 rewards. Version 10 keeps two 540-byte generations and uses the 18 USA pickup flags including separate shell boxes. Inspection models now load with their room. The Cafe uses 10/16 local props. See the archive for packages 76–78.
 
 Package 79 indexes transitions, paired doors, interactions and visits by overlay. Original layouts keep their doors after the boss. Host comparisons preserved all 254 transitions, 152 door ends, seven latches, 26 interactions and 28 visits in local order. Peak counts are 59/80, 46/64, 6/16 and 18/32 respectively. The SD build verified 183 assets twice with identical manifests. ARM9 text, data and BSS are 372,020, 560 and 741,724 bytes. Visible DSi mode passed the school shortcut with supplies, title restart and all five cold notebook sites including synthetic saves.
 
@@ -128,7 +117,7 @@ The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 pr
 
 ### Event ownership
 
-The dispatcher keeps the selected field callback until completion, departure or cancellation. Pickups and the statue still advance with player motion. Six puzzle-item fixtures passed, including failed starts and a second use during a modal event. Cinematic fixtures passed preparation, held captions, skip and cancellation. A visible instrumented New Game through Cafe wake recorded 7,814 field steps and no disagreement with the old callback checks. This run exercised dialogue. School callback coverage remains open.
+The dispatcher keeps the selected field callback until completion, departure or cancellation. Pickups and the statue still advance with player motion. Six puzzle-item fixtures passed, including failed starts and a second use during a modal event. Cinematic fixtures passed preparation, held captions, skip and cancellation. A visible instrumented New Game through Cafe wake recorded 7,814 field steps and no disagreement with the old callback checks. This run exercised dialogue.
 
 Camera selection now returns one DSi pose, up vector, projection and near plane. A host fixture checked independent phone and stall lens changes, automatic roll, vertical shots, weather, map and medallion views. In 463 USA matrix trace samples on roads 67–70, the maximum Q12 component errors were 3 for orientation, 2 for the warp and 29 for continuous tracking. Visible DSi mode passed the sighting and an infirmary cold load with title restart.
 
@@ -138,10 +127,12 @@ Field session entry, teardown and ambient maintenance now share one module. Play
 
 Across scalability, ARM9 BSS fell from 1,020,152 to 741,700 bytes. Sampled live heap rose from 922,780 to 938,544 in school and 2,505,444 to 2,505,464 on the street. School free holes rose from 43,840 to 64,696 bytes. Geometry held at 5,574 vertices and 1,417 polygons. Corridor intervals rose from 33.43/36.14 to 33.43/50.20 ms. Street cinematic intervals changed from 16.76/75.39 to 16.76/71.99 ms. These are instrumented melonDS DSi runs. Keep the variable worst intervals under review.
 
+In visible melonDS DSi mode the isolated Split Head intro passed full playback and START skip after the guard. Input stayed locked during the shot. Both regained road 70 and movement, then fired one shotgun shell. The bridge lowered and returned to road 94. Forced return to title mid-call and mid-lowering released channel handles, samples and panel state. Both restarted at the piano with 938,544 live heap bytes. No callback conflict in these runs. These starts only test existing scenes.
+
 ## Next work
 
-1. Verify interrupted and skipped scenes and close the scalability gate.
-2. Exercise the school callbacks, input lock and camera handoff.
-3. Profile the existing segments and coordinate the Act 1 replay gates.
+1. Run the existing checkpointed school and opening segments with timing probes.
+2. Compare the two PS1 clock baselines and document resource limits.
+3. Report the engine gate and leave the missing Act 1 encounters and connections open.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
