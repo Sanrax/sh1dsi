@@ -347,11 +347,30 @@ static bool pushFromCylinder(const ObstacleCylinder *c, int *x, int *z, int heig
     return true;
 }
 
+static const Edge *traceWall(CombatPoint from, CombatPoint to, CombatPoint *hit, int *height);
+
 static bool tryStep(int *worldX, int *worldZ, int dx, int dz, int floorHeight, int radius, int support)
 {
     int x = *worldX + dx, z = *worldZ + dz;
     int feet = floorHeight >> 4;
     unsigned first = firstEdge();
+    // A separation push can cross a wall before the endpoint test below.
+    // As in USA func_8006A4A8 / func_8006D01C, keep the tangential part of
+    // the remaining motion at contact. Only a move of at least one radius
+    // can take a separated centre across the split.
+    if (radius > 0 && abs(dx)+abs(dz) >= radius) {
+        CombatPoint from = {*worldX, floorHeight, *worldZ}, hit;
+        // The slide can still meet a second split at a corner.
+        for (unsigned pass = 0; pass < 2; pass++) {
+            const Edge *wall = traceWall(from, (CombatPoint){x, floorHeight, z}, &hit, NULL);
+            if (!wall) break;
+            int nx = -wall->tz, nz = wall->tx;
+            if ((x-from.x)*nx + (z-from.z)*nz > 0) { nx = -nx; nz = -nz; }
+            int distance = ((x-hit.x)*nx + (z-hit.z)*nz) >> 12;
+            x += (nx*(radius-distance)) >> 12;
+            z += (nz*(radius-distance)) >> 12;
+        }
+    }
     bool body = roomCurrent() == OtherworldLockerRoom && (lockerFlags() & LockerBodyFell);
     // DEAD lies across part of the west aisle. Rotate its source offset 90 degrees.
     static const ObstacleCylinder lockerBody = {.x = -248299, .z = 84746, .radius = Radius+1351};
@@ -413,8 +432,9 @@ static int crossingHeight(int first, int last, int64_t firstSide, int64_t lastSi
     return first+(int)((((int64_t)last-first)*fraction) >> 12);
 }
 
-static bool traceWall(CombatPoint from, CombatPoint to, CombatPoint *hit, int *height)
+static const Edge *traceWall(CombatPoint from, CombatPoint to, CombatPoint *hit, int *height)
 {
+    const Edge *wall = NULL;
     int nearest = 4097;
     int dx = to.x-from.x, dz = to.z-from.z;
     for (unsigned i = firstEdge(); i < edgeCount; i++) {
@@ -436,23 +456,24 @@ static bool traceWall(CombatPoint from, CombatPoint to, CombatPoint *hit, int *h
             top = crossingHeight(e->ay, e->by, a, b);
             if (rayY < top) continue;
         }
-        if (!hit) return true;
+        if (!hit) return e;
         int fraction = start*4096/(start-end);
         if (fraction < nearest) {
             nearest = fraction;
+            wall = e;
             if (height) *height = top == INT_MIN ? INT_MIN : top*16;
         }
     }
-    if (nearest > 4096) return false;
+    if (!wall) return NULL;
     *hit = (CombatPoint){from.x + (int)(((int64_t)dx*nearest)>>12),
                         from.y + (int)((((int64_t)to.y-from.y)*nearest)>>12),
                         from.z + (int)(((int64_t)dz*nearest)>>12)};
-    return true;
+    return wall;
 }
 
 bool collisionWallHit(CombatPoint from, CombatPoint to, CombatPoint *hit)
 {
-    return traceWall(from, to, hit, NULL);
+    return traceWall(from, to, hit, NULL) != NULL;
 }
 
 // Player_LowerBodyMoveStateGet checks two rising rays 0.2 m either
