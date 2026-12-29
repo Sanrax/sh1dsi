@@ -532,10 +532,16 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
             instances, = struct.unpack_from("<I", data, buf+12)
             for j in range(data[buf]):
                 model, *pose = struct.unpack_from("<I9h2x3i", data, instances+36*j)
+                if model >= data[8]:
+                    raise ValueError("invalid Old Town model index")
                 info = infos+16*model
                 name = bytes(data[info+4:info+12]).rstrip(b"\0")
                 models, mats = (external_models, external_materials) if data[info] else (local, local_materials)
-                append_model(visible, models[name], mats, cluts, pose, offset, lit=lit)
+                # WorldMap_ModelLinkObjectLists can leave a valid instance unlinked.
+                # WorldMap_Draw skips null headers, including the THR01FF near models.
+                header = models.get(name)
+                if header is not None:
+                    append_model(visible, header, mats, cluts, pose, offset, lit=lit)
         if adjacent:
             # Include the view across a sector edge without duplicating its
             # collision. Vertex coordinates are local signed Q9.
