@@ -59,6 +59,7 @@ Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.m
 * [x] Add **Chainsaw** and **Rock Drill** profiles to finish the Next Fear weapon roster.
 * [x] Replay New Game through the Cafe notebook and cold Continue on the resumed engine. Verify inventory, magazine, health, story flags, radio and defeat state through paired checkpoints.
 * [x] On the separate piano route, check both infirmary notebook loads and carry the supplies through the Chemical, gold medallion, courtyard encounter, boiler and tower into Otherworld Midwich.
-* [x] Check Otherworld intro playback and skip from the same checkpoint. Exercise the arena intro, shotgun, phone and drawbridge separately in melonDS. Boss defeat and the intervening traversal still need a linked pass.
+* [x] Check Otherworld intro playback and skip from the same checkpoint. Exercise the arena intro, shotgun, phone and drawbridge separately in melonDS.
+* [x] Defeat Split Head from an isolated arena start. Check the victory, movie and both boiler dialogue paths through return of control. Compare flag order with USA 1.1 and verify Continue with earlier post-boss notebooks. Linked traversal and timing parity remain open.
 * [ ] **One segmented Act 1 regression pass:** Run checkpointed `.ml8`/`.sav` segments from New Game → Cafe 5to2 → Old Town → Midwich → Split Head → Restored School → Gordon House → Balkan Church → Orridge Bridge.
 * [ ] **Stop gate:** Report Act 1 readiness (completed milestones, measured budgets, and physical hardware checks needed) and wait for approval before expanding past Orridge Bridge into Central Silent Hill and Alchemilla Hospital.
