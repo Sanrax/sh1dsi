@@ -2,9 +2,11 @@
 #define SH1_ARENA_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 
 extern const struct CameraPose arenaIntroView;
+extern uint32_t arenaRandomState;
 bool arenaLoadLift(FILE *file);
 bool arenaLoad(FILE *file);
 void arenaUnloadLift(void);

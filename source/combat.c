@@ -4,6 +4,7 @@
 #include <nds.h>
 #include <stdlib.h>
 #include "combat.h"
+#include "field_random.h"
 #include "fixed_angle.h"
 
 int combatDirection(int x, int z)
@@ -48,8 +49,7 @@ CombatContact combatPressure(int x, int z, unsigned *accumulated)
 
 static unsigned randomQ12(uint32_t *state)
 {
-    *state = *state*1664525u+1013904223u;
-    return *state >> 20;
+    return fieldRandomNext(state) >> 20;
 }
 
 // Intersect the horizontal disc and the vertical interval using the

@@ -35,7 +35,6 @@ static BossState bossState;
 static int bossX, bossZ, bossYaw, speed, heading, courseAge;
 static int first, last, bossFrame, blendFrom, blend, pauseAge;
 static int health;
-static uint32_t pelletRng;
 static bool detouring, enraged, wounded;
 static ActorMatrix pose[Bones];
 static bool poseDirty, hurtSound;
@@ -101,7 +100,6 @@ bool splitHeadLoad(const char *directory)
         blend = speed = pauseAge = 0;
         courseAge = 2458;
         health = 25500;
-        pelletRng = 0;
         detouring = enraged = wounded = false;
         poseDirty = true;
         pressure = 0;
@@ -529,7 +527,7 @@ bool splitHeadShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPo
     bool vulnerable;
     CombatCylinder target;
     if (!splitHeadShotTarget(firearm,x,z,&target,&vulnerable)) return false;
-    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &pelletRng, impact);
+    int damage = combatFire(firearm, (CombatPoint){x, 0, z}, yaw, &target, wheelBlocksShot, &arenaRandomState, impact);
     return applyHit(damage, vulnerable, ShootingKill);
 }
 
@@ -545,7 +543,7 @@ bool splitHeadMelee(const MeleeStrike *strike, CombatAim aim, int x, int z, Comb
     bool vulnerable;
     CombatCylinder target = hitShape(x, z, &vulnerable);
     CombatContact hit = combatMelee(&strike->attack, &swing, strike->frame, aim, &target,
-                                    wheelBlocksShot, &pelletRng);
+                                    wheelBlocksShot, &arenaRandomState);
     if (!hit.damage) return false;
     *impact = combatCylinderCenter(&target);
     // The boss stores whole HP. Retain fractional slash damage during a swing.
