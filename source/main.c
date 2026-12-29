@@ -351,7 +351,11 @@ int main(void)
         while (debt >= step) {
             int sound = -1;
             if (activeGame.ticks != UINT32_MAX) activeGame.ticks++;
-            if (inRoom) roomChanged |= particlesTick(activeGame.x, activeGame.z);
+            // USA Particle_Update draws weather with the field. On DSi its
+            // half-rate tick can alternate with the player after a scene.
+            // Keep advancing it here, but share the next movement draw.
+            ParticleUpdate particles = inRoom ? particlesTick(activeGame.x, activeGame.z) : ParticlesStill;
+            roomChanged |= particles == EffectsChanged;
             if (inRoom && lightingAllowsFlashlight())
                 roomChanged |= lightingTick((pressed & KEY_Y) && inventoryAmount(ItemFlashlight) &&
                                             !fieldEventLocksFlashlight());
@@ -372,7 +376,8 @@ int main(void)
                     previousTime = systemCounterGetTicks();
                     debt = step;
                 }
-                roomChanged |= event.changed;
+                // A scene can hold player motion while weather keeps moving.
+                roomChanged |= event.changed || particles == WeatherChanged;
             } else if (inRoom) {
                 MedalPhase phase = medal.phase;
                 roomChanged |= medallionTick(&medal, pressed & KEY_START);

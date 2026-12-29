@@ -23,7 +23,8 @@ void particlesDrawSmoke(unsigned elapsed, unsigned texture, unsigned palette);
 void particlesDrawFire(int fireClock, int light, unsigned texture, unsigned palette);
 bool particlesLoadWeather(FILE *file, unsigned slot);
 void particlesStartRain(void);
-bool particlesTick(int playerX, int playerZ);
+typedef enum { ParticlesStill, WeatherChanged, EffectsChanged } ParticleUpdate;
+ParticleUpdate particlesTick(int playerX, int playerZ);
 void particlesCamera(const CameraPose *view);
 void particlesDraw(const int clip[16], int horizontal, int vertical, int near, int projection,
                    const Flashlight *lamp, const PropGlow *glow, const CombatBeam *beam);

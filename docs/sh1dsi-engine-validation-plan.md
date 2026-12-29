@@ -28,7 +28,7 @@ The local diagnostics branch provides `bash "$TESTS/engine_checks.sh"` from the 
 - [x] Correct demonstrated timing inconsistencies while preserving intended update cadence. Avoid replacing all clocks with one fixed frame rate.
 - [ ] Measure peak main RAM, heap fragmentation, VRAM/palette usage, polygon/vertex counts, audio contention and emulated SD read/swap latency; do not claim these are physical hardware results.
 - [ ] Exercise existing worst-case scenes with interacting systems enabled, repeated transitions, menus, save/restore and restart; identify resource leaks or growing allocations.
-- [ ] Profile first, then optimize only measured bottlenecks. Preserve fixed-point math, culling, batching and sector prefetching.
+- [x] Profile first, then optimize only measured bottlenecks. Preserve fixed-point math, culling, batching and sector prefetching.
 
 **Done when:** Resource margins and timing distributions are recorded, and demonstrated instability is corrected or bounded.
 
@@ -41,7 +41,7 @@ The local diagnostics branch provides `bash "$TESTS/engine_checks.sh"` from the 
 ## 3. Act 1 acceptance coordination
 
 - [ ] Reuse the active Act 1 plan's existing stress and segmented regression gates; do not duplicate full-route replays.
-- [ ] Compare representative frame intervals with the documented reference baseline. Report median, worst interval, dropped ticks and load stalls separately.
+- [x] Compare representative frame intervals with the documented reference baseline. Report median, worst interval, dropped ticks and load stalls separately.
 - [ ] Distinguish host and melonDS results from physical hardware claims. Defer physical DSi/DSpico checks for now and list them as pending.
 - [ ] Update PORT_STATUS.md with concise results, remaining blockers and the next three actions; archive older diagnostics per AGENTS.md.
 
@@ -50,6 +50,8 @@ The local diagnostics branch provides `bash "$TESTS/engine_checks.sh"` from the 
 The existing USA 1.1 Beetle PSX traces used the owner's SCPH-7001 BIOS. The core reported a different hash from its expected 5501 image. Treat these as emulator references. At 59.94 Hz, after trimming 30 samples per end, street frames 4064–4803 gave 368 buffer changes separated by two VBlanks (33.367 ms). The seeded piano event at step 8 gave 1,322 intervals of one VBlank (16.683 ms) on frames 3048–4371. Each matched the game's uncapped count.
 
 In visible melonDS 1.1 DSi mode, the local budget probe uses the system counter and a private virtual DLDI card. Compare consecutive submissions in the same room and event, separating load and menu resets. The active piano cursor gave 439 OAM intervals of 16.715/16.881 ms median/worst. The first school leg included 5,746 field steps, 22 catch-up steps and 143 input edges consumed once. Peak debt was 43.27 ms. No elapsed time hit the four-step cap. Explicit waits excluded 15.195 s and dropped 56.13 ms of accumulated remainder across resets. Music rebased nine times.
+
+After opening skip, 300 snowflakes and player motion ran on opposite ticks. A stationary 13-second window gave 780 geometry intervals of 16.713/16.912 ms. Keeping the weather update but sharing the next player submission gave 389 intervals of 33.430/33.616 ms. The sighting passed with three on-time dialogue starts, 2,777 steps, zero clipped ticks and three sector swaps at 38.067/42.602 ms. Independent effects and event shots retain their own redraw requests. This compares pacing, not a matched-input movement trace.
 
 Heap samples at room entry, sector swaps and every 32 submissions use mallinfo. Interior free space excludes the top chunk. Values are observed peaks and can miss short-lived allocations. Split Head with effects and shotgun fire reached 2,298,720 live bytes and 3,677 vertices / 995 polygons. The full intro measured 33.430/34.166 ms and combat 33.415/34.353 ms median/worst.
 

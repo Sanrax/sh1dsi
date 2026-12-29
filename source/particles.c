@@ -252,7 +252,7 @@ void particlesCamera(const CameraPose *view)
     snow.anchored = true;
 }
 
-bool particlesTick(int playerX, int playerZ)
+ParticleUpdate particlesTick(int playerX, int playerZ)
 {
     bool changed = advanceEffects();
     if (bugs.enabled && !(++bugs.tick & 1)) {
@@ -267,7 +267,8 @@ bool particlesTick(int playerX, int playerZ)
             bugs.fraction %= 1000000;
         }
     }
-    if ((!snow.count && !rain.active) || (++snow.tick & 1)) return changed;
+    if ((!snow.count && !rain.active) || (++snow.tick & 1))
+        return changed ? EffectsChanged : ParticlesStill;
     if (rain.active && snow.anchored) {
         unsigned first = snow.count, end = first+rain.count;
         RainStep step;
@@ -298,7 +299,7 @@ bool particlesTick(int playerX, int playerZ)
             p->rest = 2;
         }
     }
-    return true;
+    return changed ? EffectsChanged : WeatherChanged;
 }
 
 static void reflect(int *x, int *z)

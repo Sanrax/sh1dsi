@@ -133,6 +133,8 @@ In visible melonDS DSi mode the isolated Split Head intro passed full playback a
 
 The production SD build verified all 183 assets. The source-only host group and package suite passed. After Continue, Options and Return to Title, the player clock at idle tick 60 retained a different remainder (23,936 versus 14,080 at cold start). Resetting the half-step and Q12 remainder on new and loaded sessions restored 14,080 in both cases in visible DSi mode. Room transitions and the Cafe wake retain their existing timing.
 
+After skipping the opening, alternating player and snow updates doubled street submissions. Drawing weather with the field brought stationary intervals from 16.71/16.91 to 33.43/33.62 ms median/worst against 33.37/33.37 on the USA PS1 trace. The piano measured 16.72/16.88 against 16.68/16.68. Host checks exercised 12,000 snow ticks, rain and simultaneous combat effects. The sighting replay passed on the revised build.
+
 ## Next work
 
 1. Run the existing checkpointed school and opening segments with timing probes.
