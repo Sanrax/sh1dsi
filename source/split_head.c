@@ -508,6 +508,8 @@ static bool applyHit(int damage, bool vulnerable, KillType type)
         bossState = Falling;
         heading = bossYaw;
         setClip(mouthOpen ? FallOpen : FallClosed, mouthOpen ? 131 : 114);
+        // SplitHead_Control_6 sets 131 on the death clip with SFX 1479.
+        gameSetEvent(&activeGame, SplitHeadDefeated, true);
         sound(DefeatTone);
     }
     return true;

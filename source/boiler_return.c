@@ -2,6 +2,7 @@
 // MAP1_S06 event 4. Original event copyright (C) 2026 shdecompilations.
 #include <nds.h>
 #include "boiler_return.h"
+#include "game_state.h"
 #include "lighting.h"
 
 enum { Reveal = 121, StartAmbience = 346, SecondShot = 612, FlashlightOn = 675, ReturnEnd = 1485 };
@@ -34,7 +35,9 @@ static void release(void) { lightingOverride((EnvironmentPair){0}); }
 
 static void finish(bool skipped)
 {
-    (void)skipped;
+    // MAP1_S06 func_800D5614 sets 143 even when skipping the first line.
+    if (skipped) gameSetEvent(&activeGame, SchoolBellStarted, true);
+    gameSetEvent(&activeGame, BoilerReturnSeen, true);
     playerScriptedPose(87859, -62504, 2048);
     // MAP1_S06 keeps the second shot and the pre-event road state.
     playerContinueSceneCamera(views[1], -136, 4*4096, 4096/20);
@@ -43,6 +46,7 @@ static void finish(bool skipped)
 
 static bool advance(unsigned age)
 {
+    if (age == StartAmbience) gameSetEvent(&activeGame, SchoolBellStarted, true);
     if (age == SecondShot) playerScriptedPose(87859, -62504, 2048);
     if (age == FlashlightOn) lightingEnableFlashlight();
     return playerTick(0, 0, PlayerMove) || age == SecondShot;

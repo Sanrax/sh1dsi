@@ -512,8 +512,15 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
         gameSetEvent(state,40,true);
     }
     if (entry.scene == RoomSceneBoilerReturn) {
-        fieldMovie(directory, open, "alessa");
-        return begin(Dialogue, boilerReturnStart(open)) ? NULL : "Missing or invalid boiler room dialogue data.";
+        // MAP1_S06 tick events 1 and 2. SysState_Fmv_Update completes
+        // the film on either playback or skip, before the dialogue starts.
+        if (!gameEvent(state, AlessaFilmSeen)) {
+            fieldMovie(directory, open, "alessa");
+            gameSetEvent(state, AlessaFilmSeen, true);
+        }
+        if (!gameEvent(state, BoilerReturnSeen) && !begin(Dialogue, boilerReturnStart(open)))
+            return "Missing or invalid boiler room dialogue data.";
+        return NULL;
     }
     if (entry.scene == RoomSceneOpening) {
         fieldMovie(directory, open, "openingfilm");

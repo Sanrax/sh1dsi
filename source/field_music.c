@@ -71,7 +71,7 @@ void fieldMusicUpdate(const GameState *state, bool piano, bool menu)
             mask = splitHeadKilled() ? Silence : splitHeadEnraged() ? 6 : 2;
             break;
         case MapSchoolRestored:
-            mask = AllLayers;
+            mask = gameEvent(state, AlessaFilmSeen) ? AllLayers : Silence;
             break;
         case MapOldTown:
             mask = lightingAllowsFlashlight() ? 4 : 2;

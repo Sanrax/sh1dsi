@@ -145,6 +145,7 @@ int arenaLiftProjection(void)
 
 void arenaEnter(bool skip)
 {
+    skip = skip || gameEvent(&activeGame, ArenaIntroSeen);
     if (skip) cinematicBorderReset();
     else cinematicBorderStart(BorderForce);
     arenaIntroAge = skip ? IntroEnd : 0;
@@ -162,6 +163,10 @@ void arenaTick(bool skip)
         bool skipped = skip && arenaIntroAge >= 94;
         arenaIntroAge = skipped ? IntroEnd : arenaIntroAge+1;
         if (arenaIntroAge == IntroEnd) {
+            // MAP1_S05 func_800D49AC. Skip bypasses step 5 but both
+            // paths release SplitHead_Control_8 at the end of the intro.
+            if (!skipped) gameSetEvent(&activeGame, ArenaFireActive, true);
+            gameSetEvent(&activeGame, ArenaIntroSeen, true);
             cinematicBorderEnd();
             playerFinishArenaIntro(skipped);
         }
@@ -191,6 +196,8 @@ int arenaLight(void)
 bool arenaTickVictory(void)
 {
     if (victoryAge < 0) {
+        // func_800D4D1C clears the fire bit before the victory hold.
+        gameSetEvent(&activeGame, ArenaFireActive, false);
         victoryBase = arenaLight();
         victoryAge = 0;
         playerStopMovement();
@@ -203,6 +210,7 @@ bool arenaTickVictory(void)
     int fade = victoryAge-VictoryHold-VictoryDrain;
     if (fade > 0) setBrightness(1, -16*fade/VictoryFade);
     if (fade < VictoryFade) return false;
+    gameSetEvent(&activeGame, ArenaVictorySeen, true);
     activeGame.campaignFlags |= SplitHeadCleared;
     return true;
 }

@@ -43,6 +43,10 @@ enum { KatanaRoomUnlocked = 57, ChannelingStoneUnlocked = 58, ChainsawFueled = 6
        GasolineUnlocked = 62, RockDrillFueled = 183 };
 enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
+// MAP1_S05 and MAP1_S06. MAP2_S00 also reads the death and victory bits.
+enum { ArenaFireActive = 129, ArenaIntroSeen = 130, SplitHeadDefeated = 131,
+       ArenaVictorySeen = 132, AlessaFilmSeen = 133, BoilerReturnSeen = 134,
+       SchoolBellStarted = 143 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, ChurchMarked = 4 };
