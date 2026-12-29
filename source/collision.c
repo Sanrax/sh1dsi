@@ -4,6 +4,7 @@
 #include <nds.h>
 #include <stdlib.h>
 #include "collision.h"
+#include "room_contract.h"
 #include "game_state.h"
 #include "inspection.h"
 #include "boiler_gate.h"
@@ -14,7 +15,7 @@ typedef struct {
     int ax, az, bx, bz;
     int16_t tx, tz, ay, by;
 } Edge;
-static Edge edges[288]; // 283 for the alley approach. See edge_stream in tools/room.py.
+static Edge edges[CollisionEdgeLimit];
 static unsigned edgeCount, heightEdgeCount;
 // Controller IDs in tools/room.py. Controlled IPD splits precede the
 // static walls, so a state change needs no reload or per-wall dispatch.
@@ -33,7 +34,7 @@ static unsigned firstEdge(void)
 }
 
 typedef struct { int x, z, radius, height; bool hasHeight; } ObstacleCylinder;
-static ObstacleCylinder cylinders[56];
+static ObstacleCylinder cylinders[CollisionCylinderLimit];
 static unsigned cylinderCount;
 typedef struct { int16_t x, z; } FloorCorner;
 typedef struct { int16_t refX, height, refZ, slopeX, slopeZ; } FloorEquation;
@@ -121,10 +122,10 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
     edgeCount = count;
     heightEdgeCount = edgeLayout >= HeightEdges ? count : 0;
     unsigned wordsPerEdge = heightEdgeCount ? 8 : 6;
-    // These streams include seams just beyond the chunk boundary.
+    // MAP2_S00 includes seam endpoints up to 10,767 Q8 units from the centre.
     bool street = roomStorage(room) != RoomFlat;
-    int maxZ = (street ? 42 : 21)*4096;
-    int maxX = (street ? 42 : 17)*4096;
+    int maxZ = street ? StreetExtentQ8*16 : 21*4096;
+    int maxX = street ? StreetExtentQ8*16 : 17*4096;
     for (unsigned i = 0; i < edgeCount; i++) {
         int16_t in[8] = {0};
         if (roomRead(in, sizeof in[0], wordsPerEdge, input) != wordsPerEdge) return false;

@@ -393,8 +393,34 @@ def compact_pages(groups, textures, cluts):
     candidates = set(occupied)-fixed
     if not candidates:
         raise ValueError("no relocatable Old Town texture page")
-    src = min(candidates, key=lambda i: (-len(textures[i]), sum(r.bit_count() for r in occupied[i]), i))
-    del occupied[src]
+    # Occupied area alone does not predict whether wide rectangles fit.
+    # Keep trial writes private until a whole page can be retired.
+    before = sum(len(textures[i]) for i in occupied)
+    for src in sorted(candidates, key=lambda i: (-len(textures[i]), sum(r.bit_count() for r in occupied[i]), i)):
+        space = {i: rows.copy() for i, rows in occupied.items() if i != src}
+        pixels, colors = list(map(bytes, textures)), cluts.copy()
+        result = relocate_page(src, groups, space, pixels, colors)
+        if result is not None and (len(space) < len(occupied) or sum(len(pixels[i]) for i in space) < before):
+            textures[:], cluts[:] = pixels, colors
+            return result
+    if before <= TEXTURE_CAPACITY:
+        # Two half-width pages fit side by side without any extra VRAM.
+        halves = sorted(i for i in candidates if len(textures[i]) == 128*128)
+        if len(halves) >= 2:
+            a, b = halves[:2]
+            textures[a] = b"".join(textures[p][i:i+64] for i in range(0, 128*128, 64) for p in (a, b))
+            offset = len(cluts[a])
+            cluts[a] = [*cluts[a], *cluts[b]]
+            for page, row, flags, state in list(groups):
+                if page == b:
+                    moved = groups.pop((page, row, flags, state))
+                    groups[a, row+offset, flags, state] = [
+                        [(x, y, z, u+128, v, *rest) for x, y, z, u, v, *rest in quad] for quad in moved]
+            return groups
+    raise ValueError("Old Town texture pages cannot be compacted")
+
+
+def relocate_page(src, groups, occupied, textures, cluts):
     remapped = defaultdict(list)
     tiles = defaultdict(list)
     for (page, row, flags, state), quads in groups.items():
@@ -436,6 +462,8 @@ def pack_tiles(tiles, occupancy, remapped, textures, cluts, source_textures=None
         else:
             page_bytes = (128 if width <= 128 else 256)*128
             if size+page_bytes > TEXTURE_CAPACITY:
+                if not cutouts:
+                    return None
                 raise ValueError("Old Town cutouts exceed texture VRAM")
             dst = len(textures)
             textures.append(bytearray(page_bytes))
@@ -692,7 +720,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     slot0 = next((p for k in range(len(used), 0, -1) for p in combinations(sorted(used), k)
                   if sum(len(textures[i]) for i in p) <= capacity0 and
                   sum(len(textures[i]) for i in used if i not in p) <= capacity1), None)
-    if not slot0 or len(used) > 7:
+    if not slot0 or len(used) > LIMITS["RoomPageLimit"]:
         raise ValueError(f"Old Town texture pages exceed VRAM at {coordinates}")
     order = (*slot0, *(i for i in sorted(used) if i not in slot0))
     page_map, row_map = {}, {}
@@ -718,12 +746,16 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     if height_cylinders:
         flags |= HEIGHT_CYLINDERS
     result = bytearray()
+    if any(abs(v) > LIMITS["StreetExtentQ8"] for edge in edges for v in edge[:4]):
+        raise ValueError(f"Old Town collision out of range at {coordinates}")
     walls = b"".join(struct.pack("<8h", *edge) for edge in edges)
     if (5, -3) in coordinates:
         # MAP2_S00 enables group 3 until event 166 lowers the bridge.
         result.extend(edge_stream(walls, 16, RAISED_SPAN, controlled_edges(bridge, origin, 3)))
     else:
         result.extend(edge_stream(walls, 16))
+    if len(cylinders) > LIMITS["CollisionCylinderLimit"]:
+        raise ValueError(f"Old Town cylinder capacity exceeded at {coordinates}")
     result.extend(struct.pack("<H", len(cylinders)))
     result.extend(b"".join(struct.pack("<4h", *cyl) if height_cylinders else struct.pack("<3h", *cyl[:3])
                            for cyl in cylinders))
@@ -733,7 +765,8 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         result.extend(b"".join(struct.pack("<5h", rx, y, rz, sx, sz) for rx, y, rz, _, sx, sz in planes))
         result.extend(samples)
     bounds = (origin[0]-dx, origin[1]-dz, origin[0]+dx, origin[1]+dz)
-    return bounds, encode(room, flags, len(slot0), origin, pages, len(groups), texture, palette,
+    split = len(slot0) if len(slot0) < len(pages) else 0
+    return bounds, encode(room, flags, split, origin, pages, len(groups), texture, palette,
                           result, b"", props, geometry, sector=True)
 
 
@@ -757,7 +790,7 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
     for bounds, data in sectors:
-        if len(data) > 512*1024:
+        if len(data) > LIMITS["SectorByteLimit"]:
             raise ValueError(f"Old Town sector exceeds the streaming buffer at {bounds}")
         result.extend(struct.pack("<4i2I", *(16*v for v in bounds), offset, len(data)))
         offset += len(data)

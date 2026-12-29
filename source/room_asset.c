@@ -53,7 +53,7 @@ bool roomAssetRead(RoomInput *input, RoomId room, long bytes, RoomHeader *h,
         return false;
     bool street = info->storage != RoomFlat;
     if (street) {
-        if (bytes > SectorByteLimit || !h->pageSplit ||
+        if (bytes > SectorByteLimit ||
             (h->flags & ~(RoomNormals | RoomHeightCylinders)) != RoomEdgeHeights) return false;
     } else if (!(h->flags & RoomNormals) ||
                (h->flags & ~(RoomNormals | RoomWideVertices | RoomEdgeHeights | RoomFloorPlanes | RoomGroundPlanes)) ||

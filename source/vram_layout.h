@@ -9,7 +9,7 @@
 enum {
     TextureBankBytes = 128*1024, TexturePaletteBankBytes = 64*1024,
     HarryTextureOffset = 80*1024, HarryTextureBytes = 256*256/2,
-    TexturePaletteBytes = 32, HarryFirstPalette = 64, HarryPaletteRows = 26,
+    TexturePaletteBytes = 32, HarryFirstPalette = 96, HarryPaletteRows = 26,
     ActorFirstPalette = HarryFirstPalette + HarryPaletteRows,
     ChurchActorPaletteRows = 11, ChurchFirstItemPalette = ActorFirstPalette + ChurchActorPaletteRows,
     ChurchItemOffset = 108*1024, ChurchItemTileBytes = 2048, ChurchItemCount = 2, ChurchSkinOffset = 112*1024,

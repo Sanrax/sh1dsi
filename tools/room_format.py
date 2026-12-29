@@ -9,11 +9,13 @@ PAGE = struct.Struct("<IHHI")
 # Offsets are relative to the payload, independent of sector placement.
 SECTIONS = ("Textures", "Collision", "Resources", "Props", "Geometry")
 LIMITS = dict(SceneBankC=80*1024, SceneBankD=128*1024, ChurchBankD=108*1024,
-              ItemAtlasBytes=16*1024, ScenePaletteRows=64, PaletteRowBytes=32,
+              ItemAtlasBytes=16*1024, ScenePaletteRows=96, PaletteRowBytes=32,
               TransitionLimit=80, DoorEndLimit=64, InteractionLimit=16, VisitLimit=32, InteractionKinds=19,
               RoomPropLimit=16, RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
               RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
-              StreetVertexLimit=24000, SectorByteLimit=512*1024)
+              # MAP2_S00 four-IPD junctions retain full collision and the central view.
+              CollisionEdgeLimit=512, CollisionCylinderLimit=128, StreetExtentQ8=43*256,
+              StreetVertexLimit=30000, SectorByteLimit=656*1024)
 EDGE_HEIGHTS, FLOOR_PLANES, WIDE_VERTICES, GROUND_PLANES = 1, 2, 4, 8
 HEIGHT_CYLINDERS, NORMALS = 16, 128
 
