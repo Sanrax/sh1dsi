@@ -119,7 +119,7 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
     if (header->soundBytes > 128*1024 || !header->shapes || header->shapes > MaxShapeKeys)
         return false;
     for (unsigned i = 0; i < encounter->count; i++) {
-        unsigned flags = encounter->slots[i].spawn.flags;
+        unsigned flags = encounter->spawns[i].flags;
         if (flags != 3 && flags != StalkerAmbush && flags != 11) return false;
     }
     ActorAsset loaded = {0};

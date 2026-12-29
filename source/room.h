@@ -37,6 +37,7 @@ static inline bool roomPointValid(int x, int z)
 const char *roomAssetName(RoomId room);
 const char *roomEnemyAsset(RoomId room, unsigned slot);
 MapOverlay roomOverlay(RoomId room);
+unsigned mapEnemyLimit(MapOverlay map, int difficulty);
 int mapRunSpeed(MapOverlay map, int x, int z);
 
 enum {

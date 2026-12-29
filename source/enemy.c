@@ -17,6 +17,13 @@ typedef struct {
 
 static EnemyEncounter encounters[EnemyTextureSlots];
 static EnemySlotRef actors[EnemySlotLimit];
+static CombatSwing swings[EnemySlotLimit];
+// Files group records by species. The overlay mask and spawn scan use the
+// original slot number, independent of the first free live NPC index.
+static EnemySpawn records[EnemySpawnLimit];
+static struct { uint8_t species, offset; } bySlot[EnemySpawnLimit];
+static uint32_t pending;
+static unsigned liveLimit;
 static struct {
     const EnemyEncounter *encounter;
     unsigned index;
@@ -33,6 +40,7 @@ void enemyUnload(void)
 {
     grabOwner.encounter = NULL;
     actorCount = 0;
+    pending = 0;
     while (encounterCount) encounters[--encounterCount].species->unload();
 }
 
@@ -40,7 +48,7 @@ static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *head
                           EnemyEncounter *encounter, unsigned *total, uint32_t *used)
 {
     if (!file || fread(header, sizeof *header, 1, file) != 1 || memcmp(header->magic, "SHEF", 4) ||
-        header->map != map || !header->count || header->count > EnemySlotLimit-*total ||
+        header->map != map || !header->count || header->count > EnemySpawnLimit-*total ||
         header->reserved)
         return false;
     const EnemySpecies *species = enemySpeciesForType(header->type);
@@ -48,9 +56,10 @@ static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *head
         !species->bodyShape || !species->hitShape || !species->takeDamage || !species->location || !species->draw)
         return false;
     *encounter = (EnemyEncounter){.species = species, .map = map, .count = header->count};
+    encounter->spawns = records + *total;
     for (unsigned i = 0; i < encounter->count; i++) {
-        EnemySpawn *spawn = &encounter->slots[i].spawn;
-        if (fread(spawn, sizeof *spawn, 1, file) != 1 || spawn->slot >= 32 ||
+        EnemySpawn *spawn = &records[*total+i];
+        if (fread(spawn, sizeof *spawn, 1, file) != 1 || spawn->slot >= EnemySpawnLimit ||
             (*used & (1u << spawn->slot)) || spawn->yaw >= 4096 || spawn->scripted > 1 ||
             spawn->difficulty < DifficultyEasy || spawn->difficulty > DifficultyHard ||
             spawn->x <= -4096*1024 || spawn->x >= 4096*1024 ||
@@ -62,9 +71,29 @@ static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *head
     return true;
 }
 
+static unsigned freeActor(void)
+{
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlot *slot = enemySlot(actors[i]);
+        if (!slot->active && !slot->spawn.scripted) return i;
+    }
+    return actorCount;
+}
+
+static void assignActor(unsigned index, EnemyEncounter *encounter, const EnemySpawn *spawn)
+{
+    if (index == actorCount) actorCount++;
+    actors[index] = (EnemySlotRef){encounter, index};
+    encounter->slots[index] = (EnemySlot){.spawn = *spawn};
+    swings[index] = (CombatSwing){0};
+    pending &= ~(1u << spawn->slot);
+}
+
 bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
 {
     if (!files || !count || count > EnemyTextureSlots || encounterCount || map >= MapOverlayCount) return false;
+    liveLimit = mapEnemyLimit(map, gameDifficulty());
+    if (!liveLimit || liveLimit > EnemySlotLimit) return false;
     EnemyEncounterHeader headers[EnemyTextureSlots];
     unsigned total = 0;
     uint32_t used = 0;
@@ -81,15 +110,17 @@ bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
             return false;
         }
         encounterCount++;
-        // Keep PS1 spawn order across species files for ties and state updates.
         for (unsigned j = 0; j < encounter->count; j++) {
-            unsigned pos = actorCount++;
-            uint8_t slot = encounter->slots[j].spawn.slot;
-            while (pos && enemySlot(actors[pos-1])->spawn.slot > slot) {
-                actors[pos] = actors[pos-1];
-                pos--;
-            }
-            actors[pos] = (EnemySlotRef){encounter, j};
+            const EnemySpawn *spawn = &encounter->spawns[j];
+            bySlot[spawn->slot].species = i;
+            bySlot[spawn->slot].offset = j;
+            if (spawn->scripted) {
+                if (actorCount == liveLimit) {
+                    enemyUnload();
+                    return false;
+                }
+                assignActor(actorCount, encounter, spawn);
+            } else pending |= 1u << spawn->slot;
         }
     }
     enemyRandomState = 0x1624eu;
@@ -127,22 +158,34 @@ bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw)
 // USA Game_NpcRoomInitSpawn and Math_Distance2dCheck (npc_main.c).
 // GameBoot_NpcInit and GameBoot_InGameInit include the inner circle.
 // The running field only admits new spawns in the outer two metres.
-static void activateSlot(EnemySlotRef ref, int x, int z, bool entering)
+static bool inSpawnRange(const EnemySpawn *spawn, int x, int z, bool entering)
 {
-    const EnemySpawn *spawn = &enemySlot(ref)->spawn;
-    if (spawn->scripted || spawn->difficulty > gameDifficulty() ||
-        !gameEnemyAlive(ref.encounter->map, spawn->slot)) return;
     int dx = spawn->x-x, dz = spawn->z-z;
-    if (abs(dx) > 22*4096 || abs(dz) > 22*4096) return;
+    if (abs(dx) > 22*4096 || abs(dz) > 22*4096) return false;
     // Truncate each squared Q12 component separately before adding.
     int squared = ((int64_t)dx*dx >> 12) + ((int64_t)dz*dz >> 12);
-    if (squared <= 22*22*4096 && (entering || squared > 20*20*4096)) spawnActor(ref);
+    return squared <= 22*22*4096 && (entering || squared > 20*20*4096);
+}
+
+static void spawnNearby(int x, int z, bool entering)
+{
+    if (!pending) return;
+    unsigned index = freeActor();
+    for (uint32_t mask = pending; mask && index < liveLimit; mask &= mask-1) {
+        unsigned slot = __builtin_ctz(mask);
+        EnemyEncounter *encounter = &encounters[bySlot[slot].species];
+        const EnemySpawn *spawn = &encounter->spawns[bySlot[slot].offset];
+        if (!inSpawnRange(spawn, x, z, entering) || spawn->difficulty > gameDifficulty() ||
+            !gameEnemyAlive(encounter->map, slot)) continue;
+        assignActor(index, encounter, spawn);
+        spawnActor(actors[index]);
+        index = freeActor();
+    }
 }
 
 void enemySpawnOnEntry(int x, int z)
 {
-    for (unsigned i = 0; i < actorCount; i++)
-        if (!enemySlot(actors[i])->active) activateSlot(actors[i], x, z, true);
+    spawnNearby(x, z, true);
 }
 
 void enemyRecordDefeat(const EnemyEncounter *current, unsigned index)
@@ -232,18 +275,19 @@ void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *
 
 static void updateActiveSlots(int x, int z)
 {
+    // Game_NpcRoomInitSpawn runs before Game_NpcUpdate releases distant actors.
+    spawnNearby(x, z, false);
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
-        if (!enemySlot(ref)->active) {
-            activateSlot(ref, x, z, false);
-            continue;
-        }
+        if (!enemySlot(ref)->active) continue;
         const EnemySpecies *species = ref.encounter->species;
         EnemyLocation actor = species->location(ref.index);
         if (distanceSquared(x, z, actor.position) <= 40*40) continue;
         enemyReleaseGrab(ref.encounter, ref.index);
         if (species->deactivate) species->deactivate(ref.index);
         enemySlot(ref)->active = false;
+        unsigned slot = enemySlot(ref)->spawn.slot;
+        if (!ref.encounter->spawns[bySlot[slot].offset].scripted) pending |= 1u << slot;
     }
 }
 
@@ -353,7 +397,6 @@ bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
 {
     // Each target owns its hit window. A hit on one actor must not consume
     // the swing for another, or repeat a blunt impact on the next tick.
-    static CombatSwing swings[EnemySlotLimit];
     if (strike->start) memset(swings, 0, sizeof swings);
     bool contact = false;
     for (unsigned i = 0; i < actorCount; i++) {

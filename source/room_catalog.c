@@ -130,6 +130,13 @@ const char *roomEnemyAsset(RoomId room, unsigned slot)
     return info && slot < EnemyTextureSlots ? info->enemyAssets[slot] : NULL;
 }
 
+// GameBoot_InGameInit starts with five slots. MAP2_S00 Map_WorldObjectsInit
+// sets 2/3/4 by difficulty, then adds and reserves a separate NPC slot.
+unsigned mapEnemyLimit(MapOverlay map, int difficulty)
+{
+    return map == MapOldTown ? 3+difficulty : 5;
+}
+
 MapOverlay roomOverlay(RoomId room)
 {
     const RoomDescription *info = roomDescription(room);

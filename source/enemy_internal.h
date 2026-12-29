@@ -4,7 +4,7 @@
 #include <nds.h>
 #include "enemy.h"
 
-enum { EnemySlotLimit = 6 };
+enum { EnemySlotLimit = 6, EnemySpawnLimit = 32 };
 
 typedef struct {
     int32_t x, z;
@@ -37,6 +37,7 @@ typedef struct {
     MapOverlay map;
     unsigned count;
     EnemySlot slots[EnemySlotLimit];
+    const EnemySpawn *spawns; // count records in the shared overlay pool.
 } EnemyEncounter;
 
 typedef struct {

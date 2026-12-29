@@ -40,9 +40,9 @@ static bool load(FILE *file, const EnemyEncounterHeader *header, const EnemyEnco
     const ActorAssetFormat format = {17,16,1,1,524,147,0,128,128,15,0};
     if (header->vertices || header->batches || header->corners || header->shapes ||
         !header->soundBytes || header->soundBytes > 128*1024) return false;
-    if (encounter->map == Map0S01 && (encounter->count != 1 || encounter->slots[0].spawn.slot)) return false;
+    if (encounter->map == Map0S01 && (encounter->count != 1 || encounter->spawns[0].slot)) return false;
     for (unsigned i = 0; i < encounter->count; i++) {
-        const EnemySpawn *spawn = &encounter->slots[i].spawn;
+        const EnemySpawn *spawn = &encounter->spawns[i];
         if (spawn->flags != 12 || !spawn->scripted) return false;
     }
     if (!playerLoadHitReactions(file)) return false;
