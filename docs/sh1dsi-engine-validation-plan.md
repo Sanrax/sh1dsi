@@ -55,4 +55,12 @@ After opening skip, 300 snowflakes and player motion ran on opposite ticks. A st
 
 Heap samples at room entry, sector swaps and every 32 submissions use mallinfo. Interior free space excludes the top chunk. Values are observed peaks and can miss short-lived allocations. Split Head with effects and shotgun fire reached 2,298,720 live bytes and 3,677 vertices / 995 polygons. The full intro measured 33.430/34.166 ms and combat 33.415/34.353 ms median/worst.
 
+### Flashlight comparison
+
+MAP1_S02 event 5, step 6 displays message 16. The USA trace at 740 VBlanks gave depth 2,377 in Q8, angle 1,926 per turn of 4,096 and target 2,519 in Q12. The previous DSi path omitted the streaks beyond depth 2,048 and clipped the halo against the torso. Host checks matched the original angle and distance function at ages 740, 970 and 1,440. The port now uses the original 16 streak directions, mask and half-difference filter.
+
+On the isolated tower start, the DSi gave depth 2,377 and angle 1,925. Compare mean (R + 2G + B)/4 in rings about the peak at 0.8× PS1 pixel scale. At age 740 the two inner halo rings (4–6 and 6–9 DSi pixels) measured 161/128 against 164/134 on PS1. At 1,440 they measured 86/70 against 76/60. The brightest two-pixel radius at this oblique angle improved from 168 to 121 against 124. The scene peak rose from 2,509 vertices and 659 polygons to 2,541 and 667. All three cues, road 54 and walking passed.
+
+Native A3I5 alpha approximates additive CLUTs. To avoid a synchronous framebuffer read for the PS1 white seed, front-facing sprites use the existing glow bias of 32 Q8 units. Thin occluders near the shirt and dim halo edges can differ. Recheck partial cover and flashlight toggles on hardware before signing off on the blend.
+
 **Stop gate:** Report architecture readiness, regression results, measured limits and unresolved issues. Wait for approval before expanding beyond the active campaign scope.

@@ -51,6 +51,7 @@ typedef struct {
 } Effect;
 static Effect combatEffects[MaxEffects];
 static unsigned activeEffects;
+static int flareRate;
 static uint32_t effectSeed;
 static BloodColor bloodColor;
 
@@ -191,6 +192,7 @@ void particlesEnter(const RoomEnvironment *env, const SnowRegion *region)
     particleOverlay = env->overlay;
     memset(combatEffects, 0, sizeof combatEffects);
     activeEffects = 0;
+    flareRate = 0;
     effectSeed = env->overlay;
     smokeReady = false;
     if (keepWeather) return;
@@ -495,31 +497,29 @@ static void drawEffects(const int *clip, RoomOrigin origin, int scaleX, int scal
 
 // Reuse the room clip matrix to reject offscreen particles before
 // submission. Eye-space triangles retain W depth and constant pixel sizes.
-// shLensFlareMakeEffectTargetRate, expressed in Q8. Interpolate the
-// angle knots in cosine space to avoid an inverse trig call on ARM9.
-static int flareCurve(const int16_t knots[7], const int16_t values[7], int x)
+// shLensFlareMakeEffectTargetRate and vwOresenHokan (USA 1.1).
+// Use the original uniformly spaced angle and depth intervals in Q12 and Q8.
+static int flareCurve(const int16_t values[7], int x, int start, int width)
 {
-    if (x <= knots[0]) return values[0];
-    for (int i = 1; i < 7; i++) {
-        if (x < knots[i])
-            return values[i-1] + (values[i]-values[i-1])*(x-knots[i-1])/(knots[i]-knots[i-1]);
-    }
-    return values[6];
+    if (x <= start) return values[0];
+    if (x >= start+6*width) return values[6];
+    unsigned i = (x-start)/width;
+    int t = (x-start)%width;
+    return (values[i]*(width-t) + values[i+1]*t)/width;
 }
 
-static int flareTarget(int facing, int depth)
+static int flareTarget(int angle, int depth, int power)
 {
-    static const int16_t angle[] = {-1060, 24, 1106, 2110, 2963, 3605, 3991};
-    static const int16_t gain[] = {38, 51, 64, 77, 90, 128, 333};
-    static const int16_t distance[] = {204, 725, 1245, 1766, 2287, 2807, 3328};
-    static const int16_t falloff[] = {1024, 333, 230, 179, 128, 90, 51};
-    int target = flareCurve(angle, gain, facing)*flareCurve(distance, falloff, depth)>>8;
-    return target > 384 ? 384 : target;
+    static const int16_t gain[] = {614, 819, 1024, 1228, 1433, 2048, 5324};
+    static const int16_t falloff[] = {16384, 5324, 3686, 2867, 2048, 1433, 819};
+    int intensity = power*flareCurve(falloff, depth, 204, (3328-204)/6)>>8;
+    int target = intensity*flareCurve(gain, angle, 75*4096/360, (167-75)*4096/360/6)>>12;
+    return target > 6144 ? 6144 : target;
 }
 
 static void flareQuad(int x, int y, int w, int radius, int tile, int alpha, int id)
 {
-    if (alpha < 1 || radius < 1) return;
+    if (alpha < 1 || radius < 1 || abs(x)+radius > 32767 || abs(y)+radius > 32767) return;
     int v = tile*32;
     glPolyFmt(POLY_ALPHA(alpha > 31 ? 31 : alpha) | POLY_ID(id) | POLY_CULL_NONE);
     glBegin(GL_QUADS);
@@ -530,24 +530,29 @@ static void flareQuad(int x, int y, int w, int radius, int tile, int alpha, int 
     glEnd();
 }
 
-// The streak tile runs diagonally across a diamond in shLensFlareEffect_Draw.
-// Use the same angles and position-dependent mask in the native viewport.
-static void flareStreaks(int x, int y, int w, int unit, int rate, int facing, unsigned count)
+// shLensFlareEffect_Draw rotates the BG_ETC diamond about the projected
+// lamp. The mask follows its original screen coordinates, before depth bias.
+static void flareStreaks(int x, int y, int w, int unit, int rate, int xy, int tilt,
+                         int screenSum, int depth, unsigned count)
 {
     static const int16_t degrees[] = {
         -175,-168,-130,-115,-60,-50,-15,-2,5,35,40,60,110,142,147,155
     };
-    int offset = (x-y)*16/unit;
-    int turn = 32768/6 - (facing+4096) + 32*offset;
-    int mask = 4*w + 128*offset;
-    glColor(RGB15(31,30,22));
+    int turn = 4096/6 + (-tilt>>1) + 4*screenSum;
+    int mask = 4*depth + 16*screenSum;
+    glColor(RGB15(30,31,24));
     for (unsigned i = 0; i < count; i++) {
-        int angle = degrees[i]*32768/360 + turn;
-        int alpha = (rate*3)*(4096+cosLerp(12*angle+mask))>>19;
+        int angle = degrees[i]*4096/360 + turn;
+        int weight = (cosLerp(8*(angle-xy))+6963)*((cosLerp(8*(12*angle+mask))+4096)>>1)>>12;
+        if (weight > 6144) weight = 6144;
+        // The atlas doubles the dim CLUT strokes. Halve modulation
+        // again for the minimum nonzero opacity of A3I5.
+        int alpha = rate*weight>>22;
         if (alpha < 1) continue;
-        int a = cosLerp(angle)*unit>>12, b = sinLerp(angle)*unit>>12;
+        int a = cosLerp(8*angle)*unit>>12, b = sinLerp(8*angle)*unit>>12;
         int px = x+43*a/16, py = y-43*b/16;
         int dx = 47*a/16, dy = 47*b/16;
+        if (abs(px)+abs(dx)+abs(dy) > 32767 || abs(py)+abs(dx)+abs(dy) > 32767) continue;
         glPolyFmt(POLY_ALPHA(alpha) | POLY_ID(45+i) | POLY_CULL_NONE);
         glBegin(GL_QUADS);
         glTexCoord2t16(96*16,64*16);  glVertex3v16(px-dx,py+dy,-w);
@@ -565,40 +570,80 @@ static void drawLamp(const Flashlight *lamp, const int *clip, int scaleX, int sc
 {
     int x = lamp->x*8, y = -lamp->y*8, z = -lamp->z*8;
     int w = transform(clip+3,x,y,z);
-    if (w <= near || w >= 32768) return;
+    if (w <= near || w >= 32768 || w/8 <= projection/2) {
+        flareRate = 0;
+        return;
+    }
     int cx = transform(clip,x,y,z), cy = transform(clip+1,x,y,z);
-    if (abs(cx) >= w || abs(cy) >= w) return;
-    // WorldEnvRender_LightScreenAngleGet uses the eye-to-lamp ray even
-    // when Harry is near the edge of the viewport.
+    if (abs(cx) >= w || abs(cy) >= w) {
+        flareRate /= 2;
+        return;
+    }
     int px = cx*scaleX>>12, py = cy*scaleY>>12;
     int dx = (clip[0]*lamp->dx - clip[4]*lamp->dy - clip[8]*lamp->dz)>>12;
     int dy = (clip[1]*lamp->dx - clip[5]*lamp->dy - clip[9]*lamp->dz)>>12;
     int dw = (clip[3]*lamp->dx - clip[7]*lamp->dy - clip[11]*lamp->dz)>>12;
-    int distance = sqrt32((unsigned)w*w+(unsigned)px*px+(unsigned)py*py);
-    int facing = -(px*(dx*scaleX>>12) + py*(dy*scaleY>>12) + w*dw)/distance;
-    if (facing <= -1060) return;
-    // Fade the edge of the PS1 visibility cone without a framebuffer readback.
-    if (facing < 988) power = power*(facing+1060)>>11;
-    unsigned budget = particleBudget(21,4);
+    dx = dx*scaleX>>12;
+    dy = dy*scaleY>>12;
+    // WorldEnvRender_LightScreenAngleGet. The cross product supplies
+    // the tilt sine and the direction of the halo in PS1 screen space.
+    int a = (w*dx - px*dw)>>12;
+    int b = (py*dw - w*dy)>>12;
+    int c = (py*dx - px*dy)>>12;
+    int cosine = (px*dx + py*dy + w*dw)>>12;
+    int tilt = fixedAngle(sqrt32((unsigned)a*a + (unsigned)b*b + (unsigned)c*c), cosine);
+    if (tilt < 75*4096/360) {
+        flareRate /= 2;
+        return;
+    }
+    int xy = fixedAngle(b,a);
+    int depth = w/8;
+    int target = flareTarget(tilt, depth, power);
+    // shLensFlareDraw closes half the remaining difference each draw.
+    flareRate += (target-flareRate)/2;
+    int rate = flareRate;
+    unsigned budget = particleBudget(22,4);
     if (budget < 5) return;
-    int rate = flareTarget(facing,w/8)*power>>8;
+
+    // The PS1 tests a single white seed, then sends visible sprites to
+    // front_ot. Without a framebuffer readback, clear the near-facing
+    // shirt by the same 32 Q8 units as the other light sprites. Retain
+    // the W test against foreground scenery and behind Harry.
+    int screenSum = px*projection/w - py*projection/w;
+    if (tilt > 1024) {
+        int biased = w-256 > near ? w-256 : near;
+        px = px*biased/w;
+        py = py*biased/w;
+        w = biased;
+    }
     int unit = w*16/projection;
-    // The nonzero steps of A3I5 alpha are much stronger than the dim
-    // additive tails of the PS1 sprites. Contract the bright core and
-    // streaks as the original angle and distance gain falls.
-    int gain = rate < 256 ? rate : 256;
-    int core = unit*(64+gain)/320;
-    int scale = (rate+768)*unit>>10;
-    glColor(RGB15(31,24,11));
-    flareQuad(px,py,w,42*scale/16,0,rate/60,40);
-    flareQuad(px,py,w,28*scale/16,0,power/58+rate/96,41);
+    int sine = sinLerp(tilt*8);
+    int offsetX = ((sine*cosLerp(xy*8)>>12)*unit)>>12;
+    int offsetY = ((sine*sinLerp(xy*8)>>12)*unit)>>12;
+    int scale = ((rate+12288)>>2)*unit>>12;
+    // The USA sprites add CLUT colours. Use the existing A3I5 atlas
+    // and modulate polygon opacity instead. Contract the white seed as
+    // the light turns away so a dim source does not become a solid disc.
+    int halo = (rate+12288)*5>>14;
+    if (rate < 1024) halo = halo*rate/1024;
+    glColor(RGB15(30,29,19));
+    flareQuad(px+5*offsetX/16,py-5*offsetY/16,w,30*scale/16,0,halo,40);
+    int bloom = rate < 2048 ? rate*3/2048 : 3;
+    flareQuad(px+18*offsetX/16,py-18*offsetY/16,w,48*scale/16,0,bloom,41);
     glColor(RGB15(31,31,30));
-    flareQuad(px,py,w,11*core/16,0,power/16+rate/20,42);
+    int core = unit*rate*7/(5*4096);
+    if (core > unit) core = unit;
+    int centre = power/128 + rate/256;
+    if (rate < 1024) centre = centre*rate/1024;
+    flareQuad(px,py,w,11*unit/16,0,centre,42);
     flareQuad(px,py,w,5*core/16,0,power/8,43);
     glColor(RGB15(29,22,10));
-    flareQuad(-3*px/10,-3*py/10,w,28*scale/16,1,rate/72,44);
-    if (rate >= 64 && w < 16384)
-        flareStreaks(px,py,w,(unit+core)*3/10,rate,facing,budget-5);
+    flareQuad(-3*px/10,-3*py/10,w,28*scale/16,1,rate/960,44);
+    if (budget > 5) {
+        glColor(RGB15(20,31,20));
+        flareQuad(px/5,py/5,w,scale,1,rate/960,39);
+        flareStreaks(px,py,w,unit,rate,xy,tilt,screenSum,depth,budget-6);
+    }
 }
 
 // func_80064FC0 projects a BG_ETC glow and biases its ordering by 32 Q8
@@ -796,6 +841,7 @@ void particlesDraw(const int clip[16], int horizontal, int vertical, int near, i
                    const Flashlight *lamp, const PropGlow *glow, const CombatBeam *beam)
 {
     int power = lamp ? lightingFlarePower() : 0;
+    if (!power) flareRate = 0;
     bool textured = activeEffects || power || glow;
     if (!snow.anchored && !textured && !beam && !bugs.visible) return;
     RoomOrigin origin = roomOrigin();
