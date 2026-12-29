@@ -2250,3 +2250,13 @@ Across scalability, ARM9 BSS fell from 1,020,152 to 741,700 bytes. Sampled live 
 In visible melonDS DSi mode the isolated Split Head intro passed full playback and START skip after the guard. Input stayed locked during the shot. Both regained road 70 and movement, then fired one shotgun shell. The bridge lowered and returned to road 94. Forced return to title mid-call and mid-lowering released channel handles, samples and panel state. Both restarted at the piano with 938,544 live heap bytes. No callback conflict in these runs. These starts only test existing scenes.
 
 The three completed engine plans moved to [Old Docs](Old%20Docs/sh1dsi-engine-validation-plan.md) in `37f04ea`.
+
+## Engine validation before the Act 1 replays
+
+The production SD build verified all 183 assets. The source-only host group and package suite passed. After Continue, Options and Return to Title, the player clock at idle tick 60 retained a different remainder (23,936 versus 14,080 at cold start). Resetting the half-step and Q12 remainder on new and loaded sessions restored 14,080 in both cases in visible DSi mode. Room transitions and the Cafe wake retain their existing timing.
+
+After skipping the opening, alternating player and snow updates doubled street submissions. Drawing weather with the field brought stationary intervals from 16.71/16.91 to 33.43/33.62 ms median/worst against 33.37/33.37 on the USA PS1 trace. The piano measured 16.72/16.88 against 16.68/16.68. Host checks exercised 12,000 snow ticks, rain and simultaneous combat effects. The sighting replay passed on the revised build.
+
+The shirt no longer clips the flashlight halo in the sampled Otherworld courtyard front view. USA 1.1 draws the flare in front after checking center visibility. The DSi biases front-facing sprites toward the eye while retaining depth tests. At dialogue tick 740 the mean brightness 4–6 and 6–9 pixels from the center went from 134/92 to 161/128 against 164/134 on PS1. Median/worst submissions stayed at 33.43/38.63 ms. The side halo is still slightly bright. See the [validation notes](Old%20Docs/sh1dsi-engine-validation-plan.md) for occlusion limits.
+
+Normal New Game through the Cafe notebook and cold Continue preserved gear and the Air Screamer defeat. Separate school checkpoints preserved health, inventory, flags and defeats through the tower. Full playback and skip returned to road 54. Neither measured leg clipped ticks or lost mixer channels. Seven virtual SD swaps took 31.31/53.87 ms median/worst. Peak sampled live heap was 6,133,608 bytes during the phone test. School geometry left as few as 267 vertices and 547 polygons free. See the [segment budgets](Old%20Docs/sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets).
