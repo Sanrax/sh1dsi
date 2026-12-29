@@ -97,9 +97,9 @@ The [installer checklist](Old%20Docs/sh1dsi-installer-spec.md) tracks the deskto
 
 ## Engine preparation
 
-Follow [consolidation](sh1dsi-engine-consolidation-plan.md), [scalability](sh1dsi-engine-scalability-plan.md) and [validation](sh1dsi-engine-validation-plan.md) in order. Campaign expansion is on hold. Reuse the Act 1 stress and segmented replay gates when their scenes exist. Physical DSi checks remain pending.
+The existing engine passed [consolidation](sh1dsi-engine-consolidation-plan.md), [scalability](sh1dsi-engine-scalability-plan.md) and [validation](sh1dsi-engine-validation-plan.md) for the available scenes. Campaign expansion is paused. Physical DSi and DSpico display, movie, SD latency, frame timing and live audio checks remain pending.
 
-At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. These sizes exclude runtime heap use.
+At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and verified 182 local assets. ARM9 ELF sizes in bytes were 372,012 text, 568 data and 1,020,004 BSS. At `2434a4b` they are 373,444, 560 and 741,708 respectively, saving 278,296 bytes of BSS. These sizes exclude runtime heap use.
 
 ### Consolidation gate
 
@@ -111,7 +111,7 @@ At `cadcfeb`, BlocksDS 2.1.0 with Wonderful GCC 16.2.0 built the SD package and 
 
 Flat and streamed rooms use the same checked sections. All 114 payloads matched after normalizing collision and remapping prop IDs. Host checks covered 82 descriptors, malformed headers, 120 street crossings, 39,854 camera selections and all 24 rewards. Version 10 keeps two 540-byte generations and uses the 18 USA pickup flags including separate shell boxes. Inspection models now load with their room. The Cafe uses 10/16 local props. See the archive for packages 76–78.
 
-Package 79 indexes transitions, paired doors, interactions and visits by overlay. Original layouts keep their doors after the boss. Host comparisons preserved all 254 transitions, 152 door ends, seven latches, 26 interactions and 28 visits in local order. Peak counts are 59/80, 46/64, 6/16 and 18/32 respectively. The SD build verified 183 assets twice with identical manifests. ARM9 text, data and BSS are 372,020, 560 and 741,724 bytes. Visible DSi mode passed the school shortcut with supplies, title restart and all five cold notebook sites including synthetic saves.
+Package 79 indexes transitions, paired doors, interactions and visits by overlay. Original layouts keep their doors after the boss. Host comparisons preserved all 254 transitions, 152 door ends, seven latches, 26 interactions and 28 visits in local order. Peak counts are 59/80, 46/64, 6/16 and 18/32 respectively. The SD build verified 183 assets twice with identical manifests. At the overlay migration ARM9 text, data and BSS were 372,020, 560 and 741,724 bytes. Visible DSi mode passed the school shortcut with supplies, title restart and all five cold notebook sites including synthetic saves.
 
 The converter and runtime share capacities. Peaks include 6/8 pickups and 4/4 private tiles, 68/128 batches, 23,240/24,000 street corners and 10,592/11,000 flat room corners. The largest sector uses 522,964/524,288 bytes. Some scenes fill 80 KiB in C, 128 KiB in D or all 64 scenery palette rows. Keep the current visual quality and check limits before adding data.
 
@@ -137,10 +137,12 @@ After skipping the opening, alternating player and snow updates doubled street s
 
 The shirt no longer clips the flashlight halo in the sampled Otherworld courtyard front view. USA 1.1 draws the flare in front after checking center visibility. The DSi biases front-facing sprites toward the eye while retaining depth tests. At dialogue tick 740 the mean brightness 4–6 and 6–9 pixels from the center went from 134/92 to 161/128 against 164/134 on PS1. Median/worst submissions stayed at 33.43/38.63 ms. The side halo is still slightly bright. See the [validation notes](sh1dsi-engine-validation-plan.md) for occlusion limits.
 
+Normal New Game through the Cafe notebook and cold Continue preserved gear and the Air Screamer defeat. Separate school checkpoints preserved health, inventory, flags and defeats through the tower. Full playback and skip returned to road 54. Neither measured leg clipped ticks or lost mixer channels. Seven virtual SD swaps took 31.31/53.87 ms median/worst. Peak sampled live heap was 6,133,608 bytes during the phone test. School geometry left as few as 267 vertices and 547 polygons free. See the [segment budgets](sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets).
+
 ## Next work
 
-1. Run the existing checkpointed school and opening segments with timing probes.
-2. Compare the two PS1 clock baselines and document resource limits.
-3. Report the engine gate and leave the missing Act 1 encounters and connections open.
+1. After approval, resume the Cafe exit and Old Town key hunt through Midwich.
+2. Profile real Groaner and Air Screamer encounters with snow, fog, layered music, radio and sector streaming before populating further areas.
+3. Complete the school encounters and extend the linked regression through Split Head, restored Midwich, Gordon’s house, church and Orridge Bridge.
 
 The [Act 1 plan](sh1dsi-act1-completion-plan.md) stops at Orridge Bridge. Reference revision `ecbb0d8e3881cf2f0cb9fa700f3bb1a74b6d34ce`. See the [engine checklist](Old%20Docs/sh1dsi_engine_completion_plan.md) and [verification archive](VERIFICATION_ARCHIVE.md).
