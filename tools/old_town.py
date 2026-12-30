@@ -254,6 +254,86 @@ def shaded_geometry(groups, pages, rows, local):
     return lit_geometry(vertices, normals, local)
 
 
+GX_QUADS, GX_QUAD_STRIP = 1, 3
+
+
+def quad_runs(quads):
+    """Keep face order. A strip can only reuse an edge with identical XYZ and UV."""
+    first = 0
+    plain = []
+    while first < len(quads):
+        # Try all cyclic rotations of the first face, preserving winding.
+        face = quads[first]
+        longest = []
+        for j in range(4):
+            a, b, c, d = face[j:]+face[:j]
+            run = [a, b, d, c]
+            for quad in quads[first+1:]:
+                for k in range(4):
+                    if quad[k] != run[-2] or quad[(k+1)%4] != run[-1] or run[-2] == run[-1]:
+                        continue
+                    run.extend((quad[(k+3)%4], quad[(k+2)%4]))
+                    break
+                else:
+                    break
+            if len(run) > len(longest):
+                longest = run
+        if len(longest) == 4:
+            plain.extend(face)
+        else:
+            if plain:
+                yield GX_QUADS, plain
+                plain = []
+            yield GX_QUAD_STRIP, longest
+        first += len(longest)//2 - 1
+    if plain:
+        yield GX_QUADS, plain
+
+
+def pack_pairs(vertices, words):
+    previous = None
+    for i in range(0, len(vertices), 2):
+        pair = 0x00220022  # TEXCOORD before each vertex.
+        where = len(words)
+        words.append(pair)
+        for shift, vertex in zip((8, 24), vertices[i:i+2]):
+            x, y, z, u, v = vertex
+            words.append((v << 20) | (u << 4))
+            if previous and z == previous[2]:
+                opcode, coord = 0x25, (x & 65535) | ((y & 65535) << 16)
+            elif previous and y == previous[1]:
+                opcode, coord = 0x26, (x & 65535) | ((z & 65535) << 16)
+            elif previous and x == previous[0]:
+                opcode, coord = 0x27, (y & 65535) | ((z & 65535) << 16)
+            else:
+                opcode, coord = 0x23, z & 0xffffffff
+                words.append((x & 65535) | ((y & 65535) << 16))
+            words.append(coord)
+            pair |= opcode << shift
+            previous = vertex
+        words[where] = pair
+
+
+def chunk_commands(quads, vertices, static_opaque):
+    # Each block can be culled separately. Start and finish in the GL_QUADS
+    # mode established by roomDraw, and restart the strip at each new run.
+    words = []
+    if static_opaque:
+        mode = GX_QUADS
+        for kind, run in quad_runs(quads):
+            if kind == GX_QUAD_STRIP or kind != mode:
+                words.extend((0x4041, kind))  # FIFO_END, FIFO_BEGIN
+            pack_pairs(run, words)
+            mode = kind
+        if mode == GX_QUAD_STRIP:
+            words.extend((0x4041, GX_QUADS))
+    # Mode switches can cost more than a full VTX_16 on short runs.
+    if not words or len(words) > 14*len(quads):
+        words.clear()
+        pack_pairs(vertices, words)
+    return words
+
+
 def packed_geometry(groups, pages, rows, local):
     """Prepack the same DS vertex commands used by the indoor room loader."""
     batches, chunks, commands = bytearray(), bytearray(), bytearray()
@@ -261,29 +341,9 @@ def packed_geometry(groups, pages, rows, local):
         batches.extend(struct.pack("<4BI", local[state], pages[page], rows[page, row], flags, len(quads)))
         ordered = sorted(quads, key=tile)
         for start in range(0, len(ordered), QUADS_PER_BLOCK):
-            vertices = [vertex for quad in ordered[start:start+QUADS_PER_BLOCK] for vertex in quad]
-            words = []
-            previous = None
-            for i in range(0, len(vertices), 2):
-                pair = 0x00220022  # TEXCOORD before each vertex.
-                where = len(words)
-                words.append(pair)
-                for shift, vertex in zip((8, 24), vertices[i:i+2]):
-                    x, y, z, u, v = vertex
-                    words.append((v << 20) | (u << 4))
-                    if previous and z == previous[2]:
-                        opcode, coord = 0x25, (x & 65535) | ((y & 65535) << 16)
-                    elif previous and y == previous[1]:
-                        opcode, coord = 0x26, (x & 65535) | ((z & 65535) << 16)
-                    elif previous and x == previous[0]:
-                        opcode, coord = 0x27, (y & 65535) | ((z & 65535) << 16)
-                    else:
-                        opcode, coord = 0x23, z & 0xffffffff
-                        words.append((x & 65535) | ((y & 65535) << 16))
-                    words.append(coord)
-                    pair |= opcode << shift
-                    previous = vertex
-                words[where] = pair
+            block = ordered[start:start+QUADS_PER_BLOCK]
+            vertices = [vertex for quad in block for vertex in quad]
+            words = chunk_commands(block, vertices, state == 0 and not (flags & 1))
             axes = list(zip(*vertices))[:3]
             chunks.extend(struct.pack("<6hH", *(min(a) for a in axes), *(max(a) for a in axes), len(words)))
             commands.extend(struct.pack(f"<{len(words)}I", *words))

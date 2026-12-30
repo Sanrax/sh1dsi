@@ -183,7 +183,11 @@ static bool loadStreetGeometry(RoomInput *input, long bytes)
         for (unsigned n = b->quads; n; ) {
             unsigned q = n < StreetChunkQuads ? n : StreetChunkQuads;
             unsigned w = chunks[part++].words;
-            if (w < 10*q+1 || w > 14*q || w > count.words-words)
+            // Five words per pair plus the first VTX_16's Z word.
+            // A strip needs q+1 pairs and four words to enter and
+            // leave strip mode. One ordinary quad only needs 11.
+            unsigned minimum = q == 1 ? 11 : 5*q+10;
+            if (w < minimum || w > 14*q || w > count.words-words)
                 return false;
             words += w;
             n -= q;
