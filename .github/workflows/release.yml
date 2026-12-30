@@ -19,6 +19,8 @@ jobs:
     container: skylyrac/blocksds:slim-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install Python for generated headers
+        run: apt-get update && apt-get install -y --no-install-recommends python3
       - name: Build the ROM without disc data
         run: |
           # The slim image may have no Git. Keep the title's build ID.
