@@ -16,7 +16,7 @@
 * [x] **Alley Nightmare:** Implement the alley transition, darkness/lighting shift, Grey Child ambush, and wake-up transition into Cafe 5to2.
 * [x] Check the reported title alignment, small text, caption rollout, borders, fog, gate controls, rain, insect groups and Cafe poster in focused host and melonDS tests. See [port status](PORT_STATUS.md) for the measurements and remaining differences.
 * [x] Reproduce the street collision stop and missing camera tilt. Test the intersection, scripted takeovers, match controls and wheelchair view against USA 1.1. Compare the fence approach and reveal in melonDS.
-* [ ] Retest the display, audio, diagonal run and west approach on DSpico with regenerated assets. Check matched-input movement timing, camera handoff, enemy activation and the fence geometry swap before signing off on fidelity.
+* [ ] Retest the stepped cinematic border, audio, diagonal run and west approach on DSpico with regenerated assets. Check matched-input movement timing, camera handoff, enemy activation and the fence geometry swap before signing off on fidelity.
 * [x] **Cafe 5to2 progression** — The New Game replay verified Cybil’s handgun, flashlight, kitchen knife, Old Town map, first Air Screamer fight, Pocket Radio and cold Continue. Check flight and dialogue timing and restore window debris separately.
 
 **Done when:** New Game plays continuously from the opening through Cafe 5to2, Harry acquires his starting gear authentically, and the Air Screamer validates flying movement, 3D vertical hit queries, and `EnemySpecies` in real play.
@@ -30,6 +30,8 @@
 * [x] From the earned Cafe notebook, traverse Old Town and both alley gates in melonDS. Decline and then take the Steel Pipe. Host fixtures check shared floor pickups and the four alley door ends.
 * [x] Read the school note and the two sketchbook pages. Check both voices, the Midwich circle, normal playback, both Start skips and inventory Look from the earned Cafe save.
 * [x] From the Cafe notebook, approach the doghouse before and after collecting the clue. Check decline, retry, the exchange for the House Key and the empty doghouse in melonDS.
+* [x] Replay the return from the school drawing to Levin from the earned Cafe save. Check the missing pavement at the 84/83 seam, validate all 158 candidates and inject sector read faults on host. See [port status](PORT_STATUS.md) for results.
+* [ ] Retest the reported `f4cd111` post-alley freeze on DSpico with matching ROM and regenerated assets. The melonDS run did not reproduce the freeze.
 * [ ] **Old Town route & key hunt** — Unlock the Levin Street house, copy the wall map, collect the three keys, open the rear door and reach Midwich. Verify continuity from New Game with live encounters.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
