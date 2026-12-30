@@ -169,8 +169,6 @@ static const Cinematic church = {
     .advance = advance, .view = view, .projection = projection, .finish = finish, .release = release
 };
 
-bool dahliaFlaurosPlaced(void) { return cinematicAge() >= 3900 && !holdsFlauros; }
-
 ARM_CODE void dahliaDraw(unsigned fog, unsigned color)
 {
     if (cinematicAge() >= SideDoorClose) return;

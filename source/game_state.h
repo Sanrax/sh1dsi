@@ -47,6 +47,8 @@ enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
 enum { ArenaFireActive = 129, ArenaIntroSeen = 130, SplitHeadDefeated = 131,
        ArenaVictorySeen = 132, AlessaFilmSeen = 133, BoilerReturnSeen = 134,
        SchoolBellStarted = 143 };
+enum { GordonDoorOpen = 162, BridgeMotorOn = 164, BridgeSwitchUsed = 165, BridgeSpanDown = 166,
+       FlaurosPlaced = 176, ChurchDialogueDone = 179, ChurchMovieDone = 181 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };
 enum { MaxPlayerHealth = 100*4096, AmpouleDuration = 300*4096, GameEventWords = 52 };
 enum { SplitHeadCleared = 1, ChurchMarked = 4 };
@@ -108,6 +110,27 @@ static inline bool gameSetEvent(GameState *state, unsigned id, bool enabled)
     if (enabled) state->eventFlags[id/32] |= mask;
     else state->eventFlags[id/32] &= ~mask;
     return true;
+}
+
+// Keep the version 10 notebook fields and the original overlay flags in
+// sync. These events persist even after leaving their source overlay.
+static inline void gameSetSchoolFlags(GameState *state, unsigned flags)
+{
+    state->schoolFlags |= flags;
+    // MAP2_S00 MapEvent_KGordonKeyUse, func_800EA960 and func_800EAD2C.
+    if (flags & GordonDoorUnlocked) gameSetEvent(state, GordonDoorOpen, true);
+    if (flags & DrawbridgePowered) gameSetEvent(state, BridgeMotorOn, true);
+    if (flags & DrawbridgeLowered) {
+        gameSetEvent(state, BridgeSwitchUsed, true);
+        gameSetEvent(state, BridgeSpanDown, true);
+    }
+    // MAP2_S01 events 1 and 2. Both exits from func_800CED88 set
+    // 179 and 176 together. MAP2_S00 func_800EE518 also reads 181.
+    if (flags & ChurchFilmSeen) gameSetEvent(state, ChurchMovieDone, true);
+    if (flags & DahliaSeen) {
+        gameSetEvent(state, ChurchDialogueDone, true);
+        gameSetEvent(state, FlaurosPlaced, true);
+    }
 }
 
 // The title menu initializes or loads this record before each session.

@@ -47,6 +47,7 @@ void gameStateRestore(void)
         gameSetEvent(&activeGame, BoilerReturnSeen, true);
         gameSetEvent(&activeGame, SchoolBellStarted, true);
     }
+    gameSetSchoolFlags(&activeGame, activeGame.schoolFlags);
     drawbridgeRestore();
     lockerRestore();
     slotCancel();

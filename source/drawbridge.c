@@ -128,7 +128,7 @@ bool drawbridgeStart(bool useKey)
     selected = shown = ticks = oldShown = 0;
     oldSelection = 2;
     if (useKey) {
-        activeGame.schoolFlags |= DrawbridgePowered;
+        gameSetSchoolFlags(&activeGame, DrawbridgePowered);
         sound(KeyTurn);
         startLoop(Hum, 0);
         panelPhase = StartingMotor;
@@ -173,7 +173,7 @@ void drawbridgeTick(unsigned pressed)
         if (playing[Motor] >= 0) audioSetVolume(playing[Motor], loops[Motor].volume*fade/volume);
         if (spanAngle >= 0) {
             spanAngle = 0;
-            activeGame.schoolFlags |= DrawbridgeLowered;
+            gameSetSchoolFlags(&activeGame, DrawbridgeLowered);
             stopChannel(&playing[Motor]);
             sound(SpanStop);
             panelPhase = Free;

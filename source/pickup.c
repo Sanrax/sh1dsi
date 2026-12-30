@@ -15,7 +15,6 @@
 #include "shotgun_stall.h"
 #include "weapon.h"
 #include "options.h"
-#include "dahlia.h"
 #include "map_trigger.h"
 #include "room_contract.h"
 
@@ -520,7 +519,8 @@ bool pickupHidden(unsigned flag)
     if (flag == ClassroomKeyTaken) return !(roofDrainFlags() & RoofKeyFlushed);
     if (flag == LibraryReserveKeyTaken) return !(lockerFlags() & LockerBodyFell);
     if (flag == GordonKeyTaken) return !arenaCleared();
-    return flag == FlaurosTaken && dahliaActive() && !dahliaFlaurosPlaced();
+    // MAP2_S01 Map_WorldObjectsUpdate gates the altar model on event 176.
+    return flag == FlaurosTaken && !gameEvent(&activeGame, FlaurosPlaced);
 }
 
 PickupSound pickupTick(unsigned pressed)
@@ -568,7 +568,7 @@ PickupSound pickupTick(unsigned pressed)
             if (schoolDoor) {
                 inventoryRemove(doorKey(doorMessage), 1);
                 if (doorMessage == LibraryKeyMessage) lockerSetFlags(LibraryReserveUnlocked);
-                activeGame.schoolFlags |= pendingDoorFlag;
+                gameSetSchoolFlags(&activeGame, pendingDoorFlag);
             }
             phase = Inactive;
         }

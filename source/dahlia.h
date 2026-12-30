@@ -8,5 +8,4 @@ enum { DahliaReturnFade = 24 };
 bool dahliaStart(SceneOpen open);
 bool dahliaActive(void);
 void dahliaDraw(unsigned fog, unsigned color);
-bool dahliaFlaurosPlaced(void);
 #endif

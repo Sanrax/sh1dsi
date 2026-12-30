@@ -531,7 +531,7 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
     if (features & RoomFeatureChurch) {
         if (!(state->schoolFlags & ChurchFilmSeen)) {
             fieldMovie(directory, open, "churchfilm");
-            state->schoolFlags |= ChurchFilmSeen;
+            gameSetSchoolFlags(state, ChurchFilmSeen);
         }
         if (!(state->schoolFlags & DahliaSeen) && !begin(Dialogue, dahliaStart(open))) return "Missing or invalid church scene data.";
     }
@@ -565,7 +565,7 @@ static void updateCinematic(FieldEventUpdate *event)
     }
     event->result->clearOverlay = true;
     if (church) {
-        event->state->schoolFlags |= DahliaSeen;
+        gameSetSchoolFlags(event->state, DahliaSeen);
         event->result->fade = DahliaReturnFade;
         event->result->blackout = true;
     } else setBrightness(1, 0);
