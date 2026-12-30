@@ -134,7 +134,10 @@ static void drawMessageGlyph(uint16_t *screen, const PageHeader *text, const Gly
             if (!ink) continue;
             uint16_t color = text->palette[ink];
             if (highlight) color = RGB15(color & 31, 0, 0);
-            else if (g->ink == 2 && text->length == text->count) {
+            else if (g->ink == 1) {
+                unsigned level = color & 31;
+                color = RGB15(level*24/128, level, level*40/128);
+            } else if (g->ink == 2 && text->length == text->count) {
                 // MAP_MSG_CODE_COLOR 3 uses RGB modulation 8,184,96.
                 unsigned level = color & 31, green = level*184/128;
                 color = RGB15(level*8/128, green > 31 ? 31 : green, level*96/128);
@@ -315,29 +318,77 @@ void inspectionPicture(const Background *image, unsigned gamma, const Glyph *tex
     bgShow(3);
 }
 
+typedef struct { unsigned selected, age; } Answer;
+
+static void drawAnswer(uint16_t *screen, const PageHeader *page, const Glyph *glyphs, Answer answer)
+{
+    for (unsigned i = page->length; i < page->count; i++) {
+        bool bright = answer.age%30 < 15 && glyphs[i].ink == 2+answer.selected;
+        drawMessageGlyph(screen, page, &glyphs[i], bright);
+    }
+}
+
+static bool pollAnswer(Answer *answer, unsigned keys, bool *yes)
+{
+    if (keys & (KEY_A | KEY_B)) {
+        *yes = !answer->selected && !(keys & KEY_B);
+        fieldAudioPlay(*yes ? PromptConfirm : PromptCancel);
+        return true;
+    }
+    answer->age++;
+    if (keys & (answer->selected ? KEY_UP : KEY_DOWN)) {
+        answer->selected ^= 1;
+        answer->age = 0;
+        fieldAudioPlay(PromptMove);
+    }
+    return false;
+}
+
 static bool chooseAnswer(uint16_t *screen, const PageHeader *page, const Glyph *glyphs)
 {
-    unsigned selected = 0, age = 0;
-    for (;;) {
-        if (!(age % 15)) {
-            for (unsigned i = page->length; i < page->count; i++) {
-                bool bright = !(age % 30) && glyphs[i].ink == 2+selected;
-                drawMessageGlyph(screen, page, &glyphs[i], bright);
-            }
-        }
-        unsigned keys = input();
-        if (keys & (KEY_A | KEY_B)) {
-            bool yes = !selected && !(keys & KEY_B);
-            fieldAudioPlay(yes ? PromptConfirm : PromptCancel);
-            return yes;
-        }
-        age++;
-        if (keys & (selected ? KEY_UP : KEY_DOWN)) {
-            selected ^= 1;
-            age = 0;
-            fieldAudioPlay(PromptMove);
-        }
+    Answer answer = {0};
+    bool yes;
+    do {
+        if (!(answer.age % 15)) drawAnswer(screen, page, glyphs, answer);
+    } while (!pollAnswer(&answer, input(), &yes));
+    return yes;
+}
+
+struct InspectionChoice {
+    Message text;
+    Answer answer;
+    unsigned elapsed, shown;
+};
+
+InspectionChoice *inspectionLoadChoice(FILE *file)
+{
+    InspectionChoice *c = calloc(1, sizeof *c);
+    if (!c) return NULL;
+    Message *m = &c->text;
+    if (readPage(file, &m->header, m->glyphs, sizeof m->glyphs/sizeof *m->glyphs)) {
+        unsigned options = 0;
+        for (unsigned i = m->header.length; i < m->header.count; i++)
+            options |= 1u << m->glyphs[i].ink;
+        if (options == (BIT(2)|BIT(3))) return c;
     }
+    free(c);
+    return NULL;
+}
+
+bool inspectionChoiceTick(InspectionChoice *c, unsigned pressed, bool *accepted)
+{
+    unsigned length = c->text.header.length;
+    if (c->shown == length) return pollAnswer(&c->answer, pressed, accepted);
+    c->shown = pressed & (KEY_A|KEY_B) ? length : glyphsVisible(c->text.glyphs, length, ++c->elapsed);
+    return false;
+}
+
+void inspectionChoiceDraw(const InspectionChoice *c, const Background *image)
+{
+    const Message *m = &c->text;
+    inspectionPicture(image, 128, m->glyphs, m->header.palette, c->shown);
+    if (c->shown == m->header.length)
+        drawAnswer(picture.screen, &m->header, m->glyphs, c->answer);
 }
 
 // Keep only the current page in RAM. A trailing choice list belongs to

@@ -68,6 +68,12 @@ bool cinematicReading(void)
     return scene == &message || (scene && scene->count && (!scene->cues || scene->prompts));
 }
 
+unsigned cinematicButtons(void)
+{
+    if (playback.scene && playback.scene->buttons) return playback.scene->buttons;
+    return cinematicReading() ? KEY_A | KEY_B | KEY_START : KEY_START;
+}
+
 // Gfx_MapMsg_Draw for an untimed message. A press during rollout shows
 // the rest of the page. Only a new press on a completed page dismisses it.
 bool cinematicPrompt(unsigned i)

@@ -14,6 +14,10 @@ Background *inspectionLoadPicture(FILE *file);
 void inspectionPicture(const Background *image, unsigned gamma, const Glyph *text,
                        const uint16_t *palette, unsigned count);
 void inspectionHidePicture(void);
+typedef struct InspectionChoice InspectionChoice;
+InspectionChoice *inspectionLoadChoice(FILE *file);
+bool inspectionChoiceTick(InspectionChoice *choice, unsigned pressed, bool *accepted);
+void inspectionChoiceDraw(const InspectionChoice *choice, const Background *image);
 
 unsigned scoreInspect(const char *dir);
 unsigned pianoInspect(const char *dir, const Background *image, bool solved, bool *check);
