@@ -2,7 +2,7 @@
 
 SH1DSi is a native port of Silent Hill (1999) from the PS1 to DSi. The game engine is reimplemented from scratch using the [Silent Hill decompilation project](https://github.com/shdecompilations/silent-hill-decomp) for game behavior and code reference. It features a full screen native resolution renderer on the top screen, and status/inventory management using the bottom screen, with touch input.
 
-The port is not complete. Since development started at the Midwich school piano room at first, this section of the game up until Orridge bridge is playable, but without enemies other than the boss and Grey Children in the courtyard. Since then, a proper boot sequence into the original start has been added, with the intro movies, Old Town, and nightmare sequence leading into the cafe. Holding L while starting a new game will drop you into the piano room, while a regular new game will start at the original intro sequence.
+The port is not complete. Since development started at the Midwich school piano room at first, this section of the game up until Orridge bridge is playable, but without enemies other than the boss and Grey Children in the courtyard. Since then, a proper boot sequence into the original start has been added, with the intro movies, Old Town, and nightmare sequence leading into the Cafe. Taking the Pocket Radio after the first fight lets you explore the streets outside. The route to Midwich is still in progress. Holding L while starting a new game will drop you into the piano room, while a regular new game will start at the original intro sequence.
 
 ## Installing from a release
 

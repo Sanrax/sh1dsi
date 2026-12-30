@@ -25,9 +25,9 @@
 
 * [x] Match the shared entry and moving spawn ranges in Game_NpcRoomInitSpawn. Test the Q12 boundaries, scripted release and re-entry with a saved defeat mask.
 * [x] Separate the overlay's 32 spawn records from active actors. Verify selection across three MAP2_S00 tables, all difficulties and two defeat masks using stationary test actors. The event-driven swaps between tables and real species remain open.
-* [x] Verify the Cafe round trip from an earned notebook with a diagnostic door pair. The real exit still needs the radio gate, first-exit scene, map marks and event handoff.
+* [x] Connect the Cafe to Old Town through the radio gate and first-exit scene. From the earned notebook, verify the scripted camera, map zoom, ordered marks, normal and shortened playback, both Start skips and re-entry. The unbroken New Game acceptance run remains open.
 * [x] Validate the shared loader against 158 Old Town candidates and exercise dense junctions, packed textures and null model links in melonDS. The screen measures capacity and leaves reachability open.
-* [ ] **Old Town route & key hunt:** Connect Cafe 5to2 through the Old Town streets, alley (**Steel Pipe**), Levin Street / doghouse / house key puzzle, and Midwich Elementary entrance using `room_catalog.c` and extracted transitions/doors.
+* [ ] **Old Town route & key hunt:** Continue from the Cafe door through the Old Town streets, alley (**Steel Pipe**), Levin Street / doghouse / house key puzzle, and Midwich Elementary entrance using `room_catalog.c` and extracted transitions/doors.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
