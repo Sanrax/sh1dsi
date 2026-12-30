@@ -1,5 +1,6 @@
 #ifndef SH1_INSPECTION_H
 #define SH1_INSPECTION_H
+#include "glyph.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -7,6 +8,12 @@ typedef struct {
     uint16_t palette[256];
     uint8_t pixels[256*192];
 } Background;
+
+// Shared Bank A stills for field cinematics and item inspection.
+Background *inspectionLoadPicture(FILE *file);
+void inspectionPicture(const Background *image, unsigned gamma, const Glyph *text,
+                       const uint16_t *palette, unsigned count);
+void inspectionHidePicture(void);
 
 unsigned scoreInspect(const char *dir);
 unsigned pianoInspect(const char *dir, const Background *image, bool solved, bool *check);

@@ -180,12 +180,16 @@ static void showMessage(uint16_t *screen, const Message *text, unsigned interval
     showMessageAcrossViews(screen, text, interval, NULL);
 }
 
-static void drawBackground(uint16_t *screen, const Background *image)
+static void drawModulated(uint16_t *screen, const Background *image, unsigned gamma)
 {
-    uint16_t dithered[256];
+    uint16_t colors[256], dithered[256];
     for (unsigned i = 0; i < 256; i++) {
         unsigned c = image->palette[i];
         unsigned r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
+        r = r*gamma/128;
+        g = g*gamma/128;
+        b = b*gamma/128;
+        colors[i] = RGB15(r, g, b);
         dithered[i] = RGB15(r-(r != 0), g-(g != 0), b-(b != 0));
     }
     // At neutral modulation only the negative PS1 dither entries change
@@ -195,9 +199,14 @@ static void drawBackground(uint16_t *screen, const Background *image)
         for (unsigned x = 0; x < 256; x++) {
             unsigned u = (2*x+1)*5/8;
             unsigned index = image->pixels[y*256+x];
-            screen[y*256+x] = BIT(15) | (((u^v)&1) ? image->palette[index] : dithered[index]);
+            screen[y*256+x] = BIT(15) | (((u^v)&1) ? colors[index] : dithered[index]);
         }
     }
+}
+
+static void drawBackground(uint16_t *screen, const Background *image)
+{
+    drawModulated(screen, image, 128);
 }
 
 static InspectionOverlay openInspectionOverlay(const Background *image)
@@ -257,6 +266,53 @@ static void closeScreen(void)
     int bg = bgInitHidden(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
     bgSetPriority(bg, 0);
     bgShow(0);
+}
+
+Background *inspectionLoadPicture(FILE *file)
+{
+    char magic[4];
+    if (!file || !fread(magic, sizeof magic, 1, file) || memcmp(magic, "SHBG", 4)) return NULL;
+    Background *image = malloc(sizeof *image);
+    if (image && fread(image, sizeof *image, 1, file)) return image;
+    free(image);
+    return NULL;
+}
+
+static struct {
+    uint16_t *screen;
+    const Background *image;
+    Caption caption;
+    unsigned gamma;
+} picture;
+
+void inspectionHidePicture(void)
+{
+    if (!picture.screen) return;
+    closeScreen();
+    memset(&picture, 0, sizeof picture);
+}
+
+void inspectionPicture(const Background *image, unsigned gamma, const Glyph *text,
+                       const uint16_t *palette, unsigned count)
+{
+    if (!picture.screen) {
+        picture.screen = openScreen();
+        bgHide(0);
+    }
+    Caption *caption = &picture.caption;
+    if (picture.image != image || caption->page != text || count < caption->drawn || gamma != picture.gamma) {
+        picture.image = image;
+        picture.gamma = gamma;
+        *caption = (Caption){.page = text};
+        drawModulated(picture.screen, image, gamma);
+    }
+    if (count > caption->drawn) {
+        PageHeader page = {.count = count, .length = count};
+        memcpy(page.palette, palette, sizeof page.palette);
+        while (caption->drawn < count)
+            drawMessageGlyph(picture.screen, &page, text+caption->drawn++, false);
+    }
+    bgShow(3);
 }
 
 static bool chooseAnswer(uint16_t *screen, const PageHeader *page, const Glyph *glyphs)

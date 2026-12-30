@@ -38,6 +38,9 @@ typedef struct {
     bool (*complete)(void); // For scenes that return control on a gameplay condition.
     bool (*prepare)(void); // Run before starting the dialogue clock.
     const CameraVector *streamCenter; // Alternate close-range chunk origin during the scene.
+    unsigned prompts; // Manual pages before the first timed cue, if any.
+    // A full-screen inspection can composite the caption over its image.
+    void (*picture)(int bg, const Glyph *text, const uint16_t *palette, unsigned count);
 } Cinematic;
 
 typedef FILE *(*SceneOpen)(const char *name);

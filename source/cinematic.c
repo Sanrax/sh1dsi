@@ -10,7 +10,7 @@ enum { MaxPages = 44, MaxLetters = 80, MaxChannelBytes = 113*4032, ReadBudget = 
 typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;
-    unsigned age, page, pageAt;
+    unsigned age, page, pageAt, cueStart;
     unsigned pressed;
     bool showFull, holdClock, waitingForStep;
     Caption caption;
@@ -65,7 +65,7 @@ bool cinematicInspecting(void) { return playback.scene && playback.scene->inspec
 bool cinematicReading(void)
 {
     const Cinematic *scene = playback.scene;
-    return scene == &message || (scene && scene->count && !scene->cues);
+    return scene == &message || (scene && scene->count && (!scene->cues || scene->prompts));
 }
 
 // Gfx_MapMsg_Draw for an untimed message. A press during rollout shows
@@ -81,7 +81,16 @@ bool cinematicPrompt(unsigned i)
         const Page *p = &playback.pages[i];
         if (playback.showFull ||
             glyphsVisible(playback.letters+p->first,p->count,playback.age-playback.pageAt-1) == p->count) {
-            playback.page = playback.scene->count;
+            const Cinematic *scene = playback.scene;
+            playback.page = scene->count;
+            if (scene->prompts == i+1 && scene->cues) {
+                // Event_DisplayMapMsgWithAudio starts on the next update.
+                playback.cueStart = playback.age;
+                playback.page = scene->prompts;
+                playback.showFull = false;
+                for (unsigned v = 0; v < playback.voices; v++)
+                    playback.voiceAt[v] += playback.age;
+            }
             return true;
         }
         playback.showFull = true;
@@ -97,12 +106,13 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
     struct { char magic[4]; uint16_t pages, voices; } h;
     if (fread(&h, sizeof h, 1, file) != 1 || memcmp(h.magic, "SHDL", 4) ||
         h.pages != scene->count || h.pages > MaxPages || h.voices > h.pages ||
+        (scene->prompts && (!scene->cues || !scene->complete || scene->prompts >= h.pages)) ||
         fread(playback.bytes, sizeof(uint32_t), h.voices, file) != h.voices) return false;
 
-    // Check that each buffer can be filled between cues, including the
-    // opening line. No seek, allocation or unbounded read during playback.
+    // Check that each buffer can be filled between cues. For a manual
+    // opening, prefetch during the prompt and check readiness at playback.
     unsigned capacity[2] = {0}, audioBytes = 0, previous = 0;
-    for (unsigned i = 0; scene->cues && i < h.pages; i++) {
+    for (unsigned i = 0; scene->cues && i+scene->prompts < h.pages; i++) {
         const SceneCue *cue = &scene->cues[i];
         if (cue->end > scene->duration || cue->begin >= cue->end ||
             (i && cue->begin < cue[-1].end)) return false;
@@ -110,7 +120,8 @@ static bool readDialogue(const Cinematic *scene, FILE *file)
         unsigned index = playback.voices++;
         if (index >= h.voices || cue->voice <= previous || cue->voice >= scene->duration) return false;
         unsigned size = playback.bytes[index];
-        if (!size || (size&3) || size > MaxChannelBytes || 2*size > (cue->voice-previous)*ReadBudget)
+        if (!size || (size&3) || size > MaxChannelBytes ||
+            ((index || !scene->prompts) && 2*size > (cue->voice-previous)*ReadBudget))
             return false;
         if (2*size > capacity[index&1]) capacity[index&1] = 2*size;
         playback.voiceAt[index] = previous = cue->voice;
@@ -194,7 +205,7 @@ bool cinematicStart(const Cinematic *scene, SceneOpen open)
         }
     } else if (scene->count) return false;
     playback.scene = scene;
-    if (!scene->cues) playback.page = scene->count;
+    if (!scene->cues || scene->prompts) playback.page = scene->count;
     cinematicBorderStart(scene->border);
     if (scene->reveal) setBrightness(1, -16);
     return true;
@@ -254,6 +265,8 @@ static bool advanceVoice(void)
         playback.voiceRead += read;
         if (playback.voiceRead == 2*bytes) DC_FlushRange(buffer, 2*bytes);
     }
+    // Prefetch even while waiting for confirmation of the opening prompt.
+    if (playback.scene->prompts && !playback.cueStart) return true;
     if (playback.age < playback.voiceAt[index]) return true;
     if (playback.voiceRead != 2*bytes) return false;
     for (unsigned i = 0; i < 2; i++) {
@@ -292,8 +305,9 @@ SceneStep cinematicTick(unsigned pressed)
         return SceneError;
     }
     if (age <= scene->reveal) setBrightness(1, -(int)(16*(scene->reveal-age)/scene->reveal));
-    if (scene->cues)
-        while (playback.page < scene->count && age >= scene->cues[playback.page].end) playback.page++;
+    if (scene->cues && playback.page >= scene->prompts)
+        while (playback.page < scene->count &&
+               age-playback.cueStart >= scene->cues[playback.page-scene->prompts].end) playback.page++;
     return !scene->advance || scene->advance(age) ? SceneChanged : SceneHeld;
 }
 
@@ -322,16 +336,23 @@ void cinematicDraw(int bg)
 {
     const Cinematic *scene = playback.scene;
     unsigned i = playback.page;
-    unsigned begin = scene->cues && i < scene->count ? scene->cues[i].begin : playback.pageAt;
-    if (i >= scene->count || playback.age < begin) {
-        captionDraw(&playback.caption, bg, NULL, NULL, 0);
-        if (scene->draw) scene->draw(bg);
-        return;
+    unsigned begin = playback.pageAt;
+    if (scene->cues && i >= scene->prompts && i < scene->count)
+        begin = playback.cueStart+scene->cues[i-scene->prompts].begin;
+    const Glyph *text = NULL;
+    const uint16_t *palette = NULL;
+    unsigned count = 0;
+    if (i < scene->count && playback.age >= begin) {
+        const Page *page = &playback.pages[i];
+        text = playback.letters+page->first;
+        palette = page->palette;
+        count = playback.showFull ? page->count : glyphsVisible(text, page->count, playback.age-begin);
     }
-    const Page *page = &playback.pages[i];
-    const Glyph *text = playback.letters+page->first;
-    unsigned count = playback.showFull ? page->count : glyphsVisible(text, page->count, playback.age-begin);
-    captionDraw(&playback.caption, bg, text, page->palette, count);
+    if (scene->picture) scene->picture(bg, text, palette, count);
+    else {
+        captionDraw(&playback.caption, bg, text, palette, count);
+        if (!text && scene->draw) scene->draw(bg);
+    }
 }
 
 void cinematicPosition(const SceneWaypoint *path, unsigned count, int age, int *x, int *z)
