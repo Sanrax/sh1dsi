@@ -29,7 +29,8 @@
 * [x] Validate the shared loader against 158 Old Town candidates and exercise dense junctions, packed textures and null model links in melonDS. The screen measures capacity and leaves reachability open.
 * [x] From the earned Cafe notebook, traverse Old Town and both alley gates in melonDS. Decline and then take the Steel Pipe. Host fixtures check shared floor pickups and the four alley door ends.
 * [x] Read the school note and the two sketchbook pages. Check both voices, the Midwich circle, normal playback, both Start skips and inventory Look from the earned Cafe save.
-* [ ] **Old Town route & key hunt** — Follow the Levin Street and doghouse clues through the house key puzzle to Midwich. Verify continuity from New Game with live encounters.
+* [x] From the Cafe notebook, approach the doghouse before and after collecting the clue. Check decline, retry, the exchange for the House Key and the empty doghouse in melonDS.
+* [ ] **Old Town route & key hunt** — Unlock the Levin Street house, copy the wall map, collect the three keys, open the rear door and reach Midwich. Verify continuity from New Game with live encounters.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
