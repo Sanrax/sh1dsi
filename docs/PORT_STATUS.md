@@ -2,10 +2,10 @@
 
 ## Playable route
 
-- New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. Taking the Pocket Radio opens the Cafe door. The first exit marks the Old Town map. The alley, key hunt and normal school entry remain unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
+- New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. Taking the Pocket Radio opens the Cafe door. The first exit marks the Old Town map. From the Cafe notebook Harry can reach the alley and take the Steel Pipe. The sketchbook, key hunt and normal school entry remain unfinished. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 10 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–9 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 81 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 82 with separate player data and all six LM drawing priorities. Regenerate older packages locally.
 
 ## Installer
 
@@ -97,7 +97,7 @@ The [installer checklist](Old%20Docs/sh1dsi-installer-spec.md) tracks the deskto
 
 ## Engine preparation
 
-The existing engine passed [consolidation](Old%20Docs/sh1dsi-engine-consolidation-plan.md), [scalability](Old%20Docs/sh1dsi-engine-scalability-plan.md) and [validation](Old%20Docs/sh1dsi-engine-validation-plan.md) for the available scenes. Act 1 integration has resumed at the Cafe exit. Physical DSi and DSpico display, movie, SD latency, frame timing and live audio checks remain pending.
+The existing engine passed [consolidation](Old%20Docs/sh1dsi-engine-consolidation-plan.md), [scalability](Old%20Docs/sh1dsi-engine-scalability-plan.md) and [validation](Old%20Docs/sh1dsi-engine-validation-plan.md) for the available scenes. Physical DSi and DSpico display, movie, SD latency, frame timing and live audio checks remain pending.
 
 The converter and loader share limits. Peaks include 6/8 pickups, 4/4 private tiles, 68/128 batches, 23,240/30,000 packaged street corners and 10,592/11,000 flat room corners. Package 80 retains 254 transitions, 152 paired door ends, seven latches, 26 interactions and 28 visit triggers. Earlier engine measurements are in the [verification archive](VERIFICATION_ARCHIVE.md).
 
@@ -110,6 +110,7 @@ See [engine validation](Old%20Docs/sh1dsi-engine-validation-plan.md) for the clo
 - In `2ecf2bb`, 32 authored slots share a bounded actor pool. MAP2_S00 reserves another NPC separately, leaving two, three or four enemies by difficulty. Host comparisons matched 20,088 entry and moving selections across the three disc tables (31, 27 and 10 populated records) with stationary actors. Live Groaner and outdoor Air Screamer control, set changes and per-set defeat masks remain open.
 - In `54437a2`, SHTR 7 reads both sides of MAP0_S01 event 6 and MAP2_S00 event 40. Host checks verified the event 37 gate, the 152 school door ends, both map zoom rectangles and final ink. The 184-asset package includes 115 Old Town sectors. Peak payload was 626,456 of 671,744 bytes. A camera road covered each of 293,177 sampled floor positions. This leaves traversal and switching in motion open.
 - From the earned Cafe notebook in visible melonDS, normal playback, Start at the prompt, Start on the map and confirmation after marking each reached road 26, returned to 74 and exited again without replay. Event 146 and marks 870/872 preceded 874. Health, gear, rounds, kills and 45 defeat masks persisted. A seeded USA run checked the door, camera pose, flag order, map phases and both skips. Compare prompt rollout, fades and return motion separately.
+- In `f844218` the package has 186 assets and four more paired door ends. Visible melonDS replayed the earned Cafe save through both gates and checked event 161 during preview, decline and retry. With no outdoor enemies, the street took 33.43/51.48 ms per submission and nine swaps took 40.62/54.26 ms (median/max). Peaks were 1,636,688 live heap bytes, 912,728 bytes in holes, 3,241 vertices and 893 polygons. No lost ticks or stolen voices.
 - In `ff5dea3` the converter follows WorldMap_ModelLinkObjectLists and WorldMap_Draw for unresolved models. Removing 13 null instances in THR01FF and five in THRFDFB gave identical sectors. Invalid indices still fail. A melonDS crossing through THR01FF took 33.43/48.13 ms per submission.
 - On the separate piano route both infirmary saves loaded cold. Continuing from the supply notebook through the Chemical and gold medallion, Harry placed both medals with two Grey Children present. The route follows the centre stairs around the raised landing. The South Hall checkpoint retained 271,007 Q12 health and both supplies through the boiler and tower. Full playback preserved eye and velocity into road 54 and started all three voice cues on time. Skip after tick 8 also restored movement.
 - In `0aee3c2` the isolated shotgun test defeated Split Head and reached restored Midwich. A rapid tap run ended in the fatal bite. Holding aim and fire won twice. Full and skipped boiler dialogue returned control on road 62 at (87859, −62504), yaw 2048, with 374,844 Q12 health, one shooting kill and 17 spare shells. Victory, film, bell and dialogue flags were checked in sequence. Production Continue passed on the earned Cafe save, the infirmary save and three synthetic older version 10 notebooks at Gordon’s house, church and bridge. The last three restored the missing flags without changing the Gordon key bit.
@@ -142,7 +143,7 @@ Visible melonDS 1.1 DSi mode with virtual DLDI, school segment on `2ecf2bb` and 
 
 ## Next work
 
-1. Follow the Cafe exit to the alley, Steel Pipe and sketchbook. Continue through the Levin Street key hunt to Midwich.
+1. Implement the sketchbook and school map mark. Continue through the Levin Street key hunt to Midwich.
 2. Complete outdoor flight, Groaner behavior and encounter set changes. Profile both species with snow, fog, layered music, radio and streaming before adding school content.
 3. Complete the school encounters and join the Otherworld courtyard to Split Head. Recheck the linked campaign through the lowered bridge.
 
