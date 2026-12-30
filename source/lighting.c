@@ -124,20 +124,30 @@ enum { BorderHeight = 19, Bands = 7, Columns = 8, BandSprites = 2*Columns };
 
 bool lightingInitBorders(void)
 {
-    // OBJ 0 is the piano cursor. All 112 strips share two black tiles.
-    for (int tile = 0; tile < 2; tile++) {
-        u16 *pixels = oamAllocateGfx(&oamMain, SpriteSize_32x8, SpriteColorFormat_Bmp);
-        if (!pixels) return false;
-        int rows = tile ? 2 : 7;
-        for (int i = 0; i < 32*8; i++) pixels[i] = i < 32*rows ? 0x8000 : 0;
-        for (int band = tile; band < (tile ? Bands : 1); band++) {
-            int y = band ? 7+(band-1)*2 : 0;
-            for (int i = 0; i < BandSprites; i++) {
-                int top = i < Columns ? y : 192-y-rows;
-                oamSet(&oamMain, 1+band*BandSprites+i, i%Columns*32, top, 1, 0,
-                       SpriteSize_32x8, SpriteColorFormat_Bmp, pixels,
-                       -1, false, true, false, false, false);
-            }
+    // Transparent rows still consume OBJ scanline time. Stagger the
+    // 8-row boxes so at most three strips overlap, keeping the visible
+    // rows at 0..6, 7..8, 9..10, ... 17..18. Mirror them at the bottom.
+    enum { Outer, Edge, Middle, TileCount };
+    static const struct { uint8_t y, tile; bool flip; } strips[Bands] = {
+        {0, Outer, false}, {1, Edge, true}, {3, Edge, true}, {8, Middle, false},
+        {10, Middle, false}, {12, Middle, false}, {17, Edge, false}
+    };
+    u16 *tiles[TileCount];
+    for (unsigned tile = 0; tile < TileCount; tile++) {
+        tiles[tile] = oamAllocateGfx(&oamMain, SpriteSize_32x8, SpriteColorFormat_Bmp);
+        if (!tiles[tile]) return false;
+        unsigned first = tile == Middle ? 3 : 0, rows = tile == Outer ? 7 : 2;
+        for (unsigned i = 0; i < 32*8; i++)
+            tiles[tile][i] = i/32-first < rows ? 0x8000 : 0;
+    }
+    for (int band = 0; band < Bands; band++) {
+        for (int i = 0; i < BandSprites; i++) {
+            bool bottom = i >= Columns;
+            int y = bottom ? 192-8-strips[band].y : strips[band].y;
+            // OBJ 0 is the piano cursor.
+            oamSet(&oamMain, 1+band*BandSprites+i, i%Columns*32, y, 1, 0,
+                   SpriteSize_32x8, SpriteColorFormat_Bmp, tiles[strips[band].tile],
+                   -1, false, true, false, bottom != strips[band].flip, false);
         }
     }
     return true;
