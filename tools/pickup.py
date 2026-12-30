@@ -184,7 +184,7 @@ PICKUPS = {
 }
 
 
-def pickup_entries(disc, name, items, models):
+def pickup_entries(disc, name, items, models, *, motion=0):
     from room import map_events, map_point_tables
     from room_format import LIMITS
 
@@ -194,13 +194,13 @@ def pickup_entries(disc, name, items, models):
         raise ValueError(f"{name} exceeds pickup capacity")
     if {row[3] for row in items} != set(range(models)):
         raise ValueError(f"invalid pickup model references in {name}")
-    result = bytearray(struct.pack("<4sHH", b"SHP2", len(items), models))
+    result = bytearray(struct.pack("<4sHH", b"SHP4", len(items), models))
     flags = set()
     for indices, item, amount, model, palette, page in items:
         points = []
         for index in indices if isinstance(indices, tuple) else (indices,):
             trigger, point, _, action, required, flag = rows[index]
-            if (trigger not in (0x22, 0x23) or point >= count or len(points) >= 2 or
+            if (trigger not in (0x22, 0x23) or point >= count or len(points) >= LIMITS["PickupPointLimit"] or
                     not 0 < flag < LIMITS["EventFlagLimit"] or required == flag or
                     required >= LIMITS["EventFlagLimit"]):
                 raise ValueError(f"invalid {name} pickup {index}")
@@ -209,24 +209,26 @@ def pickup_entries(disc, name, items, models):
                 heading = width = 0
             elif not width:
                 raise ValueError(f"empty pickup edge in {name}")
-            if points and (not points[0][3] or trigger != 0x23 or signature != (action, required, flag)):
+            if points and signature != (action, required, flag):
                 raise ValueError(f"unrelated pickup edges in {name}")
             signature = action, required, flag
             points.append((x, z, heading, width))
         if flag in flags:
             raise ValueError(f"duplicate pickup completion flag in {name}")
         flags.add(flag)
-        x, z, a, b = points[0]
-        x2, z2, a2, b2 = points[1] if len(points) == 2 else (0, 0, 0, 0)
-        result.extend(struct.pack("<iiHH4Bii5B3x", x, z, required, flag, item, amount, page, model,
-                                  x2, z2, a, b, a2, b2, palette))
+        result.extend(struct.pack("<HH7Bx", required, flag, item, amount, page, model,
+                                  palette, motion, len(points)))
+        for x, z, heading, width in points:
+            result.extend(struct.pack("<ihBBi", x, 0, heading, width, z))
+        result.extend(bytes(12*(LIMITS["PickupPointLimit"]-len(points))))
     return result
 
 
 def atlas_bank(disc, kind, payload):
     name, items = PICKUPS[kind]
     count = max(row[3] for row in items)+1
-    return pickup_entries(disc, name, [(*row, 0) for row in items], count) + payload
+    motion = {"Silver": 1, "Drain": 2, "Locker": 2, "Gordon": 2, "Shotgun": 3}.get(kind, 0)
+    return pickup_entries(disc, name, [(*row, 0) for row in items], count, motion=motion) + payload
 
 
 def inspection_model(*args, **kwargs):
@@ -335,3 +337,18 @@ def basement_pickups(disc):
 def restroom_shotgun(disc):
     model = inspection_model(disc.read("ITEM/UNQA2.TMD"), (80, 84, 160), (651, 15), 128, 128, u_offset=128)
     return atlas_bank(disc, "Shotgun", model + prompt_data(disc, 40, map_bearings=True, otherworld=True)), *tim00_tile(disc, 128, 128, 10)
+
+
+def alley_pickups(disc):
+    # MAP2_S00 MapEvent_SteelPipeTake. Two edges and both end points
+    # inspect one item, including the same cancel and retry path.
+    rows = [((43, 44, 45, 46), 129, 1, 0, 0, 0)]
+    entries = pickup_entries(disc, "MAP2_S00", rows, 1, motion=2)
+    # The last 27 frames match the state 59/60 pair in MAP1_S06.
+    motion = disc.read("ANIM/HB_M2S00.ANM")[270*156:297*156]
+    if len(motion) != 27*156 or motion != disc.read("ANIM/HB_M1S06.ANM")[2*156:29*156]:
+        raise ValueError("unexpected alley pickup animation")
+    tile, palette = tim00_tile(disc, 64, 64, 5)
+    corners = model_corners(disc.read("ITEM/UNQ81.TMD"), (54, 50, 104), (331, 15), 64, 64, u_offset=64)
+    prompt = prompt_data(disc, 15, map_bearings=True, old_town=True)
+    return entries + motion + struct.pack("<H", len(corners)//12) + tile + palette + corners + prompt

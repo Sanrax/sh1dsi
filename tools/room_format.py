@@ -11,7 +11,7 @@ SECTIONS = ("Textures", "Collision", "Resources", "Props", "Geometry")
 LIMITS = dict(SceneBankC=80*1024, SceneBankD=128*1024, ChurchBankD=108*1024,
               ItemAtlasBytes=16*1024, ScenePaletteRows=96, PaletteRowBytes=32,
               TransitionLimit=80, DoorEndLimit=64, InteractionLimit=16, VisitLimit=32, InteractionKinds=19,
-              RoomPropLimit=16, RoomPickupLimit=8, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
+              RoomPropLimit=16, RoomPickupLimit=8, PickupPointLimit=4, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
               RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
               # MAP2_S00 four-IPD junctions retain full collision and the central view.
               CollisionEdgeLimit=512, CollisionCylinderLimit=128, StreetExtentQ8=43*256,
@@ -25,8 +25,8 @@ PROPS = ("Static", "Pickup", "HangingSilver", "FallenSilver", "IntactHand", "Ope
          "GoldAtHand", "BoilerUnwired", "BoilerReady", "BoilerGlow", "Fan", "PhoneDesk",
          "RoofBall", "RoofValve", "LockerLeaves", "LockerContents", "LockerBodyDoor",
          "LockerBodyContents", "BoilerLeaf", "ShotgunStall", "BoilerLift", "ArenaRotor",
-         "DrawbridgeSpan", "Wheelchair", "CafeInside", "CafeIntact", "CafeBroken", "CafeOutside")
-PROP_ARGS = {"Pickup": LIMITS["RoomPickupLimit"], "Fan": 2, "BoilerLeaf": 2, "ArenaRotor": 2}
+         "DrawbridgeSpan", "Wheelchair", "CafeInside", "CafeIntact", "CafeBroken", "CafeOutside", "UntilEvent")
+PROP_ARGS = {"UntilEvent": LIMITS["EventFlagLimit"], "Pickup": LIMITS["RoomPickupLimit"], "Fan": 2, "BoilerLeaf": 2, "ArenaRotor": 2}
 
 # Optional atlas pages in bank C, after scenery. Width, bytes, CLUT rows.
 KEY = (64, 2048, 1)
@@ -109,7 +109,7 @@ def write_header(path):
              f'enum {{ RoomEdgeHeights = {EDGE_HEIGHTS}, RoomFloorPlanes = {FLOOR_PLANES}, RoomWideVertices = {WIDE_VERTICES},',
              f'       RoomGroundPlanes = {GROUND_PLANES}, RoomHeightCylinders = {HEIGHT_CYLINDERS}, RoomNormals = {NORMALS} }};',
              'enum { ' + ', '.join('Prop'+name for name in PROPS) + ', PropKindCount };',
-             '#ifdef ROOM_PROP_TABLES', 'static const uint8_t propArguments[PropKindCount] = {',
+             '#ifdef ROOM_PROP_TABLES', 'static const uint16_t propArguments[PropKindCount] = {',
              '    ' + ', '.join(str(PROP_ARGS.get(name, 1)) for name in PROPS), '};', '#endif',
              '#ifdef ROOM_ASSET_TABLES', 'static const uint8_t requiredResource[] = {']
     lines.extend(f'    [{room}] = Resource{kind},' for room, kind in RESOURCES.items())

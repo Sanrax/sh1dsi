@@ -197,7 +197,11 @@ def map_transitions(disc):
     links = []
     # MAP_EVENTS point IDs, not world coordinates. Each overlay carries
     # its own copy of the opposite arrival point for SysState_LoadOverlay.
-    crossings = (((1, 6, 83), (10, 1, 53)),)  # Cafe 5to2 and Old Town
+    pairs = (
+        ((1, 6, 83), (10, 1, 53)),    # Cafe 5to2 and Old Town
+        ((10, 6, 53), (10, 7, 84)),  # Finney Street and the alley
+        ((10, 8, 84), (10, 9, 85)),  # Inner gate to the sketchbook
+    )
     endpoints = {}
     for map_id, name in ROUTE_OVERLAYS:
         data, points, point_count, events = map_point_tables(disc, name)
@@ -219,7 +223,7 @@ def map_transitions(disc):
             sx, _, sz = struct.unpack_from("<iIi", data, points + source * record_bytes)
             dx, arrival, dz = struct.unpack_from("<iIi", data, points + destination * record_bytes)
             key = (sx, sz, dx, dz, map_id, destination_map)
-            if state == 5 and trigger == 0x23:
+            if trigger == 0x23:
                 _, heading, width = struct.unpack_from("<i2x2B", data, points+source*record_bytes)
                 endpoints[map_id, source, destination_map] = key, width, required, heading
             rail = (transition >> 24) & 1  # s_EventData.setCameraRail
@@ -245,7 +249,7 @@ def map_transitions(disc):
         reverse = links[i ^ 1][0]
         heading = transitions[reverse][1]
         doors[key[4]].append(struct.pack("<HBBHBB", indices[key], room, width, 0, heading, latch))
-    for pair in crossings:
+    for pair in pairs:
         for (src, point, room), (dest, other, target) in (pair, pair[::-1]):
             key, width, gate, heading = endpoints[src, point, dest]
             back, extent, required, inward = endpoints[dest, other, src]
@@ -253,7 +257,8 @@ def map_transitions(disc):
                     (heading | inward) & 63 or not width or not extent):
                 raise ValueError(f"inconsistent overlay door {pair}")
             doors[src].append(struct.pack("<HBBHBB", indices[key], room, width, gate, heading, 0))
-            # Only the local direction has a transition in this overlay.
+            if src == dest:
+                continue  # The next iteration emits the other end in the same block.
             doors[src].append(struct.pack("<HBBHBB", 0xffff, target, extent, required, inward, 0))
     return overlay_tables(b"SHTR", 7, records, doors, "TransitionLimit", "DoorEndLimit")
 

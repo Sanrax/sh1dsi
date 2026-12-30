@@ -59,6 +59,7 @@ bool roomPropPose(unsigned kind, unsigned argument, const Medallion *medal, Room
     case PropCafeIntact: return !cafeExterior() && !cafeBroken();
     case PropCafeBroken: return cafeBroken();
     case PropCafeOutside: return cafeExterior();
+    case PropUntilEvent: return !gameEvent(&activeGame, argument);
     case PropPickup: return pickupFieldVisible(argument);
     case PropStatic: return true;
     case PropHangingSilver:

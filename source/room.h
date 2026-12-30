@@ -13,6 +13,7 @@ typedef enum {
 #include "school_cells.def"
 #undef SCHOOL_CELL
                OpeningStreet = 78, AlleyEntrance = 79, AlleyDeadEnd = 80, NightmareAlley = 81, AlleyAmbush = 82, Cafe = 83,
+               TownAlley = 84, SketchbookAlley = 85,
                BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,

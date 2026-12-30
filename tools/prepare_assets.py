@@ -19,10 +19,10 @@ from movie import movie_data
 from cafe import cafe_assets, cafe_pickups, cafe_window
 from opening import opening_assets
 from phone import phone_data
-from pickup import church_pickups, prompt_data
+from pickup import alley_pickups, church_pickups, prompt_data
 from vab import convert_tones, field_banks, radio_bank
 from room import CELL_ASSETS, camera_roads, map_interactions, map_transitions, school_door_notices, school_room
-from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street
+from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street, sketchbook_alley
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
@@ -368,6 +368,8 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         south = school_room(disc, 13)
         school_lobby = school_room(disc, 52)
         street = school_street(disc)
+        opening["sketchalley.dat"] = sketchbook_alley(disc, body)
+        opening["alleyitems.dat"] = alley_pickups(disc)
         yard = gordon_yard(disc)
         house = gordon_house(disc)
         church = balkan_church(disc)

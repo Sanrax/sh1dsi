@@ -42,15 +42,14 @@ static enum { Inactive, Stopping, Kneeling, Preparing, Inspecting, Rising, Latch
 static unsigned activeFlag;
 static unsigned ticks, selected, flash, shown;
 
+enum { TakeStanding, TakeKneel, TakeFloor, TakeShotgun };
 typedef struct {
-    int32_t x, z;
     uint16_t required, flag;
     ItemStack reward;
-    uint8_t page, model;
-    int32_t secondX, secondZ;
-    uint8_t heading, width, secondHeading, secondWidth, row, reserved[3];
+    uint8_t page, model, row, motion, count, reserved;
+    MapPoint points[PickupPointLimit];
 } FieldEntry;
-_Static_assert(sizeof(FieldEntry) == 32, "field pickup record");
+_Static_assert(sizeof(FieldEntry) == 12+12*PickupPointLimit, "field pickup record");
 
 typedef struct {
     Model model;
@@ -134,24 +133,30 @@ static bool loadBank(FILE *file, GameState *state, const PickupAtlas *atlas)
 {
     struct { char magic[4]; uint16_t entries, models; } h;
     pickupUnloadField();
-    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHP2",4) ||
+    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHP4",4) ||
         !h.entries || h.entries > sizeof field.entries/sizeof *field.entries ||
         !h.models || h.models > h.entries ||
         fread(field.entries,sizeof(FieldEntry),h.entries,file) != h.entries) return false;
+    bool floorMotion = false;
     for (unsigned i = 0; i < h.entries; i++) {
         const FieldEntry *entry = &field.entries[i];
         if (!entry->flag || entry->flag >= GameEventWords*32 || entry->required >= GameEventWords*32 ||
-            entry->flag == entry->required || !roomPointValid(entry->x, entry->z) ||
+            entry->flag == entry->required || !entry->count || entry->count > PickupPointLimit ||
             entry->model >= h.models || (atlas ? entry->row >= atlas->rows : entry->row != 0) ||
-            (!entry->width && (entry->heading || entry->secondWidth)) ||
-            (entry->secondWidth && !roomPointValid(entry->secondX, entry->secondZ)) ||
-            (!entry->secondWidth && (entry->secondHeading || entry->secondX || entry->secondZ)) ||
-            entry->reserved[0] || entry->reserved[1] || entry->reserved[2] ||
+            entry->reserved || entry->motion > TakeShotgun ||
+            (!atlas && entry->motion != TakeStanding && entry->motion != TakeFloor) ||
             (entry->page ? entry->page >= PaperLimit || entry->reward.id || entry->reward.count != 1 :
                            !inventoryStackValid(entry->reward.id, entry->reward.count))) return false;
+        for (unsigned j = 0; j < entry->count; j++) {
+            const MapPoint *p = &entry->points[j];
+            if (!roomPointValid(p->x, p->z) || p->y || (!p->b && p->a)) return false;
+        }
+        floorMotion |= entry->motion == TakeFloor;
         for (unsigned j = 0; j < i; j++)
             if (field.entries[j].flag == entry->flag) return false;
     }
+    // Embedded room banks already loaded their clips with the model atlas.
+    if (floorMotion && !atlas && !playerLoadDrainAnimation(file)) return false;
     field.models = calloc(h.models,sizeof(FieldModel));
     if (!field.models) return false;
     field.modelCount = h.models;
@@ -434,20 +439,17 @@ bool pickupActive(void)
 
 void pickupCancel(void)
 {
+    if (phase == Inspecting && field.entries[field.selected].motion == TakeFloor)
+        gameSetEvent(field.state, activeFlag, false);
     free(field.preview);
     field.preview = NULL;
     phase = Inactive;
     activeFlag = 0;
 }
 
-static bool kneelingKey(unsigned flag)
+static unsigned pickupMotion(void)
 {
-    return flag == ClassroomKeyTaken || flag == LibraryReserveKeyTaken || flag == GordonKeyTaken;
-}
-
-static bool kneelingPickup(unsigned flag)
-{
-    return flag == SilverHeld || flag == ShotgunTaken || kneelingKey(flag);
+    return activeFlag ? field.entries[field.selected].motion : TakeStanding;
 }
 
 // The corresponding puzzles still store their completion in the original
@@ -467,12 +469,11 @@ static bool satisfied(unsigned required)
 
 static bool facing(const FieldEntry *entry)
 {
-    if (!entry->width) return playerFacingPoint(entry->x,entry->z);
-    MapPoint point = {entry->x, 0, entry->heading, entry->width, entry->z};
-    if (mapTriggerFacing(field.state, &point)) return true;
-    if (!entry->secondWidth) return false;
-    point = (MapPoint){entry->secondX, 0, entry->secondHeading, entry->secondWidth, entry->secondZ};
-    return mapTriggerFacing(field.state, &point);
+    for (unsigned i = 0; i < entry->count; i++) {
+        const MapPoint *p = &entry->points[i];
+        if (p->b ? mapTriggerFacing(field.state, p) : playerFacingPoint(p->x, p->z)) return true;
+    }
+    return false;
 }
 
 void pickupStart(void)
@@ -488,7 +489,7 @@ void pickupStart(void)
         } else {
             field.selected = i;
             activeFlag = entry->flag;
-            phase = kneelingPickup(activeFlag) ? Stopping : Preparing;
+            phase = pickupMotion() != TakeStanding ? Stopping : Preparing;
         }
         ticks = selected = flash = shown = 0;
         return;
@@ -501,14 +502,14 @@ void pickupStart(void)
 
 PlayerAction pickupAction(void)
 {
-    if (activeFlag == ShotgunTaken) {
+    if (pickupMotion() == TakeShotgun) {
         if (phase == Kneeling || phase == Inspecting) return PlayerShotgunReach;
         if (phase == Rising) return PlayerShotgunRise;
     }
-    if (kneelingPickup(activeFlag) && (phase == Kneeling || phase == Inspecting))
-        return kneelingKey(activeFlag) ? PlayerDrainKneel : PlayerKneel;
+    if (pickupMotion() != TakeStanding && (phase == Kneeling || phase == Inspecting))
+        return pickupMotion() == TakeFloor ? PlayerDrainKneel : PlayerKneel;
     if (phase == Rising)
-        return kneelingKey(activeFlag) ? PlayerDrainRise : PlayerRise;
+        return pickupMotion() == TakeFloor ? PlayerDrainRise : PlayerRise;
     return PlayerMove;
 }
 
@@ -614,6 +615,9 @@ PickupSound pickupTick(unsigned pressed)
         break;
     case Kneeling:
         if (playerActionDone(pickupAction())) {
+            // MAP2_S00 SteelPipeTake and the three school key callbacks
+            // raise the event while displaying the model, before the choice.
+            if (pickupMotion() == TakeFloor) gameSetEvent(field.state, activeFlag, true);
             ticks = selected = flash = shown = 0;
             phase = Inspecting;
         }
@@ -654,7 +658,8 @@ PickupSound pickupTick(unsigned pressed)
                     ItemId item = reward.id;
                     if (inventoryItemKind(item) == ItemWeapon) weaponCollect(item);
                 }
-                if (kneelingPickup(activeFlag)) phase = Rising;
+                if (!accept && pickupMotion() == TakeFloor) gameSetEvent(field.state, activeFlag, false);
+                if (pickupMotion() != TakeStanding) phase = Rising;
                 else pickupCancel();
                 return accept ? PickupConfirm : PickupCancel;
             }

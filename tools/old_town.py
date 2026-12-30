@@ -19,6 +19,7 @@ TOWN_PROPS = {
     FLAUROS_BATCH: ("Pickup", 0), DRAWBRIDGE_KEY_BATCH: ("Pickup", 1),
     DRAWBRIDGE_SPAN_BATCH: "DrawbridgeSpan", WHEELCHAIR_BATCH: "Wheelchair",
     **{42+i: ("Pickup", i) for i in range(LIMITS["RoomPickupLimit"])},
+    54: ("UntilEvent", 147),
     50: "CafeInside", 51: "CafeIntact", 52: "CafeBroken", 53: "CafeOutside",
 }
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
@@ -560,7 +561,35 @@ def pack_tiles(tiles, occupancy, remapped, textures, cluts, source_textures=None
     return remapped
 
 
-def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None):
+def world_pose(body, position, angles):
+    # WorldObjects_Add stores X and Z angles in Q10. WorldObjects_Draw
+    # expands them for Math_RotMatrixZxyNeg (USA 0x80096C94). Match the
+    # libkmath signed products and truncation of each sum toward zero.
+    table = struct.unpack_from("<4096h", body, 0x8002ba04-0x80024b60)
+    if table[::1024] != (0, 4096, 0, -4096):
+        raise ValueError("unexpected world rotation table")
+    x, y, z = (-int(v*4096/360) for v in angles)
+    x, z = -(-x & ~3), -(-z & ~3)
+
+    def sine(a):
+        return table[a & 4095]
+
+    def cosine(a):
+        return sine(a+1024)
+
+    def half(v):
+        return (v+(v < 0)) >> 1
+
+    plus, minus = sine(x)+4096, sine(x)-4096
+    a, b = sine(z+y)*plus >> 12, cosine(z+y)*plus >> 12
+    c, d = sine(z-y)*minus >> 12, -cosine(z-y)*minus >> 12
+    return (half(b+d), half(a-c), -sine(y)*cosine(x) >> 12,
+            -sine(z)*cosine(x) >> 12, cosine(z)*cosine(x) >> 12, sine(x),
+            half(a+c), half(d-b), cosine(y)*cosine(x) >> 12,
+            *(int(v*4096) >> 4 for v in position))
+
+
+def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None, objects=None):
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
     bx, bz = coordinates[-1]
@@ -644,6 +673,13 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                     if any(abs(x) <= width+reach and abs(z) <= depth+reach for x, _, z, *_ in quad):
                         resident.add(key[0])
                         groups[key].append(quad)
+
+    for cell, (data, models, pages) in zip(coordinates, chunks):
+        for name, state, pose in (objects or {}).get(cell, ()):
+            x, y, z = pose[9:]
+            pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
+            append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
+                         state=state, lit=lit)
 
     if room == 83:
         # MAP0_S01 CutsceneObjects_Add selects scenery at the two window cuts.
@@ -830,7 +866,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                           result, b"", props, geometry, sector=True)
 
 
-def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None):
+def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, replacements=None, objects=None):
     external = disc.read("BG/THR_GLB.PLM") if prefix == "THR" else None
     models = model_directory(external) if external else {}
     # WorldMap_ChunkLoad samples neighboring exterior IPDs. Where all
@@ -845,7 +881,7 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
         if (a, c) in pairs and (b, d) in pairs and (c, d) in pairs:
             junctions.append((a, b, c, d))
     sectors = [street_sector(disc, room, prefix, tiles, external, models,
-                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements)
+                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements, objects=objects)
                for tiles in (*coordinates, *junctions)]
     result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
     offset = len(result) + len(sectors)*24
@@ -875,6 +911,16 @@ def school_street(disc):
         pairs.extend(((x, z), (x+1, z)) for x in horizontal)
         pairs.extend(((x, z), (x, z+1)) for x in vertical)
     return old_town(disc, 53, pairs)
+
+
+def sketchbook_alley(disc, body):
+    # MAP2_S00 Map_WorldObjectsInit and the (-5,7) WorldObjects_Add case.
+    cell = (-5, 7)
+    objects = (
+        (b"SKB2_NEA", 54, world_pose(body, (-186.68, -0.483, 300.829), (4.1, -74.05, -9.5))),
+        (b"IRONPIPE", 42, world_pose(body, (-187.591, -0.093, 300.271), (4.4, 36.8, 2.9))),
+    )
+    return old_town(disc, 85, [(cell,)], objects={cell: objects})
 
 
 def gordon_yard(disc):
