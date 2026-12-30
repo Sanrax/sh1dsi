@@ -498,7 +498,7 @@ int main(void)
                 roomChanged = true;
             }
         }
-        bool showRoom = inRoom && !fieldEventShowsMap();
+        bool showRoom = inRoom && !fieldEventCoversRoom();
         lightingFieldScreen(showRoom && lightingBrightness(), showRoom ? cinematicBorderShade() : 0);
         int imageIndex = inRoom ? 2 : piano.checking;
         if (showRoom && (previousImage != imageIndex || roomChanged)) {

@@ -292,7 +292,7 @@ def map_interactions(disc):
     key_drain, ball_drain, roof_valve, north_valve, south_valve = range(5)
     boiler_switch, tower_inside, lobby_fan = range(5, 8)
     hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
-    score, piano, cafe_exit = 16, 17, 18
+    score, piano, cafe_exit, note, sketch = range(16, 21)
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -319,6 +319,10 @@ def map_interactions(disc):
         ("MAP1_S02", 50, ((37, stall, ((button, 0, callback, 15),)),)),
         ("MAP1_S03", 38, ((76, locker, ((button, 0, callback, 11), (button, 0, callback, 12))),)),
         ("MAP1_S00", 13, ((91, directory, ((button, 0, callback, 21),)),)),
+        ("MAP2_S00", 85, (
+            (10, note, ((0x22, 0, callback, 9),)),
+            (11, sketch, ((0x22, 0, callback, 10),)),
+        )),
         ("MAP2_S00", 57, ((54, bridge, ((item, 72, callback, 21), (button, 0, callback, 22))),)),
         ("MAP0_S01", 83, ((10, notebook, ((button, 0, 8, 1),)),
                           (6, cafe_exit, ((button, 0, callback, 5),)))),
@@ -345,7 +349,11 @@ def map_interactions(disc):
                 raise ValueError(f"unexpected interaction at {name} point {point}")
             x, params, z = struct.unpack_from("<iIi", data, points + 12 * point)
             angle, width = (params >> 16) & 255, params >> 24
-            if angle % 64 or not width:
+            # TouchPointFacing carries no width or rotation.
+            if expected[0][0] == 0x22:
+                if params:
+                    raise ValueError(f"unexpected point parameters at {name} point {point}")
+            elif angle % 64 or not width:
                 raise ValueError(f"unsupported facing edge at {name} point {point}")
             actions.add(interaction)
             records[MAP_NAMES.index(name)].append(struct.pack("<iiBBBB", x, z, room, interaction, angle // 64, width))
@@ -363,7 +371,7 @@ def map_interactions(disc):
             x, params, z = struct.unpack_from("<iIi", data, points + 12*point)
             visits[overlay].append(struct.pack("<iiHH4B", x, z, required, done, overlay, trigger & 15,
                                       (params >> 16) & 255, params >> 24))
-    return overlay_tables(b"SHIE", 3, records, visits, "InteractionLimit", "VisitLimit")
+    return overlay_tables(b"SHIE", 4, records, visits, "InteractionLimit", "VisitLimit")
 
 
 

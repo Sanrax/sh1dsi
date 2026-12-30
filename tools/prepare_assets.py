@@ -28,7 +28,7 @@ from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
 from enemy import cafe_enemy, alley_enemies, courtyard_enemies
 from split_head import split_head_data
-from xa import dialogue, restroom_stall_audio
+from xa import dialogue, map_dialogue, restroom_stall_audio
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dist/sh1dsi"
 
@@ -101,6 +101,22 @@ def particle_atlas(disc):
     if any(result[4:36]):
         raise ValueError("particle atlas overlaps the fog dither")
     return result
+
+
+def alley_notes(disc, body):
+    # USA MAP2_S00 MapEvent_CherylsSketchbook and func_800E9470.
+    overlay = disc.read("VIN/MAP2_S00.BIN")
+    commands = struct.unpack_from("<2H", overlay, 0x800f1a10-0x800c9578)
+    if commands != (0x104d, 0x1041):
+        raise ValueError("unexpected sketchbook XA commands")
+    pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, old_town=True)
+             for i in range(18, 23)]
+    return {
+        "schoolnote.dat": map_dialogue(disc, body, pages[:3], commands),
+        "sketchbook.dat": dialogue(disc, pages[3:], ()),
+        "toschool.dat": b"SHBG" + background(disc.read("TIM/TOSCHOOL.TIM"), uv_height=239),
+        "sketchart.dat": b"SHBG" + background(disc.read("TIM/SKETCHBK.TIM"), uv_height=239),
+    }
 
 
 def background(data, uv_height=240):
@@ -370,6 +386,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         street = school_street(disc)
         opening["sketchalley.dat"] = sketchbook_alley(disc, body)
         opening["alleyitems.dat"] = alley_pickups(disc)
+        opening.update(alley_notes(disc, body))
         yard = gordon_yard(disc)
         house = gordon_house(disc)
         church = balkan_church(disc)

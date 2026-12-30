@@ -8,6 +8,8 @@
 #include "field_audio.h"
 #include "weapon.h"
 #include "inventory_ui.h"
+#include "inspection.h"
+#include "lighting.h"
 #include "menu_screen.h"
 
 enum { Strip = 70, Bottom = 175, IconWidth = 52, IconHeight = 40,
@@ -32,6 +34,7 @@ _Static_assert(sizeof(Art) == 5556 && sizeof(Tile) == 2212, "inventory package l
 
 static MenuScreen *screen;
 static Art *art;
+static Background *itemPicture;
 static bool active, visible, dirty, examining, commandFocus;
 static unsigned selection, command, scan, divider;
 static const char *feedback;
@@ -75,8 +78,41 @@ static bool loadArt(const char *dir)
 
 bool inventoryUiActive(void) { return active; }
 
+static void closePicture(void)
+{
+    if (!itemPicture) return;
+    inspectionHidePicture();
+    free(itemPicture);
+    itemPicture = NULL;
+}
+
+// USA item_screens_2.c, InvCmdId_Look. Notes use the event TIM again
+// without the map script, subtitles, voice or inventory reward.
+static bool examine(const InventoryView *view, ItemId item)
+{
+    const char *name = item == ItemNoteToSchool ? "toschool" : NULL;
+    if (name) {
+        if (view->flashlightAllowed && !view->flashlightOn && lightingDark()) {
+            inventoryUiResult("Too dark to see.", false);
+            return true;
+        }
+        char path[64];
+        snprintf(path, sizeof path, "%s/%s.dat", view->dir, name);
+        FILE *file = fopen(path, "rb");
+        itemPicture = inspectionLoadPicture(file);
+        if (file) fclose(file);
+        if (!itemPicture) return false;
+        inspectionPicture(itemPicture, 128, NULL, NULL, 0);
+    }
+    examining = true;
+    feedback = NULL;
+    dirty = true;
+    return true;
+}
+
 void inventoryUiHide(void)
 {
+    closePicture();
     active = visible = false;
     if (screen) menuClose(screen);
     else setBrightness(2, -16);
@@ -87,6 +123,7 @@ void inventoryUiHide(void)
 
 void inventoryUiResult(const char *message, bool reopen)
 {
+    closePicture();
     if (reopen && !active) {
         weaponCheckUnlocks();
         scan = 64;
@@ -409,9 +446,7 @@ InventoryIntent inventoryUiUpdate(const InventoryView *view, unsigned pressed, b
         InventoryAction action = pressed & KEY_Y ? InventoryLook :
                                  pressed & KEY_A ? list[command] : InventoryIdle;
         if (action == InventoryLook) {
-            examining = true;
-            feedback = NULL;
-            dirty = true;
+            if (!examine(view, item)) return (InventoryIntent){InventoryFailed, item};
         } else if (action) intent = (InventoryIntent){action, item};
     }
     if ((!visible || dirty) && !redraw(view, count, item, list, n)) {

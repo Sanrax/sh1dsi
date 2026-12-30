@@ -54,7 +54,7 @@ bool fieldEventCamera(CameraPose *view, int *projection);
 void fieldEventAbandon(int bg);
 bool fieldEventLocksFlashlight(void);
 bool fieldEventOwnsEntry(void);
-bool fieldEventShowsMap(void);
+bool fieldEventCoversRoom(void);
 bool fieldEventTick(unsigned pressed, GameState *state, const FieldEventSounds *sounds, FieldEventResult *result);
 void fieldEventDraw(int bg);
 

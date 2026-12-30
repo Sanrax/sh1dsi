@@ -14,6 +14,7 @@
 #include "cheryl.h"
 #include "cafe.h"
 #include "cafe_exit.h"
+#include "alley_note.h"
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
@@ -77,7 +78,8 @@ typedef enum {
     InspectKeyDrain, InspectBallDrain, TurnRoofValve, TurnNorthValve, TurnSouthValve,
     PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
-    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit, InteractionCount
+    InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit,
+    ReadSchoolNote, InspectSketchbook, InteractionCount
 } Interaction;
 _Static_assert((int)InteractionCount == InteractionKinds, "interaction IDs");
 
@@ -94,7 +96,7 @@ bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active
 {
     interactionCount = 0;
     OverlayTables blocks;
-    if (!overlayTablesRead(file, "SHIE", 3, sizeof *interactionPoints, VisitBytes,
+    if (!overlayTablesRead(file, "SHIE", 4, sizeof *interactionPoints, VisitBytes,
                            layout, active, &blocks)) return false;
     unsigned count = blocks.layout.first;
     if (count > InteractionLimit || fseek(file, blocks.layout.offset, SEEK_SET) ||
@@ -105,7 +107,7 @@ bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active
         const InteractionPoint *point = &interactionPoints[i];
         const RoomDescription *info = roomDescription(point->room);
         if (!info || info->overlay != layout || point->action >= InteractionCount ||
-            point->axis >= 4 || !point->width ||
+            point->axis >= 4 || (!point->width && point->axis) ||
             point->x < -limit || point->x > limit || point->z < -limit || point->z > limit)
             return false;
     }
@@ -119,7 +121,8 @@ bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active
 static bool facingPoint(const InteractionPoint *point)
 {
     return point->room == roomCurrent() &&
-           playerFacingMapEdge(point->x, point->z, point->axis, point->width);
+           (point->width ? playerFacingMapEdge(point->x, point->z, point->axis, point->width)
+                         : playerFacingPoint(point->x, point->z));
 }
 
 static bool facingAction(Interaction action)
@@ -163,13 +166,18 @@ static FieldInteraction drain(const char *directory, DrainPoint point, bool plug
     return started(ok, "Missing or invalid roofdrain.dat.");
 }
 
-static FieldInteraction inspect(const char *directory, TowerPoint tower)
+static FieldInteraction inspect(const char *directory, TowerPoint tower, FieldEventAsset open)
 {
     FieldInteraction result = {.handled = true, .changed = true};
     for (unsigned i = 0; i < interactionCount; i++) {
         const InteractionPoint *point = &interactionPoints[i];
         if (!facingPoint(point)) continue;
         switch (point->action) {
+        case ReadSchoolNote:
+            if (gameEvent(&activeGame, SchoolNoteTaken)) continue;
+            return started(alleyNoteStart(open, true), "Missing or invalid school note.");
+        case InspectSketchbook:
+            return started(alleyNoteStart(open, false), "Missing or invalid sketchbook.");
         case PressBoilerSwitch:
             if (arenaCleared()) continue;
             boilerStart();
@@ -355,7 +363,7 @@ static FieldInteraction interact(const char *directory, FieldEventAsset open, Ga
     if (!action) return result;
     if (begin(Ladder, playerStartAscent())) return (FieldInteraction){.handled = true, .changed = true};
     if (fieldMessageInspect(open,state,&result)) return result;
-    result = inspect(directory, tower);
+    result = inspect(directory, tower, open);
     if (result.handled) return result;
     result.handled = true;
     bool piano = roomFeatures(roomCurrent()) & RoomFeaturePiano;
@@ -545,6 +553,7 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive(), cafe = cafeActive(), leaving = cafeExitActive();
+    bool skippedNote = alleyNoteSkipping();
     unsigned opening = cherylSceneFlag(event->state);
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
@@ -568,7 +577,10 @@ static void updateCinematic(FieldEventUpdate *event)
         gameSetEvent(event->state, 8, true);
     }
     event->result->clearOverlay = true;
-    if (church || leaving) {
+    if (skippedNote) {
+        event->result->fade = 25;
+        event->result->blackout = true;
+    } else if (church || leaving) {
         if (church) gameSetSchoolFlags(event->state, DahliaSeen);
         event->result->fade = church ? DahliaReturnFade : 24;
         event->result->blackout = true;
@@ -775,9 +787,9 @@ bool fieldEventLocksFlashlight(void)
            (events[owner].flags & LockFlashlight);
 }
 
-bool fieldEventShowsMap(void)
+bool fieldEventCoversRoom(void)
 {
-    return cafeExitMapActive() || churchBellMapActive();
+    return cafeExitMapActive() || churchBellMapActive() || alleyNoteScreen();
 }
 
 bool fieldEventOwnsEntry(void)
