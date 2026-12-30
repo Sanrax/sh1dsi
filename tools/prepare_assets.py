@@ -19,9 +19,9 @@ from movie import movie_data
 from cafe import cafe_assets, cafe_pickups, cafe_window
 from opening import opening_assets
 from phone import phone_data
-from pickup import alley_pickups, church_pickups, prompt_data
+from pickup import alley_pickups, church_pickups, prompt_data, town_reach
 from vab import convert_tones, field_banks, radio_bank
-from room import CELL_ASSETS, camera_roads, map_interactions, map_transitions, school_door_notices, school_room
+from room import CELL_ASSETS, camera_roads, field_messages, map_interactions, map_transitions, school_door_notices, school_room
 from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street, sketchbook_alley
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
@@ -103,7 +103,7 @@ def particle_atlas(disc):
     return result
 
 
-def alley_notes(disc, body):
+def town_notes(disc, body):
     # USA MAP2_S00 MapEvent_CherylsSketchbook and func_800E9470.
     overlay = disc.read("VIN/MAP2_S00.BIN")
     commands = struct.unpack_from("<2H", overlay, 0x800f1a10-0x800c9578)
@@ -112,6 +112,15 @@ def alley_notes(disc, body):
     pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, old_town=True)
              for i in range(18, 23)]
     return {
+        # MapEvent_DoghouseNote and MapEvent_DoghouseKeyTake. Scripted
+        # inspections can run before Harry ever visits the sketchbook alley.
+        "townreach.dat": b"SHTG" + town_reach(disc),
+        "townnotices.dat": field_messages(disc, "MAP2_S00", (56, 58)),
+        "dogclue.dat": dialogue(disc, [prompt_data(disc, 23, choices=False, map_bearings=True,
+                                                   subtitle=True, old_town=True)], ()),
+        "stkennel.dat": b"SHBG" + background(disc.read("TIM/STKENNEL.TIM"), uv_height=239),
+        "inkennel.dat": (b"SHBG" + background(disc.read("TIM/INKENNEL.TIM"), uv_height=239)
+                         + prompt_data(disc, 27, map_bearings=True, old_town=True)),
         "schoolnote.dat": map_dialogue(disc, body, pages[:3], commands),
         "sketchbook.dat": dialogue(disc, pages[3:], ()),
         "toschool.dat": b"SHBG" + background(disc.read("TIM/TOSCHOOL.TIM"), uv_height=239),
@@ -383,10 +392,10 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         first_floor = school_room(disc, 12)
         south = school_room(disc, 13)
         school_lobby = school_room(disc, 52)
-        street = school_street(disc)
+        street = school_street(disc, body)
         opening["sketchalley.dat"] = sketchbook_alley(disc, body)
         opening["alleyitems.dat"] = alley_pickups(disc)
-        opening.update(alley_notes(disc, body))
+        opening.update(town_notes(disc, body))
         yard = gordon_yard(disc)
         house = gordon_house(disc)
         church = balkan_church(disc)

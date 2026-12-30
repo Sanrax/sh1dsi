@@ -19,7 +19,7 @@ TOWN_PROPS = {
     FLAUROS_BATCH: ("Pickup", 0), DRAWBRIDGE_KEY_BATCH: ("Pickup", 1),
     DRAWBRIDGE_SPAN_BATCH: "DrawbridgeSpan", WHEELCHAIR_BATCH: "Wheelchair",
     **{42+i: ("Pickup", i) for i in range(LIMITS["RoomPickupLimit"])},
-    54: ("UntilEvent", 147),
+    54: ("UntilEvent", 147), 55: ("UntilEvent", 148),
     50: "CafeInside", 51: "CafeIntact", 52: "CafeBroken", 53: "CafeOutside",
 }
 # Follow Midwich Street south, then Bradbury and the alley behind Gordon's house.
@@ -893,7 +893,7 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
     return result + b"".join(data for _, data in sectors)
 
 
-def school_street(disc):
+def school_street(disc, body):
     pairs = [tuple(sorted(pair)) for pair in pairwise(OLD_TOWN_ROUTE)]
     # THR floor seams on the Cafe side of Levin Street. Keep the two
     # street networks separate across the collapse. Each row lists the
@@ -910,7 +910,12 @@ def school_street(disc):
     for z, (horizontal, vertical) in east.items():
         pairs.extend(((x, z), (x+1, z)) for x in horizontal)
         pairs.extend(((x, z), (x, z+1)) for x in vertical)
-    return old_town(disc, 53, pairs)
+    # MAP2_S00 Map_WorldObjectsInit, objects 2 and 3 share flag 148.
+    scraps = (
+        (b"PPR1_NEA", 55, world_pose(body, (-154.56, 0, 1.78), (0, -51.7, 0))),
+        (b"PPR2_NEA", 55, world_pose(body, (-154.6, 0, 2.22), (0, 74.3, 0))),
+    )
+    return old_town(disc, 53, pairs, objects={(-4, 0): scraps})
 
 
 def sketchbook_alley(disc, body):

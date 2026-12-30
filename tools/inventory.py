@@ -125,7 +125,7 @@ def item_icon(disc, body, item):
         pixels = b"".join(tim[start+y*64:start+y*64+32] for y in range(row, row+64))
         colors = tim[20+clut*32:20+(clut+1)*32]
     elif page == 14:
-        pixels, colors = key_item_tile(disc, row, clut, column=col, town=item in (71, 72, 83, 100))
+        pixels, colors = key_item_tile(disc, row, clut, column=col, town=item in (65, 71, 72, 83, 84, 100))
     else:
         raise ValueError("unsupported inventory texture page")
     corners = model_corners(tmd, (nv, nn, faces), (material, page), row, row, u_offset=col)

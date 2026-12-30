@@ -339,15 +339,20 @@ def restroom_shotgun(disc):
     return atlas_bank(disc, "Shotgun", model + prompt_data(disc, 40, map_bearings=True, otherworld=True)), *tim00_tile(disc, 128, 128, 10)
 
 
+def town_reach(disc):
+    # The last 27 frames match the state 59/60 pair in MAP1_S06.
+    motion = disc.read("ANIM/HB_M2S00.ANM")[270*156:297*156]
+    if len(motion) != 27*156 or motion != disc.read("ANIM/HB_M1S06.ANM")[2*156:29*156]:
+        raise ValueError("unexpected alley pickup animation")
+    return motion
+
+
 def alley_pickups(disc):
     # MAP2_S00 MapEvent_SteelPipeTake. Two edges and both end points
     # inspect one item, including the same cancel and retry path.
     rows = [((43, 44, 45, 46), 129, 1, 0, 0, 0)]
     entries = pickup_entries(disc, "MAP2_S00", rows, 1, motion=2)
-    # The last 27 frames match the state 59/60 pair in MAP1_S06.
-    motion = disc.read("ANIM/HB_M2S00.ANM")[270*156:297*156]
-    if len(motion) != 27*156 or motion != disc.read("ANIM/HB_M1S06.ANM")[2*156:29*156]:
-        raise ValueError("unexpected alley pickup animation")
+    motion = town_reach(disc)
     tile, palette = tim00_tile(disc, 64, 64, 5)
     corners = model_corners(disc.read("ITEM/UNQ81.TMD"), (54, 50, 104), (331, 15), 64, 64, u_offset=64)
     prompt = prompt_data(disc, 15, map_bearings=True, old_town=True)

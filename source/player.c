@@ -3,6 +3,7 @@
 // Copyright (C) 2026 shdecompilations
 #include <nds.h>
 #include "player.h"
+#include "map_trigger.h"
 #include "player_path.h"
 #include "actor.h"
 #include "collision.h"
@@ -1465,14 +1466,10 @@ static bool facingEdge(int edgeX, int edgeZ, int halfWidth, int nx, int nz)
     return abs(along) <= halfWidth * reach;
 }
 
-bool playerFacingMapEdge(int edgeX, int edgeZ, unsigned axis, unsigned width)
+bool playerFacingMapEdge(int edgeX, int edgeZ, unsigned heading, unsigned width)
 {
-    // The cardinal map-point heading faces into the room.
-    static const int8_t nx[] = {0, -1, 0, 1}, nz[] = {-1, 0, 1, 0};
-    int halfWidth = 256*width;
-    if (abs(edgeX-x) > halfWidth+2048 || abs(edgeZ-z) > halfWidth+2048)
-        return false;
-    return facingEdge(edgeX, edgeZ, halfWidth, nx[axis], nz[axis]);
+    MapPoint point = {edgeX, 0, heading, width, edgeZ};
+    return mapTriggerEdge(x, z, yaw, &point);
 }
 
 bool playerStartAscent(void)

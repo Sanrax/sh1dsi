@@ -47,7 +47,7 @@ bool playerStopped(void);
 void playerStopMovement(void);
 bool playerActionDone(PlayerAction action);
 bool playerFacingPoint(int worldX, int worldZ);
-bool playerFacingMapEdge(int x, int z, unsigned axis, unsigned width);
+bool playerFacingMapEdge(int x, int z, unsigned heading, unsigned width);
 void playerWarpForMedal(void);
 void playerWarpForPour(void);
 bool playerLoadPour(FILE *file);

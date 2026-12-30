@@ -11,17 +11,22 @@ _Static_assert(sizeof(MapPoint) == 12, "map trigger layout");
 
 // Event_CollideObbFacingCheck intersects a half-metre ray with the
 // oriented edge. Map headings use 256 units per turn, widths use 1/16 m.
-static inline bool mapTriggerFacing(const GameState *state, const MapPoint *p)
+static inline bool mapTriggerEdge(int x, int z, int yaw, const MapPoint *p)
 {
     int width = p->b*256;
-    int64_t dx = (int64_t)p->x-state->x, dz = (int64_t)p->z-state->z;
+    int64_t dx = (int64_t)p->x-x, dz = (int64_t)p->z-z;
     if (llabs(dx) > width+2048 || llabs(dz) > width+2048) return false;
     int nx = -sinLerp(p->a*128), nz = -cosLerp(p->a*128);
-    int rayX = sinLerp(state->yaw*8)/2, rayZ = cosLerp(state->yaw*8)/2;
+    int rayX = sinLerp(yaw*8)/2, rayZ = cosLerp(yaw*8)/2;
     int reach = nx*rayX+nz*rayZ;
     int64_t distance = dx*nx+dz*nz;
     return reach > 0 && distance >= 0 && distance <= reach &&
            llabs(dx*rayZ-dz*rayX)*4096 <= (int64_t)width*reach;
+}
+
+static inline bool mapTriggerFacing(const GameState *state, const MapPoint *p)
+{
+    return mapTriggerEdge(state->x, state->z, state->yaw, p);
 }
 
 enum { MapTriggerBox = 1, MapTriggerOriented = 4 };

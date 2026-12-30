@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // USA MAP2_S00 MapEvent_CherylsSketchbook and func_800E9470.
+// MapEvent_DoghouseNote and MapEvent_DoghouseKeyTake use the same reach and stills.
 // Copyright (C) 2026 shdecompilations.
 #include <nds.h>
 #include <stdlib.h>
-#include "alley_note.h"
+#include <string.h>
+#include "town_note.h"
 #include "map_scene.h"
 #include "player.h"
 
@@ -11,6 +13,7 @@ enum { NoteMark = 875, SchoolCircle = 930 };
 static bool complete(void);
 static void release(void);
 static void finish(bool skipped);
+static void giveClue(bool skipped);
 static void draw(int bg, const Glyph *text, const uint16_t *palette, unsigned count);
 
 // VBlank offsets from the USA step 7 transition. The XA command index
@@ -21,38 +24,67 @@ static const Cinematic note = {
     .complete = complete, .picture = draw, .release = release, .finish = finish
 };
 static const Cinematic sketch = {
-    .asset = "sketchbook", .count = 2, .complete = complete, .picture = draw, .release = release
+    .asset = "sketchbook", .count = 2, .complete = complete, .picture = draw, .release = release,
+    .buttons = KEY_A | KEY_B
+};
+static const Cinematic clue = {
+    .asset = "dogclue", .count = 1, .complete = complete, .picture = draw, .release = release,
+    .buttons = KEY_A | KEY_B, .finish = giveClue
+};
+static const Cinematic kennel = {
+    .complete = complete, .picture = draw, .release = release, .buttons = KEY_A | KEY_B | KEY_UP | KEY_DOWN
 };
 
 static Background *image;
+static InspectionChoice *choice;
 static enum { Stop, Kneel, FieldOut, PictureIn, Read, Speak, PictureOut,
               Map, MapOut, FieldIn, Rise } phase;
 static unsigned age, page, skip, darkness, skipFrom;
 enum { MapIn = 19, Mark = MapIn+128+64+61, Marked = Mark+128, End = Marked+90 };
 
-bool alleyNoteScreen(void)
+bool townNoteScreen(void)
 {
     return image && phase >= PictureIn && phase <= MapOut;
 }
 
-bool alleyNoteSkipping(void) { return image && skip; }
+bool townNoteSkipping(void) { return image && skip; }
 
 static void release(void)
 {
     inspectionHidePicture();
     mapSceneRelease();
+    free(choice);
+    choice = NULL;
     free(image);
     image = NULL;
 }
 
-bool alleyNoteStart(SceneOpen open, bool take)
+bool townNoteStart(SceneOpen open, TownInspection action)
 {
-    if (cinematicActive()) return false;
-    FILE *file = open(take ? "toschool" : "sketchart");
+    static const struct { const Cinematic *scene; const char *image; } entries[] = {
+        [SchoolNote] = {&note, "toschool"}, [Sketchbook] = {&sketch, "sketchart"},
+        [DoghouseNote] = {&clue, "stkennel"}, [Kennel] = {&kennel, "inkennel"}
+    };
+    if (cinematicActive() || (unsigned)action >= sizeof entries/sizeof *entries) return false;
+    // The alley pickup bank includes clips 59/60. On the streets this
+    // motion shares the player's event frames with other overlays.
+    if (action == DoghouseNote || action == Kennel) {
+        char tag[4];
+        FILE *motion = open("townreach");
+        bool valid = motion && fread(tag, 4, 1, motion) && !memcmp(tag, "SHTG", 4) &&
+                     playerLoadDrainAnimation(motion);
+        if (motion) fclose(motion);
+        if (!valid) return false;
+    }
+    FILE *file = open(entries[action].image);
     image = inspectionLoadPicture(file);
+    if (image && action == Kennel) choice = inspectionLoadChoice(file);
     if (file) fclose(file);
-    if (!image) return false;
-    if (take) {
+    if (!image || (action == Kennel && !choice)) {
+        release();
+        return false;
+    }
+    if (action == SchoolNote) {
         GameState pose = activeGame;
         gameSetEvent(&pose, NoteMark, true);
         file = open("papermap");
@@ -63,11 +95,11 @@ bool alleyNoteStart(SceneOpen open, bool take)
             return false;
         }
     }
-    if (!cinematicStart(take ? &note : &sketch, open)) {
+    if (!cinematicStart(entries[action].scene, open)) {
         release();
         return false;
     }
-    if (take) gameSetEvent(&activeGame, NoteMark, true);
+    if (action == SchoolNote) gameSetEvent(&activeGame, NoteMark, true);
     phase = Stop;
     age = page = skip = darkness = 0;
     return true;
@@ -79,6 +111,12 @@ static void finish(bool skipped)
     gameSetEvent(&activeGame, SchoolNoteTaken, true);
     gameSetEvent(&activeGame, SchoolCircle, true);
     inventoryAdd(ItemNoteToSchool, 1);
+}
+
+static void giveClue(bool skipped)
+{
+    (void)skipped;
+    inventoryAdd(ItemNoteDoghouse, 1);
 }
 
 static bool complete(void)
@@ -114,6 +152,7 @@ static bool complete(void)
     case FieldOut:
         darkness = 16*age/25;
         if (age == 25) {
+            if (cinematicPlaying(&clue)) gameSetEvent(&activeGame, DoghouseNoteTaken, true);
             phase = PictureIn;
             age = 0;
         }
@@ -123,9 +162,19 @@ static bool complete(void)
         if (age == 23) phase = Read;
         break;
     case Read:
-        if (cinematicPrompt(page)) {
+        if (choice) {
+            bool accepted;
+            if (!inspectionChoiceTick(choice, pressed, &accepted)) break;
+            if (accepted && inventoryAdd(ItemHouseKey, 1)) {
+                gameSetEvent(&activeGame, HouseKeyTaken, true);
+                inventoryRemove(ItemNoteDoghouse, 1);
+            }
+            phase = PictureOut;
+            age = 0;
+        } else if (cinematicPrompt(page)) {
             age = 0;
             if (take) phase = Speak;
+            else if (cinematicPlaying(&clue)) phase = PictureOut;
             else if (++page == sketch.count) {
                 inspectionHidePicture();
                 phase = FieldIn;
@@ -138,15 +187,17 @@ static bool complete(void)
             age = 0;
         }
         break;
-    case PictureOut:
-        darkness = 16*age/38;
-        if (age == 38) {
+    case PictureOut: {
+        unsigned length = take ? 38 : 23;
+        darkness = 16*age/length;
+        if (age == length) {
             inspectionHidePicture();
-            gameSetEvent(&activeGame, SchoolNoteTaken, true);
-            phase = Map;
+            if (take) gameSetEvent(&activeGame, SchoolNoteTaken, true);
+            phase = take ? Map : FieldIn;
             age = 0;
         }
         break;
+    }
     case Map:
         darkness = age < MapIn ? 16*(MapIn-age)/MapIn : 0;
         if (age >= End || (age >= Marked && (pressed & (KEY_A | KEY_B)))) {
@@ -165,8 +216,12 @@ static bool complete(void)
         break;
     case FieldIn:
         // func_800E9470 returns directly from the second page.
-        if (take) darkness = 16*(25-age)/25;
-        if (age == (take ? 25 : 5)) phase = Rise;
+        if (cinematicPlaying(&sketch)) {
+            if (age == 5) phase = Rise;
+        } else {
+            darkness = 16*(25-age)/25;
+            if (age == 25) phase = Rise;
+        }
         break;
     case Rise:
         playerTick(0, 0, PlayerDrainRise);
@@ -178,9 +233,13 @@ static bool complete(void)
 
 static void draw(int bg, const Glyph *text, const uint16_t *palette, unsigned count)
 {
-    if (!alleyNoteScreen()) return;
+    if (!townNoteScreen()) return;
     if (phase < Map) {
-        inspectionPicture(image, phase >= Speak ? 6*256/32 : 128, text, palette, count);
+        if (choice && phase == Read) inspectionChoiceDraw(choice, image);
+        else {
+            unsigned gamma = phase >= Speak && cinematicPlaying(&note) ? 6*256/32 : 128;
+            inspectionPicture(image, gamma, text, palette, count);
+        }
     } else {
         unsigned elapsed = phase == MapOut ? End : age;
         unsigned shade = elapsed > Mark ? elapsed-Mark : 0;

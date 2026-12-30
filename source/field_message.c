@@ -7,7 +7,7 @@ typedef struct {
     int32_t x, z;
     uint32_t offset;
     uint16_t required, complete;
-    uint8_t axis, width; // Zero width uses TouchFacing instead of TouchObbFacing.
+    uint8_t heading, width; // Zero width uses TouchFacing instead of TouchObbFacing.
     uint16_t reserved;
 } Notice;
 
@@ -24,7 +24,7 @@ bool fieldMessageLoad(const char *asset, FieldEventAsset open)
     FILE *file = open(asset);
     if (!file) return false;
     struct { char magic[4]; uint32_t entries; } h;
-    bool ok = fread(&h,sizeof h,1,file) && !memcmp(h.magic,"SHNT",4) &&
+    bool ok = fread(&h,sizeof h,1,file) && !memcmp(h.magic,"SHN2",4) &&
               h.entries && h.entries <= sizeof notices/sizeof *notices &&
               fread(notices,sizeof *notices,h.entries,file) == h.entries && !fseek(file,0,SEEK_END);
     long size = ftell(file);
@@ -33,7 +33,7 @@ bool fieldMessageLoad(const char *asset, FieldEventAsset open)
     for (unsigned i = 0; i < h.entries; i++) {
         const Notice *n = notices+i;
         if (n->offset < sizeof h+h.entries*sizeof *n || n->offset >= (unsigned long)size ||
-            n->axis > 3 || n->required >= GameEventWords*32 || n->complete >= GameEventWords*32 ||
+            n->reserved || (!n->width && n->heading) || n->required >= GameEventWords*32 || n->complete >= GameEventWords*32 ||
             n->x < -512*4096 || n->x > 512*4096 || n->z < -512*4096 || n->z > 512*4096)
             return false;
     }
@@ -47,7 +47,7 @@ bool fieldMessageInspect(FieldEventAsset open, const GameState *state, FieldInte
         const Notice *n = notices+i;
         if ((n->required && !gameEvent(state,n->required)) ||
             (n->complete && gameEvent(state,n->complete))) continue;
-        if (!(n->width ? playerFacingMapEdge(n->x,n->z,n->axis,n->width) :
+        if (!(n->width ? playerFacingMapEdge(n->x,n->z,n->heading,n->width) :
                          playerFacingPoint(n->x,n->z))) continue;
         FILE *file = open(bank);
         bool ok = file && !fseek(file,n->offset,SEEK_SET) && cinematicMessage(file);

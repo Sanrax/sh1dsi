@@ -72,7 +72,7 @@ bool fieldDoorInspect(FieldEventAsset open, GameState *state, FieldInteraction *
         const DoorNotices *bank = &notices[i];
         for (unsigned j = 0; j < bank->jammed + bank->locked; j++) {
             const DoorEdge *edge = &bank->edges[j];
-            if (!playerFacingMapEdge(edge->x, edge->z, edge->axis, edge->width)) continue;
+            if (!playerFacingMapEdge(edge->x, edge->z, 64*edge->axis, edge->width)) continue;
             bool jammed = j < bank->jammed;
             if (jammed ? schoolDoorStart(DoorJammedMessage, 0) :
                          notice(open, Classroom, DoorLockedMessage, 0, response)) {

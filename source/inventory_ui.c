@@ -90,7 +90,8 @@ static void closePicture(void)
 // without the map script, subtitles, voice or inventory reward.
 static bool examine(const InventoryView *view, ItemId item)
 {
-    const char *name = item == ItemNoteToSchool ? "toschool" : NULL;
+    const char *name = item == ItemNoteToSchool ? "toschool" :
+                       item == ItemNoteDoghouse ? "stkennel" : NULL;
     if (name) {
         if (view->flashlightAllowed && !view->flashlightOn && lightingDark()) {
             inventoryUiResult("Too dark to see.", false);

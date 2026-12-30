@@ -185,7 +185,7 @@ int openingFootstepRoute(const GameState *state, bool action)
     for (int i = 0; i < 3; i++)
         if (inside(state, i+7, MapTriggerBox)) return i;
     const MapPoint *edge = point(5);
-    if (action && playerFacingMapEdge(edge->x, edge->z, edge->a/64, edge->b)) return 2;
+    if (action && playerFacingMapEdge(edge->x, edge->z, edge->a, edge->b)) return 2;
     return -1;
 }
 
