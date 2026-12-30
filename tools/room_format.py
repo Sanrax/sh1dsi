@@ -1,4 +1,4 @@
-"""DSi room payload shared by flat files and individual SHST sectors."""
+"""DSi room payload shared by flat files and individual SHS2 sectors."""
 import struct
 import sys
 from pathlib import Path

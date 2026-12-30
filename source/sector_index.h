@@ -7,7 +7,7 @@
 
 typedef struct {
     int32_t minX, minZ, maxX, maxZ; // Q12 playable rectangle.
-    uint32_t offset, size;
+    uint32_t offset, size, checksum;
 } WorldSector;
 
 enum { NoSector = UINT16_MAX };
@@ -28,14 +28,15 @@ typedef struct {
     SectorIndex index;
     FILE *file;
     uint8_t *buffer;
-    unsigned pending, read, idle;
+    unsigned pending, read, idle, capacity, retries;
+    uint32_t checksum;
     int previousX, previousZ, directionX, directionZ;
     bool havePosition;
 } SectorStream;
 
 // Open takes ownership even on failure. Close before opening another stream.
-// Returns the first sector's file end, or -1 on failure.
-long sectorStreamOpen(SectorStream *stream, FILE *file, long bytes, int x, int z, bool multiple);
+// Stage and check the first payload before any VRAM or collision changes.
+bool sectorStreamOpen(SectorStream *stream, FILE *file, long bytes, int x, int z, bool multiple);
 void sectorStreamClose(SectorStream *stream);
 // -1 on error, 0 while pending, 1 when the caller can decode and activate.
 int sectorStreamFocus(SectorStream *stream, int x, int z);

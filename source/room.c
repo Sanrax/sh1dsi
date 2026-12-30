@@ -374,8 +374,8 @@ bool roomLoad(FILE *file, RoomId room, int x, int z)
         fclose(file);
         return ok;
     }
-    long end = sectorStreamOpen(&stream, file, roomFileSize(file, 0), x, z, storage == RoomStreamed);
-    bool ok = end > 0 && loadRoom(file, room, end, NULL);
+    bool ok = sectorStreamOpen(&stream, file, roomFileSize(file, 0), x, z, storage == RoomStreamed) &&
+              loadRoom(NULL, room, stream.read, stream.buffer);
     if (!ok || storage != RoomStreamed) sectorStreamClose(&stream);
     return ok;
 }

@@ -3,7 +3,7 @@
 #include "room_catalog.h"
 #include "room_contract.h"
 
-// Each SHST sector starts a fresh payload. Section ends are relative to
+// Each SHS2 sector starts a fresh payload. Section ends are relative to
 // that start, so a prefetched block needs no file offsets or relocation.
 typedef struct {
     char magic[4];

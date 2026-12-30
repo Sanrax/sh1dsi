@@ -3,6 +3,7 @@ from collections import defaultdict
 from itertools import combinations, groupby, pairwise
 from math import cos, isqrt, radians, sin
 import struct
+import zlib
 
 from room_format import bank_d_bytes, encode, HEIGHT_CYLINDERS, LIMITS
 from room import (ROOM_EDGE_HEIGHTS, ROOM_NORMALS, RAISED_SPAN, controlled_edges, edge_stream,
@@ -883,14 +884,21 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
     sectors = [street_sector(disc, room, prefix, tiles, external, models,
                              scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements, objects=objects)
                for tiles in (*coordinates, *junctions)]
-    result = bytearray(struct.pack("<4sI", b"SHST", len(sectors)))
-    offset = len(result) + len(sectors)*24
+    # Keep every payload on a FAT sector boundary, including the last
+    # short page. Check only the payload, never its trailing padding.
+    entry = struct.Struct("<4i3I")
+    directory = bytearray(struct.pack("<4sI", b"SHS2", len(sectors)))
+    payload = bytearray()
+    first = (len(directory) + len(sectors)*entry.size + 511) & ~511
     for bounds, data in sectors:
         if len(data) > LIMITS["SectorByteLimit"]:
             raise ValueError(f"Old Town sector exceeds the streaming buffer at {bounds}")
-        result.extend(struct.pack("<4i2I", *(16*v for v in bounds), offset, len(data)))
-        offset += len(data)
-    return result + b"".join(data for _, data in sectors)
+        directory.extend(entry.pack(*(16*v for v in bounds), first+len(payload), len(data),
+                                    zlib.adler32(data)))
+        payload.extend(data)
+        payload.extend(bytes(-len(data) % 512))
+    return directory.ljust(first, b"\0") + payload
+
 
 
 def school_street(disc, body):

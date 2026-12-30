@@ -3,7 +3,32 @@
 #include <stdlib.h>
 #include <string.h>
 
-_Static_assert(sizeof(WorldSector) == 24, "sector index layout");
+_Static_assert(sizeof(WorldSector) == 28, "sector index layout");
+
+enum { Block = 512, Page = 8192, MaxPages = 4, RetryLimit = 2 };
+
+static unsigned padded(unsigned bytes)
+{
+    return (bytes+Block-1) & ~(Block-1);
+}
+
+// Incremental Adler-32, matching zlib.adler32 in the converter. Reduce
+// every 4096 bytes so even a page of 0xff fits in unsigned 32-bit sums.
+static uint32_t updateChecksum(uint32_t previous, const uint8_t *bytes, unsigned count)
+{
+    unsigned a = previous & 65535, b = previous >> 16;
+    while (count) {
+        unsigned n = count > 4096 ? 4096 : count;
+        count -= n;
+        for (unsigned i = 0; i < n; i++) {
+            a += *bytes++;
+            b += a;
+        }
+        a %= 65521;
+        b %= 65521;
+    }
+    return (b << 16) | a;
+}
 
 int sectorMargin(const WorldSector *sector, int x, int z)
 {
@@ -52,18 +77,19 @@ bool sectorIndexLoad(SectorIndex *index, FILE *file, long fileBytes)
     sectorIndexRelease(index);
     struct { char magic[4]; uint32_t count; } header;
     if (fileBytes < (long)sizeof header || fread(&header, sizeof header, 1, file) != 1 ||
-        memcmp(header.magic, "SHST", 4) || !header.count || header.count >= NoSector ||
+        memcmp(header.magic, "SHS2", 4) || !header.count || header.count >= NoSector ||
         header.count > ((uint32_t)fileBytes-sizeof header)/(sizeof(WorldSector)+1))
         return false;
     WorldSector *sectors = malloc(header.count*sizeof *sectors);
     uint16_t *neighbors = malloc(header.count*sizeof *neighbors);
     bool valid = sectors && neighbors && fread(sectors, sizeof *sectors, header.count, file) == header.count;
-    uint32_t offset = sizeof header+header.count*sizeof *sectors;
+    uint32_t offset = padded(sizeof header+header.count*sizeof *sectors);
     for (unsigned i = 0; valid && i < header.count; i++) {
         WorldSector *s = &sectors[i];
         valid = s->offset == offset && s->size && s->size <= SectorByteLimit &&
-                s->size <= (uint32_t)fileBytes-offset && validSector(s);
-        if (valid) offset += s->size;
+                offset <= (uint32_t)fileBytes && padded(s->size) <= (uint32_t)fileBytes-offset &&
+                validSector(s);
+        if (valid) offset += padded(s->size);
     }
     if (!valid || offset != (uint32_t)fileBytes) {
         free(neighbors);
@@ -126,35 +152,31 @@ void sectorStreamClose(SectorStream *s)
     *s = (SectorStream){0};
 }
 
-long sectorStreamOpen(SectorStream *s, FILE *file, long bytes, int x, int z, bool multiple)
-{
-    *s = (SectorStream){.file = file, .pending = NoSector};
-    if (!sectorIndexLoad(&s->index, file, bytes) || (!multiple && s->index.count != 1))
-        return -1;
-    unsigned active = sectorIndexFind(&s->index, x, z);
-    if (!sectorIndexActivate(&s->index, active)) return -1;
-    const WorldSector *first = &s->index.sectors[active];
-    if (ftell(file) != (long)first->offset && fseek(file, first->offset, SEEK_SET)) return -1;
-    return first->offset+first->size;
-}
-
 static int readSector(SectorStream *s, unsigned next, bool canSwitch, int size, int activeMargin)
 {
     const WorldSector *target = &s->index.sectors[next];
     if (next != s->pending) {
-        uint8_t *buffer = realloc(s->buffer, target->size);
-        if (!buffer) return -1;
-        s->buffer = buffer;
-        if (fseek(s->file, target->offset, SEEK_SET)) return -1;
-        s->read = 0;
+        unsigned required = padded(target->size);
+        if (s->capacity < required) {
+            free(s->buffer);
+            s->buffer = aligned_alloc(32, required);
+            if (!s->buffer) return -1;
+            s->capacity = required;
+        }
+        s->read = s->retries = 0;
         s->pending = next;
+    }
+    if (!s->read) {
+        clearerr(s->file);
+        if (fseek(s->file, target->offset, SEEK_SET))
+            return ++s->retries > RetryLimit ? -1 : 0;
+        s->checksum = 1;
     }
     unsigned n = target->size-s->read;
     if (n) {
         // The DSi advances up to four simulation ticks between reads.
         // Spread the remaining 8 KiB pages over the approach, finishing
         // before the 2 m switch threshold and the run obstacle probes.
-        enum { Page = 8192, MaxPages = 4 };
         unsigned pages = 1;
         if ((canSwitch || junction(target)) && size && size <= 4096) {
             int distance = activeMargin-2*4096;
@@ -163,12 +185,40 @@ static int readSector(SectorStream *s, unsigned next, bool canSwitch, int size, 
             pages = (remaining+frames-1)/frames;
             if (pages > MaxPages) pages = MaxPages;
         }
-        if (n > pages*Page) n = pages*Page;
-        if (fread(s->buffer+s->read, 1, n, s->file) != n) return -1;
-        s->read += n;
+        // Match the movie reader's aligned 8 KiB transfers. A full
+        // fread count alone cannot detect stale bytes from a flashcart.
+        for (unsigned page = 0; page < pages && n; page++) {
+            unsigned take = n < Page ? n : Page;
+            uint8_t *dest = s->buffer+s->read;
+            if (fread(dest, 1, padded(take), s->file) != padded(take)) {
+                s->read = 0;
+                return ++s->retries > RetryLimit ? -1 : 0;
+            }
+            s->checksum = updateChecksum(s->checksum, dest, take);
+            s->read += take;
+            n -= take;
+        }
+        if (n) return 0;
+        if (s->checksum != target->checksum) {
+            s->read = 0;
+            return ++s->retries > RetryLimit ? -1 : 0;
+        }
     }
-    if (!canSwitch || s->read != target->size) return 0;
-    return 1;
+    return canSwitch;
+}
+
+bool sectorStreamOpen(SectorStream *s, FILE *file, long bytes, int x, int z, bool multiple)
+{
+    *s = (SectorStream){.file = file, .pending = NoSector};
+    if (!sectorIndexLoad(&s->index, file, bytes) || (!multiple && s->index.count != 1))
+        return false;
+    unsigned active = sectorIndexFind(&s->index, x, z);
+    if (active == NoSector) return false;
+    int ready;
+    do {
+        ready = readSector(s, active, true, 0, 0);
+    } while (!ready);
+    return ready > 0 && sectorIndexActivate(&s->index, active);
 }
 
 // WorldGfx_CloseRangeChunksInit can request a point away from Harry.
