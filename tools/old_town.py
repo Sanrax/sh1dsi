@@ -13,6 +13,9 @@ CHUNK_SIZE = 40 * 256
 FLOOR_STEP = 64
 MAX_STEP_HEIGHT = 115
 TEXTURE_CAPACITY = LIMITS["SceneBankC"]+LIMITS["SceneBankD"]
+# THR_GLB.PLM flat road panels and the raised curb meshes used on
+# either side of an IPD seam. Preserve their original instance poses.
+ROAD_MODELS = {f"THR{i:04}".encode() for i in (1,2,3,4,5,6,7,8,10,11,20,21,22)}
 QUADS_PER_BLOCK = 16  # StreetChunkQuads in room.c
 FLAUROS_BATCH, DRAWBRIDGE_KEY_BATCH = 1, 2
 DRAWBRIDGE_SPAN_BATCH, WHEELCHAIR_BATCH = 3, 4
@@ -590,7 +593,7 @@ def world_pose(body, position, angles):
             *(int(v*4096) >> 4 for v in position))
 
 
-def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None, objects=None):
+def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None, objects=None, road_edges=()):
     cluts, textures, names = [], [], {}
     ax, az = coordinates[0]
     bx, bz = coordinates[-1]
@@ -624,7 +627,7 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
             yield material_page(f"BG/{name}.TIM")
 
     chunks = []
-    for cx, cz in (*coordinates, *scenery):
+    for cx, cz in (*coordinates, *scenery, *road_edges):
         sx, sz = replacements.get((cx, cz), (cx, cz)) if replacements else (cx, cz)
         data = disc.read(f"BG/{prefix}{sx&255:02X}{sz&255:02X}.IPD")
         if data[:4] != bytes((20, 0, sx&255, sz&255)):
@@ -640,7 +643,9 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         offset = (x-origin[0], 0, z-origin[1])
         # MAP2_S00 flag 163 selects the stair landing to the control room.
         flags = 1 | (1 << 2) if (x, z) == (4*CHUNK_SIZE, -3*CHUNK_SIZE) else 1
-        adjacent = (x//CHUNK_SIZE, z//CHUNK_SIZE) in scenery
+        cell = (x//CHUNK_SIZE, z//CHUNK_SIZE)
+        road = cell in road_edges
+        adjacent = road or cell in scenery
         visible = defaultdict(list) if adjacent else groups
         if not adjacent:
             floors.append(chunk_collision(data, edges, cylinders, origin, flags, seams=seams))
@@ -654,6 +659,8 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                     raise ValueError("invalid Old Town model index")
                 info = infos+16*model
                 name = bytes(data[info+4:info+12]).rstrip(b"\0")
+                if road and (not data[info] or name not in ROAD_MODELS):
+                    continue
                 models, mats = (external_models, external_materials) if data[info] else (local, local_materials)
                 # WorldMap_ModelLinkObjectLists can leave a valid instance unlinked.
                 # WorldMap_Draw skips null headers, including the THR01FF near models.
@@ -663,12 +670,12 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
         if adjacent:
             # Include the view across a sector edge without duplicating its
             # collision. Vertex coordinates are local signed Q9.
-            reach = 14*512
+            reach = (16 if road else 14)*512
             # Keep shared road and sidewalk materials across the seam.
             # Additional facades must fit the renderer's seven page slots.
             resident = {key[0] for key in groups}
             for key, quads in visible.items():
-                if key[0] not in resident and len(resident) >= 7:
+                if not road and key[0] not in resident and len(resident) >= LIMITS["RoomPageLimit"]:
                     continue
                 for quad in quads:
                     if any(abs(x) <= width+reach and abs(z) <= depth+reach for x, _, z, *_ in quad):
@@ -881,8 +888,26 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
         c, d = (a[0]+1, a[1]), (b[0]+1, b[1])
         if (a, c) in pairs and (b, d) in pairs and (c, d) in pairs:
             junctions.append((a, b, c, d))
+    def neighbors(tiles):
+        # A pair can cover the entire forward view but end directly
+        # beside Harry. Draw the adjoining road along both long edges
+        # wherever the overlay has a crossing. A junction already has
+        # a full 16 m margin. Explicit scenery includes the ground.
+        if len(tiles) != 2 or scenery or prefix != "THR":
+            return ()
+        a, b = tiles
+        stepX, stepZ = b[1]-a[1], b[0]-a[0]
+        result = []
+        for x, z in tiles:
+            for side in (-1, 1):
+                other = x+side*stepX, z+side*stepZ
+                if tuple(sorted(((x, z), other))) in pairs:
+                    result.append(other)
+        return result
+
     sectors = [street_sector(disc, room, prefix, tiles, external, models,
-                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements, objects=objects)
+                             scenery.get(tuple(tiles), ()) if scenery else (), lit=lit, replacements=replacements,
+                             objects=objects, road_edges=neighbors(tiles))
                for tiles in (*coordinates, *junctions)]
     # Keep every payload on a FAT sector boundary, including the last
     # short page. Check only the payload, never its trailing padding.
