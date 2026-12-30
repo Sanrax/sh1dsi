@@ -46,7 +46,7 @@ enum {
     RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256,
     RoomFeaturePiano = 512, RoomFeatureTower = 1024
 };
-typedef enum { RoomSceneNone, RoomSceneOpening, RoomSceneCafeWake, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn } RoomEntryScene;
+typedef enum { RoomSceneNone, RoomSceneOpening, RoomSceneCafeWake, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn, RoomSceneCafeExit } RoomEntryScene;
 unsigned roomFeatures(RoomId room);
 RoomEntryScene roomEntryScene(RoomId from, RoomId room);
 
@@ -62,11 +62,11 @@ typedef enum {
     RoomSoundOtherworld = 13, RoomSoundRoof = 14, RoomSoundBoiler = 17, RoomSoundCount = 25
 } RoomSoundPair;
 
-typedef enum { DoorLockFlag, DoorLockWestHall, DoorLockReserve, DoorLockCardSlot } DoorLockKind;
+typedef enum { DoorLockFlag, DoorLockWestHall, DoorLockReserve, DoorLockCardSlot, DoorLockEvent } DoorLockKind;
 enum {
     DoorUnlatchFromHere = 1, DoorOriginalLatch = 2, DoorSilentWhenLocked = 4,
     DoorHiddenWhenLocked = 8, DoorClosesAfterGordon = 16, DoorClosedAfterSplitHead = 32,
-    DoorEventLatch = 64
+    DoorEventLatch = 64, DoorAfterSplitHead = 128
 };
 typedef struct {
     uint32_t flag;

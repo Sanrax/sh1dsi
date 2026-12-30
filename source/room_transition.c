@@ -8,7 +8,7 @@
 #include "inspection.h"
 #include "arena.h"
 
-// Scripted doors and cross-overlay routes. Ordinary pairs come from SHTR.
+// Scripted doors. Ordinary pairs come from SHTR.
 // Normals point into the room.
 static const Door pairedDoors[] = {
     // MAP0_S00 points 18 and 19. The return side plays a message.
@@ -25,13 +25,13 @@ static const Door pairedDoors[] = {
         .lock = {.flag = RestoredLobbyLatch, .options = DoorSilentWhenLocked}},
     // MAP1_S06 points 1/2 and MAP2_S00 points 48/49.
     {SchoolLobby, SchoolStreet, 405913, 67174, 0, 1, 2048,
-        .lock = {.flag = SchoolExitWestLatch, .options = DoorUnlatchFromHere}},
+        .lock = {.flag = SchoolExitWestLatch, .options = DoorUnlatchFromHere | DoorAfterSplitHead}},
     {SchoolStreet, SchoolLobby, -1175552, -740556, 1, 0, 2048,
-        .lock = {.flag = SchoolExitWestLatch, .options = DoorClosesAfterGordon}},
+        .lock = {.flag = SchoolExitWestLatch, .options = DoorClosesAfterGordon | DoorAfterSplitHead}},
     {SchoolLobby, SchoolStreet, 413286, 67174, 0, 1, 2048,
-        .lock = {.flag = SchoolExitEastLatch, .options = DoorUnlatchFromHere}},
+        .lock = {.flag = SchoolExitEastLatch, .options = DoorUnlatchFromHere | DoorAfterSplitHead}},
     {SchoolStreet, SchoolLobby, -1175552, -734003, 1, 0, 2048,
-        .lock = {.flag = SchoolExitEastLatch, .options = DoorClosesAfterGordon}},
+        .lock = {.flag = SchoolExitEastLatch, .options = DoorClosesAfterGordon | DoorAfterSplitHead}},
     // MAP2_S00 points 37–42 connect the alley, yard, house and east street.
     {SchoolStreet, GordonYard, -704512, -597606, -1, 0, 1792},
     {GordonYard, SchoolStreet, 229376, 1564672, 1, 0, 1792},
@@ -136,33 +136,50 @@ enum { TransitionRail = 1, TransitionInward = 2, TransitionRelative = 4,
 static RoomTransition transitions[TransitionLimit];
 static unsigned transitionCount;
 
-// Each link references a transition and its reciprocal arrival. The
-// reverse heading gives the inward normal on this side of the doorway.
+// A cross-overlay door carries both ends, but the reciprocal transition
+// lives in the destination overlay. Resolve the pair before replacing it.
+typedef struct {
+    uint16_t index;
+    uint8_t room, width;
+    uint16_t required;
+    uint8_t heading, latch;
+} DoorEnd;
+_Static_assert(sizeof(DoorEnd) == 8, "door link format");
+
 static bool loadMapDoors(FILE *file, unsigned count, unsigned n)
 {
     static const int8_t normal[4][2] = {{0,1}, {1,0}, {0,-1}, {-1,0}};
-    if ((n & 1) || n > DoorEndLimit)
-        return false;
+    if ((n & 1) || n > DoorEndLimit) return false;
     for (unsigned i = 0; i < n; i += 2) {
-        struct { uint16_t index; uint8_t room, extent; } pair[2];
+        DoorEnd pair[2];
         if (fread(pair, sizeof pair, 1, file) != 1 ||
-            pair[0].index >= count || pair[1].index >= count || pair[0].room == pair[1].room)
-            return false;
+            pair[0].index >= count || pair[0].room == pair[1].room) return false;
+        const RoomTransition *route = &transitions[pair[0].index];
+        bool crossing = route->sourceMap != route->arrivalMap;
+        if (crossing ? pair[1].index != UINT16_MAX : pair[1].index >= count) return false;
         for (unsigned j = 0; j < 2; j++) {
-            const RoomTransition *out = &transitions[pair[j].index], *in = &transitions[pair[1-j].index];
-            const RoomDescription *info = roomDescription(pair[j].room);
-            const RoomDescription *other = roomDescription(pair[1-j].room);
-            unsigned width = pair[j].extent & 63, latch = pair[j].extent >> 6;
-            if (!width || !info || !other || info->overlay != out->sourceMap || out->sourceMap != in->arrivalMap ||
-                out->sourceX != in->arrivalX || out->sourceZ != in->arrivalZ || (in->heading & 63) ||
-                (latch && (!out->openMark || out->openMark != in->openMark ||
-                           latch > 2 || latch + (pair[1-j].extent >> 6) != 3 ||
-                           (latch == 1) != (out->lockedMark != 0)))) return false;
-            const int8_t *axis = normal[in->heading >> 6];
+            DoorEnd end = pair[j], back = pair[1-j];
+            const RoomDescription *info = roomDescription(end.room), *other = roomDescription(back.room);
+            if (!end.width || !info || !other || (end.heading & 63) ||
+                end.required >= EventFlagLimit || (end.required && end.latch)) return false;
+            const int8_t *axis = normal[end.heading >> 6];
             Door *door = &mapDoors[i+j];
-            *door = (Door){pair[j].room, pair[1-j].room, out->sourceX, out->sourceZ,
-                           axis[0], axis[1], width*256, .fallbackSound = RoomSoundNone};
-            if (latch) door->lock.options = DoorEventLatch | (latch == 2 ? DoorUnlatchFromHere : 0);
+            *door = (Door){end.room, back.room, j ? route->arrivalX : route->sourceX,
+                           j ? route->arrivalZ : route->sourceZ, axis[0], axis[1], end.width*256};
+            if (end.required)
+                door->lock = (DoorLock){.kind = DoorLockEvent, .flag = end.required, .options = DoorHiddenWhenLocked};
+            if (crossing) {
+                if (end.latch || info->overlay != (j ? route->arrivalMap : route->sourceMap) ||
+                    pair[1].heading != route->heading) return false;
+                continue;
+            }
+            const RoomTransition *out = &transitions[end.index], *in = &transitions[back.index];
+            if (info->overlay != out->sourceMap || out->sourceMap != in->arrivalMap ||
+                out->sourceX != in->arrivalX || out->sourceZ != in->arrivalZ || end.heading != in->heading ||
+                (end.latch && (!out->openMark || out->openMark != in->openMark ||
+                               end.latch > 2 || end.latch + back.latch != 3 ||
+                               (end.latch == 1) != (out->lockedMark != 0)))) return false;
+            if (end.latch) door->lock.options = DoorEventLatch | (end.latch == 2 ? DoorUnlatchFromHere : 0);
             if (info->restored && !other->restored)
                 door->lock.options |= DoorClosedAfterSplitHead;
         }
@@ -196,7 +213,7 @@ bool roomLoadTransitions(FILE *file, MapOverlay layout, MapOverlay active)
     transitionCount = 0;
     roomDoorCount = StaticDoorCount;
     OverlayTables blocks;
-    if (!overlayTablesRead(file, "SHTR", 6, sizeof *transitions, 4, layout, active, &blocks) ||
+    if (!overlayTablesRead(file, "SHTR", 7, sizeof *transitions, sizeof(DoorEnd), layout, active, &blocks) ||
         !loadTransitions(file, blocks.layout, layout) ||
         !loadMapDoors(file, blocks.layout.first, blocks.layout.second)) return false;
     // Restored layouts keep their physical doors, but use the current
@@ -269,6 +286,7 @@ RoomArrival roomDoorSpawn(RoomId from, const Door *arrival, int x, int z)
 bool roomDoorUnlocked(const DoorLock *lock)
 {
     switch (lock->kind) {
+    case DoorLockEvent: return gameEvent(&activeGame, lock->flag);
     case DoorLockWestHall: return westLatchUnlocked();
     case DoorLockReserve: return (lockerFlags() & LibraryReserveUnlocked) != 0;
     case DoorLockCardSlot: return slotUnlocked();
@@ -282,9 +300,10 @@ bool roomDoorUnlocked(const DoorLock *lock)
 bool roomDoorAvailable(const Door *door)
 {
     const RoomDescription *destination = roomDescription(door->other);
-    if (!destination || !destination->asset || (destination->afterSplitHead && !arenaCleared()))
+    if (!destination || !destination->asset)
         return false;
     const DoorLock *lock = &door->lock;
+    if ((lock->options & DoorAfterSplitHead) && !arenaCleared()) return false;
     if ((lock->options & DoorClosedAfterSplitHead) && arenaCleared()) return false;
     if (lock->kind == DoorLockCardSlot || (lock->options & DoorHiddenWhenLocked))
         return roomDoorUnlocked(lock);

@@ -23,7 +23,6 @@ typedef struct {
     RoomStorage storage;
     FieldBank audio;
     RoomId sharedLayout;
-    bool afterSplitHead;
     uint16_t features;
     RoomId sceneFrom;
     RoomEntryScene entryScene;

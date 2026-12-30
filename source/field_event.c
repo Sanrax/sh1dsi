@@ -13,6 +13,7 @@
 #include "dahlia.h"
 #include "cheryl.h"
 #include "cafe.h"
+#include "cafe_exit.h"
 #include "drawbridge.h"
 #include "game_state.h"
 #include "inspection.h"
@@ -471,6 +472,9 @@ const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char 
 // These shots take the camera after positioning the player, before the door closes.
 const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open)
 {
+    if (entry.scene == RoomSceneCafeExit && !gameEvent(&activeGame, CafeExitSeen) &&
+        !begin(Dialogue, cafeExitStart(open)))
+        return "Missing or invalid Cafe exit scene.";
     if (entry.scene == RoomSceneChurchBell && arenaCleared() && !churchBellMarked() &&
         !begin(ChurchBell, readAsset(open, "churchbell", churchBellStart)))
         return "Missing or invalid church bell data.";
@@ -540,7 +544,7 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
 
 static void updateCinematic(FieldEventUpdate *event)
 {
-    bool church = dahliaActive(), cafe = cafeActive();
+    bool church = dahliaActive(), cafe = cafeActive(), leaving = cafeExitActive();
     unsigned opening = cherylSceneFlag(event->state);
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
@@ -564,9 +568,9 @@ static void updateCinematic(FieldEventUpdate *event)
         gameSetEvent(event->state, 8, true);
     }
     event->result->clearOverlay = true;
-    if (church) {
-        gameSetSchoolFlags(event->state, DahliaSeen);
-        event->result->fade = DahliaReturnFade;
+    if (church || leaving) {
+        if (church) gameSetSchoolFlags(event->state, DahliaSeen);
+        event->result->fade = church ? DahliaReturnFade : 24;
         event->result->blackout = true;
     } else setBrightness(1, 0);
 }
@@ -769,6 +773,11 @@ bool fieldEventLocksFlashlight(void)
 {
     return pickupActive() || (roomFeatures(roomCurrent()) & RoomFeatureArena) ||
            (events[owner].flags & LockFlashlight);
+}
+
+bool fieldEventShowsMap(void)
+{
+    return cafeExitMapActive() || churchBellMapActive();
 }
 
 bool fieldEventOwnsEntry(void)

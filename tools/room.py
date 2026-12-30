@@ -172,7 +172,7 @@ def school_links(map_id, entries, points, data):
             room, x, z, width = endpoint(a)
             _, dx, dz, _ = endpoint(b)
             latch = 0 if not required else 2 if a in latches else 1
-            yield (x, z, dx, dz, map_id, map_id), room, width | (latch << 6)
+            yield (x, z, dx, dz, map_id, map_id), room, width, latch
 
 
 def overlay_tables(magic, version, first, second, first_limit, second_limit):
@@ -195,6 +195,10 @@ def map_transitions(disc):
     routes = dict(ROUTE_OVERLAYS)
     transitions = {}
     links = []
+    # MAP_EVENTS point IDs, not world coordinates. Each overlay carries
+    # its own copy of the opposite arrival point for SysState_LoadOverlay.
+    crossings = (((1, 6, 83), (10, 1, 53)),)  # Cafe 5to2 and Old Town
+    endpoints = {}
     for map_id, name in ROUTE_OVERLAYS:
         data, points, point_count, events = map_point_tables(disc, name)
         entries = list(map_events(data, events, name))
@@ -202,7 +206,7 @@ def map_transitions(disc):
         # be the prerequisite for travelling through an unlatched door.
         locked = {point: done for trigger, point, _, action, _, done in entries
                   if trigger == 0x23 and action & 0x1fff == (10 | (1 << 5)) and done > 867}
-        for _, source, _, transition, required, complete in entries:
+        for trigger, source, _, transition, required, complete in entries:
             state = transition & 31
             if state not in (5, 6):  # SysState_LoadOverlay or SysState_LoadRoom
                 continue
@@ -215,6 +219,9 @@ def map_transitions(disc):
             sx, _, sz = struct.unpack_from("<iIi", data, points + source * record_bytes)
             dx, arrival, dz = struct.unpack_from("<iIi", data, points + destination * record_bytes)
             key = (sx, sz, dx, dz, map_id, destination_map)
+            if state == 5 and trigger == 0x23:
+                _, heading, width = struct.unpack_from("<i2x2B", data, points+source*record_bytes)
+                endpoints[map_id, source, destination_map] = key, width, required, heading
             rail = (transition >> 24) & 1  # s_EventData.setCameraRail
             # SysState_LoadArea_Update and Game_PlayerMapPositionSet apply
             # different placement rules using the destination's triggerParam1.
@@ -234,11 +241,21 @@ def map_transitions(disc):
         out = records[key[4]]
         indices[key] = len(out)
         out.append(struct.pack("<4i4BHH", *key, *transitions[key]))
-    for key, room, extent in links:
-        if key[4] != key[5]:
-            raise ValueError("paired door crosses overlays")
-        doors[key[4]].append(struct.pack("<HBB", indices[key], room, extent))
-    return overlay_tables(b"SHTR", 6, records, doors, "TransitionLimit", "DoorEndLimit")
+    for i, (key, room, width, latch) in enumerate(links):
+        reverse = links[i ^ 1][0]
+        heading = transitions[reverse][1]
+        doors[key[4]].append(struct.pack("<HBBHBB", indices[key], room, width, 0, heading, latch))
+    for pair in crossings:
+        for (src, point, room), (dest, other, target) in (pair, pair[::-1]):
+            key, width, gate, heading = endpoints[src, point, dest]
+            back, extent, required, inward = endpoints[dest, other, src]
+            if (key[:4] != back[2:4]+back[:2] or transitions[key][1] != inward or
+                    (heading | inward) & 63 or not width or not extent):
+                raise ValueError(f"inconsistent overlay door {pair}")
+            doors[src].append(struct.pack("<HBBHBB", indices[key], room, width, gate, heading, 0))
+            # Only the local direction has a transition in this overlay.
+            doors[src].append(struct.pack("<HBBHBB", 0xffff, target, extent, required, inward, 0))
+    return overlay_tables(b"SHTR", 7, records, doors, "TransitionLimit", "DoorEndLimit")
 
 
 def field_messages(disc, name, indices):

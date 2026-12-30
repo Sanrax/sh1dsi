@@ -859,6 +859,21 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
 
 def school_street(disc):
     pairs = [tuple(sorted(pair)) for pair in pairwise(OLD_TOWN_ROUTE)]
+    # THR floor seams on the Cafe side of Levin Street. Keep the two
+    # street networks separate across the collapse. Each row lists the
+    # westernmost or southernmost chunk of every traversable seam.
+    east = {
+        -2: ([-4], [-4, -3]),
+        -1: (range(-4, 3), range(-4, 4)),
+         0: (range(-4, 3), [-4, -3, -1, 0, 1, 2, 3]),
+         1: ([-4, -1, 2], range(-4, 4)),
+         2: (range(-4, 4), range(-4, 5)),
+         3: (range(-4, 4), [-1, 0]),
+         4: ([-1], []),
+    }
+    for z, (horizontal, vertical) in east.items():
+        pairs.extend(((x, z), (x+1, z)) for x in horizontal)
+        pairs.extend(((x, z), (x, z+1)) for x in vertical)
     return old_town(disc, 53, pairs)
 
 

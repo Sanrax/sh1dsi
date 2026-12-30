@@ -4,7 +4,7 @@ import struct
 from dms import transforms
 from pickup import prompt_data
 from scene_model import scene_model
-from xa import map_dialogue
+from xa import dialogue, map_dialogue
 
 
 def cafe_assets(disc, body):
@@ -35,7 +35,10 @@ def cafe_assets(disc, body):
         return [prompt_data(disc, n, choices=False, map_bearings=True, subtitle=True,
                             map_name="MAP0_S01") for n in ids]
 
-    return {"radioalert.dat": map_dialogue(disc, body, captions(62, 63), [alert, radio]),
+    # MAP2_S00 MapEvent_CutsceneExitCafe displays a silent map message.
+    question = prompt_data(disc, 16, choices=False, map_bearings=True, subtitle=True, old_town=True)
+    return {"cafeexit.dat": dialogue(disc, [question], []),
+            "radioalert.dat": map_dialogue(disc, body, captions(62, 63), [alert, radio]),
             "dream.dat": map_dialogue(disc, body, captions(68), [dream]),
             "cafenotices.dat": field_messages(disc, "MAP0_S01", (7, 8, 9, *range(14, 17), *range(18, 22))),
             "cybil.dat": struct.pack("<4s3i", b"SHCF", *origin) + track + motion + actor,

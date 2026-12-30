@@ -19,7 +19,6 @@
 #include "vram_layout.h"
 #include "game_over.h"
 #include "game_menu.h"
-#include "church_bell.h"
 #include "field_session.h"
 #include "cinematic.h"
 #include "field_door.h"
@@ -499,7 +498,7 @@ int main(void)
                 roomChanged = true;
             }
         }
-        bool showRoom = inRoom && !churchBellMapActive();
+        bool showRoom = inRoom && !fieldEventShowsMap();
         lightingFieldScreen(showRoom && lightingBrightness(), showRoom ? cinematicBorderShade() : 0);
         int imageIndex = inRoom ? 2 : piano.checking;
         if (showRoom && (previousImage != imageIndex || roomChanged)) {
