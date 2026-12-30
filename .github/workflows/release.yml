@@ -92,7 +92,7 @@ jobs:
         shell: msys2 {0}
         run: bash installer/build_ffmpeg.sh
       - name: Check the macOS deployment target
-        if: matrix.deployment != ''
+        if: matrix.deployment != '' && steps.cache.outputs.cache-hit != 'true'
         run: |
           minimum=$(otool -l build/ffmpeg/ffmpeg | awk '$1 == "minos" {print $2}')
           test "$minimum" = "$MACOSX_DEPLOYMENT_TARGET" || test "$minimum" = "$MACOSX_DEPLOYMENT_TARGET.0"
