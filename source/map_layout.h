@@ -38,6 +38,7 @@ typedef struct {
     uint8_t atlas[AtlasRows][AtlasWidth/2];
 } MapArt;
 
+void mapStamp(MapArt *art, const MapMark *mark);
 bool mapApplyMarks(MapArt *art, const GameState *state);
 bool mapReadSheet(FILE *file, const PageInfo *page, const GameState *pose, MapArt *art);
 

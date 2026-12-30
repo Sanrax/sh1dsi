@@ -11,7 +11,8 @@ typedef struct { uint16_t palette[16]; unsigned first, count; } Page;
 static struct {
     const Cinematic *scene;
     unsigned age, page, pageAt;
-    bool confirm, showFull, holdClock, waitingForStep;
+    unsigned pressed;
+    bool showFull, holdClock, waitingForStep;
     Caption caption;
     Page pages[MaxPages];
     Glyph *letters;
@@ -76,7 +77,7 @@ bool cinematicPrompt(unsigned i)
         playback.page = i;
         playback.pageAt = playback.age;
         playback.showFull = false;
-    } else if (playback.confirm && playback.pageAt != playback.age) {
+    } else if (playback.pressed && playback.pageAt != playback.age) {
         const Page *p = &playback.pages[i];
         if (playback.showFull ||
             glyphsVisible(playback.letters+p->first,p->count,playback.age-playback.pageAt-1) == p->count) {
@@ -88,6 +89,7 @@ bool cinematicPrompt(unsigned i)
     return false;
 }
 
+void cinematicDismissPrompt(void) { playback.page = playback.scene->count; }
 bool cinematicReadLine(void) { return cinematicPrompt(0); }
 
 static bool readDialogue(const Cinematic *scene, FILE *file)
@@ -264,7 +266,9 @@ static bool advanceVoice(void)
     return true;
 }
 
-SceneStep cinematicTick(bool skip)
+unsigned cinematicPressed(void) { return playback.pressed; }
+
+SceneStep cinematicTick(unsigned pressed)
 {
     const Cinematic *scene = playback.scene;
     if (!scene) return SceneHeld;
@@ -272,11 +276,11 @@ SceneStep cinematicTick(bool skip)
         playback.waitingForStep = false;
         if (!scene->prepare()) return playback.waitingForStep ? SceneHeld : SceneChanged;
     }
-    playback.confirm = skip;
+    playback.pressed = pressed;
     if (!playback.holdClock) playback.age++;
     playback.holdClock = false;
     unsigned age = playback.age;
-    bool skipped = skip && age >= scene->skipFrom && age < scene->skipUntil;
+    bool skipped = pressed && age >= scene->skipFrom && age < scene->skipUntil;
     if (skipped || (scene->complete ? scene->complete() : age >= scene->duration)) {
         if (scene->border && !scene->holdBorder) cinematicBorderEnd();
         releaseScene();
@@ -321,6 +325,7 @@ void cinematicDraw(int bg)
     unsigned begin = scene->cues && i < scene->count ? scene->cues[i].begin : playback.pageAt;
     if (i >= scene->count || playback.age < begin) {
         captionDraw(&playback.caption, bg, NULL, NULL, 0);
+        if (scene->draw) scene->draw(bg);
         return;
     }
     const Page *page = &playback.pages[i];

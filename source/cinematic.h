@@ -31,6 +31,7 @@ typedef struct {
     int (*projection)(void);
     void (*finish)(bool skipped);
     void (*release)(void);
+    void (*draw)(int bg); // Replace the caption layer for a scripted screen.
     SceneBorder border;
     bool holdBorder; // Keep the bars across a movie or a chained event.
     bool inspection; // Freeze input while leaving field shortcuts visible.
@@ -45,6 +46,7 @@ bool cinematicMessage(FILE *file);
 bool cinematicReading(void);
 bool cinematicPrompt(unsigned page);
 bool cinematicReadLine(void);
+void cinematicDismissPrompt(void);
 bool cinematicInspecting(void);
 bool cinematicActive(void);
 bool cinematicOwnsCamera(void);
@@ -61,7 +63,8 @@ CameraPose cinematicView(void);
 int cinematicProjection(void);
 void cinematicDraw(int bg);
 typedef enum { SceneHeld, SceneChanged, SceneFinished, SceneError } SceneStep;
-SceneStep cinematicTick(bool skip);
+unsigned cinematicPressed(void);
+SceneStep cinematicTick(unsigned pressed);
 // Unload without applying the final story state.
 void cinematicCancel(void);
 

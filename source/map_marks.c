@@ -7,7 +7,7 @@
 enum { SheetBytes = offsetof(MapArt, pending) };
 _Static_assert(SheetBytes == 110976 && sizeof(MapMark) == 8, "paper map art");
 
-static void stamp(MapArt *art, const MapMark *mark)
+void mapStamp(MapArt *art, const MapMark *mark)
 {
     int left = 160+2*mark->x, top = 240+2*mark->y;
     // The original 320x480 sheet and the atlas use interlaced coordinates.
@@ -34,7 +34,7 @@ bool mapApplyMarks(MapArt *art, const GameState *state)
     unsigned remaining = 0;
     for (unsigned i = 0; i < art->count; i++) {
         const MapMark *mark = &art->pending[i];
-        if (gameEvent(state, mark->flag)) stamp(art, mark);
+        if (gameEvent(state, mark->flag)) mapStamp(art, mark);
         else {
             if (remaining != i) art->pending[remaining] = *mark;
             remaining++;
