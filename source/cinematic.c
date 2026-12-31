@@ -44,9 +44,10 @@ static bool readPage(FILE *file, Page *page, unsigned first, unsigned remaining)
     return true;
 }
 
-static const SceneCue messageCue = {1,121,0};
+// SysState_ReadMessage_Update waits for Gfx_MapMsg_Draw to accept
+// input on the completed page. These inspections have no audio timer.
 static const Cinematic message = {
-    .inspection=true, .cues=&messageCue, .count=1, .duration=121, .skipFrom=10, .skipUntil=121
+    .inspection=true, .count=1, .complete=cinematicReadLine
 };
 
 bool cinematicMessage(FILE *file)
@@ -58,6 +59,7 @@ bool cinematicMessage(FILE *file)
         return false;
     }
     playback.scene = &message;
+    playback.page = message.count;
     return true;
 }
 
@@ -65,7 +67,7 @@ bool cinematicInspecting(void) { return playback.scene && playback.scene->inspec
 bool cinematicReading(void)
 {
     const Cinematic *scene = playback.scene;
-    return scene == &message || (scene && scene->count && (!scene->cues || scene->prompts));
+    return scene && scene->count && (!scene->cues || scene->prompts);
 }
 
 unsigned cinematicButtons(void)
