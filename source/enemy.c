@@ -44,22 +44,39 @@ void enemyUnload(void)
     while (encounterCount) encounters[--encounterCount].species->unload();
 }
 
-static bool readEncounter(FILE *file, MapOverlay map, EnemyEncounterHeader *header,
+// SHEG shares the species resources after a sequence of counted spawn
+// tables. Only the selected table occupies the 32-slot overlay pool.
+static bool readEncounter(FILE *file, MapOverlay map, unsigned group, EnemyEncounterHeader *header,
                           EnemyEncounter *encounter, unsigned *total, uint32_t *used)
 {
-    if (!file || fread(header, sizeof *header, 1, file) != 1 || memcmp(header->magic, "SHEF", 4) ||
-        header->map != map || !header->count || header->count > EnemySpawnLimit-*total ||
-        header->reserved)
+    if (!file || fread(header, sizeof *header, 1, file) != 1 || header->map != map ||
+        header->reserved || !header->count || header->count > EnemySpawnLimit)
         return false;
+    bool grouped = !memcmp(header->magic, "SHEG", 4);
+    if (!grouped && memcmp(header->magic, "SHEF", 4)) return false;
+    unsigned groups = grouped ? header->count : 1;
+    if (group >= groups) return false;
     const EnemySpecies *species = enemySpeciesForType(header->type);
     if (!species || !species->load || !species->unload || !species->spawn || !species->tick ||
         !species->bodyShape || !species->hitShape || !species->takeDamage || !species->location || !species->draw)
         return false;
-    *encounter = (EnemyEncounter){.species = species, .map = map, .count = header->count};
-    encounter->spawns = records + *total;
+    *encounter = (EnemyEncounter){.species = species, .map = map, .spawns = records + *total};
+    for (unsigned i = 0; i < groups; i++) {
+        uint16_t count = header->count;
+        if (grouped && (fread(&count, sizeof count, 1, file) != 1 || !count || count > EnemySpawnLimit))
+            return false;
+        if (i != group) {
+            if (fseek(file, count*sizeof(EnemySpawn), SEEK_CUR)) return false;
+            continue;
+        }
+        if (count > EnemySpawnLimit-*total ||
+            fread(records+*total, sizeof(EnemySpawn), count, file) != count) return false;
+        encounter->count = count;
+    }
+    header->count = encounter->count;
     for (unsigned i = 0; i < encounter->count; i++) {
-        EnemySpawn *spawn = &records[*total+i];
-        if (fread(spawn, sizeof *spawn, 1, file) != 1 || spawn->slot >= EnemySpawnLimit ||
+        const EnemySpawn *spawn = &records[*total+i];
+        if (spawn->slot >= EnemySpawnLimit ||
             (*used & (1u << spawn->slot)) || spawn->yaw >= 4096 || spawn->scripted > 1 ||
             spawn->difficulty < DifficultyEasy || spawn->difficulty > DifficultyHard ||
             spawn->x <= -4096*1024 || spawn->x >= 4096*1024 ||
@@ -89,7 +106,7 @@ static void assignActor(unsigned index, EnemyEncounter *encounter, const EnemySp
     pending &= ~(1u << spawn->slot);
 }
 
-bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
+bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map, unsigned group)
 {
     if (!files || !count || count > EnemyTextureSlots || encounterCount || map >= MapOverlayCount) return false;
     liveLimit = mapEnemyLimit(map, gameDifficulty());
@@ -98,7 +115,7 @@ bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map)
     unsigned total = 0;
     uint32_t used = 0;
     for (unsigned i = 0; i < count; i++) {
-        if (!readEncounter(files[i], map, &headers[i], &encounters[i], &total, &used)) return false;
+        if (!readEncounter(files[i], map, group, &headers[i], &encounters[i], &total, &used)) return false;
         for (unsigned j = 0; j < i; j++)
             if (encounters[i].species == encounters[j].species) return false;
     }

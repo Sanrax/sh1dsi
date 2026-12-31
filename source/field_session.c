@@ -36,7 +36,9 @@ static const char *loadRoomEnemies(RoomId room, FieldEventAsset openAsset)
         files[count++] = file;
     }
     if (!count) return NULL;
-    bool valid = enemyLoad(files, count, roomOverlay(room));
+    MapOverlay map = roomOverlay(room);
+    unsigned group = map == MapOldTown ? gameTownGroup(&activeGame) : 0;
+    bool valid = enemyLoad(files, count, map, group);
     while (count) fclose(files[--count]);
     if (!valid) return "Invalid enemy encounter data.\nRun the asset converter.";
     playerSavePose(&activeGame);

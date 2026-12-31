@@ -7,6 +7,32 @@ from harry import mesh_geometry
 from vab import convert_tones
 
 
+def town_spawns(overlay, species):
+    # MAP2_S00 func_800EE5D0 copies 32 s_SpawnInfo records from
+    # D_800F1CAC. D_800F1CA8 selects the corresponding save mask.
+    base = 0x800F1CAC - 0x800C9578
+    actors = struct.unpack_from("<2b", overlay, 0x24c)
+    if actors != (2, 4) or overlay[base-4:base-1] != bytes(range(3)):
+        raise ValueError("unexpected Old Town encounter groups")
+    half = actors.index(species)
+    result = bytearray()
+    for group, expected in enumerate(((15, 16), (11, 16), (6, 4))):
+        records = bytearray()
+        for slot in range(16*half, 16*half+16):
+            x, actor, yaw, step, minimum, z = struct.unpack_from(
+                "<ibBBBi", overlay, base+12*(32*group+slot))
+            if not step:
+                continue
+            if actor or minimum not in (0, 1, 15) or (step > 11 if species == 2 else step != 3):
+                raise ValueError(f"invalid Old Town group {group} slot {slot}")
+            records.extend(struct.pack("<iiHBBb3x", x, z, yaw*16, slot, step, -1 if minimum == 15 else minimum))
+        if len(records) != 16*expected[half]:
+            raise ValueError(f"incomplete Old Town group {group}")
+        result.extend(struct.pack("<H", expected[half]))
+        result.extend(records)
+    return result
+
+
 def spawn_records(overlay, slots, easy_disabled):
     # s_MapOverlayHdr starts four bytes after the overlay load address.
     groups = struct.unpack_from("<2b", overlay, 0x24c)
