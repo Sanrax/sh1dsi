@@ -5,6 +5,7 @@
 #include "field_door.h"
 #include "field_message.h"
 #include "map_discovery.h"
+#include "map_trigger.h"
 #include "arena.h"
 #include "boiler_gate.h"
 #include "boiler_return.h"
@@ -80,24 +81,30 @@ typedef enum {
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
     InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit,
     ReadSchoolNote, InspectSketchbook, ReadDoghouseNote, InspectKennel,
-    UnlockLevinHouse, InspectKeyMap, InspectLocks, InteractionCount
+    UnlockLevinHouse, InspectKeyMap, InspectLocks,
+    SelectTownEast, SelectTownWest, SelectTownSouth, InteractionCount
 } Interaction;
 _Static_assert((int)InteractionCount == InteractionKinds, "interaction IDs");
 
 typedef struct {
     int32_t x, z;
-    uint8_t room, action, heading, width;
+    uint8_t room, action, param0, param1; // Facing angle/width or TouchAabb half extents.
 } InteractionPoint;
 
 _Static_assert(sizeof(InteractionPoint) == 12, "interaction point layout");
 static InteractionPoint interactionPoints[InteractionLimit];
 static unsigned interactionCount;
 
+static bool townGroupPoint(const InteractionPoint *point)
+{
+    return point->action >= SelectTownEast && point->action <= SelectTownSouth;
+}
+
 bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active)
 {
     interactionCount = 0;
     OverlayTables blocks;
-    if (!overlayTablesRead(file, "SHIE", 5, sizeof *interactionPoints, VisitBytes,
+    if (!overlayTablesRead(file, "SHIE", 6, sizeof *interactionPoints, VisitBytes,
                            layout, active, &blocks)) return false;
     unsigned count = blocks.layout.first;
     if (count > InteractionLimit || fseek(file, blocks.layout.offset, SEEK_SET) ||
@@ -108,7 +115,8 @@ bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active
         const InteractionPoint *point = &interactionPoints[i];
         const RoomDescription *info = roomDescription(point->room);
         if (!info || info->overlay != layout || point->action >= InteractionCount ||
-            (!point->width && point->heading) ||
+            (!point->param1 && point->param0) ||
+            (townGroupPoint(point) && (layout != MapOldTown || !point->param0 || !point->param1)) ||
             point->x < -limit || point->x > limit || point->z < -limit || point->z > limit)
             return false;
     }
@@ -121,9 +129,21 @@ bool fieldEventLoadInteractions(FILE *file, MapOverlay layout, MapOverlay active
 
 static bool facingPoint(const InteractionPoint *point)
 {
-    return point->room == roomCurrent() &&
-           (point->width ? playerFacingMapEdge(point->x, point->z, point->heading, point->width)
-                         : playerFacingPoint(point->x, point->z));
+    return point->room == roomCurrent() && !townGroupPoint(point) &&
+           (point->param1 ? playerFacingMapEdge(point->x, point->z, point->param0, point->param1)
+                          : playerFacingPoint(point->x, point->z));
+}
+
+// MAP2_S00 events 196–199 are exclusive, even without a button press.
+static bool townGroupTrigger(GameState *state)
+{
+    for (unsigned i = 0; i < interactionCount; i++) {
+        const InteractionPoint *point = &interactionPoints[i];
+        if (point->room != state->room || !townGroupPoint(point)) continue;
+        if (mapTriggerContains(state, point->x, point->z, MapTriggerBox, point->param0, point->param1) &&
+            gameTownSelect(state, point->action - SelectTownEast)) return true;
+    }
+    return false;
 }
 
 static bool facingAction(Interaction action)
@@ -366,6 +386,8 @@ static FieldInteraction interact(const char *directory, FieldEventAsset open, Ga
             return started(fieldMusicSelect(Map0S01,state,open) && cafeStartAttack(open),
                            "Missing or invalid radio scene.");
     }
+    if (roomOverlay(roomCurrent()) == MapOldTown && townGroupTrigger(state))
+        return (FieldInteraction){.handled=true, .changed=true};
     FieldInteraction result = trigger();
     if (result.handled) return result;
     if (pressed & KEY_SELECT) {
@@ -487,6 +509,7 @@ const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char 
     RoomId room = entry.room;
     const RoomDescription *info = roomDescription(room);
     unsigned features = info->features;
+    if (info->overlay == MapOldTown && roomOverlay(entry.from) != MapOldTown) gameTownEnter(state);
     if ((features & RoomFeatureWestLatch) && !latchLoaded) {
         FILE *file = open("westlatch");
         if (!file) return "Missing westlatch.dat.";

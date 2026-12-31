@@ -147,5 +147,9 @@ int gameDifficulty(void);
 void gameRecordKill(KillType type);
 bool gameEnemyAlive(unsigned map, unsigned slot);
 void gameEnemyDefeat(unsigned map, unsigned slot);
+enum { TownEast, TownWest, TownSouth, TownGroupCount };
+unsigned gameTownGroup(const GameState *state);
+void gameTownEnter(GameState *state);
+bool gameTownSelect(GameState *state, unsigned group);
 
 #endif

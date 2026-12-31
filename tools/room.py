@@ -314,6 +314,7 @@ def map_interactions(disc):
     hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
     score, piano, cafe_exit, note, sketch, clue, kennel = range(16, 23)
     front_lock, key_map, rear_locks = 23, 24, 25
+    east, west, south = 26, 27, 28
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -354,6 +355,8 @@ def map_interactions(disc):
             (24, rear_locks, ((button, 0, callback, 17), (item, 66, callback, 17),
                               (item, 67, callback, 17), (item, 68, callback, 17))),
             (29, key_map, ((button, 0, callback, 19),)),
+            (135, east, ((0x11, 0, callback, 26),)),
+            (136, west, ((0x11, 0, callback, 27),)),
         )),
         ("MAP2_S00", 85, (
             (10, note, ((0x22, 0, callback, 9),)),
@@ -364,7 +367,9 @@ def map_interactions(disc):
                           (6, cafe_exit, ((button, 0, callback, 5),)))),
         ("MAP1_S00", 9, ((89, notebook, ((button, 0, save, 4),)),)),
         ("MAP2_S00", 55, ((109, notebook, ((button, 0, save, 6),)),
-                          (110, notebook, ((button, 0, save, 6),)))),
+                          (110, notebook, ((button, 0, save, 6),)),
+                          (138, west, ((0x11, 0, callback, 27),)),
+                          (137, south, ((0x11, 0, callback, 28),)))),
         ("MAP2_S00", 57, ((111, notebook, ((button, 0, save, 18),)),)),
         ("MAP2_S01", 56, ((10, notebook, ((button, 0, save, 7),)),)),
         ("MAP1_S02", 7, ((91, phone, ((0x13, 0, callback, 14),)),)),
@@ -378,7 +383,11 @@ def map_interactions(disc):
     for name, room, points_to_export in scenes:
         data, points, point_count, offset = map_point_tables(disc, name)
         events = defaultdict(set)
-        for trigger, point, required_item, action, _, _ in map_events(data, offset, name):
+        for trigger, point, required_item, action, required, complete in map_events(data, offset, name):
+            # MAP2_S00 func_800EB824 changes one of flags 172–174.
+            if name == "MAP2_S00" and point in (135, 136, 137, 138):
+                if required or complete != 172 + (action >> 5) - 26:
+                    raise ValueError("unexpected Old Town encounter flag")
             events[point].add((trigger, required_item, action & 31, (action >> 5) & 255))
         for point, interaction, expected in points_to_export:
             if point >= point_count or not events[point].issuperset(expected):
@@ -389,6 +398,9 @@ def map_interactions(disc):
             if expected[0][0] == 0x22:
                 if params:
                     raise ValueError(f"unexpected point parameters at {name} point {point}")
+            elif expected[0][0] == 0x11:
+                if not angle or not width or (params & 0xffff):
+                    raise ValueError(f"invalid encounter box at {name} point {point}")
             elif not width:
                 raise ValueError(f"unsupported facing edge at {name} point {point}")
             actions.add(interaction)
@@ -407,7 +419,7 @@ def map_interactions(disc):
             x, params, z = struct.unpack_from("<iIi", data, points + 12*point)
             visits[overlay].append(struct.pack("<iiHH4B", x, z, required, done, overlay, trigger & 15,
                                       (params >> 16) & 255, params >> 24))
-    return overlay_tables(b"SHIE", 5, records, visits, "InteractionLimit", "VisitLimit")
+    return overlay_tables(b"SHIE", 6, records, visits, "InteractionLimit", "VisitLimit")
 
 
 
