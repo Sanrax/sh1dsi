@@ -37,7 +37,9 @@
 * [x] From the earned Levin notebook, collect Woodman, Lion and Scarecrow with declines and retries, return to the notebook and cold Continue. Check mark timing against USA 1.1.
 * [x] Unlock the Door of Eclipse from Action and Status. Verify remaining lock counts, key consumption and re-entry after interruption.
 * [x] Enter the Levin yard, play the eclipse, take both drinks and cold Continue. Check normal re-entry without repeating the scene.
-* [ ] Open the yard gate and reach Midwich via the night streets. Verify continuity from New Game with live encounters.
+* [x] Check the yard gate in both directions and reach the Midwich front steps across the night streets from the earned post-eclipse save.
+* [ ] Verify both entrance doors, the early exit reminder and entry to the south hall.
+* [ ] Verify continuity from New Game with live encounters during the segmented acceptance pass.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
