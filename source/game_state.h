@@ -48,6 +48,8 @@ enum { ArenaFireActive = 129, ArenaIntroSeen = 130, SplitHeadDefeated = 131,
        ArenaVictorySeen = 132, AlessaFilmSeen = 133, BoilerReturnSeen = 134,
        SchoolBellStarted = 143 };
 enum { LionTaken = 150, WoodmanTaken = 151, ScarecrowTaken = 152, LevinDoorOpen = 153,
+       LionOpen = 154, WoodmanOpen = 155, ScarecrowOpen = 156, EclipseDoorOpen = 157,
+       DoghouseArrowsOnly = 912,
        FinneyKeyArrow = 916, FinneyKeyFound = 917, DogYardKeyLine = 918, DogYardKeyFound = 919,
        EllroyKeyCircle = 920, EllroyKeyFound = 921, DoghouseDot = 934 };
 enum { GordonDoorOpen = 162, BridgeMotorOn = 164, BridgeSwitchUsed = 165, BridgeSpanDown = 166,

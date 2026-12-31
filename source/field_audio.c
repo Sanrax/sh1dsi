@@ -16,6 +16,7 @@ static const BankInfo banks[] = {
     [FxRoof] = {"fxroof", 112*1024, 4},
     [FxOpening] = {"fxopening", 284*1024, 7},
     [FxCafe] = {"fxcafe", 64*1024, 4},
+    [FxLocks] = {"fxlocks", 9*1024, 1},
     [FxCommon] = {"fxcommon", 320*1024, 25}
 };
 
@@ -38,6 +39,7 @@ static FieldBank toneBank(unsigned id)
     if (id >= DrainBallSound && id <= ValveWaterSound) return FxRoof;
     if (id >= CherylFootstep && id <= WheelCreak) return FxOpening;
     if (id >= CafeDoor && id <= CafeShards) return FxCafe;
+    if (id == LockClick) return FxLocks;
     return FxCommon;
 }
 

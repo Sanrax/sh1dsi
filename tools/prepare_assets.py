@@ -109,6 +109,15 @@ def town_notes(disc, body):
     commands = struct.unpack_from("<2H", overlay, 0x800f1a10-0x800c9578)
     if commands != (0x104d, 0x1041):
         raise ValueError("unexpected sketchbook XA commands")
+    # MAP2_S00 g_Gfx_LockTimFileIdxs, indexed by the three opened locks.
+    files = list(disc.files)
+    locks = struct.unpack_from("<8H", overlay, 0x800f1a14-0x800c9578)
+    views = bytearray()
+    for mask, index in enumerate(locks):
+        code = "".join("X" if mask & (4 >> i) else c for i, c in enumerate("ABC"))
+        if index >= len(files) or files[index] != f"TIM/DOOR_{code}.TIM":
+            raise ValueError("unexpected door inspection index")
+        views.extend(b"SHBG" + background(disc.read(files[index]), uv_height=239))
     pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, old_town=True)
              for i in range(18, 23)]
     def messages(*indices):
@@ -120,6 +129,8 @@ def town_notes(disc, body):
         "levinhouse.dat": levin_house(disc, body),
         "levinitems.dat": levin_pickups(disc),
         "levindoor.dat": messages(12, 31),
+        "lockviews.dat": views,
+        "locktext.dat": messages(32, 33, 34, 13, 58, 57, 56),
         "levinnotices.dat": field_messages(disc, "MAP2_S00", range(81, 86)),
         "keymap.dat": b"SHBG" + background(disc.read("TIM/KEYMAP.TIM"), uv_height=239),
         "keymaptext.dat": messages(52, 53, 54),
@@ -379,7 +390,8 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         sounds = field_banks(disc.read("SND/MEP101.VAB"), disc.read("1ST/BASE.VAB"),
                              disc.read("SND/MEP100.VAB"), disc.read("SND/MEP102.VAB"),
                              disc.read("SND/MEP103.VAB"), disc.read("SND/MAP200.VAB"),
-                             disc.read("SND/MAP000.VAB"), disc.read("SND/MAP001.VAB"))
+                             disc.read("SND/MAP000.VAB"), disc.read("SND/MAP001.VAB"),
+                             disc.read("SND/MAP001_2.VAB"))
         radio = radio_bank(disc.read("1ST/BASE.VAB"))
         notices = school_door_notices(disc)
         notebook = notebook_data(disc, background)

@@ -227,8 +227,7 @@ static void startInspectionBlend(const InspectionOverlay *overlay)
 
 static void finishInspectionBlend(const InspectionOverlay *overlay, uint16_t *screen)
 {
-    input();
-    dmaCopy(overlay->pixels, screen, 256*192*2);
+    if (screen) dmaCopy(overlay->pixels, screen, 256*192*2);
     bgHide(overlay->bg);
     REG_BLDCNT = overlay->control;
     REG_BLDALPHA = overlay->alpha;
@@ -280,11 +279,13 @@ static struct {
     const Background *image;
     Caption caption;
     unsigned gamma;
+    InspectionOverlay overlay;
 } picture;
 
 void inspectionHidePicture(void)
 {
     if (!picture.screen) return;
+    if (picture.overlay.pixels) finishInspectionBlend(&picture.overlay, NULL);
     closeScreen();
     memset(&picture, 0, sizeof picture);
 }
@@ -295,6 +296,12 @@ void inspectionPicture(const Background *image, unsigned gamma, const Glyph *tex
     if (!picture.screen) {
         picture.screen = openScreen();
         bgHide(0);
+    }
+    if (picture.overlay.pixels) {
+        finishInspectionBlend(&picture.overlay, picture.screen);
+        picture.overlay.pixels = NULL;
+        picture.gamma = 128;
+        picture.caption = (Caption){0};
     }
     Caption *caption = &picture.caption;
     if (picture.image != image || caption->page != text || count < caption->drawn || gamma != picture.gamma) {
@@ -313,6 +320,19 @@ void inspectionPicture(const Background *image, unsigned gamma, const Glyph *tex
 }
 
 typedef struct { unsigned selected, age; } Answer;
+
+// Frame-driven equivalent of the modal inspection crossfade. Restore
+// the texture bank on normal completion and on cinematic cancellation.
+void inspectionTransition(const Background *from, const Background *to, unsigned step)
+{
+    if (!picture.overlay.pixels) {
+        inspectionPicture(from, 128, NULL, NULL, 0);
+        picture.overlay = openInspectionOverlay(to);
+        picture.image = to;
+        startInspectionBlend(&picture.overlay);
+    }
+    blendInspection(step/2);
+}
 
 static void drawAnswer(uint16_t *screen, const PageHeader *page, const Glyph *glyphs, Answer answer)
 {
@@ -518,6 +538,7 @@ unsigned towerPlace(const char *dir, TowerPoint point, void (*playSound)(bool ch
         input();
         blendInspection(step);
     }
+    input();
     finishInspectionBlend(&overlay, screen);
 
     playSound(true);
@@ -738,6 +759,7 @@ unsigned slotInspect(const char *dir)
             blendInspection(step);
         }
     }
+    input();
     finishInspectionBlend(&overlay, screen);
     drawBackground(screen, &art->view[1]);
     showMessage(screen, &art->text[SlotClose], 1);

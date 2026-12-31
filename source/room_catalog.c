@@ -43,7 +43,7 @@ static const RoomDescription roomDescriptions[] = {
         .snow = {0,0,0,0,5,6}},
     [SketchbookAlley] = {"sketchalley", MapOldTown, .storage = RoomIndexed, .pickups = "alleyitems",
         .snow = {0,0,0,0,5,6}},
-    [LevinHouse] = {"levinhouse", MapOldTown, .storage = RoomIndexed, .environment = {13,13},
+    [LevinHouse] = {"levinhouse", MapOldTown, .audio = FxLocks, .storage = RoomIndexed, .environment = {13,13},
         .messages = "levinnotices", .pickups = "levinitems"},
     [DogYard] = {"dogyard", MapOldTown, .storage = RoomIndexed, .pickups = "yardkey",
         .messages = "yardnotices", .snow = {0,0,0,0,5,6}},

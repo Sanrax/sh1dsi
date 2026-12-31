@@ -80,7 +80,7 @@ typedef enum {
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
     InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit,
     ReadSchoolNote, InspectSketchbook, ReadDoghouseNote, InspectKennel,
-    UnlockLevinHouse, InspectKeyMap, InteractionCount
+    UnlockLevinHouse, InspectKeyMap, InspectLocks, InteractionCount
 } Interaction;
 _Static_assert((int)InteractionCount == InteractionKinds, "interaction IDs");
 
@@ -172,6 +172,11 @@ static FieldInteraction levinLock(FieldEventAsset open)
     return started(begin(Dialogue, fieldDoorLevin(open)), "Missing or invalid house door message.");
 }
 
+static FieldInteraction rearLocks(FieldEventAsset open)
+{
+    return started(begin(Dialogue, townLocksStart(open)), "Missing or invalid lock inspection.");
+}
+
 static FieldInteraction inspect(const char *directory, TowerPoint tower, FieldEventAsset open)
 {
     FieldInteraction result = {.handled = true, .changed = true};
@@ -182,6 +187,9 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower, FieldEv
         case UnlockLevinHouse:
             if (gameEvent(&activeGame, LevinDoorOpen)) continue;
             return levinLock(open);
+        case InspectLocks:
+            if (gameEvent(&activeGame, EclipseDoorOpen)) continue;
+            return rearLocks(open);
         case InspectKeyMap:
             return started(townNoteStart(open, WallKeyMap), "Missing or invalid key map.");
         case ReadSchoolNote:
@@ -282,6 +290,10 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
     if (none.error) return none;
     for (unsigned i = 0; i < interactionCount; i++) {
         const InteractionPoint *point = &interactionPoints[i];
+        // MAP2_S00 entries 74-76 dispatch the same callback for any key.
+        if (point->action == InspectLocks && item >= ItemKeyOfLion && item <= ItemKeyOfScarecrow &&
+            !gameEvent(&activeGame, EclipseDoorOpen) && facingPoint(point))
+            return rearLocks(open);
         ItemId need = required[point->action];
         if (!need || (item && item != need) || !facingPoint(point) || !inventoryAmount(need)) continue;
         switch (point->action) {
@@ -581,7 +593,7 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive(), cafe = cafeActive(), leaving = cafeExitActive();
-    bool fadeNote = townNoteFadesOnReturn();
+    bool fadeNote = townNoteFadesOnReturn() || townLocksVisible();
     unsigned opening = cherylSceneFlag(event->state);
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
@@ -817,7 +829,7 @@ bool fieldEventLocksFlashlight(void)
 
 bool fieldEventCoversRoom(void)
 {
-    return cafeExitMapActive() || churchBellMapActive() || townNoteScreen();
+    return cafeExitMapActive() || churchBellMapActive() || townNoteScreen() || townLocksVisible();
 }
 
 bool fieldEventOwnsEntry(void)

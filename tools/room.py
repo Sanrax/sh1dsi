@@ -302,7 +302,7 @@ def map_interactions(disc):
     boiler_switch, tower_inside, lobby_fan = range(5, 8)
     hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
     score, piano, cafe_exit, note, sketch, clue, kennel = range(16, 23)
-    front_lock, key_map = 23, 24
+    front_lock, key_map, rear_locks = 23, 24, 25
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -340,6 +340,8 @@ def map_interactions(disc):
         ("MAP2_S00", 86, (
             (107, notebook, ((button, 0, save, 5),)),
             (108, notebook, ((button, 0, save, 5),)),
+            (24, rear_locks, ((button, 0, callback, 17), (item, 66, callback, 17),
+                              (item, 67, callback, 17), (item, 68, callback, 17))),
             (29, key_map, ((button, 0, callback, 19),)),
         )),
         ("MAP2_S00", 85, (

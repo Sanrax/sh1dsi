@@ -13,6 +13,8 @@ typedef struct {
 Background *inspectionLoadPicture(FILE *file);
 void inspectionPicture(const Background *image, unsigned gamma, const Glyph *text,
                        const uint16_t *palette, unsigned count);
+// Use the second bitmap only while bank D is free of scenery textures.
+void inspectionTransition(const Background *from, const Background *to, unsigned step);
 void inspectionHidePicture(void);
 typedef struct InspectionChoice InspectionChoice;
 InspectionChoice *inspectionLoadChoice(FILE *file);

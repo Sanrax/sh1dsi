@@ -7,6 +7,8 @@ enum { SchoolNoteTaken = 147, DoghouseNoteTaken = 148, HouseKeyTaken = 149 };
 typedef enum { SchoolNote, Sketchbook, DoghouseNote, Kennel, WallKeyMap } TownInspection;
 bool townNoteStart(SceneOpen open, TownInspection action);
 bool townNoteScreen(void);
+bool townLocksStart(SceneOpen open);
+bool townLocksVisible(void);
 bool townNoteFadesOnReturn(void);
 
 #endif
