@@ -502,7 +502,9 @@ const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char 
         return "Missing or invalid church item data.";
     if ((features & RoomFeatureDrawbridge) && !readAsset(open, "bridgepanel", drawbridgeLoad))
         return "Missing or invalid bridge panel data.";
-    if (!fieldMessageLoad(info->messages, open)) return "Invalid field messages.";
+    // A restored overlay shares geometry but replaces the inspection events.
+    const char *messages = roomOverlay(room) == info->overlay ? info->messages : NULL;
+    if (!fieldMessageLoad(messages, open)) return "Invalid field messages.";
     if (info->pickups) {
         FILE *file = open(info->pickups);
         bool ok = file && pickupLoadField(file, state);

@@ -23,15 +23,17 @@ static const Door pairedDoors[] = {
         .lock = {.flag = RestoredLobbyLatch, .options = DoorUnlatchFromHere}},
     {SchoolLobby, SouthHall, 409600, 95027, 0, -1, 4864,
         .lock = {.flag = RestoredLobbyLatch, .options = DoorSilentWhenLocked}},
-    // MAP1_S06 points 1/2 and MAP2_S00 points 48/49.
+    // MAP2_S00 points 45/46 enter MAP1_S00 (events 113/116) or
+    // MAP1_S06 (112/110). Only the restored lobby allows travel out.
+    // MAP1_S00 points 1/2 instead dispatch inspection events 37/38.
     {SchoolLobby, SchoolStreet, 405913, 67174, 0, 1, 2048,
         .lock = {.flag = SchoolExitWestLatch, .options = DoorUnlatchFromHere | DoorAfterSplitHead}},
     {SchoolStreet, SchoolLobby, -1175552, -740556, 1, 0, 2048,
-        .lock = {.flag = SchoolExitWestLatch, .options = DoorClosesAfterGordon | DoorAfterSplitHead}},
+        .lock = {.flag = SchoolExitWestLatch, .options = DoorClosesAfterGordon}},
     {SchoolLobby, SchoolStreet, 413286, 67174, 0, 1, 2048,
         .lock = {.flag = SchoolExitEastLatch, .options = DoorUnlatchFromHere | DoorAfterSplitHead}},
     {SchoolStreet, SchoolLobby, -1175552, -734003, 1, 0, 2048,
-        .lock = {.flag = SchoolExitEastLatch, .options = DoorClosesAfterGordon | DoorAfterSplitHead}},
+        .lock = {.flag = SchoolExitEastLatch, .options = DoorClosesAfterGordon}},
     // MAP2_S00 points 37–42 connect the alley, yard, house and east street.
     {SchoolStreet, GordonYard, -704512, -597606, -1, 0, 1792},
     {GordonYard, SchoolStreet, 229376, 1564672, 1, 0, 1792},

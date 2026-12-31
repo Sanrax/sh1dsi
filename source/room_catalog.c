@@ -36,7 +36,7 @@ static const RoomDescription roomDescriptions[] = {
     [SouthHall] = {"south", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell,
         .snow = {0,0,0,240,6,10}},
     [SchoolLobby] = {"schoollobby", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell,
-        .snow = {0,0,150,0,6,10}},
+        .messages = "schoolentry", .snow = {0,0,150,0,6,10}},
     [SchoolStreet] = {"schoolstreet", MapOldTown, .features = RoomFeatureBell | RoomFeatureEclipse,
         .nightAsset = "nightstreet", .storage = RoomStreamed,
         .sceneFrom = Cafe, .entryScene = RoomSceneCafeExit, .messages = "townnotices", .pickups = "streetkeys",

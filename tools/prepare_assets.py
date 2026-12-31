@@ -144,7 +144,8 @@ def town_notes(disc, body):
         # MapEvent_DoghouseNote and MapEvent_DoghouseKeyTake. Scripted
         # inspections can run before Harry ever visits the sketchbook alley.
         "townreach.dat": b"SHTG" + town_reach(disc),
-        "townnotices.dat": field_messages(disc, "MAP2_S00", (56, 58)),
+        "townnotices.dat": field_messages(disc, "MAP2_S00", (56, 58, 106, 107, 117)),
+        "schoolentry.dat": field_messages(disc, "MAP1_S00", (37, 38)),
         "dogclue.dat": messages(23),
         "stkennel.dat": b"SHBG" + background(disc.read("TIM/STKENNEL.TIM"), uv_height=239),
         "inkennel.dat": (b"SHBG" + background(disc.read("TIM/INKENNEL.TIM"), uv_height=239)
