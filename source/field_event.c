@@ -520,6 +520,12 @@ const char *fieldEventLoadRoom(FieldArrival entry, GameState *state, const char 
 // These shots take the camera after positioning the player, before the door closes.
 const char *fieldEventBeginArrival(FieldArrival entry, FieldEventAsset open)
 {
+    // MAP2_S00 72 sets 158 on arrival. The automatic event 71 runs
+    // once, before normal control, and sets 159 on exit from the scene.
+    if (entry.scene == RoomSceneEclipse && !gameEvent(&activeGame, EclipseSeen)) {
+        gameSetEvent(&activeGame, EclipseEntered, true);
+        if (!begin(Dialogue, townEclipseStart(open))) return "Missing or invalid eclipse scene.";
+    }
     if (entry.scene == RoomSceneCafeExit && !gameEvent(&activeGame, CafeExitSeen) &&
         !begin(Dialogue, cafeExitStart(open)))
         return "Missing or invalid Cafe exit scene.";

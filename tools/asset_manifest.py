@@ -8,7 +8,7 @@ from pathlib import Path
 
 NAME = "manifest.dat"
 # Increment when the package gains a required asset or changes a file schema.
-VERSION = 89
+VERSION = 90
 HEADER = struct.Struct("<4sHH")
 ENTRY = struct.Struct("<32sI4sI")
 
@@ -30,7 +30,7 @@ FORMATS = {
     "SHDL": (
         "alleyfence alleyobject alleyremains boilerreturn cafeexit cheryltext corpse courtyardintro "
         "cybiltext dahliavoices deadend dream footsteps matchtext openingtext radioalert "
-        "redirect schoolnote sketchbook dogclue levindoor locktext keymaptext streetblock stretcher wheelchair wreck"
+        "redirect schoolnote sketchbook dogclue levindoor locktext eclipse keymaptext streetblock stretcher wheelchair wreck"
     ),
     "SHDP": "bridgepanel",
     "SHEF": "alleyenemies bird courtyardenemies",
@@ -67,7 +67,7 @@ FORMATS = {
     "SHP1": "csaw drill pianotext player",
     "SHP3": "papermap",
     "SHPH": "phone",
-    "SHP5": "alleyitems cafeitems levinitems streetkeys yardkey",
+    "SHP5": "alleyitems cafeitems levinitems yarddrinks streetkeys yardkey",
     "SHPL": "piano",
     "SHR1": "cardslot",
     "SHRA": "radio",
@@ -75,7 +75,7 @@ FORMATS = {
     "SHS1": "score",
     "SHS2": (
         "alleyend alleyentry ambush balkanchurch bridgecontrol cafe gordonhouse gordonyard "
-        "nightmare openingstreet schoolstreet sketchalley levinhouse dogyard"
+        "nightmare openingstreet schoolstreet sketchalley levinhouse dogyard levinyard"
     ),
     "SHT2": "tower",
     "SHTD": "teacherdirectory",

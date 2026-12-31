@@ -1,6 +1,7 @@
 #include "room_catalog.h"
 #include "arena.h"
 #include "map_layout.h"
+#include "game_state.h"
 
 static const RoomVariant restoredSchool = {.overlay = MapSchoolRestored};
 static const RoomVariant restoredBoiler = {
@@ -44,7 +45,10 @@ static const RoomDescription roomDescriptions[] = {
     [SketchbookAlley] = {"sketchalley", MapOldTown, .storage = RoomIndexed, .pickups = "alleyitems",
         .snow = {0,0,0,0,5,6}},
     [LevinHouse] = {"levinhouse", MapOldTown, .audio = FxLocks, .storage = RoomIndexed, .environment = {13,13},
-        .messages = "levinnotices", .pickups = "levinitems"},
+        .features = RoomFeatureEclipse, .messages = "levinnotices", .pickups = "levinitems"},
+    [LevinYard] = {"levinyard", MapOldTown, .storage = RoomIndexed, .pickups = "yarddrinks",
+        .features = RoomFeatureEclipse, .sceneFrom = LevinHouse, .entryScene = RoomSceneEclipse,
+        .snow = {0,0,0,0,5,6}},
     [DogYard] = {"dogyard", MapOldTown, .storage = RoomIndexed, .pickups = "yardkey",
         .messages = "yardnotices", .snow = {0,0,0,0,5,6}},
     [GordonYard] = {"gordonyard", MapOldTown, .storage = RoomIndexed,
@@ -121,6 +125,11 @@ static const RoomVariant *variant(const RoomDescription *info)
 
 EnvironmentPair roomEnvironmentPair(const RoomDescription *info)
 {
+    // MAP2_S00 Map_WorldObjectsUpdate restores the original daylight
+    // and indoor presets after the school boiler return.
+    if ((info->features & RoomFeatureEclipse) && gameEvent(&activeGame, EclipseSeen) &&
+        !gameEvent(&activeGame, BoilerReturnSeen))
+        return (EnvironmentPair){PresetAlleyDark, 3};
     const RoomVariant *active = variant(info);
     return active ? active->environment : info->environment;
 }

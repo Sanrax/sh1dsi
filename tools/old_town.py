@@ -988,6 +988,19 @@ def sketchbook_alley(disc, body):
     return old_town(disc, 85, [(cell,)], objects={cell: objects})
 
 
+def levin_yard(disc, body):
+    # Map_WorldObjectsUpdate, HealthDrink8 and HealthDrink9.
+    cell = (3, 9)
+    data = disc.read("VIN/MAP2_S00.BIN")
+    drinks = []
+    for i, slot in enumerate((21, 22)):
+        pose = struct.unpack_from("<3i3h", data, 0x800f1a28-0x800c9578+20*slot)
+        if (pose[0]//(40*4096), pose[2]//(40*4096)) != cell:
+            raise ValueError("unexpected back yard pickup position")
+        drinks.append((b"DRINK_NE", 42+i, world_fixed_pose(body, pose[:3], pose[3:])))
+    return old_town(disc, 88, [(cell,)], lit=True, objects={cell: drinks})
+
+
 def levin_house(disc, body):
     # MAP2_S00 Map_WorldObjectsInit, Map_WorldObjectsUpdate and USA
     # g_CommonWorldObjectPoses (0x800F1A28). Keep the original Q12 angles.
@@ -1004,7 +1017,7 @@ def levin_house(disc, body):
         if cell not in ((2, 5), (3, 5)):
             raise ValueError("unexpected Levin Street pickup position")
         objects[cell].append((name, 42+i, world_fixed_pose(body, pose[:3], pose[3:])))
-    return old_town(disc, 86, (((2, 5), (3, 5)),), objects=objects)
+    return old_town(disc, 86, (((2, 5), (3, 5)),), lit=True, objects=objects)
 
 
 def gordon_yard(disc):

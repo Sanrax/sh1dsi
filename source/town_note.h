@@ -9,6 +9,7 @@ bool townNoteStart(SceneOpen open, TownInspection action);
 bool townNoteScreen(void);
 bool townLocksStart(SceneOpen open);
 bool townLocksVisible(void);
+bool townEclipseStart(SceneOpen open);
 bool townNoteFadesOnReturn(void);
 
 #endif

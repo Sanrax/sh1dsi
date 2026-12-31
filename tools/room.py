@@ -202,6 +202,7 @@ def map_transitions(disc):
         ((10, 6, 53), (10, 7, 84)),  # Finney Street and the alley
         ((10, 8, 84), (10, 9, 85)),  # Inner gate to the sketchbook
         ((10, 22, 53), (10, 23, 86)),  # Levin Street house, flag 153
+        ((10, 24, 86), (10, 25, 88)),  # Door of Eclipse
         # Both halves of the broken fence lead to a common arrival point
         # on each side. The fourth number is the destination point ID.
         ((10, 30, 53, 35), (10, 33, 87, 32)),
@@ -211,6 +212,15 @@ def map_transitions(disc):
     for map_id, name in ROUTE_OVERLAYS:
         data, points, point_count, events = map_point_tables(disc, name)
         entries = list(map_events(data, events, name))
+        if name == "MAP2_S00":
+            # Entries 69 and 72 have identical travel and sound. The first
+            # trip skips the ordinary fade and sets 158, triggering callback
+            # 18 before control returns. Flag 157 persists after 159.
+            if entries[69:73] != [(0x23, 24, 0, 0x80326, 159, 0),
+                                  (0x23, 25, 0, 0x80306, 159, 0),
+                                  (0, 0, 0, 0x24a, 158, 159),
+                                  (0x23, 24, 0, 0x84326, 157, 158)]:
+                raise ValueError("unexpected Door of Eclipse event sequence")
         # Callback 1 records the locked response. The open flag may also
         # be the prerequisite for travelling through an unlatched door.
         locked = {point: done for trigger, point, _, action, _, done in entries

@@ -13,7 +13,7 @@ typedef enum {
 #include "school_cells.def"
 #undef SCHOOL_CELL
                OpeningStreet = 78, AlleyEntrance = 79, AlleyDeadEnd = 80, NightmareAlley = 81, AlleyAmbush = 82, Cafe = 83,
-               TownAlley = 84, SketchbookAlley = 85, LevinHouse = 86, DogYard = 87,
+               TownAlley = 84, SketchbookAlley = 85, LevinHouse = 86, DogYard = 87, LevinYard = 88,
                BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
@@ -45,9 +45,9 @@ enum {
     RoomFeatureWestLatch = 1, RoomFeaturePhone = 2, RoomFeatureLocker = 4,
     RoomFeatureBoilerLift = 8, RoomFeatureArena = 16, RoomFeatureBell = 32,
     RoomFeatureFlashlightOff = 64, RoomFeatureChurch = 128, RoomFeatureDrawbridge = 256,
-    RoomFeaturePiano = 512, RoomFeatureTower = 1024
+    RoomFeaturePiano = 512, RoomFeatureTower = 1024, RoomFeatureEclipse = 2048
 };
-typedef enum { RoomSceneNone, RoomSceneOpening, RoomSceneCafeWake, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn, RoomSceneCafeExit } RoomEntryScene;
+typedef enum { RoomSceneNone, RoomSceneOpening, RoomSceneCafeWake, RoomSceneOtherworldIntro, RoomSceneChurchBell, RoomSceneBoilerReturn, RoomSceneCafeExit, RoomSceneEclipse } RoomEntryScene;
 unsigned roomFeatures(RoomId room);
 RoomEntryScene roomEntryScene(RoomId from, RoomId room);
 

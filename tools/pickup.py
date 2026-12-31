@@ -408,7 +408,11 @@ def eclipse_keys(disc, *, yard=False):
     ))
 
 
-def levin_pickups(disc):
+def levin_pickups(disc, *, yard=False):
+    if yard:
+        return field_pickups(disc, "MAP2_S00", (
+            (i, 0x21, (64, 66, 124), 1, 6, 0) for i in (21, 22)
+        ))
     # MAP2_S00 callback 2 dispatches by point (145-147 and 170).
     return field_pickups(disc, "MAP2_S00", (
         (6, 0x21, (64, 66, 124), 1, 6, 0),
