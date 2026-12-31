@@ -1,5 +1,19 @@
 #include "glyph.h"
 
+// USA Gfx_MapMsg_StringDraw, STRING_COLORS. The converter folds ~C2
+// and ~C5 into ink 1 and uses ink 2 for ~C3 in non-choice messages.
+uint16_t glyphColor(uint16_t white, unsigned ink)
+{
+    unsigned level = white & 31;
+    if (ink == 1)
+        return level*24/128 | (level << 5) | ((level*40/128) << 10);
+    if (ink == 2) {
+        unsigned green = level*184/128;
+        return level*8/128 | ((green > 31 ? 31 : green) << 5) | ((level*96/128) << 10);
+    }
+    return white & 0x7fff;
+}
+
 bool glyphsRead(FILE *file, Glyph *data, unsigned count)
 {
     if (fread(data, sizeof *data, count, file) != count) return false;

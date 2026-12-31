@@ -10,6 +10,7 @@ typedef struct {
 } Glyph;
 
 bool glyphsRead(FILE *file, Glyph *data, unsigned count);
+uint16_t glyphColor(uint16_t white, unsigned ink);
 unsigned glyphsVisible(const Glyph *text, unsigned count, unsigned elapsed);
 void glyphsDraw(uint16_t *pixels, const Glyph *text, unsigned count);
 

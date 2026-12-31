@@ -329,7 +329,9 @@ void captionDraw(Caption *caption, int bg, const Glyph *page, const uint16_t *pa
     if (page != caption->page || count < caption->drawn) {
         *caption = (Caption){.page = page};
         dmaFillHalfWords(0, bgGetGfxPtr(bg), 256*192);
-        for (unsigned ink = 1; ink < 16; ink++) BG_PALETTE[ink] = palette[ink]&0x7fff;
+        for (unsigned ink = 0; ink < 3; ink++)
+            for (unsigned i = 1; i < 16; i++)
+                BG_PALETTE[16*ink+i] = glyphColor(palette[i], ink);
         bgShow(bg);
     }
     if (count > caption->drawn) {

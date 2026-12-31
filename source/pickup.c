@@ -769,7 +769,7 @@ void pickupDrawPrompt(int bg)
             uint16_t white = fontPalette[i] & 0x7fff;
             unsigned level = white & 31;
             BG_PALETTE[i] = white;
-            BG_PALETTE[16+i] = RGB15(level*24/128, level, level*40/128);
+            BG_PALETTE[16+i] = glyphColor(white, 1);
             for (unsigned j = 0; j < 2; j++)
                 BG_PALETTE[32+j*16+i] = highlight == j ? RGB15(level,0,0) : white;
         }

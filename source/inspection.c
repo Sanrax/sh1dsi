@@ -134,14 +134,8 @@ static void drawMessageGlyph(uint16_t *screen, const PageHeader *text, const Gly
             if (!ink) continue;
             uint16_t color = text->palette[ink];
             if (highlight) color = RGB15(color & 31, 0, 0);
-            else if (g->ink == 1) {
-                unsigned level = color & 31;
-                color = RGB15(level*24/128, level, level*40/128);
-            } else if (g->ink == 2 && text->length == text->count) {
-                // MAP_MSG_CODE_COLOR 3 uses RGB modulation 8,184,96.
-                unsigned level = color & 31, green = level*184/128;
-                color = RGB15(level*8/128, green > 31 ? 31 : green, level*96/128);
-            }
+            else if (g->ink == 1 || (g->ink == 2 && text->length == text->count))
+                color = glyphColor(color, g->ink);
             row[x] = color | BIT(15);
         }
     }
@@ -851,9 +845,8 @@ void slotDrawPrompt(int bg)
         dmaFillHalfWords(0, screen, 256*192);
         for (unsigned i = 1; i < 16; i++) {
             uint16_t white = insertMessage.header.palette[i] & 0x7fff;
-            unsigned level = white & 31;
             BG_PALETTE[i] = white;
-            BG_PALETTE[16+i] = RGB15(level*24/128, level, level*40/128);
+            BG_PALETTE[16+i] = glyphColor(white, 1);
         }
     }
     if (slotShown > drawn) glyphsDraw(screen, insertMessage.glyphs+drawn, slotShown-drawn);
