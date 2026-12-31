@@ -31,9 +31,11 @@ typedef struct {
     uint32_t quads;
 } Batch;
 enum { BatchLayerShift = 3 };
-// Ranks of func_800571D0's OT offsets (2, 0, 4, 33, 66, 99) relative
-// to normal. Use one DSi W step per rank to retain physical occlusion.
-static const int8_t layerRank[] = {0, -1, 1, 2, 3, 4};
+// func_800571D0's OT offsets (2, 0, 4, 33, 66, 99) relative to normal.
+// The nearest layer includes coplanar decals. At oblique angles the melonDS
+// rasterizer can reverse their W order even at 2/128 separation. The
+// matched mat and wall sweeps first retained full coverage at 3/128.
+static const int8_t layerRank[] = {0, -3, 1, 2, 3, 4};
 
 _Static_assert(sizeof(LitPoint) == 10 && sizeof(LitCorner) == 4, "lit room vertex layout");
 
