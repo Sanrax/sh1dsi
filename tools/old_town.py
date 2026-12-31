@@ -963,7 +963,19 @@ def school_street(disc, body):
         (b"PPR1_NEA", 55, world_pose(body, (-154.56, 0, 1.78), (0, -51.7, 0))),
         (b"PPR2_NEA", 55, world_pose(body, (-154.6, 0, 2.22), (0, 74.3, 0))),
     )
-    return old_town(disc, 53, pairs, objects={(-4, 0): scraps})
+    # MAP2_S00 g_WorldObject4[0,2], in the order of eclipse_keys.
+    return old_town(disc, 53, pairs, objects={
+        (-4, 0): scraps,
+        (4, 2): ((b"KEY_HIDE", 42, world_pose(body, (185.76, -0.59, 116.12), (0, 0, 0))),),
+        (2, -1): ((b"KEY_NEAR", 43, world_pose(body, (99.4, -0.35, -33.26), (1.6, 0, 0.9))),),
+    })
+
+
+def dog_yard(disc, body):
+    # Map_WorldObjectsInit and Map_WorldObjectsUpdate, g_WorldObject4[1].
+    cell = (-5, 9)
+    pose = world_pose(body, (-190.42, 0, 376.63), (0, 58.5, 0))
+    return old_town(disc, 87, [(cell,)], objects={cell: ((b"KEY_NEAR", 42, pose),)})
 
 
 def sketchbook_alley(disc, body):

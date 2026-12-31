@@ -154,13 +154,32 @@ def model_corners(tmd, counts, material, first_row, row_offset, *, u_offset=0):
     return data
 
 
+def key_item_column(tmd, clut):
+    # The CLUT grid gives a nominal tile. UNQ44 spans U=129..192,
+    # including a texel across the 64-pixel boundary. Keep every UV.
+    offset, count = struct.unpack_from("<II", tmd, 28)
+    if not count or 12+offset+28*count > len(tmd):
+        raise ValueError("invalid key model primitives")
+    last = max(tmd[16+offset+28*i+4*j] for i in range(count) for j in range(3))
+    return max(clut//4*64, last-63)
+
+
 def key_item_tile(disc, first_row, clut, *, column=0, town=False):
-    # GameFs_MapItemsTextureLoad selects TIM02 for MAP1_S06 and MAP2_S01.
+    # GameFs_MapItemsTextureLoad selects TIM02 for MAP1_S06 and MAP2_S00/S01.
     tim = disc.read("ITEM/TIM02.TIM" if town else "ITEM/TIM01.TIM")
     image = 8 + struct.unpack_from("<I", tim, 8)[0]
     if struct.unpack_from("<I4H", tim, image) != (32780, 896 if town else 0, 0, 64, 256):
         raise ValueError("unexpected key item texture")
-    pixels = b"".join(tim[image+12+y*128+column//2:image+44+y*128+column//2] for y in range(first_row, first_row+64))
+    if not 0 <= column <= 192 or not 0 <= first_row <= 192:
+        raise ValueError("key tile outside TIM")
+    pixels = bytearray()
+    for y in range(first_row, first_row+64):
+        start = image+12+y*128+column//2
+        if column & 1:
+            pixels.extend((tim[i] >> 4) | ((tim[i+1] & 15) << 4) for i in range(start, start+32))
+        else:
+            pixels.extend(tim[start:start+32])
+    pixels = bytes(pixels)
     return pixels, tim[20+clut*32:20+(clut+1)*32]
 
 
@@ -345,8 +364,8 @@ def restroom_shotgun(disc):
     return atlas_bank(disc, "Shotgun", model + prompt_data(disc, 40, map_bearings=True, otherworld=True)), *tim00_tile(disc, 128, 128, 10)
 
 
-def field_pickups(disc, name, items):
-    """Pack one TIM00 inspection model per distinct item in event order."""
+def field_pickups(disc, name, items, *, floor=False):
+    """Pack one inspection model per distinct item in event order."""
     from room_format import LIMITS
 
     entries, models = [], {}
@@ -357,17 +376,36 @@ def field_pickups(disc, name, items):
             tile = corners = b""
             if model:
                 u, v = (clut//4)*64, (clut%4)*64
-                pixels, palette = tim00_tile(disc, u, v, clut)
+                tmd = disc.read(f"ITEM/UNQ{model:02X}.TMD")
+                if model in (66, 67, 68):
+                    u = key_item_column(tmd, clut)
+                    pixels, palette = key_item_tile(disc, v, clut, column=u, town=True)
+                    material = (10+64*clut, 14)
+                else:
+                    pixels, palette = tim00_tile(disc, u, v, clut)
+                    material = (11+64*clut, 15)
                 tile = pixels + palette
-                corners = model_corners(disc.read(f"ITEM/UNQ{model:02X}.TMD"), counts,
-                                        (11+64*clut, 15), v, v, u_offset=u)
+                corners = model_corners(tmd, counts, material, v, v, u_offset=u)
             prompt = prompt_data(disc, message, map_name=name, map_bearings=True)
             models[model] = struct.pack("<H", len(corners)//12) + tile + corners + prompt
         amount = 15 if reward == 192 else 1  # Event_CommonItemTake, before difficulty adjustment
         entries.append((index, reward, amount, list(models).index(model), 0, page))
     if sum(bool(model) for model in models) > LIMITS["PickupTileLimit"]:
         raise ValueError(f"{name} exceeds item texture slots")
-    return pickup_entries(disc, name, entries, len(models)) + b"".join(models.values())
+    bank = pickup_entries(disc, name, entries, len(models), motion=2 if floor else 0)
+    return bank + (town_reach(disc) if floor else b"") + b"".join(models.values())
+
+
+def eclipse_keys(disc, *, yard=False):
+    # MAP2_S00 callbacks 13-15. Only func_800E9A74 plays states 59/60.
+    # All three Scarecrow points share callback 15 and completion flag 152.
+    counts = (76, 61, 148)
+    if yard:
+        return field_pickups(disc, "MAP2_S00", ((60, 67, counts, 10, 29, 0),), floor=True)
+    return field_pickups(disc, "MAP2_S00", (
+        (59, 66, counts, 9, 28, 0),
+        ((61, 62, 63), 68, counts, 11, 30, 0),
+    ))
 
 
 def levin_pickups(disc):

@@ -47,7 +47,9 @@ enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
 enum { ArenaFireActive = 129, ArenaIntroSeen = 130, SplitHeadDefeated = 131,
        ArenaVictorySeen = 132, AlessaFilmSeen = 133, BoilerReturnSeen = 134,
        SchoolBellStarted = 143 };
-enum { LevinDoorOpen = 153, DoghouseDot = 934, FinneyKeyArrow = 916, DogYardKeyLine = 918, EllroyKeyCircle = 920 };
+enum { LionTaken = 150, WoodmanTaken = 151, ScarecrowTaken = 152, LevinDoorOpen = 153,
+       FinneyKeyArrow = 916, FinneyKeyFound = 917, DogYardKeyLine = 918, DogYardKeyFound = 919,
+       EllroyKeyCircle = 920, EllroyKeyFound = 921, DoghouseDot = 934 };
 enum { GordonDoorOpen = 162, BridgeMotorOn = 164, BridgeSwitchUsed = 165, BridgeSpanDown = 166,
        FlaurosPlaced = 176, ChurchDialogueDone = 179, ChurchMovieDone = 181 };
 enum { DifficultyEasy = -1, DifficultyNormal = 0, DifficultyHard = 1 };

@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import struct
 
-from pickup import key_item_tile, model_corners, tim00_tile
+from pickup import key_item_column, key_item_tile, model_corners, tim00_tile
 
 def packaged_items():
     catalog = Path(__file__).resolve().parents[1] / "source/item_catalog.def"
@@ -125,7 +125,8 @@ def item_icon(disc, body, item):
         pixels = b"".join(tim[start+y*64:start+y*64+32] for y in range(row, row+64))
         colors = tim[20+clut*32:20+(clut+1)*32]
     elif page == 14:
-        pixels, colors = key_item_tile(disc, row, clut, column=col, town=item in (65, 71, 72, 83, 84, 100))
+        col = key_item_column(tmd, clut)
+        pixels, colors = key_item_tile(disc, row, clut, column=col, town=item in (65, 66, 67, 68, 71, 72, 83, 84, 100))
     else:
         raise ValueError("unsupported inventory texture page")
     corners = model_corners(tmd, (nv, nn, faces), (material, page), row, row, u_offset=col)

@@ -202,6 +202,10 @@ def map_transitions(disc):
         ((10, 6, 53), (10, 7, 84)),  # Finney Street and the alley
         ((10, 8, 84), (10, 9, 85)),  # Inner gate to the sketchbook
         ((10, 22, 53), (10, 23, 86)),  # Levin Street house, flag 153
+        # Both halves of the broken fence lead to a common arrival point
+        # on each side. The fourth number is the destination point ID.
+        ((10, 30, 53, 35), (10, 33, 87, 32)),
+        ((10, 31, 53, 35), (10, 34, 87, 32)),
     )
     endpoints = {}
     for map_id, name in ROUTE_OVERLAYS:
@@ -226,7 +230,7 @@ def map_transitions(disc):
             key = (sx, sz, dx, dz, map_id, destination_map)
             if trigger == 0x23:
                 _, heading, width = struct.unpack_from("<i2x2B", data, points+source*record_bytes)
-                endpoints[map_id, source, destination_map] = key, width, required, heading
+                endpoints[map_id, source, destination_map] = key, width, required, heading, destination
             rail = (transition >> 24) & 1  # s_EventData.setCameraRail
             # SysState_LoadArea_Update and Game_PlayerMapPositionSet apply
             # different placement rules using the destination's triggerParam1.
@@ -251,17 +255,21 @@ def map_transitions(disc):
         heading = transitions[reverse][1]
         doors[key[4]].append(struct.pack("<HBBHBB", indices[key], room, width, 0, heading, latch))
     for pair in pairs:
-        for (src, point, room), (dest, other, target) in (pair, pair[::-1]):
-            key, width, gate, heading = endpoints[src, point, dest]
-            back, extent, required, inward = endpoints[dest, other, src]
-            if (key[:4] != back[2:4]+back[:2] or transitions[key][1] != inward or
-                    (heading | inward) & 63 or not width or not extent):
+        for (src, point, room, *arrival), (dest, other, target, *reverse) in (pair, pair[::-1]):
+            key, width, gate, heading, destination = endpoints[src, point, dest]
+            back, extent, required, inward, _ = endpoints[dest, other, src]
+            if arrival:
+                if src != dest or not reverse or arrival != [destination] or destination == other:
+                    raise ValueError(f"inconsistent offset door {pair}")
+            elif key[:4] != back[2:4]+back[:2] or transitions[key][1] != inward or (heading | inward) & 63:
                 raise ValueError(f"inconsistent overlay door {pair}")
-            doors[src].append(struct.pack("<HBBHBB", indices[key], room, width, gate, heading, 0))
+            if not width or not extent:
+                raise ValueError(f"empty door trigger {pair}")
+            doors[src].append(struct.pack("<HBBHBB", indices[key], room, width, gate, heading, 3 if arrival else 0))
             if src == dest:
                 continue  # The next iteration emits the other end in the same block.
             doors[src].append(struct.pack("<HBBHBB", 0xffff, target, extent, required, inward, 0))
-    return overlay_tables(b"SHTR", 7, records, doors, "TransitionLimit", "DoorEndLimit")
+    return overlay_tables(b"SHTR", 8, records, doors, "TransitionLimit", "DoorEndLimit")
 
 
 def field_messages(disc, name, indices):

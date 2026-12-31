@@ -145,6 +145,7 @@ typedef struct {
     uint8_t heading, latch;
 } DoorEnd;
 _Static_assert(sizeof(DoorEnd) == 8, "door link format");
+enum { OffsetArrival = 3 }; // Shared arrival point, independent return triggers.
 
 static bool loadMapDoors(FILE *file, unsigned count, unsigned n)
 {
@@ -157,17 +158,29 @@ static bool loadMapDoors(FILE *file, unsigned count, unsigned n)
         const RoomTransition *route = &transitions[pair[0].index];
         bool crossing = route->sourceMap != route->arrivalMap;
         if (crossing ? pair[1].index != UINT16_MAX : pair[1].index >= count) return false;
+        bool offset = pair[0].latch == OffsetArrival;
+        if (offset != (pair[1].latch == OffsetArrival) || (offset && crossing)) return false;
         for (unsigned j = 0; j < 2; j++) {
             DoorEnd end = pair[j], back = pair[1-j];
             const RoomDescription *info = roomDescription(end.room), *other = roomDescription(back.room);
-            if (!end.width || !info || !other || (end.heading & 63) ||
-                end.required >= EventFlagLimit || (end.required && end.latch)) return false;
+            if (!end.width || !info || !other || (!offset && (end.heading & 63)) ||
+                end.required >= EventFlagLimit || (end.required && end.latch && !offset)) return false;
             const int8_t *axis = normal[end.heading >> 6];
             Door *door = &mapDoors[i+j];
             *door = (Door){end.room, back.room, j ? route->arrivalX : route->sourceX,
                            j ? route->arrivalZ : route->sourceZ, axis[0], axis[1], end.width*256};
+            if (offset) {
+                // MAP2_S00 events 87-90. Use each side's actual contact
+                // for selection and collision, leaving arrival to roomDoorSpawn.
+                const RoomTransition *source = &transitions[end.index];
+                if (info->overlay != source->sourceMap || other->overlay != source->arrivalMap) return false;
+                door->x = source->sourceX;
+                door->z = source->sourceZ;
+                if (end.heading & 63) door->oblique = end.heading;
+            }
             if (end.required)
                 door->lock = (DoorLock){.kind = DoorLockEvent, .flag = end.required, .options = DoorHiddenWhenLocked};
+            if (offset) continue;
             if (crossing) {
                 if (end.latch || info->overlay != (j ? route->arrivalMap : route->sourceMap) ||
                     pair[1].heading != route->heading) return false;
@@ -213,7 +226,7 @@ bool roomLoadTransitions(FILE *file, MapOverlay layout, MapOverlay active)
     transitionCount = 0;
     roomDoorCount = StaticDoorCount;
     OverlayTables blocks;
-    if (!overlayTablesRead(file, "SHTR", 7, sizeof *transitions, sizeof(DoorEnd), layout, active, &blocks) ||
+    if (!overlayTablesRead(file, "SHTR", 8, sizeof *transitions, sizeof(DoorEnd), layout, active, &blocks) ||
         !loadTransitions(file, blocks.layout, layout) ||
         !loadMapDoors(file, blocks.layout.first, blocks.layout.second)) return false;
     // Restored layouts keep their physical doors, but use the current

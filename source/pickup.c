@@ -437,15 +437,18 @@ bool pickupActive(void)
     return phase != Inactive;
 }
 
-void pickupCancel(void)
+static void finishPickup(bool accepted)
 {
-    if (phase == Inspecting && field.entries[field.selected].motion == TakeFloor)
+    if (!accepted && phase == Inspecting && (field.entries[field.selected].motion == TakeFloor ||
+                                             activeFlag == LionTaken || activeFlag == ScarecrowTaken))
         gameSetEvent(field.state, activeFlag, false);
     free(field.preview);
     field.preview = NULL;
     phase = Inactive;
     activeFlag = 0;
 }
+
+void pickupCancel(void) { finishPickup(false); }
 
 static unsigned pickupMotion(void)
 {
@@ -635,8 +638,12 @@ PickupSound pickupTick(unsigned pressed)
         break;
     case Preparing: {
         // The PS1 loads the item model with player control frozen.
-        unsigned delay = activeFlag == DrinkHeld ? 23 : activeFlag == GoldHeld ? 32 : 27;
+        // USA MAP2_S00 Event_ItemTake raises the flag 23 VBlanks after
+        // dispatch for both standing keys. A decline keeps the map edit.
+        bool key = activeFlag == LionTaken || activeFlag == ScarecrowTaken;
+        unsigned delay = key || activeFlag == DrinkHeld ? 23 : activeFlag == GoldHeld ? 32 : 27;
         if (++ticks >= delay) {
+            if (key) fieldEventCollect(field.state, activeFlag);
             ticks = 0;
             phase = Inspecting;
         }
@@ -671,7 +678,7 @@ PickupSound pickupTick(unsigned pressed)
                 }
                 if (!accept && pickupMotion() == TakeFloor) gameSetEvent(field.state, activeFlag, false);
                 if (pickupMotion() != TakeStanding) phase = Rising;
-                else pickupCancel();
+                else finishPickup(accept);
                 return accept ? PickupConfirm : PickupCancel;
             }
             if (previous != selected) return PickupMove;

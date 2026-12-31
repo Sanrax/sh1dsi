@@ -192,10 +192,11 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
         const Door *d = roomDoor(i);
         if (d->room != room) continue;
         if (edgeCount == sizeof edges/sizeof edges[0]) return false;
-        int tx = d->nz, tz = -d->nx;
-        int halfX = tx*d->halfWidth, halfZ = tz*d->halfWidth;
+        int tx = d->oblique ? cosLerp(d->oblique*128) : d->nz*4096;
+        int tz = d->oblique ? -sinLerp(d->oblique*128) : -d->nx*4096;
+        int halfX = tx*d->halfWidth/4096, halfZ = tz*d->halfWidth/4096;
         edges[edgeCount++] = (Edge){d->x+halfX, d->z+halfZ, d->x-halfX, d->z-halfZ,
-                                    tx*4096, tz*4096, 0, 0};
+                                    tx, tz, 0, 0};
     }
     return true;
 }

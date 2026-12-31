@@ -427,6 +427,12 @@ bool fieldEventDefeat(GameState *state)
 void fieldEventCollect(GameState *state, unsigned flag)
 {
     if (!gameSetEvent(state,flag,true)) return;
+    // MAP2_S00 callbacks 13-15 cross out only marks Harry has copied.
+    // The standing callbacks see Event_ItemTake's temporary flag. The
+    // Woodman callback waits for InvItemCmd_AddItem before marking.
+    if (flag == LionTaken && gameEvent(state,FinneyKeyArrow)) gameSetEvent(state,FinneyKeyFound,true);
+    if (flag == WoodmanTaken && gameEvent(state,DogYardKeyLine)) gameSetEvent(state,DogYardKeyFound,true);
+    if (flag == ScarecrowTaken && gameEvent(state,EllroyKeyCircle)) gameSetEvent(state,EllroyKeyFound,true);
     if (roomCurrent() == Cafe) {
         // MAP0_S01 MapEvent_MapItemTake and Map_WorldObjectsUpdate.
         if (flag == 38) {

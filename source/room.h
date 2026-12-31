@@ -13,7 +13,7 @@ typedef enum {
 #include "school_cells.def"
 #undef SCHOOL_CELL
                OpeningStreet = 78, AlleyEntrance = 79, AlleyDeadEnd = 80, NightmareAlley = 81, AlleyAmbush = 82, Cafe = 83,
-               TownAlley = 84, SketchbookAlley = 85, LevinHouse = 86,
+               TownAlley = 84, SketchbookAlley = 85, LevinHouse = 86, DogYard = 87,
                BridgeControl = 57, BalkanChurch = 56, GordonHouse = 55, GordonYard = 54, SchoolStreet = 53, SchoolLobby = 52, SplitHeadArena = 51, OtherworldMensRestroom = 50, OtherworldBoilerRoom = 49, OtherworldBasementStorage = 48,
                OtherworldBasementStair = 47, OtherworldEastLanding = 46,
                OtherworldEastClassroomNorth = 45, OtherworldEastClassroomSouth = 44,
@@ -79,6 +79,7 @@ typedef struct {
     RoomId room, other;
     int x, z, nx, nz, halfWidth;
     uint8_t fallbackSound;
+    uint8_t oblique; // Authored heading for a non-cardinal TouchObbFacing edge.
     DoorLock lock;
 } Door;
 extern unsigned roomDoorCount;
