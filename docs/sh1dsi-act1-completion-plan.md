@@ -31,8 +31,9 @@
 * [x] Read the school note and the two sketchbook pages. Check both voices, the Midwich circle, normal playback, both Start skips and inventory Look from the earned Cafe save.
 * [x] From the Cafe notebook, approach the doghouse before and after collecting the clue. Check decline, retry, the exchange for the House Key and the empty doghouse in melonDS.
 * [x] Replay the return from the school drawing to Levin from the earned Cafe save. Check the missing pavement at the 84/83 seam, validate all 158 candidates and inject sector read faults on host. See [port status](PORT_STATUS.md) for results.
-* [ ] Retest the reported `f4cd111` post-alley freeze on DSpico with matching ROM and regenerated assets. The melonDS run did not reproduce the freeze.
-* [ ] **Old Town route & key hunt** — Unlock the Levin Street house, copy the wall map, collect the three keys, open the rear door and reach Midwich. Verify continuity from New Game with live encounters.
+* [ ] Retest the reported `f4cd111` post-alley freeze and transient roof stretch on DSpico with matching ROM and regenerated assets. The melonDS run did not reproduce the freeze.
+* [x] From the earned Cafe notebook, unlock the Levin Street house, copy and reread the wall map, take all four supplies, save and cold Continue. Check exit and re-entry.
+* [ ] **Old Town route & key hunt** — Collect the three keys, open the rear door and reach Midwich. Verify continuity from New Game with live encounters.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
