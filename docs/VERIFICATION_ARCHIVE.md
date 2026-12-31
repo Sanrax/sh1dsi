@@ -2291,3 +2291,11 @@ Visible melonDS 1.1 DSi mode with virtual DLDI, school segment on `2ecf2bb` and 
 ## Earlier ordering checks before the oblique surface sweeps
 
 - The converter dropped the three farthest func_800571D0 offsets. The Cafe wall (66) and poster (2) were only 2/256 m apart. The W buffer now separates all six ranks by 1/128 of eye depth per rank. Host checks covered 744 Cafe and school models, 60 seam runs, 14 opening sectors and 21 school street sectors. Seven melonDS notebook views showed no further wall streaks across the lettering. The piano shortcut reached the south hall twice and the infirmary with the silver medallion. Check oblique and overlapping fixtures on DSpico.
+
+## Focused Cafe checks preceding the New Game notebook chain
+
+- A focused melonDS replay skipped Cybil, collected two drinks and the flashlight, declined then accepted the map, and picked up the knife. The handgun retained 15 rounds and the equipped slot stayed empty. Four inspection tiles use 8 KiB of bank C. The host fixture checked six independent flags, restored visibility and the radio lock. The map preview uses the paper map palette.
+
+- The Cafe notebook uses USA point 10. A focused melonDS save followed by a cold production Continue restored the pose, 100 HP, handgun with 15 rounds, one drink, flashlight and map. The map opened on the lower screen. Host checks covered 11 slots, 540 interrupted write lengths, the fight lock and the post-fight save flags.
+- Cafe inspections use ten ordered PS1 events for eight messages. The host checked the radio and notebook gates in three story states. In melonDS the pinball and blocked door prompts displayed correctly. The collision converter now lets Harry cross the level mat at the exit. All other room files stayed byte-identical.
+- The map pickup uses the CAFE2 camera while movement stays live. The 17-bone Air Screamer occupies 8 KiB and six palettes in bank B alongside Cybil in a separate slot. The host checked the 7.5-second wait, turn and distance cutoff. A focused melonDS run showed wings through the blinds and returned to road 73. Both counter pickups still worked.

@@ -34,7 +34,8 @@
 * [ ] Retest the reported `f4cd111` post-alley freeze and transient roof stretch on DSpico with matching ROM and regenerated assets. The melonDS run did not reproduce the freeze.
 * [x] From the earned Cafe notebook, unlock the Levin Street house, copy and reread the wall map, take all four supplies, save and cold Continue. Check exit and re-entry.
 * [x] Check the locked response and House key caption against USA text and colors. Audit the six model priorities across packed scenes and repeat the Cafe mat and Levin wall camera sweeps in melonDS. Check physical occlusion on DSpico separately.
-* [ ] **Old Town route & key hunt** — Collect the three keys, open the rear door and reach Midwich. Verify continuity from New Game with live encounters.
+* [x] From the earned Levin notebook, collect Woodman, Lion and Scarecrow with declines and retries, return to the notebook and cold Continue. Check mark timing against USA 1.1.
+* [ ] Open the rear door, play the eclipse scene and reach Midwich. Verify continuity from New Game with live encounters.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
