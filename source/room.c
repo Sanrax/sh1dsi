@@ -279,7 +279,7 @@ static bool loadRoom(FILE *file, RoomId room, long sectionEnd, const uint8_t *me
     lightColors = NULL;
     if (shaded) {
         if (roomRead(&lightCount, sizeof lightCount, 1, &input) != 1 ||
-            !lightCount || lightCount > RoomVertexLimit)
+            !lightCount || lightCount > (street ? StreetLightLimit : RoomVertexLimit))
             return false;
         lightPoints = malloc(lightCount*sizeof *lightPoints);
         lightColors = malloc(lightCount*sizeof *lightColors);

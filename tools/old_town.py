@@ -257,7 +257,7 @@ def shaded_geometry(groups, pages, rows, local):
             for x, y, z, u, v, normal in quad:
                 vertices[key].extend(struct.pack("<3hBB", x, y, z, u, v))
                 normals[key].extend(normal)
-    return lit_geometry(vertices, normals, local)
+    return lit_geometry(vertices, normals, local, point_limit=LIMITS["StreetLightLimit"])
 
 
 GX_QUADS, GX_QUAD_STRIP = 1, 3
@@ -941,8 +941,20 @@ def old_town(disc, room, coordinates, *, prefix="THR", scenery=None, lit=False, 
 
 
 
-def school_street(disc, body):
-    pairs = [tuple(sorted(pair)) for pair in pairwise(OLD_TOWN_ROUTE)]
+def school_street(disc, body, *, night=False):
+    # Connected THR floor edges west of the cut, starting at MAP2_S00
+    # point 27. Each row lists the left and bottom ends of X and Z seams.
+    # The southern continuation through Gordon's house is a separate
+    # street network, only used after MAP1_S06.
+    west = {
+        -6: ([-7, -6], [-7, -6, -5]),
+        -5: ([-8, -7, -6], [-7, -6, -5]),
+        -4: ([-7], [-7, -6]),
+        **{z: ([-7, -6], [-7, -6, -5]) for z in (-3, -2, -1, 0, 2)},
+         1: ([-7], [-7, -6, -5]),
+         3: ([-7, -6], []),
+    }
+    pairs = [] if night else [tuple(sorted(pair)) for pair in pairwise(OLD_TOWN_ROUTE)]
     # THR floor seams on the Cafe side of Levin Street. Keep the two
     # street networks separate across the collapse. Each row lists the
     # westernmost or southernmost chunk of every traversable seam.
@@ -955,16 +967,18 @@ def school_street(disc, body):
          3: (range(-4, 4), [-1, 0]),
          4: ([-1], []),
     }
-    for z, (horizontal, vertical) in east.items():
-        pairs.extend(((x, z), (x+1, z)) for x in horizontal)
-        pairs.extend(((x, z), (x, z+1)) for x in vertical)
+    for region in (east, west):
+        for z, (horizontal, vertical) in region.items():
+            pairs.extend(((x, z), (x+1, z)) for x in horizontal)
+            pairs.extend(((x, z), (x, z+1)) for x in vertical)
+    pairs = list(dict.fromkeys(pairs))
     # MAP2_S00 Map_WorldObjectsInit, objects 2 and 3 share flag 148.
     scraps = (
         (b"PPR1_NEA", 55, world_pose(body, (-154.56, 0, 1.78), (0, -51.7, 0))),
         (b"PPR2_NEA", 55, world_pose(body, (-154.6, 0, 2.22), (0, 74.3, 0))),
     )
     # MAP2_S00 g_WorldObject4[0,2], in the order of eclipse_keys.
-    return old_town(disc, 53, pairs, objects={
+    return old_town(disc, 53, pairs, lit=night, objects={
         (-4, 0): scraps,
         (4, 2): ((b"KEY_HIDE", 42, world_pose(body, (185.76, -0.59, 116.12), (0, 0, 0))),),
         (2, -1): ((b"KEY_NEAR", 43, world_pose(body, (99.4, -0.35, -33.26), (1.6, 0, 0.9))),),
@@ -975,7 +989,7 @@ def dog_yard(disc, body):
     # Map_WorldObjectsInit and Map_WorldObjectsUpdate, g_WorldObject4[1].
     cell = (-5, 9)
     pose = world_pose(body, (-190.42, 0, 376.63), (0, 58.5, 0))
-    return old_town(disc, 87, [(cell,)], objects={cell: ((b"KEY_NEAR", 42, pose),)})
+    return old_town(disc, 87, [(cell,)], lit=True, objects={cell: ((b"KEY_NEAR", 42, pose),)})
 
 
 def sketchbook_alley(disc, body):
@@ -985,7 +999,7 @@ def sketchbook_alley(disc, body):
         (b"SKB2_NEA", 54, world_pose(body, (-186.68, -0.483, 300.829), (4.1, -74.05, -9.5))),
         (b"IRONPIPE", 42, world_pose(body, (-187.591, -0.093, 300.271), (4.4, 36.8, 2.9))),
     )
-    return old_town(disc, 85, [(cell,)], objects={cell: objects})
+    return old_town(disc, 85, [(cell,)], lit=True, objects={cell: objects})
 
 
 def levin_yard(disc, body):
@@ -1021,7 +1035,7 @@ def levin_house(disc, body):
 
 
 def gordon_yard(disc):
-    return old_town(disc, 54, (((1, 9),),))
+    return old_town(disc, 54, (((1, 9),),), lit=True)
 
 
 def gordon_house(disc):

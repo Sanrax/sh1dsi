@@ -18,6 +18,7 @@ typedef struct {
     MapOverlay overlay;
     const RoomVariant *restored;
     const char *enemyAssets[EnemyTextureSlots];
+    const char *nightAsset; // Optional geometry with per-vertex normals for the flashlight.
     const char *messages;
     const char *pickups; // Optional event-ordered pickup bank.
     RoomStorage storage;

@@ -422,6 +422,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         south = school_room(disc, 13)
         school_lobby = school_room(disc, 52)
         street = school_street(disc, body)
+        night_street = school_street(disc, body, night=True)
         opening["sketchalley.dat"] = sketchbook_alley(disc, body)
         opening["alleyitems.dat"] = alley_pickups(disc)
         opening.update(town_notes(disc, body))
@@ -537,6 +538,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         "south.dat": south,
         "schoollobby.dat": school_lobby,
         "schoolstreet.dat": street,
+        "nightstreet.dat": night_street,
         "gordonyard.dat": yard,
         "gordonhouse.dat": house,
         "balkanchurch.dat": church,

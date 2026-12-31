@@ -119,7 +119,7 @@ def opening_assets(disc, body, indexed_tim):
         "streetblock.dat": silent_line(35),
         "wreck.dat": silent_line(37),
         "openingstreet.dat": street,
-        "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))]),
+        "alleyentry.dat": old_town(disc, 79, [((-3, 5), (-3, 6))], lit=True),
         "openingfilm.dat": movie_data(disc, "M1_03500"),
         "opening.dat": struct.pack("<4s3i", b"SHO6", *origin) + track + look + darkness + triggers,
         "cheryl.dat": scene_model(disc, "SRL", "SRL", b"SHCH", 56),

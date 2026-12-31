@@ -37,21 +37,22 @@ static const RoomDescription roomDescriptions[] = {
         .snow = {0,0,0,240,6,10}},
     [SchoolLobby] = {"schoollobby", MapSchoolGround, &restoredSchool, .features = RoomFeatureBell,
         .snow = {0,0,150,0,6,10}},
-    [SchoolStreet] = {"schoolstreet", MapOldTown, .features = RoomFeatureBell, .storage = RoomStreamed,
+    [SchoolStreet] = {"schoolstreet", MapOldTown, .features = RoomFeatureBell | RoomFeatureEclipse,
+        .nightAsset = "nightstreet", .storage = RoomStreamed,
         .sceneFrom = Cafe, .entryScene = RoomSceneCafeExit, .messages = "townnotices", .pickups = "streetkeys",
         .snow = {0,-2855,-1825,-1775,5,6}},
-    [TownAlley] = {"alleyentry", MapOldTown, .storage = RoomIndexed, .sharedLayout = AlleyEntrance,
+    [TownAlley] = {"alleyentry", MapOldTown, .storage = RoomIndexed, .features = RoomFeatureEclipse, .sharedLayout = AlleyEntrance,
         .snow = {0,0,0,0,5,6}},
-    [SketchbookAlley] = {"sketchalley", MapOldTown, .storage = RoomIndexed, .pickups = "alleyitems",
+    [SketchbookAlley] = {"sketchalley", MapOldTown, .storage = RoomIndexed, .features = RoomFeatureEclipse, .pickups = "alleyitems",
         .snow = {0,0,0,0,5,6}},
     [LevinHouse] = {"levinhouse", MapOldTown, .audio = FxLocks, .storage = RoomIndexed, .environment = {13,13},
         .features = RoomFeatureEclipse, .messages = "levinnotices", .pickups = "levinitems"},
     [LevinYard] = {"levinyard", MapOldTown, .storage = RoomIndexed, .pickups = "yarddrinks",
         .features = RoomFeatureEclipse, .sceneFrom = LevinHouse, .entryScene = RoomSceneEclipse,
         .snow = {0,0,0,0,5,6}},
-    [DogYard] = {"dogyard", MapOldTown, .storage = RoomIndexed, .pickups = "yardkey",
+    [DogYard] = {"dogyard", MapOldTown, .storage = RoomIndexed, .features = RoomFeatureEclipse, .pickups = "yardkey",
         .messages = "yardnotices", .snow = {0,0,0,0,5,6}},
-    [GordonYard] = {"gordonyard", MapOldTown, .storage = RoomIndexed,
+    [GordonYard] = {"gordonyard", MapOldTown, .storage = RoomIndexed, .features = RoomFeatureEclipse,
         .snow = {0,0,0,0,5,6}},
     [GordonHouse] = {"gordonhouse", MapOldTown, .storage = RoomIndexed, .environment = {13,13},
         .snow = {1113,1283,0,3035,5,6}},
@@ -123,13 +124,17 @@ static const RoomVariant *variant(const RoomDescription *info)
     return info->restored && arenaCleared() ? info->restored : NULL;
 }
 
-EnvironmentPair roomEnvironmentPair(const RoomDescription *info)
+static bool night(const RoomDescription *info)
 {
     // MAP2_S00 Map_WorldObjectsUpdate restores the original daylight
     // and indoor presets after the school boiler return.
-    if ((info->features & RoomFeatureEclipse) && gameEvent(&activeGame, EclipseSeen) &&
-        !gameEvent(&activeGame, BoilerReturnSeen))
-        return (EnvironmentPair){PresetAlleyDark, 3};
+    return (info->features & RoomFeatureEclipse) && gameEvent(&activeGame, EclipseSeen) &&
+           !gameEvent(&activeGame, BoilerReturnSeen);
+}
+
+EnvironmentPair roomEnvironmentPair(const RoomDescription *info)
+{
+    if (night(info)) return (EnvironmentPair){PresetAlleyDark, 3};
     const RoomVariant *active = variant(info);
     return active ? active->environment : info->environment;
 }
@@ -138,6 +143,7 @@ const char *roomAssetName(RoomId room)
 {
     const RoomDescription *info = roomDescription(room);
     if (!info) return NULL;
+    if (info->nightAsset && night(info)) return info->nightAsset;
     const RoomVariant *active = variant(info);
     return active && active->asset ? active->asset : info->asset;
 }

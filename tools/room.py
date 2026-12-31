@@ -203,6 +203,7 @@ def map_transitions(disc):
         ((10, 8, 84), (10, 9, 85)),  # Inner gate to the sketchbook
         ((10, 22, 53), (10, 23, 86)),  # Levin Street house, flag 153
         ((10, 24, 86), (10, 25, 88)),  # Door of Eclipse
+        ((10, 26, 88), (10, 27, 53)),  # back yard and west side of Levin
         # Both halves of the broken fence lead to a common arrival point
         # on each side. The fourth number is the destination point ID.
         ((10, 30, 53, 35), (10, 33, 87, 32)),
@@ -1007,7 +1008,7 @@ def corner_normal(data, refs, normals, face, corner):
     return normals[index]
 
 
-def lit_geometry(groups, normals, local):
+def lit_geometry(groups, normals, local, *, point_limit=LIMITS["RoomVertexLimit"]):
     result = bytearray()
     batches = sorted(groups.items(), key=lambda group: (batch_order(group[0][3]), group[0]))
     # Share points across texture seams within one object's local frame.
@@ -1025,7 +1026,7 @@ def lit_geometry(groups, normals, local):
             point = points.setdefault(position + normal[0][:3] + bytes([local[key[0]]]), len(points))
             batch.extend(struct.pack("<H2s", point, uv))
         corners[key] = batch
-    if len(points) > LIMITS["RoomVertexLimit"]:
+    if len(points) > point_limit:
         raise ValueError("room lighting vertices exceed capacity")
     result.extend(struct.pack("<H", len(points)))
     result.extend(b"".join(points))
