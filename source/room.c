@@ -389,8 +389,8 @@ static bool holdingFrame;
 static void releaseFrame(void)
 {
     swiWaitForVBlank();
+    lightingCaptureEnd();
     REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | DISPLAY_MODE_NORMAL;
-    vramSetBankA(VRAM_A_MAIN_BG);
     holdingFrame = false;
 }
 
@@ -399,16 +399,16 @@ int roomStreamUpdate(int x, int z)
     const CameraVector *center = cinematicStreamCenter();
     int ready = center ? sectorStreamFocus(&stream, center->x, center->z) : sectorStreamRead(&stream, x, z);
     if (ready <= 0) return ready;
-    // Bank A is available for display capture between bitmap overlays.
-    if (REG_DISPCNT & (DISPLAY_BG2_ACTIVE | DISPLAY_BG3_ACTIVE)) return 0;
+    if (!lightingCanCapture()) return 0;
     if (REG_VCOUNT < 192 || REG_VCOUNT >= 258) swiWaitForVBlank();
     vramSetBankA(VRAM_A_LCD);
+    lightingCaptureBegin();
     REG_DISPCAPCNT = DCAP_ENABLE | DCAP_SIZE(DCAP_SIZE_256x192) |
                      DCAP_BANK(DCAP_BANK_VRAM_A) | DCAP_SRC_A(DCAP_SRC_A_COMPOSITED);
     swiWaitForVBlank();
     if (REG_DISPCAPCNT & DCAP_ENABLE) {
         REG_DISPCAPCNT = 0;
-        vramSetBankA(VRAM_A_MAIN_BG);
+        lightingCaptureEnd();
         return 0;
     }
     REG_DISPCNT = (REG_DISPCNT & ~DISPLAY_MODE_MASK) | MODE_VRAM_A;

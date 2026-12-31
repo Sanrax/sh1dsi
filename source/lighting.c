@@ -214,6 +214,42 @@ void lightingScreen(bool active)
     if (update) oamUpdate(&oamMain);
 }
 
+// A flat field brightness mask can be reproduced from a single row
+// while bank A holds the captured frame. Leave captions, inspections
+// and the transparent margins of a cinematic border undisturbed.
+bool lightingCanCapture(void)
+{
+    if (REG_DISPCNT & DISPLAY_BG3_ACTIVE) return false;
+    return !(REG_DISPCNT & DISPLAY_BG2_ACTIVE) || (backdropVisible && !borderVisible);
+}
+
+static struct { bool active; uint8_t bank; int16_t stride; } capture;
+
+void lightingCaptureBegin(void)
+{
+    if (!(REG_DISPCNT & DISPLAY_BG2_ACTIVE)) return;
+    capture.active = true;
+    capture.bank = VRAM_G_CR;
+    capture.stride = REG_BG2PD;
+    // BG2 uses bitmap base 4. Bank A has already moved to LCD mode.
+    vramSetBankG(VRAM_G_MAIN_BG_0x06010000);
+    dmaFillHalfWords(0xffff, bgGetGfxPtr(2), 256);
+    REG_BG2PD = 0;
+}
+
+void lightingCaptureEnd(void)
+{
+    if (capture.active) {
+        VRAM_G_CR = capture.bank;
+        REG_BG2PD = capture.stride;
+    }
+    vramSetBankA(VRAM_A_MAIN_BG);
+    if (!capture.active) return;
+    // The 96 KiB capture overwrote the first 32 KiB of the BG2 mask.
+    dmaFillHalfWords(0xffff, bgGetGfxPtr(2), 32*1024);
+    capture.active = false;
+}
+
 static int interpolate(int from, int to, int weight)
 {
     return from + (to-from)*weight/FullBeam;
