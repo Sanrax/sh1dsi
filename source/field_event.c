@@ -79,7 +79,8 @@ typedef enum {
     PressBoilerSwitch, InspectTowerInside, InspectLobbyFan,
     InspectHand, InspectSlot, InspectStall, InspectLocker, InspectDirectory, InspectBridge,
     InspectNotebook, AnswerPhone, InspectScore, InspectPiano, InspectCafeExit,
-    ReadSchoolNote, InspectSketchbook, ReadDoghouseNote, InspectKennel, InteractionCount
+    ReadSchoolNote, InspectSketchbook, ReadDoghouseNote, InspectKennel,
+    UnlockLevinHouse, InspectKeyMap, InteractionCount
 } Interaction;
 _Static_assert((int)InteractionCount == InteractionKinds, "interaction IDs");
 
@@ -166,6 +167,11 @@ static FieldInteraction drain(const char *directory, DrainPoint point, bool plug
     return started(ok, "Missing or invalid roofdrain.dat.");
 }
 
+static FieldInteraction levinLock(FieldEventAsset open)
+{
+    return started(begin(Dialogue, fieldDoorLevin(open)), "Missing or invalid house door message.");
+}
+
 static FieldInteraction inspect(const char *directory, TowerPoint tower, FieldEventAsset open)
 {
     FieldInteraction result = {.handled = true, .changed = true};
@@ -173,6 +179,11 @@ static FieldInteraction inspect(const char *directory, TowerPoint tower, FieldEv
         const InteractionPoint *point = &interactionPoints[i];
         if (!facingPoint(point)) continue;
         switch (point->action) {
+        case UnlockLevinHouse:
+            if (gameEvent(&activeGame, LevinDoorOpen)) continue;
+            return levinLock(open);
+        case InspectKeyMap:
+            return started(townNoteStart(open, WallKeyMap), "Missing or invalid key map.");
         case ReadSchoolNote:
             if (gameEvent(&activeGame, SchoolNoteTaken)) continue;
             return started(townNoteStart(open, SchoolNote), "Missing or invalid school note.");
@@ -258,6 +269,7 @@ static FieldInteraction usePuzzleItem(ItemId item, FieldInteraction result)
 FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, ItemId item)
 {
     static const ItemId required[InteractionCount] = {
+        [UnlockLevinHouse] = ItemHouseKey,
         [InspectHand] = ItemChemical, [InspectSlot] = ItemPictureCard,
         [InspectBallDrain] = ItemRubberBall, [InspectBridge] = ItemDrawbridgeKey
     };
@@ -273,6 +285,9 @@ FieldInteraction fieldEventUse(const char *directory, FieldEventAsset open, Item
         ItemId need = required[point->action];
         if (!need || (item && item != need) || !facingPoint(point) || !inventoryAmount(need)) continue;
         switch (point->action) {
+        case UnlockLevinHouse:
+            if (gameEvent(&activeGame, LevinDoorOpen)) return none;
+            return levinLock(open);
         case InspectHand:
             if (!statueStart()) return none;
             setBrightness(1, 0);
@@ -560,7 +575,7 @@ const char *fieldEventStartRoom(FieldArrival entry, GameState *state, const char
 static void updateCinematic(FieldEventUpdate *event)
 {
     bool church = dahliaActive(), cafe = cafeActive(), leaving = cafeExitActive();
-    bool skippedNote = townNoteSkipping();
+    bool fadeNote = townNoteFadesOnReturn();
     unsigned opening = cherylSceneFlag(event->state);
     if (!opening) opening = openingSceneFlag();
     if (!opening) opening = alleySceneFlag(event->state);
@@ -584,7 +599,7 @@ static void updateCinematic(FieldEventUpdate *event)
         gameSetEvent(event->state, 8, true);
     }
     event->result->clearOverlay = true;
-    if (skippedNote) {
+    if (fadeNote) {
         event->result->fade = 25;
         event->result->blackout = true;
     } else if (church || leaving) {

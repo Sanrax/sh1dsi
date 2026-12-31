@@ -23,6 +23,7 @@ TOWN_PROPS = {
     FLAUROS_BATCH: ("Pickup", 0), DRAWBRIDGE_KEY_BATCH: ("Pickup", 1),
     DRAWBRIDGE_SPAN_BATCH: "DrawbridgeSpan", WHEELCHAIR_BATCH: "Wheelchair",
     **{42+i: ("Pickup", i) for i in range(LIMITS["RoomPickupLimit"])},
+    **{56+i: ("UntilEvent", 154+i) for i in range(3)},
     54: ("UntilEvent", 147), 55: ("UntilEvent", 148),
     50: "CafeInside", 51: "CafeIntact", 52: "CafeBroken", 53: "CafeOutside",
 }
@@ -566,13 +567,18 @@ def pack_tiles(tiles, occupancy, remapped, textures, cluts, source_textures=None
 
 
 def world_pose(body, position, angles):
+    return world_fixed_pose(body, tuple(int(v*4096) for v in position),
+                            tuple(int(v*4096/360) for v in angles))
+
+
+def world_fixed_pose(body, position, angles):
     # WorldObjects_Add stores X and Z angles in Q10. WorldObjects_Draw
     # expands them for Math_RotMatrixZxyNeg (USA 0x80096C94). Match the
     # libkmath signed products and truncation of each sum toward zero.
     table = struct.unpack_from("<4096h", body, 0x8002ba04-0x80024b60)
     if table[::1024] != (0, 4096, 0, -4096):
         raise ValueError("unexpected world rotation table")
-    x, y, z = (-int(v*4096/360) for v in angles)
+    x, y, z = (-v for v in angles)
     x, z = -(-x & ~3), -(-z & ~3)
 
     def sine(a):
@@ -590,7 +596,7 @@ def world_pose(body, position, angles):
     return (half(b+d), half(a-c), -sine(y)*cosine(x) >> 12,
             -sine(z)*cosine(x) >> 12, cosine(z)*cosine(x) >> 12, sine(x),
             half(a+c), half(d-b), cosine(y)*cosine(x) >> 12,
-            *(int(v*4096) >> 4 for v in position))
+            *(v >> 4 for v in position))
 
 
 def street_sector(disc, room, prefix, coordinates, external, external_models, scenery=(), lit=False, replacements=None, objects=None, road_edges=()):
@@ -682,11 +688,20 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
                         resident.add(key[0])
                         groups[key].append(quad)
 
+    common = None
     for cell, (data, models, pages) in zip(coordinates, chunks):
         for name, state, pose in (objects or {}).get(cell, ()):
-            x, y, z = pose[9:]
-            pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
-            append_model(groups, models[name], pages, cluts, pose, (-origin[0], 0, -origin[1]),
+            if name in models:
+                model, source_pages = models[name], pages
+            else:
+                if common is None:
+                    common = model_directory(disc.read("BG/BG_ITEM.PLM"))
+                model = common[name]
+                source_pages = (0, material_page("TIM/BG_ETC.TIM"))
+            if state:
+                x, y, z = pose[9:]
+                pivots[state] = (2*(x-origin[0]), -2*y, 2*(origin[1]-z))
+            append_model(groups, model, source_pages, cluts, pose, (-origin[0], 0, -origin[1]),
                          state=state, lit=lit)
 
     if room == 83:
@@ -959,6 +974,25 @@ def sketchbook_alley(disc, body):
         (b"IRONPIPE", 42, world_pose(body, (-187.591, -0.093, 300.271), (4.4, 36.8, 2.9))),
     )
     return old_town(disc, 85, [(cell,)], objects={cell: objects})
+
+
+def levin_house(disc, body):
+    # MAP2_S00 Map_WorldObjectsInit, Map_WorldObjectsUpdate and USA
+    # g_CommonWorldObjectPoses (0x800F1A28). Keep the original Q12 angles.
+    objects = defaultdict(list)
+    # D_800F570C is the save pad on the table by points 107 and 108.
+    pad = world_pose(body, (117.681641, -1.01, 216.263), (0, 193.51, 0))
+    objects[2, 5].append((b"PAD_NEAR", 0, pad))
+    for i, (name, y) in enumerate(((b"JO0A_HID", -0.81), (b"JO0B_HID", -0.57), (b"JO0C_HID", -0.32))):
+        objects[2, 5].append((name, 56+i, world_pose(body, (111.94, y, 216.25), (0, 0, 0))))
+    data = disc.read("VIN/MAP2_S00.BIN")
+    for i, (slot, name) in enumerate(((6, b"DRINK_NE"), (7, b"BULLET_N"), (8, b"BULLET_N"), (31, b"AIDKIT_N"))):
+        pose = struct.unpack_from("<3i3h", data, 0x800f1a28-0x800c9578+20*slot)
+        cell = (pose[0]//(40*4096), pose[2]//(40*4096))
+        if cell not in ((2, 5), (3, 5)):
+            raise ValueError("unexpected Levin Street pickup position")
+        objects[cell].append((name, 42+i, world_fixed_pose(body, pose[:3], pose[3:])))
+    return old_town(disc, 86, (((2, 5), (3, 5)),), objects=objects)
 
 
 def gordon_yard(disc):

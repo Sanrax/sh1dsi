@@ -10,7 +10,7 @@ PAGE = struct.Struct("<IHHI")
 SECTIONS = ("Textures", "Collision", "Resources", "Props", "Geometry")
 LIMITS = dict(SceneBankC=80*1024, SceneBankD=128*1024, ChurchBankD=108*1024,
               ItemAtlasBytes=16*1024, ScenePaletteRows=96, PaletteRowBytes=32,
-              TransitionLimit=80, DoorEndLimit=64, InteractionLimit=16, VisitLimit=32, InteractionKinds=23,
+              TransitionLimit=80, DoorEndLimit=64, InteractionLimit=16, VisitLimit=32, InteractionKinds=25,
               RoomPropLimit=16, RoomPickupLimit=8, PickupPointLimit=4, PickupCornerLimit=352*3, PickupTileLimit=4, EventFlagLimit=52*32,
               RoomPageLimit=7, RoomBatchLimit=128, RoomVertexLimit=11000,
               # MAP2_S00 four-IPD junctions retain full collision and the central view.

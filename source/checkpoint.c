@@ -99,6 +99,7 @@ const char *checkpointLocation(const GameState *p)
     } sites[] = {
         {Cafe, 4, 5, 265, 267, "Cafe 5to2"},
         {Infirmary, 52, 66, 133, 147, "Infirmary"},
+        {LevinHouse, 117, 119, 216, 218, "Levin St. house"},
         {GordonHouse, 114, 117, 297, 300, "Gordon house"},
         {BalkanChurch, 17, 20, 13, 15, "Balkan Church"},
         {BridgeControl, -46, -42, 345, 347, "Orridge Bridge"}
@@ -108,6 +109,7 @@ const char *checkpointLocation(const GameState *p)
     if (p->room == Cafe && (gameEvent(p,50) || !(gameEvent(p,49) || gameEvent(p,48)))) return NULL;
     if ((p->room == GordonHouse || p->room == BridgeControl) && !(p->campaignFlags & SplitHeadCleared))
         return NULL;
+    if (p->room == LevinHouse && !gameEvent(p, LevinDoorOpen)) return NULL;
     if (p->room == BalkanChurch && !(p->schoolFlags & ChurchFilmSeen)) return NULL;
     for (unsigned i = 0; i < sizeof sites/sizeof *sites; i++) {
         if (p->room == sites[i].room && p->x >= sites[i].left*4096 && p->x <= sites[i].right*4096 &&

@@ -4,9 +4,9 @@
 #include "cinematic.h"
 
 enum { SchoolNoteTaken = 147, DoghouseNoteTaken = 148, HouseKeyTaken = 149 };
-typedef enum { SchoolNote, Sketchbook, DoghouseNote, Kennel } TownInspection;
+typedef enum { SchoolNote, Sketchbook, DoghouseNote, Kennel, WallKeyMap } TownInspection;
 bool townNoteStart(SceneOpen open, TownInspection action);
 bool townNoteScreen(void);
-bool townNoteSkipping(void);
+bool townNoteFadesOnReturn(void);
 
 #endif

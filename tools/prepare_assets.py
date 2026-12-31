@@ -19,10 +19,10 @@ from movie import movie_data
 from cafe import cafe_assets, cafe_pickups, cafe_window
 from opening import opening_assets
 from phone import phone_data
-from pickup import alley_pickups, church_pickups, prompt_data, town_reach
+from pickup import alley_pickups, church_pickups, levin_pickups, prompt_data, town_reach
 from vab import convert_tones, field_banks, radio_bank
 from room import CELL_ASSETS, camera_roads, field_messages, map_interactions, map_transitions, school_door_notices, school_room
-from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, school_street, sketchbook_alley
+from old_town import balkan_church, bridge_control, gordon_house, gordon_yard, levin_house, school_street, sketchbook_alley
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
@@ -111,13 +111,23 @@ def town_notes(disc, body):
         raise ValueError("unexpected sketchbook XA commands")
     pages = [prompt_data(disc, i, choices=False, map_bearings=True, subtitle=True, old_town=True)
              for i in range(18, 23)]
+    def messages(*indices):
+        return dialogue(disc, [prompt_data(disc, index, choices=False, map_bearings=True,
+                                           subtitle=True, old_town=True) for index in indices], ())
+
     return {
+        # USA MapEvent_HouseKeyUse and func_800EA6E0, first and later reads.
+        "levinhouse.dat": levin_house(disc, body),
+        "levinitems.dat": levin_pickups(disc),
+        "levindoor.dat": messages(12, 31),
+        "levinnotices.dat": field_messages(disc, "MAP2_S00", range(81, 86)),
+        "keymap.dat": b"SHBG" + background(disc.read("TIM/KEYMAP.TIM"), uv_height=239),
+        "keymaptext.dat": messages(52, 53, 54),
         # MapEvent_DoghouseNote and MapEvent_DoghouseKeyTake. Scripted
         # inspections can run before Harry ever visits the sketchbook alley.
         "townreach.dat": b"SHTG" + town_reach(disc),
         "townnotices.dat": field_messages(disc, "MAP2_S00", (56, 58)),
-        "dogclue.dat": dialogue(disc, [prompt_data(disc, 23, choices=False, map_bearings=True,
-                                                   subtitle=True, old_town=True)], ()),
+        "dogclue.dat": messages(23),
         "stkennel.dat": b"SHBG" + background(disc.read("TIM/STKENNEL.TIM"), uv_height=239),
         "inkennel.dat": (b"SHBG" + background(disc.read("TIM/INKENNEL.TIM"), uv_height=239)
                          + prompt_data(disc, 27, map_bearings=True, old_town=True)),

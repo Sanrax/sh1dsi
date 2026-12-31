@@ -1,4 +1,7 @@
+#include <nds.h>
 #include "field_door.h"
+#include "cinematic.h"
+#include "town_note.h"
 #include "arena.h"
 #include "field_audio.h"
 #include "opening.h"
@@ -155,5 +158,27 @@ bool fieldDoorBlocks(FieldEventAsset open, RoomExit exit, GameState *state, Fiel
         if (notice(open, bank, message, unlatch ? lock->flag : 0, response))
             fieldAudioPlay(unlatch ? DoorUnlock : DoorLocked);
     }
+    return true;
+}
+
+// MAP2_S00 events 64/65 and 68. The USA trace starts the sound and
+// spends the key before message 31. Only a later action opens the door.
+static bool levinDoorMessage(void)
+{
+    return cinematicAge() >= 15 && cinematicPrompt(gameEvent(&activeGame, LevinDoorOpen) ? 1 : 0);
+}
+
+bool fieldDoorLevin(FieldEventAsset open)
+{
+    static const Cinematic scene = {
+        .asset = "levindoor", .count = 2, .complete = levinDoorMessage, .buttons = KEY_A | KEY_B
+    };
+    if (!cinematicStart(&scene, open)) return false;
+    if (gameEvent(&activeGame, HouseKeyTaken) && inventoryRemove(ItemHouseKey, 1)) {
+        gameSetEvent(&activeGame, LevinDoorOpen, true);
+        gameSetEvent(&activeGame, DoghouseDot, true);
+        fieldAudioPlay(UseKeySound);
+    } else fieldAudioPlay(DoorLocked);
+    playerStopMovement();
     return true;
 }

@@ -14,6 +14,7 @@ static bool complete(void);
 static void release(void);
 static void finish(bool skipped);
 static void giveClue(bool skipped);
+static void copyKeyMap(bool skipped);
 static void draw(int bg, const Glyph *text, const uint16_t *palette, unsigned count);
 
 // VBlank offsets from the USA step 7 transition. The XA command index
@@ -31,6 +32,12 @@ static const Cinematic clue = {
     .asset = "dogclue", .count = 1, .complete = complete, .picture = draw, .release = release,
     .buttons = KEY_A | KEY_B, .finish = giveClue
 };
+// USA MAP2_S00 func_800EA6E0 uses the wall picture directly, without
+// the ground pickup animation. Page 54 replaces pages 52/53 on re-entry.
+static const Cinematic wall = {
+    .asset = "keymaptext", .count = 3, .complete = complete, .picture = draw, .release = release,
+    .buttons = KEY_A | KEY_B, .finish = copyKeyMap
+};
 static const Cinematic kennel = {
     .complete = complete, .picture = draw, .release = release, .buttons = KEY_A | KEY_B | KEY_UP | KEY_DOWN
 };
@@ -47,7 +54,7 @@ bool townNoteScreen(void)
     return image && phase >= PictureIn && phase <= MapOut;
 }
 
-bool townNoteSkipping(void) { return image && skip; }
+bool townNoteFadesOnReturn(void) { return image && (skip || cinematicPlaying(&wall)); }
 
 static void release(void)
 {
@@ -63,7 +70,8 @@ bool townNoteStart(SceneOpen open, TownInspection action)
 {
     static const struct { const Cinematic *scene; const char *image; } entries[] = {
         [SchoolNote] = {&note, "toschool"}, [Sketchbook] = {&sketch, "sketchart"},
-        [DoghouseNote] = {&clue, "stkennel"}, [Kennel] = {&kennel, "inkennel"}
+        [DoghouseNote] = {&clue, "stkennel"}, [Kennel] = {&kennel, "inkennel"},
+        [WallKeyMap] = {&wall, "keymap"}
     };
     if (cinematicActive() || (unsigned)action >= sizeof entries/sizeof *entries) return false;
     // The alley pickup bank includes clips 59/60. On the streets this
@@ -100,8 +108,9 @@ bool townNoteStart(SceneOpen open, TownInspection action)
         return false;
     }
     if (action == SchoolNote) gameSetEvent(&activeGame, NoteMark, true);
-    phase = Stop;
-    age = page = skip = darkness = 0;
+    phase = action == WallKeyMap ? FieldOut : Stop;
+    page = action == WallKeyMap && gameEvent(&activeGame, FinneyKeyArrow) ? 2 : 0;
+    age = skip = darkness = 0;
     return true;
 }
 
@@ -117,6 +126,14 @@ static void giveClue(bool skipped)
 {
     (void)skipped;
     inventoryAdd(ItemNoteDoghouse, 1);
+}
+
+static void copyKeyMap(bool skipped)
+{
+    (void)skipped;
+    gameSetEvent(&activeGame, FinneyKeyArrow, true);
+    gameSetEvent(&activeGame, DogYardKeyLine, true);
+    gameSetEvent(&activeGame, EllroyKeyCircle, true);
 }
 
 static bool complete(void)
@@ -149,14 +166,16 @@ static bool complete(void)
             age = 0;
         }
         break;
-    case FieldOut:
-        darkness = 16*age/25;
-        if (age == 25) {
+    case FieldOut: {
+        unsigned length = cinematicPlaying(&wall) ? 45 : 25;
+        darkness = 16*age/length;
+        if (age == length) {
             if (cinematicPlaying(&clue)) gameSetEvent(&activeGame, DoghouseNoteTaken, true);
             phase = PictureIn;
             age = 0;
         }
         break;
+    }
     case PictureIn:
         darkness = 16*(23-age)/23;
         if (age == 23) phase = Read;
@@ -175,7 +194,9 @@ static bool complete(void)
             age = 0;
             if (take) phase = Speak;
             else if (cinematicPlaying(&clue)) phase = PictureOut;
-            else if (++page == sketch.count) {
+            else if (cinematicPlaying(&wall)) {
+                if (++page >= 2) phase = PictureOut;
+            } else if (++page == sketch.count) {
                 inspectionHidePicture();
                 phase = FieldIn;
             }
@@ -192,6 +213,7 @@ static bool complete(void)
         darkness = 16*age/length;
         if (age == length) {
             inspectionHidePicture();
+            if (cinematicPlaying(&wall)) return true;
             if (take) gameSetEvent(&activeGame, SchoolNoteTaken, true);
             phase = take ? Map : FieldIn;
             age = 0;
@@ -237,7 +259,9 @@ static void draw(int bg, const Glyph *text, const uint16_t *palette, unsigned co
     if (phase < Map) {
         if (choice && phase == Read) inspectionChoiceDraw(choice, image);
         else {
-            unsigned gamma = phase >= Speak && cinematicPlaying(&note) ? 6*256/32 : 128;
+            unsigned gamma = 128;
+            if (cinematicPlaying(&wall)) gamma = 9*256/32;
+            else if (phase >= Speak && cinematicPlaying(&note)) gamma = 6*256/32;
             inspectionPicture(image, gamma, text, palette, count);
         }
     } else {

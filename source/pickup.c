@@ -46,7 +46,7 @@ enum { TakeStanding, TakeKneel, TakeFloor, TakeShotgun };
 typedef struct {
     uint16_t required, flag;
     ItemStack reward;
-    uint8_t page, model, row, motion, count, reserved;
+    uint8_t page, model, row, motion, count, event;
     MapPoint points[PickupPointLimit];
 } FieldEntry;
 _Static_assert(sizeof(FieldEntry) == 12+12*PickupPointLimit, "field pickup record");
@@ -133,7 +133,7 @@ static bool loadBank(FILE *file, GameState *state, const PickupAtlas *atlas)
 {
     struct { char magic[4]; uint16_t entries, models; } h;
     pickupUnloadField();
-    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHP4",4) ||
+    if (!file || !state || !fread(&h,sizeof h,1,file) || memcmp(h.magic,"SHP5",4) ||
         !h.entries || h.entries > sizeof field.entries/sizeof *field.entries ||
         !h.models || h.models > h.entries ||
         fread(field.entries,sizeof(FieldEntry),h.entries,file) != h.entries) return false;
@@ -143,7 +143,7 @@ static bool loadBank(FILE *file, GameState *state, const PickupAtlas *atlas)
         if (!entry->flag || entry->flag >= GameEventWords*32 || entry->required >= GameEventWords*32 ||
             entry->flag == entry->required || !entry->count || entry->count > PickupPointLimit ||
             entry->model >= h.models || (atlas ? entry->row >= atlas->rows : entry->row != 0) ||
-            entry->reserved || entry->motion > TakeShotgun ||
+            (i && entry->event <= field.entries[i-1].event) || entry->motion > TakeShotgun ||
             (!atlas && entry->motion != TakeStanding && entry->motion != TakeFloor) ||
             (entry->page ? entry->page >= PaperLimit || entry->reward.id || entry->reward.count != 1 :
                            !inventoryStackValid(entry->reward.id, entry->reward.count))) return false;
@@ -472,6 +472,17 @@ static bool facing(const FieldEntry *entry)
     for (unsigned i = 0; i < entry->count; i++) {
         const MapPoint *p = &entry->points[i];
         if (p->b ? mapTriggerFacing(field.state, p) : playerFacingPoint(p->x, p->z)) return true;
+    }
+    return false;
+}
+
+// USA Event_Update chooses the first eligible MAP_EVENTS record. A
+// TouchFacing supply can lie inside a larger TouchObbFacing notice.
+bool pickupPrecedes(unsigned event)
+{
+    for (unsigned i = 0; i < field.count && field.entries[i].event < event; i++) {
+        const FieldEntry *entry = field.entries+i;
+        if (satisfied(entry->required) && !pickupHidden(entry->flag) && facing(entry)) return true;
     }
     return false;
 }

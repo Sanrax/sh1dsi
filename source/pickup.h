@@ -38,6 +38,7 @@ bool pickupLoadField(FILE *file, GameState *state);
 void pickupUnloadField(void);
 bool pickupPreviewMap(FILE *(*open)(const char *));
 bool pickupFieldVisible(unsigned slot);
+bool pickupPrecedes(unsigned event);
 void pickupStart(void);
 bool pickupActive(void);
 void pickupCancel(void);

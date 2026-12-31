@@ -194,11 +194,17 @@ def pickup_entries(disc, name, items, models, *, motion=0):
         raise ValueError(f"{name} exceeds pickup capacity")
     if {row[3] for row in items} != set(range(models)):
         raise ValueError(f"invalid pickup model references in {name}")
-    result = bytearray(struct.pack("<4sHH", b"SHP4", len(items), models))
+    result = bytearray(struct.pack("<4sHH", b"SHP5", len(items), models))
     flags = set()
+    previous = -1
     for indices, item, amount, model, palette, page in items:
         points = []
-        for index in indices if isinstance(indices, tuple) else (indices,):
+        indices = indices if isinstance(indices, tuple) else (indices,)
+        if (not indices or indices[0] <= previous or indices[-1] >= 256 or
+                tuple(range(indices[0], indices[0]+len(indices))) != indices):
+            raise ValueError(f"invalid {name} pickup event order")
+        previous = indices[-1]
+        for index in indices:
             trigger, point, _, action, required, flag = rows[index]
             if (trigger not in (0x22, 0x23) or point >= count or len(points) >= LIMITS["PickupPointLimit"] or
                     not 0 < flag < LIMITS["EventFlagLimit"] or required == flag or
@@ -216,8 +222,8 @@ def pickup_entries(disc, name, items, models, *, motion=0):
         if flag in flags:
             raise ValueError(f"duplicate pickup completion flag in {name}")
         flags.add(flag)
-        result.extend(struct.pack("<HH7Bx", required, flag, item, amount, page, model,
-                                  palette, motion, len(points)))
+        result.extend(struct.pack("<HH8B", required, flag, item, amount, page, model,
+                                  palette, motion, len(points), indices[0]))
         for x, z, heading, width in points:
             result.extend(struct.pack("<ihBBi", x, 0, heading, width, z))
         result.extend(bytes(12*(LIMITS["PickupPointLimit"]-len(points))))
@@ -337,6 +343,41 @@ def basement_pickups(disc):
 def restroom_shotgun(disc):
     model = inspection_model(disc.read("ITEM/UNQA2.TMD"), (80, 84, 160), (651, 15), 128, 128, u_offset=128)
     return atlas_bank(disc, "Shotgun", model + prompt_data(disc, 40, map_bearings=True, otherworld=True)), *tim00_tile(disc, 128, 128, 10)
+
+
+def field_pickups(disc, name, items):
+    """Pack one TIM00 inspection model per distinct item in event order."""
+    from room_format import LIMITS
+
+    entries, models = [], {}
+    for index, model, counts, clut, message, page in items:
+        # GameFs_UniqueItemModelLoad exchanges the two medicine IDs.
+        reward = {0x21: 32, 0x20: 33}.get(model, model)
+        if model not in models:
+            tile = corners = b""
+            if model:
+                u, v = (clut//4)*64, (clut%4)*64
+                pixels, palette = tim00_tile(disc, u, v, clut)
+                tile = pixels + palette
+                corners = model_corners(disc.read(f"ITEM/UNQ{model:02X}.TMD"), counts,
+                                        (11+64*clut, 15), v, v, u_offset=u)
+            prompt = prompt_data(disc, message, map_name=name, map_bearings=True)
+            models[model] = struct.pack("<H", len(corners)//12) + tile + corners + prompt
+        amount = 15 if reward == 192 else 1  # Event_CommonItemTake, before difficulty adjustment
+        entries.append((index, reward, amount, list(models).index(model), 0, page))
+    if sum(bool(model) for model in models) > LIMITS["PickupTileLimit"]:
+        raise ValueError(f"{name} exceeds item texture slots")
+    return pickup_entries(disc, name, entries, len(models)) + b"".join(models.values())
+
+
+def levin_pickups(disc):
+    # MAP2_S00 callback 2 dispatches by point (145-147 and 170).
+    return field_pickups(disc, "MAP2_S00", (
+        (6, 0x21, (64, 66, 124), 1, 6, 0),
+        (7, 0xc0, (24, 21, 44), 12, 8, 0),
+        (8, 0xc0, (24, 21, 44), 12, 8, 0),
+        (31, 0x20, (40, 34, 76), 0, 5, 0),
+    ))
 
 
 def town_reach(disc):

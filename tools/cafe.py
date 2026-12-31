@@ -47,8 +47,7 @@ def cafe_assets(disc, body):
 
 def cafe_pickups(disc):
     """Keep MAP_EVENTS order, including the flashlight and map at the same counter."""
-    from room_format import LIMITS
-    from pickup import model_corners, pickup_entries, tim00_tile
+    from pickup import field_pickups
 
     name = "MAP0_S01"
     # Event, inspection model, TMD counts, CLUT, message and paperMapIdx.
@@ -60,24 +59,7 @@ def cafe_pickups(disc):
         (12, 0, None, 0, 59, 1),
         (13, 0xe1, (36, 47, 64), 15, 64, 0),
     )
-    entries, models = [], {}
-    for index, model, counts, clut, message, page in items:
-        # Health drinks use UNQ21 for inspection and item 32 in inventory.
-        reward = 32 if model == 0x21 else model
-        if model not in models:
-            tile = corners = b""
-            if model:
-                u, v = (clut//4)*64, (clut%4)*64
-                pixels, palette = tim00_tile(disc, u, v, clut)
-                tile = pixels + palette
-                corners = model_corners(disc.read(f"ITEM/UNQ{model:02X}.TMD"), counts,
-                                        (11+64*clut, 15), v, v, u_offset=u)
-            prompt = prompt_data(disc, message, map_name=name, map_bearings=True)
-            models[model] = struct.pack("<H", len(corners)//12) + tile + corners + prompt
-        entries.append((index, reward, 1, list(models).index(model), 0, page))
-    if sum(bool(model) for model in models) > LIMITS["PickupTileLimit"]:
-        raise ValueError(f"{name} exceeds item texture slots")
-    return pickup_entries(disc, name, entries, len(models)) + b"".join(models.values())
+    return field_pickups(disc, name, items)
 
 
 def cafe_window(disc):

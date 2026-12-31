@@ -201,6 +201,7 @@ def map_transitions(disc):
         ((1, 6, 83), (10, 1, 53)),    # Cafe 5to2 and Old Town
         ((10, 6, 53), (10, 7, 84)),  # Finney Street and the alley
         ((10, 8, 84), (10, 9, 85)),  # Inner gate to the sketchbook
+        ((10, 22, 53), (10, 23, 86)),  # Levin Street house, flag 153
     )
     endpoints = {}
     for map_id, name in ROUTE_OVERLAYS:
@@ -280,10 +281,10 @@ def field_messages(disc, name, indices):
         if message not in locations:
             locations[message] = 8 + 20*len(indices) + len(pages)
             pages.extend(prompt_data(disc, message, choices=False, map_bearings=True, subtitle=True, map_name=name))
-        records.extend(struct.pack("<iiIHHBB2x", x, z, locations[message], required, complete, angle, width))
+        records.extend(struct.pack("<iiIHHBBH", x, z, locations[message], required, complete, angle, width, i))
     if not 0 < len(indices) <= 32 or len(records) != len(indices)*20:
         raise ValueError(f"incomplete notice bank for {name}")
-    return struct.pack("<4sI", b"SHN2", len(indices)) + records + pages
+    return struct.pack("<4sI", b"SHN3", len(indices)) + records + pages
 
 
 def map_interactions(disc):
@@ -293,6 +294,7 @@ def map_interactions(disc):
     boiler_switch, tower_inside, lobby_fan = range(5, 8)
     hand, card, stall, locker, directory, bridge, notebook, phone = range(8, 16)
     score, piano, cafe_exit, note, sketch, clue, kennel = range(16, 23)
+    front_lock, key_map = 23, 24
     # Entries list the activation + trigger, item, system state and
     # callback or message required at each USA 1.1 map point.
     button, item = 0x23, 0x33  # TouchObbFacing
@@ -325,6 +327,12 @@ def map_interactions(disc):
             (14, clue, ((0x22, 0, callback, 11),)),
             (15, clue, ((0x22, 0, callback, 11),)),
             (16, kennel, ((button, 0, callback, 12),)),
+            (22, front_lock, ((button, 0, callback, 16), (item, 65, callback, 16), (button, 0, callback, 1))),
+        )),
+        ("MAP2_S00", 86, (
+            (107, notebook, ((button, 0, save, 5),)),
+            (108, notebook, ((button, 0, save, 5),)),
+            (29, key_map, ((button, 0, callback, 19),)),
         )),
         ("MAP2_S00", 85, (
             (10, note, ((0x22, 0, callback, 9),)),

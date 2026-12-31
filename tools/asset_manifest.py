@@ -8,7 +8,7 @@ from pathlib import Path
 
 NAME = "manifest.dat"
 # Increment when the package gains a required asset or changes a file schema.
-VERSION = 86
+VERSION = 87
 HEADER = struct.Struct("<4sHH")
 ENTRY = struct.Struct("<32sI4sI")
 
@@ -30,7 +30,7 @@ FORMATS = {
     "SHDL": (
         "alleyfence alleyobject alleyremains boilerreturn cafeexit cheryltext corpse courtyardintro "
         "cybiltext dahliavoices deadend dream footsteps matchtext openingtext radioalert "
-        "redirect schoolnote sketchbook dogclue streetblock stretcher wheelchair wreck"
+        "redirect schoolnote sketchbook dogclue levindoor keymaptext streetblock stretcher wheelchair wreck"
     ),
     "SHDP": "bridgepanel",
     "SHEF": "alleyenemies bird courtyardenemies",
@@ -39,7 +39,7 @@ FORMATS = {
     "SHFX": "particles",
     "SHGO": "gameover",
     "SHI2": "inventory",
-    "SHBG": "toschool sketchart stkennel inkennel",
+    "SHBG": "toschool sketchart stkennel inkennel keymap",
     "SHIE": "interactions",
     "SHJ3": "jammeddoors",
     "SHLI": "locker",
@@ -61,13 +61,13 @@ FORMATS = {
     "SHM7": "movement",
     "SHMU": "song11 song18 song26 song27 song3 song30 song6 song8 song9",
     "SHN1": "notebook",
-    "SHN2": "cafenotices townnotices",
+    "SHN3": "cafenotices townnotices levinnotices",
     "SHTG": "townreach",
     "SHO6": "opening",
     "SHP1": "csaw drill pianotext player",
     "SHP3": "papermap",
     "SHPH": "phone",
-    "SHP4": "alleyitems cafeitems",
+    "SHP5": "alleyitems cafeitems levinitems",
     "SHPL": "piano",
     "SHR1": "cardslot",
     "SHRA": "radio",
@@ -75,7 +75,7 @@ FORMATS = {
     "SHS1": "score",
     "SHS2": (
         "alleyend alleyentry ambush balkanchurch bridgecontrol cafe gordonhouse gordonyard "
-        "nightmare openingstreet schoolstreet sketchalley"
+        "nightmare openingstreet schoolstreet sketchalley levinhouse"
     ),
     "SHT2": "tower",
     "SHTD": "teacherdirectory",
