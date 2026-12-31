@@ -24,7 +24,7 @@
 ## 2. Pre-School Old Town & Mixed Street Encounters
 
 * [x] Match the shared entry and moving spawn ranges in Game_NpcRoomInitSpawn. Test the Q12 boundaries, scripted release and re-entry with a saved defeat mask.
-* [x] Separate the overlay's 32 spawn records from active actors. Verify selection across three MAP2_S00 tables, all difficulties and two defeat masks using stationary test actors. The event-driven swaps between tables and real species remain open.
+* [x] Separate the overlay's 32 spawn records from active actors. Verify selection across three MAP2_S00 tables, all difficulties and two defeat masks using stationary test actors.
 * [x] Connect the Cafe to Old Town through the radio gate and first-exit scene. From the earned notebook, verify the scripted camera, map zoom, ordered marks, normal and shortened playback, both Start skips and re-entry. The unbroken New Game acceptance run remains open.
 * [x] Validate the shared loader against 158 Old Town candidates and exercise dense junctions, packed textures and null model links in melonDS. The screen measures capacity and leaves reachability open.
 * [x] From the earned Cafe notebook, traverse Old Town and both alley gates in melonDS. Decline and then take the Steel Pipe. Host fixtures check shared floor pickups and the four alley door ends.
@@ -39,6 +39,7 @@
 * [x] Enter the Levin yard, play the eclipse, take both drinks and cold Continue. Check normal re-entry without repeating the scene.
 * [x] Check the yard gate in both directions and reach the Midwich front steps across the night streets from the earned post-eclipse save.
 * [x] Verify both entrance doors, the early exit reminder and entry to the south hall.
+* [x] Test both encounter switches in each house on the host, compare the post-boss override with USA 1.1 and cold Continue after changing sides in Levin. Verify the Gordon crossing with live enemies separately.
 * [ ] Verify continuity from New Game with live encounters during the segmented acceptance pass.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
