@@ -417,6 +417,7 @@ int main(void)
                     roomChanged = true;
                 }
                 PlayerAction action = statueCamera() ? PlayerPour : pickupAction();
+                move.aiming = aim;
                 move.struggle = held & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B);
                 if (fieldControl ? playerFreeMove(move) : playerTick(0, 0, action)) {
                     roomTick();

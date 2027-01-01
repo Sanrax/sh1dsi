@@ -5,5 +5,7 @@
 
 // Scripted shots and live flight share the same texture slot and motion data.
 const SceneModel *airScreamerModel(void);
+bool airReadModel(FILE *file, unsigned slot);
+void airReleaseModel(void);
 
 #endif

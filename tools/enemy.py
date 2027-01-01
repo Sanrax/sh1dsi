@@ -141,9 +141,13 @@ def stalker_encounter(disc, map_id, spawn, overlay, animation, bank, death_start
     return data + tim[20:148] + tim[160:8352] + damage + struggle + tones + samples + keys + indices
 
 
-def air_screamer(disc, map_id, spawn, animation, bank, death_start):
+def bird_model(disc):
     from scene_model import animated_model
-    model = animated_model(disc, "BIRD", "BIRD", "REBIRD", b"SHAS", 524, lambda *_: 0, 17, 1, 0, 128, 6)
+    return animated_model(disc, "BIRD", "BIRD", "REBIRD", b"SHAS", 524, lambda *_: 0, 17, 1, 0, 128, 6)
+
+
+def air_screamer(disc, map_id, spawn, animation, bank, death_start):
+    model = bird_model(disc)
     # USA g_Vab_InfoTable 1376–1383. The original map banks share program 2.
     samples = bytearray()
     tones = convert_tones(disc.read(f"SND/{bank}.VAB"),

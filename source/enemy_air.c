@@ -28,16 +28,23 @@ static uint8_t *samples;
 
 const SceneModel *airScreamerModel(void) { return &model; }
 
+bool airReadModel(FILE *file, unsigned slot)
+{
+    const ActorAssetFormat format = {17,16,1,1,524,147,0,128,128,15,0};
+    return sceneModelRead(&model,file,"SHAS",&format,6,slot,true);
+}
+
+void airReleaseModel(void) { sceneModelRelease(&model); }
+
 static void unload(void)
 {
     if (samples) audioFree(samples);
     samples = NULL;
-    sceneModelRelease(&model);
+    airReleaseModel();
 }
 
 static bool load(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter, unsigned slot)
 {
-    const ActorAssetFormat format = {17,16,1,1,524,147,0,128,128,15,0};
     if (header->vertices || header->batches || header->corners || header->shapes ||
         !header->soundBytes || header->soundBytes > 128*1024) return false;
     if (encounter->map == Map0S01 && (encounter->count != 1 || encounter->spawns[0].slot)) return false;
@@ -47,7 +54,7 @@ static bool load(FILE *file, const EnemyEncounterHeader *header, const EnemyEnco
     }
     if (!playerLoadHitReactions(file)) return false;
     samples = audioReadBank(file,tones,8,header->soundBytes);
-    if (samples && sceneModelRead(&model,file,"SHAS",&format,6,slot,true)) return true;
+    if (samples && airReadModel(file,slot)) return true;
     unload();
     return false;
 }

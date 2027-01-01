@@ -253,6 +253,7 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
         break;
     }
     if (!fired) return NULL;
+    attack.heavy = equipped == ItemShotgun || equipped == ItemHuntingRifle;
     if (attack.pellets == 1) attack.aimTicks = aimTicks;
     return &attack;
 }

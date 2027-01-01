@@ -78,3 +78,40 @@ def tracks(overlay, animation):
         raise ValueError("unexpected Air Screamer glide profile")
     result.extend(glide)
     return result
+
+
+def town_bird(disc, body):
+    from enemy import bird_model, town_spawns
+    from old_town import collision_ceilings
+    from vab import convert_tones
+
+    overlay = disc.read("VIN/MAP2_S00.BIN")
+    motion = tracks(overlay, disc.read("ANIM/BIRD.ANM"))
+    # g_Items_WeaponAttackInfos[40..42], in clip order. Windows are
+    # relative to the start key, as in Combat_AttackStartKeyframeGet.
+    strikes = bytearray()
+    for i, window in enumerate(((2, 7), (2, 7), (10, 8))):
+        offset = 0x800AD4C8-0x80024B60+24*(40+i)
+        first, span, kind = struct.unpack_from("<3B", body, offset+14)
+        start, end = struct.unpack_from("<HH", motion, 16*i+8)
+        if (first, span) != window or kind != 2 or start+first+span > end:
+            raise ValueError("invalid Air Screamer strike")
+        strikes.extend(body[offset:offset+16])
+
+    # sharedFunc_800D2274 reads g_Vab_InfoTable. Index 10 repeats
+    # index 1 with a different level. sharedFunc_800D2364 adds the splash.
+    samples = bytearray()
+    tones = bytearray()
+    for bank, path, effects in ((0, "1ST/BASE.VAB", (1313, 1316)),
+                                (2, "SND/MAP200.VAB", (*range(1376, 1384), 1590))):
+        notes = []
+        for effect in effects:
+            offset = 0x800ACAA8-0x80024B60+6*(effect-1280)
+            _, program, source, note, attenuation = struct.unpack_from("<HBBBb", body, offset)
+            if source != bank or not -127 < attenuation <= 0:
+                raise ValueError("invalid Air Screamer sound bank")
+            notes.append((program, note, 127+attenuation))
+        tones.extend(convert_tones(disc.read(path), notes, samples))
+    header = struct.pack("<4sHHIHBBIHH", b"SHEG", 0, 0, 0, 3, 10, 2, len(samples), 0, 0)
+    return (header + town_spawns(overlay, 2) + collision_ceilings(overlay) + motion +
+            strikes + tones + samples + bird_model(disc))

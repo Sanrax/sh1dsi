@@ -119,7 +119,7 @@ static LockerCameraState lockerCamera;
 static CameraDoorRail arrivalRail;
 static const CameraPose chancelCamera = {80158, -11919, 97935, 84746, 3768, 99205};
 static int hurtVelocity, hurtDirection;
-static int speed, moveHeading;
+static int speed, moveHeading, aimTime;
 static bool ready, halfFrame, quickTurnRequested;
 static int jumpOffset, fallSpeed;
 static int quickTurnTarget;
@@ -1012,6 +1012,13 @@ static uint8_t noise, footFlags;
 static uint32_t stepRandom;
 
 int playerNoise(void) { return noise; }
+int playerAimTime(void) { return aimTime; }
+
+int playerMotion(int *heading)
+{
+    *heading = speed ? moveHeading : yaw;
+    return speed;
+}
 
 static void updateNoise(void)
 {
@@ -1062,6 +1069,9 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         path->rawDelta = dt;
         if (path->slow) dt /= 2;
     }
+    // PLAYER_PROPS.field_104, saturated at the Air Screamer exposure limit.
+    if (!input.aiming) aimTime = 0;
+    else if (aimTime < 8192) aimTime += dt;
     updateNoise();
     playerHealthTick(dt);
     int health = playerHealth();
@@ -1604,7 +1614,7 @@ void playerStart(const GameState *point, bool newSession)
         tickFraction = 0;
         stepRandom = 0x1624eu;
     }
-    noise = footFlags = 0;
+    aimTime = noise = footFlags = 0;
     weaponTakeNoise();
     matchHeld = false;
     playerHealthRestore(point);

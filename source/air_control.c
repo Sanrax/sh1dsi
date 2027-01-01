@@ -38,8 +38,8 @@ static int takeDamage(AirControl *c, int scale)
     AirScreamer *a = c->actor;
     int damage = a->damage;
     if (a->mode == 3) {
-        if (a->weapon == AirPipeTap) damage += damage/2;
-        if (a->weapon == AirHeavyShot) damage /= 2;
+        if (a->weapon == HitPipeTap) damage += damage/2;
+        if (a->weapon == HitHeavyShot) damage /= 2;
     }
     if (a->health > 0) {
         if (a->anim.status == ACTIVE(AirInjured)) a->health = combatRemainingHealth(a->health,c->player->dt*10);
@@ -49,9 +49,9 @@ static int takeDamage(AirControl *c, int scale)
     }
     if (damage <= 0 && a->health > 0) return HitNone;
     if (a->health <= 120*4096) return damage > 5*4096 ? HitKill : HitStun;
-    bool strike = a->weapon == AirBlunt || a->weapon == AirPipeTap;
+    bool strike = a->weapon == HitBlunt || a->weapon == HitPipeTap;
     if (a->mode != 3 && strike && outside(wrap(c->player->yaw-a->rotation.y),1365)) return HitRear;
-    return damage > (a->mode == 3 ? 45 : 20)*4096 || a->weapon == AirSlash ? HitRecoil : HitNone;
+    return damage > (a->mode == 3 ? 45 : 20)*4096 || a->weapon == HitSlash ? HitRecoil : HitNone;
 }
 
 static bool interrupted(AirControl *c, int scale)

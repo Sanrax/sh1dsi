@@ -27,6 +27,7 @@ typedef struct {
 
 typedef struct {
     EnemySpawn spawn;
+    EnemyImpact impact;
     bool active;
 } EnemySlot;
 
@@ -75,9 +76,12 @@ struct EnemySpecies {
     int (*grabFacing)(unsigned index, int playerYaw);
 };
 
-extern const EnemySpecies stalkerSpecies, airScreamerSpecies, groanerSpecies;
+extern const EnemySpecies stalkerSpecies, airScreamerSpecies, townAirSpecies, groanerSpecies;
 extern uint32_t enemyRandomState;
-const EnemySpecies *enemySpeciesForType(uint8_t type);
+const EnemySpecies *enemySpeciesForType(uint8_t type, bool grouped);
+unsigned enemyOtherBodies(unsigned self, CombatCylinder bodies[EnemySlotLimit]);
+bool enemyAimedAt(unsigned self, CombatPoint player, int yaw);
+void enemySummon(const EnemyEncounter *encounter, unsigned slot, int x, int z, unsigned step);
 
 static inline int enemyDistance(int dx, int dz)
 {

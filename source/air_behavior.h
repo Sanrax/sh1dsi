@@ -5,8 +5,6 @@
 #include "combat.h"
 #include "collision.h"
 
-typedef enum { AirBlunt, AirSlash, AirBullet, AirPipeTap, AirHeavyShot } AirWeapon;
-
 typedef struct {
     ActorMotion anim;
     CombatPoint pos, home, target, headTarget, target2;
@@ -18,7 +16,7 @@ typedef struct {
     int16_t recoilPitch, recoilYaw;
     int32_t flags;
     int top, bottom, radius, hitFlags;
-    AirWeapon weapon;
+    EnemyImpact weapon;
     unsigned slot, spawnStep, mode, side, pattern;
     bool hit, down;
 } AirScreamer;

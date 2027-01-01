@@ -12,6 +12,8 @@
 bool playerLoad(FILE *file);
 bool playerReady(void);
 int playerNoise(void);
+int playerAimTime(void);
+int playerMotion(int *heading);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerGesture, PlayerScriptedWalk, PlayerScriptedRun,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;
@@ -27,7 +29,7 @@ void playerEnterChurchBell(void);
 bool playerTick(int turn, int walk, PlayerAction action);
 typedef struct {
     int turn, walk, sidestep;
-    bool run, jump, quickTurn, search, struggle;
+    bool run, jump, quickTurn, search, struggle, aiming;
 } PlayerMoveInput;
 bool playerFreeMove(PlayerMoveInput input);
 bool playerFinishInput(bool available, bool action);

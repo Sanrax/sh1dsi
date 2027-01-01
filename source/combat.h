@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+typedef enum { HitBlunt, HitSlash, HitBullet, HitPipeTap, HitHeavyShot } EnemyImpact;
+
 typedef struct { int x, y, z; } CombatPoint;
 typedef enum { BeamNone, BeamRed, BeamYellow, BeamGreen } BeamColor;
 typedef struct {
@@ -26,6 +28,7 @@ typedef struct {
     BeamColor beam;
     bool dark;
     int shock;
+    bool heavy;
 } CombatFirearm;
 
 typedef struct {
@@ -40,7 +43,7 @@ typedef struct {
     int frame;
     int16_t tip[3];
     unsigned blood;
-    bool start, finisher;
+    bool start, finisher, pipeTap;
 } MeleeStrike;
 
 typedef struct { CombatPoint origin; int yaw, pitch; } CombatAim;

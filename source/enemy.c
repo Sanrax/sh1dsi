@@ -58,7 +58,7 @@ static bool readEncounter(FILE *file, MapOverlay map, unsigned group, EnemyEncou
     if (!grouped && memcmp(header->magic, "SHEF", 4)) return false;
     unsigned groups = grouped ? header->count : 1;
     if (group >= groups) return false;
-    const EnemySpecies *species = enemySpeciesForType(header->type);
+    const EnemySpecies *species = enemySpeciesForType(header->type,grouped);
     if (!species || !species->load || !species->unload || !species->spawn || !species->tick ||
         !species->bodyShape || !species->hitShape || !species->takeDamage || !species->location || !species->draw)
         return false;
@@ -200,6 +200,35 @@ static void spawnNearby(int x, int z, bool entering)
         spawnActor(actors[index]);
         index = freeActor();
     }
+}
+
+// Chara_Spawn from sharedFunc_800DD13C. Use the encounter's ordinary
+// live limit and reserve the authored slot until the actor leaves.
+void enemySummon(const EnemyEncounter *encounter, unsigned slot, int x, int z, unsigned step)
+{
+    if (slot >= EnemySpawnLimit || !(pending & (1u<<slot))) return;
+    EnemyEncounter *owner = &encounters[bySlot[slot].species];
+    unsigned index = freeActor();
+    if (owner != encounter || index >= liveLimit) return;
+    EnemySpawn spawn = owner->spawns[bySlot[slot].offset];
+    if (spawn.flags != step || spawn.difficulty > gameDifficulty()) return;
+    spawn.x = x;
+    spawn.z = z;
+    spawn.yaw = 0;
+    assignActor(index,owner,&spawn);
+    spawnActor(actors[index]);
+}
+
+unsigned enemyOtherBodies(unsigned self, CombatCylinder bodies[EnemySlotLimit])
+{
+    unsigned count = 0;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (i == self || !enemySlot(ref)->active) continue;
+        CombatCylinder body = ref.encounter->species->bodyShape(ref.index);
+        if (body.radius > 0) bodies[count++] = body;
+    }
+    return count;
 }
 
 void enemySpawnOnEntry(int x, int z)
@@ -404,14 +433,16 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
     }
 }
 
-static void damageEnemy(EnemySlotRef target, CombatContact hit, KillType type, CombatPoint source)
+static void damageEnemy(EnemySlotRef target, CombatContact hit, EnemyImpact impact, CombatPoint source)
 {
+    KillType type = (impact == HitBullet || impact == HitHeavyShot) ? ShootingKill : FightingKill;
     const EnemySpecies *species = target.encounter->species;
     EnemyLocation location = species->location(target.index);
     if (!hit.damage || !location.alive) return;
     // Combat_HitApply quadruples close attacks before CharaFlag_Hit is latched.
     if (type == FightingKill && location.unaware) hit.damage *= 4;
     enemyReleaseGrab(target.encounter, target.index);
+    enemySlot(target)->impact = impact;
     species->takeDamage(target.index, hit.damage, source, hit.impulse);
     if (!species->location(target.index).alive) gameRecordKill(type);
 }
@@ -493,7 +524,7 @@ bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
         CombatContact hit = combatMelee(&attack, &swings[i], strike->frame, aim, &target,
                                         collisionBlocksLine, &enemyRandomState);
         if (!hit.damage) continue;
-        damageEnemy(ref, hit, FightingKill, aim.origin);
+        damageEnemy(ref,hit,attack.slash ? HitSlash : strike->pipeTap ? HitPipeTap : HitBlunt,aim.origin);
         *impact = combatCylinderCenter(&target);
         contact = true;
     }
@@ -525,6 +556,17 @@ static EnemySlotRef shotTarget(const CombatFirearm *firearm, CombatPoint actor, 
     return best;
 }
 
+bool enemyAimedAt(unsigned self, CombatPoint player, int yaw)
+{
+    // Player_UpperBodyUpdate rechecks a moving target at 50 degrees in
+    // daylight and 25 degrees within three metres in darkness.
+    bool dark = lightingDark();
+    CombatFirearm aim = {.range=(dark ? 3 : 10)*4096,.aimAngle=dark ? 284 : 569,.muzzleY=-5440};
+    CombatCylinder cylinder;
+    EnemySlotRef ref = shotTarget(&aim,player,yaw,&cylinder);
+    return ref.encounter && ref.index == self;
+}
+
 bool enemyShotTarget(const CombatFirearm *firearm, CombatPoint actor, int yaw, CombatCylinder *target)
 {
     return shotTarget(firearm,actor,yaw,target).encounter != NULL;
@@ -538,7 +580,7 @@ bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint 
     EnemySlotRef best = shotTarget(firearm,actor,yaw,&cylinder);
     if (!best.encounter) return false;
     CombatContact hit = combatGunshot(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
-    damageEnemy(best, hit, ShootingKill, actor);
+    damageEnemy(best,hit,firearm->heavy ? HitHeavyShot : HitBullet,actor);
     return hit.damage != 0;
 }
 

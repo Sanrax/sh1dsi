@@ -128,6 +128,7 @@ static void begin(unsigned next)
         int first = c.start+a.start;
         strike.attack = (CombatMelee){a.min, a.max, a.damage, first, first+a.count,
                                       {a.size[0],a.size[1],a.size[2]}, a.type == 1, a.shock};
+        strike.pipeTap = mode == TapInput && (weaponEquipped() == ItemSteelPipe || weaponEquipped() == ItemHammer);
         strike.blood = a.blood;
         for (int i = 0; i < 3; i++) strike.tip[i] = spec->direction[i]*a.max/8192;
     }
