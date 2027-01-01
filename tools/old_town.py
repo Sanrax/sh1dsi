@@ -1050,3 +1050,25 @@ def balkan_church(disc):
 
 def bridge_control(disc):
     return old_town(disc, 57, (((-2, 8),),))
+
+
+def collision_ceilings(overlay):
+    """MAP2_S00 s_MapOverlayHdr.collisionTriggers, including the four-byte load prefix."""
+    regions = []
+    for value in struct.unpack_from("<200I", overlay, 0xD30):
+        if value & 1:
+            break
+        x, z = (((value >> shift & 1023) ^ 512)-512 for shift in (1, 11))
+        width, depth = value >> 21 & 15, value >> 25 & 15
+        if not width or not depth:
+            raise ValueError("empty Old Town ceiling region")
+        regions.append((x, z, width, depth, -6144-2048*(value >> 29)))
+    if len(regions) != 176 or value != 1:
+        raise ValueError("unexpected Old Town ceiling list")
+    # A maximum overlap occurs at two lower bounds of the expanded regions.
+    for left in {r[0] for r in regions}:
+        column = [r for r in regions if r[0] <= left <= r[0]+r[2]+32]
+        if len(column) > 20 and any(sum(z <= top <= z+d+32 for _, z, _, d, _ in column) > 20
+                                    for top in {r[1] for r in column}):
+            raise ValueError("too many nearby ceiling triggers")
+    return struct.pack("<H", len(regions)) + b"".join(struct.pack("<hhBBh", *r) for r in regions)
