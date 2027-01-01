@@ -221,8 +221,9 @@ static CombatContact tick(const EnemyEncounter *encounter, unsigned index, const
     return hit;
 }
 
-static void damage(unsigned index, int amount, CombatPoint source)
+static void damage(unsigned index, int amount, CombatPoint source, CombatPoint impulse)
 {
+    (void)impulse;
     (void)source;
     Flyer *f = &flyers[index];
     f->health = combatRemainingHealth(f->health,amount);

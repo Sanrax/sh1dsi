@@ -59,7 +59,7 @@ def hand_mesh(model, name):
     return list(batches.items())
 
 
-def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile, magic=b"SHW2"):
+def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile, magic=b"SHW3"):
     # FS_BUFFER_12 begins at Harry keyframe 568.
     length = (last_frame-568+1)*156
     motion = disc.read(f"ANIM/HB_WEP{animation}.ANM")[:length]
@@ -72,7 +72,7 @@ def weapon_data(disc, name, animation, last_frame, bank, notes, grip, profile, m
     batches = b"".join(struct.pack("<HBB", len(m)//8, row, primitive) for (row, primitive), m in meshes)
     samples = bytearray()
     vab = disc.read(f"SND/{bank}.VAB")
-    if magic == b"SHP1":
+    if magic == b"SHP2":
         tones = bytearray()
         repeats = [0, 0, 0]
         for i, note in enumerate(notes):
@@ -126,11 +126,13 @@ def firearm_data(disc, body):
         if minimum or interval or maximum or body[address+16] != 3:
             raise ValueError(f"unexpected {name} attack record")
         profile.extend(struct.pack("<HH4B", distance, damage, rays, error, ring, body[address+18]))
+        # Combat_HitApply uses the Q4.12 shock at s_AttackInfo + 0xC.
+        profile.extend(body[address+12:address+14] + bytes(2))
         grip = b"10RHAND4" if rifle else b"10RHAND3"
         # SFX 1299 uses program 0 note 48 at 0.19 volume and has no reload or dry cues.
         sounds = ((0, 48, 24),) if name == "HPRGUN" else notes
         result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, sounds,
-                                                   grip, profile, b"SHF1")
+                                                   grip, profile, b"SHF3")
     return result
 
 
@@ -143,21 +145,19 @@ def melee_data(disc, body):
     result = {}
     for name, animation, info, attack, note in models:
         profile, last = motion_clips(body, info, range(5))
-        # Original tap, hold and multitap records, without shock, sound or pointer fields.
+        # Original tap, hold and multitap records, including shock, without sound or pointer fields.
         for mode in range(3):
             address = 0x800AD4C8-0x80024B60+24*(attack+10*mode)
-            profile.extend(body[address:address+12])
-            profile.extend(body[address+14:address+17])
+            profile.extend(body[address:address+17])
             profile.append(body[address+18])
-        profile.extend(bytes(2))
-        bank, notes, magic = "FUEL", [(0, note, 64)], b"SHW2"
+        bank, notes, magic = "FUEL", [(0, note, 64)], b"SHW3"
         if note is None:
             # Two more clips for warm raises and the powered ready loop.
             extra, last = motion_clips(body, info, (5, 6))
             profile.extend(extra)
             bank = "SAW" if name == "CSAW" else "DRILL"
             notes = (48, 49) if bank == "SAW" else (48, 49, 50)
-            magic = b"SHP1"
+            magic = b"SHP2"
         result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, notes,
                                                    b"10RHAND2", profile, magic)
     return result

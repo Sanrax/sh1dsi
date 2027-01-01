@@ -371,12 +371,12 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
     }
 }
 
-static void damageEnemy(EnemySlotRef target, int amount, KillType type, CombatPoint source)
+static void damageEnemy(EnemySlotRef target, CombatContact hit, KillType type, CombatPoint source)
 {
     const EnemySpecies *species = target.encounter->species;
-    if (!amount || !species->location(target.index).alive) return;
+    if (!hit.damage || !species->location(target.index).alive) return;
     enemyReleaseGrab(target.encounter, target.index);
-    species->takeDamage(target.index, amount, source);
+    species->takeDamage(target.index, hit.damage, source, hit.impulse);
     if (!species->location(target.index).alive) gameRecordKill(type);
 }
 
@@ -457,7 +457,7 @@ bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
         CombatContact hit = combatMelee(&attack, &swings[i], strike->frame, aim, &target,
                                         collisionBlocksLine, &enemyRandomState);
         if (!hit.damage) continue;
-        damageEnemy(ref, hit.damage, FightingKill, aim.origin);
+        damageEnemy(ref, hit, FightingKill, aim.origin);
         *impact = combatCylinderCenter(&target);
         contact = true;
     }
@@ -501,9 +501,9 @@ bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint 
     CombatCylinder cylinder;
     EnemySlotRef best = shotTarget(firearm,actor,yaw,&cylinder);
     if (!best.encounter) return false;
-    int damage = combatFire(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
-    damageEnemy(best, damage*4096, ShootingKill, actor);
-    return damage != 0;
+    CombatContact hit = combatGunshot(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
+    damageEnemy(best, hit, ShootingKill, actor);
+    return hit.damage != 0;
 }
 
 bool enemyCameraFocus(int x, int z, CameraFocus *focus)

@@ -25,16 +25,15 @@ static const MeleeSpec specs[] = {
 typedef struct {
     uint16_t max;
     int16_t min;
-    uint16_t damage, size[3];
+    uint16_t damage, size[3], shock;
     uint8_t start, count, type, blood;
 } Contact;
 typedef struct {
     WeaponClip clips[WarmRaise];
     Contact contacts[InputCount];
-    uint16_t pad;
     WeaponClip motor[2];
 } Profile;
-_Static_assert(sizeof(Profile) == 92, "melee asset layout");
+_Static_assert(sizeof(Profile) == 96, "melee asset layout");
 
 static Profile profile;
 static bool motorProfile;
@@ -61,7 +60,7 @@ bool meleeLoad(FILE *file, unsigned lastFrame)
 {
     motorProfile = weaponEquipped() == ItemChainsaw || weaponEquipped() == ItemRockDrill;
     size_t bytes = motorProfile ? sizeof profile : sizeof profile-sizeof profile.motor;
-    if (fread(&profile, bytes, 1, file) != 1 || profile.pad) return false;
+    if (fread(&profile, bytes, 1, file) != 1) return false;
     for (unsigned i = 0; i < (motorProfile ? ClipCount : WarmRaise); i++) {
         WeaponClip c = motion(i);
         int rate = i == Lower ? -c.rate : c.rate;
@@ -72,7 +71,7 @@ bool meleeLoad(FILE *file, unsigned lastFrame)
         Contact a = profile.contacts[i];
         WeaponClip c = profile.clips[clips[i]];
         if (!a.count || c.start+a.start+a.count > c.end || a.min < -4096 || a.min > a.max ||
-            a.max > 8192 || !a.damage || a.damage > 1000 || a.blood > 6 ||
+            a.max > 8192 || a.shock > 8192 || !a.damage || a.damage > 1000 || a.blood > 6 ||
             a.size[0] > 4096 || a.size[1] > 4096 || a.size[2] > 4096 ||
             (a.type != 1 && a.type != 2)) return false;
     }
@@ -128,7 +127,7 @@ static void begin(unsigned next)
         }
         int first = c.start+a.start;
         strike.attack = (CombatMelee){a.min, a.max, a.damage, first, first+a.count,
-                                      {a.size[0],a.size[1],a.size[2]}, a.type == 1};
+                                      {a.size[0],a.size[1],a.size[2]}, a.type == 1, a.shock};
         strike.blood = a.blood;
         for (int i = 0; i < 3; i++) strike.tip[i] = spec->direction[i]*a.max/8192;
     }

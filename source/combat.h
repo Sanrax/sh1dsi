@@ -15,6 +15,7 @@ typedef struct { int x, z, topY, bottomY, radius; } CombatCylinder;
 typedef struct {
     int damage, pushYaw;
     bool stagger, fatal, knockdown;
+    CombatPoint impulse;
 } CombatContact;
 
 typedef struct {
@@ -24,6 +25,7 @@ typedef struct {
     unsigned aimTicks;
     BeamColor beam;
     bool dark;
+    int shock;
 } CombatFirearm;
 
 typedef struct {
@@ -31,6 +33,7 @@ typedef struct {
     int first, last; // Attack window in whole animation keys.
     CombatPoint size;
     bool slash;
+    int shock;
 } CombatMelee;
 typedef struct {
     CombatMelee attack;
@@ -58,6 +61,8 @@ CombatContact combatPressure(int x, int z, unsigned *accumulated);
 int combatRemainingHealth(int health, int damage);
 CombatBeam combatTraceBeam(const CombatFirearm *shot, CombatPoint from, int yaw,
                            const CombatCylinder *target);
+CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+                            const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);
 CombatAim combatAimAt(CombatPoint origin, CombatPoint tip);

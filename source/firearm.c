@@ -55,8 +55,9 @@ typedef struct {
     WeaponClip clips[ClipCount];
     uint16_t range, damage;
     uint8_t rays, error, ring, blood;
+    uint16_t shock, reserved;
 } Profile;
-_Static_assert(sizeof(Profile) == 44, "firearm asset layout");
+_Static_assert(sizeof(Profile) == 48, "firearm asset layout");
 static Profile profile;
 static CombatFirearm attack;
 
@@ -69,7 +70,7 @@ bool firearmLoad(FILE *file, unsigned lastFrame)
         if (c.start < 568 || c.start > c.end || c.end > lastFrame || rate <= 0 || rate > 60) return false;
     }
     unsigned divisions = profile.ring & 15;
-    if (!profile.range || !profile.damage || profile.damage > 1000 || !profile.rays ||
+    if (profile.reserved || profile.shock > 4096 || !profile.range || !profile.damage || profile.damage > 1000 || !profile.rays ||
         profile.rays > 12 || profile.blood > 3 ||
         (profile.rays == 1 ? profile.ring != 0 : divisions != profile.rays)) return false;
     // D_800AFD1C[0] covers a full revolution for a single ray.
@@ -78,7 +79,7 @@ bool firearmLoad(FILE *file, unsigned lastFrame)
         .range = profile.range, .aimRange = 10*4096, .aimAngle = 569,
         .muzzleY = -5440, .muzzleAhead = 768, .pellets = profile.rays, .spread = profile.error,
         .ringStep = step, .ringAdvance = step*(profile.ring >> 4),
-        .pelletDamage = profile.damage, .blood = profile.blood
+        .pelletDamage = profile.damage, .shock = profile.shock, .blood = profile.blood
     };
     return true;
 }

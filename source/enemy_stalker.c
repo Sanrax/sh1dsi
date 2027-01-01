@@ -617,8 +617,9 @@ static CombatCylinder stalkerHitShape(unsigned index)
     return e->health ? enemyShape(e).hit : (CombatCylinder){0};
 }
 
-static void stalkerTakeDamage(unsigned index, int damage, CombatPoint source)
+static void stalkerTakeDamage(unsigned index, int damage, CombatPoint source, CombatPoint impulse)
 {
+    (void)impulse;
     Enemy *e = &enemies[index];
     if (!e->health) return;
     queueVoice(e, PainVoice);

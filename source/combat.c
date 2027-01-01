@@ -106,9 +106,10 @@ CombatBeam combatTraceBeam(const CombatFirearm *shot, CombatPoint from, int yaw,
     return (CombatBeam){from,to,shot->beam,contact>=0};
 }
 
-int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
-               const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
+CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+                            const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
 {
+    CombatContact contact = {0};
     int dx = (target->x-actor.x)/16, dz = (target->z-actor.z)/16;
     int distance = sqrt32(dx*dx+dz*dz)*16;
     int angle = combatDirection(dx, dz);
@@ -160,6 +161,12 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                            muzzle.z+((planar*cosine) >> 12)};
         if (blocked && blocked(muzzle, hit)) continue;
         if (!damageQ12 && impact) *impact = hit;
+        // Combat_HitApply explicitly zeros the shotgun's push vector.
+        if (firearm->pellets == 1 && firearm->shock) {
+            contact.impulse.x = firearm->shock*((sine*horizontal)>>12)>>12;
+            contact.impulse.y = firearm->shock*rise>>12;
+            contact.impulse.z = firearm->shock*((cosine*horizontal)>>12)>>12;
+        }
         // Each hit varies between 87.5 and 112.5 percent of the base damage.
         // Combat_HitApply scales Hyper Blaster damage before normal variation.
         unsigned damage = firearm->pelletDamage;
@@ -169,7 +176,14 @@ int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
             damageQ12 += (uint64_t)base*(18432-randomQ12(random)) >> 14;
         } else damageQ12 += damage*(18432-randomQ12(random))/4;
     }
-    return damageQ12 >> 12;
+    contact.damage = damageQ12;
+    return contact;
+}
+
+int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+               const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
+{
+    return combatGunshot(firearm,actor,yaw,target,blocked,random,impact).damage >> 12;
 }
 
 CombatAim combatAimAt(CombatPoint origin, CombatPoint tip)
@@ -228,6 +242,30 @@ static bool meleeOverlap(const CombatMelee *attack, CombatPoint start, CombatPoi
     return (outsideX*outsideX>>12)+(outsideZ*outsideZ>>12) <= (radius*radius>>12);
 }
 
+// Combat_HitApply normalizes the current tip relative to prevOrigin.
+// Math_SquareRootQ12 indexes SQRT[0..191] with the leading eight bits.
+// USA 1.1 BODYPROG 0x800AFFCC equals isqrt((index+64)<<18) throughout.
+static void meleeImpulse(CombatPoint *push, int x, int y, int z, int shock)
+{
+    unsigned square = ((int64_t)x*x>>12) + ((int64_t)y*y>>12) + ((int64_t)z*z>>12);
+    if (square) {
+        int shift = (__builtin_clz(square)&30)-24;
+        unsigned index = shift >= 0 ? square<<shift : square>>-shift;
+        int root = sqrt32(index<<18);
+        shift = (shift+6)/2;
+        int length = shift >= 0 ? root>>shift : root<<-shift;
+        if (length >= 64) {
+            int scale = 16777216/length;
+            x = (int64_t)x*scale>>12;
+            y = (int64_t)y*scale>>12;
+            z = (int64_t)z*scale>>12;
+        }
+    }
+    push->x += shock*x>>12;
+    push->y += shock*y>>12;
+    push->z += shock*z>>12;
+}
+
 CombatContact combatMelee(const CombatMelee *attack, CombatSwing *swing, int animationTime, CombatAim aim,
                          const CombatCylinder *target, CombatObstruction blocked, uint32_t *random)
 {
@@ -272,8 +310,11 @@ CombatContact combatMelee(const CombatMelee *attack, CombatSwing *swing, int ani
         int damage = attack->damage*((18432-(int)randomQ12(random))/4);
         hit.damage += ((int64_t)damage*scale)>>12;
         hit.stagger = true;
-        pushX += start.x+line.x-previous.origin.x;
-        pushZ += start.z+line.z-previous.origin.z;
+        int x = start.x+line.x-previous.origin.x, z = start.z+line.z-previous.origin.z;
+        pushX += x;
+        pushZ += z;
+        int shock = attack->shock*scale>>12;
+        if (shock) meleeImpulse(&hit.impulse,x,start.y+line.y-previous.origin.y,z,shock);
         if (!attack->slash) {
             swing->finished = true;
             break;

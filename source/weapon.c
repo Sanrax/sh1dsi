@@ -75,10 +75,10 @@ bool weaponPrepare(const char *dir)
     FILE *file = fopen(path, "rb");
     if (!file) return false;
 
-    const char *magic = asset.melee ? "SHW2" : "SHF1";
+    const char *magic = asset.melee ? "SHW3" : "SHF3";
     unsigned sounds = firearmAmmunition(activeGame.equippedWeapon) ? EffectCount : 1;
     if (motorModel()) {
-        magic = "SHP1";
+        magic = "SHP2";
         sounds = activeGame.equippedWeapon == ItemChainsaw ? 2 : 3;
     }
     Header header;

@@ -63,7 +63,7 @@ struct EnemySpecies {
                           bool grabInProgress);
     CombatCylinder (*bodyShape)(unsigned index);
     CombatCylinder (*hitShape)(unsigned index);
-    void (*takeDamage)(unsigned index, int damage, CombatPoint source);
+    void (*takeDamage)(unsigned index, int damage, CombatPoint source, CombatPoint impulse);
     EnemyLocation (*location)(unsigned index);
     void (*draw)(unsigned index, RoomOrigin origin, unsigned fog, unsigned color);
     // Optional per-actor effects and grab behavior.
