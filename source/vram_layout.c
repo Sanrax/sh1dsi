@@ -41,6 +41,21 @@ bool uploadTextureBankD(unsigned offset, const void *texture, size_t textureByte
     return true;
 }
 
+// The four BLD tiles fit in the unused end of a model slot. Full-size
+// models retain the entire slot. Restore the tiles on the next small upload.
+static uint32_t blood[BloodTextureBytes/4];
+static unsigned poolOffset;
+static bool bloodReady;
+
+bool loadBloodTexture(FILE *file)
+{
+    poolOffset = 0;
+    bloodReady = fread(blood, sizeof blood, 1, file) == 1 && fgetc(file) == EOF && !ferror(file);
+    return bloodReady;
+}
+
+unsigned bloodTextureOffset(void) { return poolOffset; }
+
 bool uploadEnemyTexture(unsigned slot, const void *texture, size_t textureBytes,
                         const void *palettes, size_t paletteBytes, ActorTextureRegion *region)
 {
@@ -51,6 +66,13 @@ bool uploadEnemyTexture(unsigned slot, const void *texture, size_t textureBytes,
     if (!textureFits(offset, texture, textureBytes, firstPalette, palettes, paletteBytes)) return false;
     vramSetBankB(VRAM_B_LCD);
     upload((uint8_t *)VRAM_B+offset, texture, textureBytes, firstPalette, palettes, paletteBytes);
+    unsigned tail = offset+EnemyTextureSlotBytes-BloodTextureBytes;
+    if (textureBytes > EnemyTextureSlotBytes-BloodTextureBytes) {
+        if (poolOffset == EnemyTextureOffset+tail) poolOffset = 0;
+    } else if (bloodReady && (!poolOffset || EnemyTextureOffset+tail < poolOffset)) {
+        memcpy((uint8_t *)VRAM_B+tail, blood, sizeof blood);
+        poolOffset = EnemyTextureOffset+tail;
+    }
     vramSetBankB(VRAM_B_TEXTURE_SLOT2);
     *region = (ActorTextureRegion){EnemyTextureOffset+offset, firstPalette};
     return true;

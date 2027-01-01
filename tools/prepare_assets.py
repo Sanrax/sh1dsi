@@ -48,6 +48,41 @@ def indexed_tim(data, mode):
     return data[20:20 + 2 * colors], data[img + 12:img + length], words * 2, height
 
 
+def effect_alpha(tim, palette):
+    # Approximate subtractive blood and additive smoke with A3I5 coverage.
+    clut = struct.unpack_from("<16H", tim, 20 + palette*32)
+    levels = [max((c >> shift) & 31 for shift in (0, 5, 10)) for c in clut]
+    peak = max(levels)
+    if not peak:
+        raise ValueError("empty effect palette")
+    return [((7*v+peak//2)//peak) << 5 for v in levels]
+
+
+def blood_pools(disc, body):
+    # USA func_800622B8 indexes D_800AE5CC, D_800AE5F0 and D_800AE700
+    # by animation status. The final s16 after the 17 offsets is padding.
+    base = 0x80024B60
+    starts = struct.unpack_from("<17h", body, 0x800AE5CC-base)
+    spans = body[0x800AE5F0-base:0x800AE700-base]
+    sizes = body[0x800AE700-base:0x800AE710-base]
+    if (starts[0] or starts[-1] != 34 or len(spans) != 34*8 or len(sizes) != 16 or
+            any(not 1 <= b-a <= 3 for a, b in zip(starts, starts[1:])) or min(sizes) < 4 or
+            any(min(x, z) <= 0 for x, _, z, _ in struct.iter_unpack("<hhhh", spans))):
+        raise ValueError("unexpected blood pool tables")
+    # func_80062708 uses BLD at U=224, V=0..127. Use the same
+    # subtractive-to-alpha conversion as the airborne blood sprites.
+    tim = disc.read("TIM/BLD.TIM")
+    _, pixels, stride, height = indexed_tim(tim, 0)
+    if (stride, height) != (128, 256):
+        raise ValueError("unexpected pool texture dimensions")
+    alpha = effect_alpha(tim, 0)
+    atlas = bytearray()
+    for y in range(128):
+        for texels in pixels[y*stride+112:(y+1)*stride]:
+            atlas.extend((alpha[texels & 15], alpha[texels >> 4]))
+    return b"SHBL" + bytes(starts) + sizes + spans + atlas
+
+
 def particle_atlas(disc):
     # USA 1.1 env_effects.c. Three eight-frame blood sequences at U=64..159,
     # the flash at (224,128) and its smoke at (224,160..255).
@@ -58,11 +93,7 @@ def particle_atlas(disc):
     result = bytearray(b"SHFX")
     for y in range(height):
         for u, v, width, palette in ((64, y, 96, 0), (224, y, 32, 3 if y < 160 else 4)):
-            clut = struct.unpack_from("<16H", tim, 20 + palette*32)
-            # Approximate subtractive blood and additive smoke with A3I5 coverage.
-            levels = [max((c >> shift) & 31 for shift in (0, 5, 10)) for c in clut]
-            peak = max(levels)
-            alpha = [((7*v+peak//2)//peak)<<5 for v in levels]
+            alpha = effect_alpha(tim, palette)
             start = v*stride + u//2
             for byte in pixels[start:start+width//2]:
                 result.extend((alpha[byte & 15], alpha[byte >> 4]))
@@ -369,6 +400,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         cameras = camera_roads(disc)
         particles = particle_atlas(disc)
         body = body_program(disc)
+        pools = blood_pools(disc, body)
         environments = room_environments(disc, body)
         music = field_music(disc, body)
         inventory = inventory_data(disc, body, indexed_tim)
@@ -522,6 +554,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         "camera.dat": cameras,
         "environment.dat": environments,
         "particles.dat": particles,
+        "blood.dat": pools,
         "transitions.dat": transitions,
         "interactions.dat": interactions,
         "player.dat": player,

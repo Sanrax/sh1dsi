@@ -17,6 +17,7 @@ enum {
     SharedActorTextureOffset = 0,
     EnemyTextureOffset = 2*TextureBankBytes, EnemyFirstPalette = ChurchFirstItemPalette+ChurchItemCount,
     EnemyTextureSlots = 3, EnemyTextureSlotBytes = 32*1024, EnemyPaletteSlotRows = 16,
+    BloodTextureBytes = 32*128,
     EffectTextureOffset = EnemyTextureSlots*EnemyTextureSlotBytes, EffectTextureBytes = 128*256,
     EffectFirstPalette = EnemyFirstPalette+EnemyTextureSlots*EnemyPaletteSlotRows
 };
@@ -31,6 +32,8 @@ typedef struct { unsigned offset, firstPalette; } ActorTextureRegion;
 
 bool uploadFieldTile(unsigned slot, const void *tile, const void *palette);
 bool uploadEffectTexture(FILE *file);
+bool loadBloodTexture(FILE *file);
+unsigned bloodTextureOffset(void);
 bool uploadTextureBankD(unsigned offset, const void *texture, size_t textureBytes,
                         unsigned firstPalette, const void *palettes, size_t paletteBytes);
 bool uploadEnemyTexture(unsigned slot, const void *texture, size_t textureBytes,

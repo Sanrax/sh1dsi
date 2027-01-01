@@ -1,6 +1,8 @@
 #ifndef SH1_PARTICLES_H
 #define SH1_PARTICLES_H
 
+#include "blood.h"
+#include "room.h"
 #include "camera.h"
 #include "combat.h"
 #include "lighting.h"
@@ -13,6 +15,8 @@ typedef struct {
     uint8_t radius, height;
 } SnowRegion;
 
+void particlesPoolTick(BloodPool *pool, int dt);
+void particlesDrawPool(const BloodPool *pool, RoomOrigin origin, unsigned fog, unsigned color);
 void particlesBloodColor(BloodColor color);
 void particlesBlood(CombatPoint hit, unsigned strength);
 void particlesImpact(CombatPoint hit);

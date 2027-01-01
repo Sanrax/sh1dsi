@@ -10,6 +10,7 @@
 #include "game_state.h"
 #include "groaner_control.h"
 #include "player.h"
+#include "particles.h"
 #include "scene_model.h"
 
 typedef struct {
@@ -18,6 +19,7 @@ typedef struct {
     CombatPoint impulse;
     int damage;
     bool alerted;
+    BloodPool blood;
 } Actor;
 
 static Actor dogs[EnemySlotLimit];
@@ -170,6 +172,19 @@ static CombatContact tick(const EnemyEncounter *encounter, unsigned index, const
         if (!prone && (g->flags & DogProne)) enemyRecordDefeat(encounter,index);
     }
     GroanerStep step = groanerControl(g,&p,sight);
+    // MAP2_S00 GroanerFlag_6 latches the request even if every
+    // candidate failed the floor check. The status selects a scatter row.
+    if (g->state == DogDeath && !(g->flags & (DogAirborne | DogBlood)) && !g->speed) {
+        unsigned clip = g->motion.anim.status/2;
+        unsigned status = clip == DogDeadFront ? 2*DogRecoilFront+1 :
+                          clip == DogDeadRight ? 2*DogFallForward :
+                          clip == DogDeadLeft ? 2*DogFallForward+1 : 0;
+        if (status) {
+            bloodStart(&a->blood,status,g->pos,g->yaw);
+            g->flags |= DogBlood;
+        }
+    }
+    if (a->blood.count) particlesPoolTick(&a->blood,dt);
     if (g->state == DogAttack) attacker = g;
     else deactivate(index);
     if (step.bite && player->targetable && !grabbed) {
@@ -252,13 +267,13 @@ static void soundTick(unsigned index, int x, int z, const CameraPose *view, int 
 
 static void draw(unsigned index, RoomOrigin origin, unsigned fog, unsigned color)
 {
-    (void)origin;
     Groaner *g = &dogs[index].dog;
     ActorRotation extra[4];
     groanerFlex(g->motion.flex,extra);
     ActorPoseLayer layer = {.extra=extra};
     sceneModelDrawLayer(&model,position(g),g->yaw,g->motion.anim.drawFrame,g->motion.anim.drawNext,
                         0,fog,color,&layer);
+    if (dogs[index].blood.count) particlesDrawPool(&dogs[index].blood,origin,fog,color);
 }
 
 const EnemySpecies groanerSpecies = {

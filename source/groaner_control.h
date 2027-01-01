@@ -9,7 +9,7 @@ enum {
 };
 enum {
     DogTurning = 1, DogPushed = 2, DogAirborne = 4, DogProne = 8, DogSliding = 16,
-    DogAlert = 32, DogDetected = 128, DogStarted = 256, DogJumping = 512,
+    DogAlert = 32, DogBlood = 64, DogDetected = 128, DogStarted = 256, DogJumping = 512,
     DogPursuing = 1024, DogFell = 4096
 };
 

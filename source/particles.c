@@ -421,6 +421,53 @@ static unsigned bloodTint(void)
     }
 }
 
+void particlesPoolTick(BloodPool *pool, int dt)
+{
+    bloodAdvance(pool,dt,rain.active);
+}
+
+// func_80062708 splits a flat stain into 16 quads for PS1 affine
+// interpolation. The DS interpolates perspective UVs across one quad.
+// Use the nearest scene layer's W bias without moving the corners.
+void particlesDrawPool(const BloodPool *pool, RoomOrigin origin, unsigned fog, unsigned color)
+{
+    unsigned offset = bloodTextureOffset();
+    if (!offset) return;
+    const CameraPose *view = playerView();
+    unsigned tint = bloodTint();
+    glColor(RGB15(((tint&31)*(color&31))>>5, (((tint>>5)&31)*((color>>5)&31))>>5,
+                  ((tint>>10)*(color>>10))>>5));
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glScalef32(4064,4064,4064);
+    glMatrixMode(GL_MODELVIEW);
+    GFX_TEX_FORMAT = (offset>>3) | (TEXTURE_SIZE_32<<20) | (TEXTURE_SIZE_128<<23) | (GL_RGB32_A3<<26);
+    GFX_PAL_FORMAT = 2*EffectFirstPalette;
+    for (unsigned i=0; i<pool->count; i++) {
+        const BloodSpot *p = &pool->spots[i];
+        if (p->extent<2 || abs(view->x-p->point.x)+abs(view->z-p->point.z)>20*4096) continue;
+        int x = ((p->point.x-origin.x)>>4)-p->extent;
+        int z = ((p->point.z-origin.z)>>4)-p->extent;
+        int size = (p->extent>>1)*4, y = -(p->point.y>>4)*8;
+        glPushMatrix();
+        glTranslatef32(x*8,y,-z*8);
+        int v = p->tile*32;
+        int density = p->age>5*4096 ? 160-((p->age-5*4096)>>10) : 160;
+        if (density<32) density=32;
+        glPolyFmt(POLY_ALPHA(31*density/160) | POLY_ID(1+i) | POLY_CULL_NONE | fog);
+        glBegin(GL_QUADS);
+        glTexCoord2t16(0,v*16);           glVertex3v16(0,0,0);
+        glTexCoord2t16(31*16,v*16);       glVertex3v16(size*8,0,0);
+        glTexCoord2t16(31*16,(v+31)*16);  glVertex3v16(size*8,0,-size*8);
+        glTexCoord2t16(0,(v+31)*16);      glVertex3v16(0,0,-size*8);
+        glEnd();
+        glPopMatrix(1);
+    }
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix(1);
+    glMatrixMode(GL_MODELVIEW);
+}
+
 // func_80063A50 spreads six textured strips around the firing direction.
 // The offsets are Q12 metres. One DS scene unit spans two metres.
 static void drawFlash(const Effect *p, RoomOrigin origin, unsigned count)

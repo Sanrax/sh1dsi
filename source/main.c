@@ -175,6 +175,9 @@ int main(void)
     FILE *particles = openAsset("particles");
     if (!particles || !uploadEffectTexture(particles)) stop("Missing or invalid particles.dat.");
     fclose(particles);
+    FILE *blood = openAsset("blood");
+    if (!blood || !bloodLoad(blood)) stop("Missing or invalid blood.dat.");
+    fclose(blood);
     bgHide(0);
     vramSetBankA(VRAM_A_MAIN_BG);
     vramSetBankF(VRAM_F_MAIN_SPRITE);

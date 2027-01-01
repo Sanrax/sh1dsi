@@ -10,6 +10,7 @@
 #include "enemy_internal.h"
 #include "game_state.h"
 #include "player.h"
+#include "particles.h"
 
 typedef struct {
     AirScreamer bird;
@@ -17,6 +18,7 @@ typedef struct {
     CombatSwing swing;
     CameraVector soundAt;
     unsigned sounds;
+    BloodPool blood;
 } Flyer;
 
 static Flyer streetBirds[EnemySlotLimit];
@@ -176,6 +178,8 @@ static CombatContact tick(const EnemyEncounter *encounter, unsigned index, const
     if (living && a->health <= 0)
         gameRecordKill(a->weapon == HitBullet || a->weapon == HitHeavyShot ? ShootingKill : FightingKill);
     if (control.persist) enemyRecordDefeat(encounter,index);
+    if (control.blood) bloodStart(&f->blood, 2*AirStandFall+1, a->pos, a->rotation.y);
+    if (f->blood.count) particlesPoolTick(&f->blood,dt);
     if (control.splash) f->sounds |= 1<<11;
     if (control.summon && dt < 4*4096/60) enemySummon(encounter,a->slot+1,x+20*4096,z,10);
     airFly(a,&flight,&tracks,&ceilings,dt);
@@ -207,10 +211,10 @@ static void soundTick(unsigned index, int x, int z, const CameraPose *view, int 
 
 static void draw(unsigned index, RoomOrigin origin, unsigned fog, unsigned color)
 {
-    (void)origin;
     const AirPose *pose = &streetBirds[index].pose;
     CameraVector p = {pose->origin.x,pose->origin.y,pose->origin.z};
     sceneModelDrawPose(airScreamerModel(),p,0,pose->bones,0,fog,color);
+    if (streetBirds[index].blood.count) particlesDrawPool(&streetBirds[index].blood,origin,fog,color);
 }
 
 const EnemySpecies townAirSpecies = {
