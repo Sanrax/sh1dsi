@@ -51,6 +51,7 @@ typedef struct {
     int watchY;
     bool alive, radioSilent;
     int16_t yaw, finishRadius; // Positive only while vulnerable on the ground.
+    bool unaware;
 } EnemyLocation;
 
 struct EnemySpecies {
@@ -74,7 +75,7 @@ struct EnemySpecies {
     int (*grabFacing)(unsigned index, int playerYaw);
 };
 
-extern const EnemySpecies stalkerSpecies, airScreamerSpecies;
+extern const EnemySpecies stalkerSpecies, airScreamerSpecies, groanerSpecies;
 extern uint32_t enemyRandomState;
 const EnemySpecies *enemySpeciesForType(uint8_t type);
 

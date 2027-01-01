@@ -882,6 +882,8 @@ def street_sector(disc, room, prefix, coordinates, external, external_models, sc
     for offset, planes, samples in floors:
         result.extend(struct.pack("<2hH", *offset, len(planes)))
         result.extend(b"".join(struct.pack("<5h", rx, y, rz, sx, sz) for rx, y, rz, _, sx, sz in planes))
+        # s_CollisionPlane.floorType controls Player_FootstepSfxGet pitch.
+        result.extend(bytes(flags & 31 for _, _, _, flags, _, _ in planes))
         result.extend(samples)
     bounds = (origin[0]-dx, origin[1]-dz, origin[0]+dx, origin[1]+dz)
     split = len(slot0) if len(slot0) < len(pages) else 0

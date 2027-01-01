@@ -54,6 +54,7 @@ typedef struct {
 
 typedef struct { uint16_t start, end; int16_t rate; } WeaponClip;
 void weaponPlayEffect(unsigned id);
+unsigned weaponTakeNoise(void);
 void weaponStartMotor(void);
 bool weaponPowered(void);
 WeaponPose weaponSample(int frame, int weight);

@@ -53,6 +53,7 @@ enum { StreetCells = 160, StreetPlanes = 84, StreetChunkQ8 = 40*256 };
 static struct {
     int x, z; // Q8, relative to the sector origin.
     FloorEquation planes[StreetPlanes];
+    uint8_t types[StreetPlanes];
     uint8_t cells[StreetCells*StreetCells];
 } streetFloor[4]; // Four neighboring IPDs at an exterior intersection.
 static unsigned streetFloorCount;
@@ -173,8 +174,11 @@ bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLa
                 abs(floor.x) > StreetChunkQ8 || abs(floor.z) > StreetChunkQ8 ||
                 !floor.n || floor.n > StreetPlanes ||
                 roomRead(streetFloor[i].planes, sizeof(FloorEquation), floor.n, input) != floor.n ||
+                roomRead(streetFloor[i].types, 1, floor.n, input) != floor.n ||
                 roomRead(streetFloor[i].cells, sizeof streetFloor[i].cells, 1, input) != 1)
                 return false;
+            for (unsigned j = 0; j < floor.n; j++)
+                if (streetFloor[i].types[j] > 31) return false;
             streetFloor[i].x = floor.x;
             streetFloor[i].z = floor.z;
             for (unsigned j = 0; j < sizeof streetFloor[i].cells; j++)
@@ -228,7 +232,7 @@ static Floor supportAt(int x, int z)
             const FloorEquation *eq = &streetFloor[i].planes[index];
             int y = eq->height + ((eq->slopeX*(localX-eq->refX)) >> 12) +
                     ((eq->slopeZ*(localZ-eq->refZ)) >> 12);
-            return (Floor){16*y, eq->slopeX, eq->slopeZ};
+            return (Floor){16*y, eq->slopeX, eq->slopeZ, streetFloor[i].types[index]};
         }
         return (Floor){.height = INT_MAX};
     }

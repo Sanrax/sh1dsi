@@ -90,7 +90,9 @@ void groanerAnimate(const GroanerTracks *tracks, GroanerMotion *m, int speed, in
     case DogFallLeft: rate = alert ? 30*4096 : 90*1024; break;
     case DogRun:
         if (turn && speed < 4096) speed = 4096;
-        rate = (speed*20*4096)/speedLimit;
+        // Original Q12_DIV shifts in 32 bits. A hard clockwise turn
+        // can exceed 26,214, so wrap explicitly before signed division.
+        rate = (int32_t)((uint32_t)speed*20u*4096u)/speedLimit;
         break;
     }
     actorMotionStep(&m->anim, clip, rate, dt);

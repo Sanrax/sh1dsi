@@ -11,6 +11,7 @@
 
 bool playerLoad(FILE *file);
 bool playerReady(void);
+int playerNoise(void);
 typedef enum { PlayerMove, PlayerKneel, PlayerRise, PlayerPour, PlayerGesture, PlayerScriptedWalk, PlayerScriptedRun,
                PlayerScriptedTurnLeft, PlayerScriptedTurnRight, PlayerDrainKneel, PlayerDrainRise,
                PlayerShotgunReach, PlayerShotgunRise, PlayerBoilerDescent } PlayerAction;

@@ -174,8 +174,22 @@ void weaponRestore(void)
     firearmRestore();
 }
 
+// Keep short effects until the next half-rate player update. Muting SE
+// must not silence the weapon for NPCs (Player_UpperBodyUpdate).
+static unsigned noise;
+
+unsigned weaponTakeNoise(void)
+{
+    unsigned result = noise;
+    noise = 0;
+    return result;
+}
+
 void weaponPlayEffect(unsigned id)
 {
+    if (asset.melee) noise = 64;
+    else if (id == 0) noise = 200;
+    else if (id == 2) noise = 32;
     const AudioTone *tone = &asset.effects[id];
     audioPlayOwned(asset.samples, asset.samples+tone->offset, tone->bytes, tone->rate,
                    tone->volume, tone->pan, false, 0);

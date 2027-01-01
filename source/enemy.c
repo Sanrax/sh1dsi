@@ -374,7 +374,10 @@ void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt)
 static void damageEnemy(EnemySlotRef target, CombatContact hit, KillType type, CombatPoint source)
 {
     const EnemySpecies *species = target.encounter->species;
-    if (!hit.damage || !species->location(target.index).alive) return;
+    EnemyLocation location = species->location(target.index);
+    if (!hit.damage || !location.alive) return;
+    // Combat_HitApply quadruples close attacks before CharaFlag_Hit is latched.
+    if (type == FightingKill && location.unaware) hit.damage *= 4;
     enemyReleaseGrab(target.encounter, target.index);
     species->takeDamage(target.index, hit.damage, source, hit.impulse);
     if (!species->location(target.index).alive) gameRecordKill(type);

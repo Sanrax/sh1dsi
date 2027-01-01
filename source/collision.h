@@ -8,7 +8,7 @@ typedef enum { NoFloorData, CountedFloorPlanes, CountedGroundPlanes } FloorLayou
 typedef enum { CountedEdges, HeightEdges, HeightEdgesAndCylinders } EdgeLayout;
 bool collisionLoad(RoomInput *input, RoomId room, EdgeLayout edgeLayout, FloorLayout floorLayout,
                    RoomOrigin origin);
-typedef struct { int height, slopeX, slopeZ; } Floor;
+typedef struct { int height, slopeX, slopeZ, type; } Floor;
 Floor collisionFloor(int x, int z);
 void collisionMove(int *worldX, int *worldZ, int dx, int dz, int floorHeight);
 void collisionMoveFlying(int *worldX, int *worldZ, int dx, int dz, int bottom, int radius);

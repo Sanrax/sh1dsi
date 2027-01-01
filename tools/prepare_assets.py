@@ -27,6 +27,7 @@ from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
 from enemy import cafe_enemy, alley_enemies, courtyard_enemies
+from groaner import groaner
 from split_head import split_head_data
 from xa import dialogue, map_dialogue, restroom_stall_audio
 
@@ -404,6 +405,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         intro_film = movie_data(disc, "C1_20670")
         report(4, "Preparing Old Town and the opening movies")
         opening = opening_assets(disc, body, indexed_tim)
+        opening["groaner.dat"] = groaner(disc, body)
         report(5, "Preparing the Cafe")
         opening.update(cafe_assets(disc, body))
         opening["bird.dat"] = cafe_enemy(disc)

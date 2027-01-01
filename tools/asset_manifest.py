@@ -8,7 +8,7 @@ from pathlib import Path
 
 NAME = "manifest.dat"
 # Increment when the package gains a required asset or changes a file schema.
-VERSION = 94
+VERSION = 95
 HEADER = struct.Struct("<4sHH")
 ENTRY = struct.Struct("<32sI4sI")
 
@@ -34,6 +34,7 @@ FORMATS = {
     ),
     "SHDP": "bridgepanel",
     "SHEF": "alleyenemies bird courtyardenemies",
+    "SHEG": "groaner",
     "SHF3": "handgun hprgun rifle shotgun",
     "SHF2": "fxboiler fxcafe fxcommon fxlocks fxkeys fxmedals fxopening fxroof fxslot",
     "SHFX": "particles",

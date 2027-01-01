@@ -17,6 +17,7 @@
 #include "locker_camera.h"
 #include "boiler_gate.h"
 #include "weapon.h"
+#include "field_random.h"
 #include "options.h"
 #include "fixed_angle.h"
 #include "arena.h"
@@ -1005,6 +1006,47 @@ static unsigned restAnimation(unsigned next, int dt, bool controlled)
     return idleTicks >= 300 && playerHealth() >= 60*4096 ? RestLook : Idle;
 }
 
+// Player_FootstepSfxGet and Player_FootstepSfxPlay. Frame indices here
+// are relative to the HB_BASE slices retained in tools/harry.py.
+static uint8_t noise, footFlags;
+static uint32_t stepRandom;
+
+int playerNoise(void) { return noise; }
+
+static void updateNoise(void)
+{
+    static const uint8_t keys[][2] = {
+        [TurnLeft]={7,11}, [TurnRight]={11,7}, [WalkForward]={17,5}, [WalkBackward]={6,17},
+        [RunForward]={5,15}, [StepLeft]={23,13}, [StepRight]={23,13},
+        [QuickTurn]={3,5}, [JumpBackward]={3,5}, [StopRight]={6,4}, [StopLeft]={4,6}, [Stumble]={6,4}
+    };
+    unsigned effect = weaponTakeNoise();
+    noise = effect ? effect : noise>>1;
+    int walkRoll = fieldRandomNext(&stepRandom)>>17;
+    int runRoll = fieldRandomNext(&stepRandom)>>17;
+    if (clip >= sizeof keys/sizeof *keys || !keys[clip][0]) {
+        footFlags = 0;
+        return;
+    }
+    int frame = frameQ12>>12;
+    unsigned flags = (frame >= keys[clip][0]) | ((frame >= keys[clip][1])<<1);
+    if (frame < 2 && stopping()) flags = frame == 0 ? 0 : clip == StopLeft ? 2 : 1;
+    if (flags & ~footFlags) {
+        int type = collisionFloor(x,z).type;
+        bool quiet = type == 5 || type == 6 || type == 10 || type == 11;
+        int walk = walkRoll % (quiet ? 8 : 32);
+        int run = runRoll % (quiet ? 16 : 64);
+        int pitch = walk-(quiet ? 4 : 16);
+        if (clip == RunForward || clip == JumpBackward || stopping())
+            pitch = run+(quiet ? 56 : 32)+64;
+        else if (clip != StepLeft && clip != StepRight && clip != TurnLeft && clip != TurnRight)
+            pitch += 16;
+        // field_10C is unsigned even when pitch is negative.
+        noise = (uint8_t)pitch;
+    }
+    footFlags = flags;
+}
+
 static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scriptedControl, PlayerPath *path)
 {
     if (!ready) return false;
@@ -1020,6 +1062,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
         path->rawDelta = dt;
         if (path->slow) dt /= 2;
     }
+    updateNoise();
     playerHealthTick(dt);
     int health = playerHealth();
     // Player_ReceiveDamage discards hits while a scene owns control. A
@@ -1559,7 +1602,10 @@ void playerStart(const GameState *point, bool newSession)
     if (newSession) {
         halfFrame = false;
         tickFraction = 0;
+        stepRandom = 0x1624eu;
     }
+    noise = footFlags = 0;
+    weaponTakeNoise();
     matchHeld = false;
     playerHealthRestore(point);
     exhaustion = 0;

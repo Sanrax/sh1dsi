@@ -4,9 +4,10 @@
 """Pack the Groaner animation states and their two collision keys per frame."""
 import struct
 
+from arena import damage_frames
 from enemy import town_spawns
 from scene_model import animated_model
-from vab import convert_tones
+from vab import convert_tones, tone_rate, tone_row
 
 BASE = 0x800C9578
 KEYS = 0x800EEE54
@@ -166,6 +167,20 @@ def tracks(overlay):
     return clips + keys + b"".join(struct.pack("<HH", *p) for p in pairs)
 
 
+def footstep_rates(vab, program, note, _):
+    # Sd_SfxWithPitchPlay, with C division toward zero for signed pitches.
+    row = tone_row(vab, program, note)
+    rates = []
+    for value in range(256):
+        pitch = (value if value < 128 else value-256)*5
+        key = note + int(pitch/127)
+        fine = pitch % 127 if pitch > 0 else 127-abs(pitch) % 127
+        if tone_row(vab, program, key) != row:
+            raise ValueError("Groaner pitch changes the footstep sample")
+        rates.append(tone_rate(vab, row, key+fine/128))
+    return struct.pack("<256H", *rates)
+
+
 def groaner(disc, body):
     # chara_file_infos.c and MAP2_S00 sharedFunc_800E71E8_2_s00.
     # g_Vab_InfoTable is indexed from Sfx_Base (1280).
@@ -178,7 +193,20 @@ def groaner(disc, body):
             raise ValueError("unexpected Groaner voice bank")
         notes.append((program, note, 127+minimum))
     samples = bytearray()
-    tones = convert_tones(disc.read("SND/MAP200.VAB"), notes, samples)
+    vab = disc.read("SND/MAP200.VAB")
+    tones = convert_tones(vab, notes, samples)
+    rates = footstep_rates(vab, *notes[4])
+    # g_Items_WeaponAttackInfos[AttackType_Groaner]. JumpAttack starts at key 214.
+    pos = 0x800AD4C8-0x80024B60+24*43
+    if body[pos+14:pos+17] != bytes((8, 2, 2)):
+        raise ValueError("unexpected Groaner strike window")
+    strike = body[pos:pos+14]
+    # MAP2_S00 state 202, active slot 81. The room shares Harry's reactions.
+    infos, states = (v-BASE for v in struct.unpack_from("<II", overlay, 0x38))
+    if (struct.unpack_from("<Bh", overlay, states+2*8+1) != (81, 202) or
+            struct.unpack_from("<2h", overlay, infos+16*(81-76)+12) != (689, 724)):
+        raise ValueError("unexpected Old Town death clip")
+    damage = damage_frames(overlay, disc.read("ANIM/HB_M2S00.ANM"), death_start=689)
     model = animated_model(disc, "DOG", "DOG", "DOG", b"SHDG", FRAMES, lambda *_: 0, 23, 1, 0, 128, 5)
     header = struct.pack("<4sHHIHBBIHH", b"SHEG", 0, 0, 0, 3, 10, 4, len(samples), 301, 0)
     # sharedData_800EEE3C_2_s00 precedes the first collision key.
@@ -186,4 +214,5 @@ def groaner(disc, body):
     for base, step in struct.iter_unpack("<ii", sight):
         if not 0 < base <= base+step <= 40*4096:
             raise ValueError("invalid Groaner sight range")
-    return header + town_spawns(overlay, 4) + tracks(overlay) + sight + tones + samples + model
+    return (header + town_spawns(overlay, 4) + damage + tracks(overlay) + sight +
+            strike + rates + tones + samples + model)
