@@ -47,7 +47,8 @@
 * [ ] Verify continuity from New Game with live encounters during the segmented acceptance pass.
 * [x] Enable both species under `EnemySpecies`. Check a mixed attack in melonDS and a daylight crossing with both Bank B models, full Bank D scenery and the previously validated third slot reserved.
 * [x] In seeded melonDS tests verify a handgun kill, delayed East mask, distance unload and return through the spawn ring. Check a Hard summon and test repeated summons to capacity on the host.
-* [ ] Check ground blood, aiming and attack timing against PS1.
+* [x] Match ground blood scatter against the pinned routine. Check Groaner and Air Screamer deaths in daylight melonDS fixtures. See the status for DS blending and texture limits.
+* [ ] Compare targeting and attack timing with USA gameplay. Repeat the earned night fight against both species.
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
 **Done when:** Harry can traverse from Cafe 5to2 to Midwich Elementary through the original key hunt with live mixed Air Screamer/Groaner encounters, snowfall, fog, layered music, and Pocket Radio static.
