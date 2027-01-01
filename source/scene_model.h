@@ -19,5 +19,7 @@ void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsign
                     unsigned next, unsigned hidden, unsigned fog, unsigned color);
 void sceneModelDrawLayer(const SceneModel *model, CameraVector p, int heading, unsigned frame,
                          unsigned next, unsigned hidden, unsigned fog, unsigned color, const ActorPoseLayer *layer);
+void sceneModelDrawPose(const SceneModel *model, CameraVector p, int heading, const ActorMatrix *matrices,
+                        unsigned hidden, unsigned fog, unsigned color);
 
 #endif

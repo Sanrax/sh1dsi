@@ -51,6 +51,11 @@ def tracks(overlay, animation):
 
     # Relocate the five terminated SVECTOR lists to parent-first rig order.
     _, order = ordered_rig(animation[20:122])
+    if tuple(order[i] for i in (1, 9, 10, 2)) != (1, 2, 3, 10):
+        raise ValueError("unexpected Air Screamer bend hierarchy")
+    scales = struct.unpack_from("<3i4x3i", overlay, 0x800EEAF4-BASE)
+    if scales != (4608,)*3 + (3584,)*3:
+        raise ValueError("unexpected Air Screamer body scales")
     offset = 0x800CA860
     for address, count in zip(struct.unpack_from("<5I", data, 0xD48), (1, 2, 2, 2, 9)):
         if address != offset:

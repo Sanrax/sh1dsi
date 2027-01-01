@@ -52,9 +52,15 @@ void sceneModelDrawLayer(const SceneModel *model, CameraVector p, int heading, u
                          unsigned next, unsigned hidden, unsigned fog, unsigned color, const ActorPoseLayer *layer)
 {
     static ActorMatrix matrices[MaxBones];
-    static ActorPosition positions[ActorVertexLimit];
     ActorFrame motion = {actorKeyframe(&model->actor,frame>>12), actorKeyframe(&model->actor,next), frame&4095};
     actorBuildPose(matrices, &model->actor.rig, motion, layer);
+    sceneModelDrawPose(model,p,heading,matrices,hidden,fog,color);
+}
+
+void sceneModelDrawPose(const SceneModel *model, CameraVector p, int heading, const ActorMatrix *matrices,
+                        unsigned hidden, unsigned fog, unsigned color)
+{
+    static ActorPosition positions[ActorVertexLimit];
     actorSkinVertices(positions, matrices, model->actor.vertices, model->actor.vertexCount);
     RoomOrigin origin = roomOrigin();
     glPushMatrix();
