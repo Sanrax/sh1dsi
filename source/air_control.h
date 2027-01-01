@@ -12,6 +12,7 @@ typedef struct {
     AirPerception senses;
     unsigned self, count;
     const CombatCylinder *bodies;
+    bool persist, splash, blood, summon;
 } AirControl;
 
 typedef enum {
@@ -20,5 +21,6 @@ typedef enum {
     HoverStrike, HoverDrop, HoverDive, GlideAdvance, GlideStrike, GlideDrop, GlideTurn
 } AirDrive;
 
+void airControl(AirControl *c);
 void airSteer(AirControl *c, AirDrive drive, unsigned first, unsigned second);
 #endif
