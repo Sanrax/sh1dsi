@@ -89,6 +89,7 @@ static inline int enemyAngleDelta(int target, int current)
     return ((target-current+2048)&4095)-2048;
 }
 
+bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to);
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz);
 void enemyRecordDefeat(const EnemyEncounter *encounter, unsigned index);
 bool enemyClaimGrab(const EnemyEncounter *encounter, unsigned index);

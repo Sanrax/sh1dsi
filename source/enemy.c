@@ -265,6 +265,36 @@ unsigned enemyRadioSources(int x, int z, bool sameChunkOnly, EnemyRadioSource ou
     return count;
 }
 
+// Horizontal Los_CharaHitCheck probes use Ray_GeomAndCharaTraceGetAlt.
+// Reject distant actors before projecting onto the short segment.
+static bool pathHits(CombatPoint from, CombatPoint to, CombatCylinder c)
+{
+    if (from.y < c.topY || from.y > c.bottomY || c.radius <= 0) return false;
+    int dx = to.x-from.x, dz = to.z-from.z, x = c.x-from.x, z = c.z-from.z;
+    if (abs(x) > abs(dx)+c.radius || abs(z) > abs(dz)+c.radius) return false;
+    int dot = dx*x+dz*z, length = dx*dx+dz*dz;
+    if (dot >= length) {
+        x -= dx;
+        z -= dz;
+    } else if (dot > 0) {
+        int cross = dx*z-dz*x;
+        return (int64_t)cross*cross < (int64_t)length*c.radius*c.radius;
+    }
+    return x*x+z*z < c.radius*c.radius;
+}
+
+bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to)
+{
+    CombatCylinder harry = {player.x,player.z,player.y-6553,player.y,942};
+    if (pathHits(from,to,harry)) return true;
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (ref.index == self || !enemySlot(ref)->active) continue;
+        if (pathHits(from,to,ref.encounter->species->hitShape(ref.index))) return true;
+    }
+    return collisionBlocksLine(from,to);
+}
+
 // Use the animated body cylinder for separation. Damage uses a distinct shape.
 // Apply corrections through the same wall and prop constraints as regular motion.
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz)

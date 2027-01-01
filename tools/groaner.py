@@ -181,4 +181,9 @@ def groaner(disc, body):
     tones = convert_tones(disc.read("SND/MAP200.VAB"), notes, samples)
     model = animated_model(disc, "DOG", "DOG", "DOG", b"SHDG", FRAMES, lambda *_: 0, 23, 1, 0, 128, 5)
     header = struct.pack("<4sHHIHBBIHH", b"SHEG", 0, 0, 0, 3, 10, 4, len(samples), 301, 0)
-    return header + town_spawns(overlay, 4) + tracks(overlay) + tones + samples + model
+    # sharedData_800EEE3C_2_s00 precedes the first collision key.
+    sight = overlay[0x800EEE3C-BASE:KEYS-BASE]
+    for base, step in struct.iter_unpack("<ii", sight):
+        if not 0 < base <= base+step <= 40*4096:
+            raise ValueError("invalid Groaner sight range")
+    return header + town_spawns(overlay, 4) + tracks(overlay) + sight + tones + samples + model
