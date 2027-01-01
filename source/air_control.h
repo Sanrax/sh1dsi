@@ -10,6 +10,8 @@ typedef struct {
     const AirTarget *player;
     const CollisionCeilings *ceilings;
     AirPerception senses;
+    unsigned self, count;
+    const CombatCylinder *bodies;
 } AirControl;
 
 typedef enum {

@@ -23,6 +23,7 @@ typedef struct {
 typedef struct {
     CombatPoint pos;
     int top, offset, yaw, noise, aimTime;
+    int radius, heading, speed;
     bool aiming, targeted, available, dark, flashlight;
     int difficulty, dt;
 } AirTarget;
