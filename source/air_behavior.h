@@ -12,7 +12,8 @@ typedef struct {
     struct { int16_t x, y, z; } rotation, rotationSpeed;
     int state, step, health, damage, speed, fall;
     int16_t heading, bend, bendSpeed;
-    int timer, floorHeight, turn, lastTurn, lastYaw;
+    int timer, floorHeight, recoil;
+    int16_t recoilPitch, recoilYaw;
     int32_t flags;
     int top, bottom, radius, hitFlags;
     unsigned slot, spawnStep, mode, side, pattern;
