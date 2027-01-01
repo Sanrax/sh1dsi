@@ -16,4 +16,12 @@ int airAttackChance(const AirControl *c, int distance);
 int airHeightLimit(const AirTarget *player);
 bool airClearPath(const AirControl *c, CombatPoint target, CombatPoint *reached);
 void airNavigate(AirControl *c);
+void airPlace(AirControl *c, int step);
+void airAhead(AirControl *c, bool flying, int distance, int angle);
+void airAround(AirControl *c, bool flying, CombatPoint center, int radius);
+void airPatrol(AirControl *c, int posture);
+void airFollow(AirControl *c, bool flying);
+void airApproach(AirControl *c, bool flying);
+int airIntercept(AirControl *c);
+bool airEvade(AirControl *c);
 #endif
