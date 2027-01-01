@@ -26,6 +26,7 @@ typedef struct {
     uint8_t choices[2][6];
     int16_t moving[5][2], stationary[5][2];
     AirAttachment points[16]; // head, jaw pair, two claw pairs and nine body joints
+    uint8_t glide[3][4][4];
 } AirTracks;
 
 bool airTracksRead(FILE *file, AirTracks *tracks);

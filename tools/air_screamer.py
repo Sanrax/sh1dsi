@@ -67,4 +67,9 @@ def tracks(overlay, animation):
                 raise ValueError("invalid Air Screamer bone")
     if offset != DATA:
         raise ValueError("incomplete Air Screamer rig")
+    # sharedFunc_800E021C_2_s00 selects speed by bearing and control state.
+    glide = overlay[0x800EEAC4-BASE:0x800EEAF4-BASE]
+    if len(glide) != 48 or any(v not in (8, 9, 10) for v in glide):
+        raise ValueError("unexpected Air Screamer glide profile")
+    result.extend(glide)
     return result

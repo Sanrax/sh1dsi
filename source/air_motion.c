@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include "air_motion.h"
 
-_Static_assert(sizeof(AirTracks) == 1500, "Air Screamer track layout");
+_Static_assert(sizeof(AirTracks) == 1548, "Air Screamer track layout");
 
 bool airTracksRead(FILE *file, AirTracks *tracks)
 {
@@ -18,6 +18,10 @@ bool airTracksRead(FILE *file, AirTracks *tracks)
     for (unsigned i = 0; i < 16; i++) if (tracks->points[i].bone >= 17) return false;
     for (unsigned i = 0; i < 2; i++)
         for (unsigned j = 0; j < 6; j++) if (tracks->choices[i][j] > 2) return false;
+    for (unsigned i = 0; i < 3; i++)
+        for (unsigned j = 0; j < 4; j++)
+            for (unsigned k = 0; k < 4; k++)
+                if (tracks->glide[i][j][k] < 8 || tracks->glide[i][j][k] > 10) return false;
     return true;
 }
 
