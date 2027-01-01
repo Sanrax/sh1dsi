@@ -16,7 +16,7 @@
 
 enum { StalkerAmbush = 6 };
 enum { StalkerType = 8, Bones = 16, TextureBytes = 8192, Frames = 507, MaxShapeKeys = 208 };
-enum { PlayerRadius = 1228, PlayerHitRadius = 942, PlayerHitTop = -6553, SwipeHand = 6 };
+enum { PlayerHitRadius = 942, PlayerHitTop = -6553, SwipeHand = 6 };
 typedef enum { AlertVoice, SwipeVoice, PainVoice, GrabVoice, EnemyVoiceCount } VoiceCue;
 typedef struct {
     int time, handle, quiet;
@@ -591,17 +591,7 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
         hit = combatMelee(&swipe, &e->swing, swipeTime, swipeAim(e), &target,
                           collisionBlocksLine, &enemyRandomState);
     }
-    if (!enemyGrabbed() && e->health > 0) {
-        int radius = body.radius+PlayerRadius;
-        dx = *x-body.x;
-        dz = *z-body.z;
-        if (abs(dx) < radius && abs(dz) < radius) {
-            distance = enemyDistance(dx,dz);
-            int playerY = collisionFloor(*x,*z).height;
-            if (distance > 0 && distance < radius && playerY >= body.topY && playerY-6963 <= body.bottomY)
-                collisionMove(x, z, dx*(radius-distance)/distance, dz*(radius-distance)/distance, playerY);
-        }
-    }
+    if (e->health > 0) enemySeparatePlayer(player,body);
     return hit;
 }
 
@@ -653,7 +643,8 @@ static EnemyLocation stalkerLocation(unsigned index)
 {
     const Enemy *e = &enemies[index];
     return (EnemyLocation){.position = {e->x, e->y, e->z}, .watchY = e->y-2867,
-                           .alive = e->health > 0, .yaw = e->yaw, .finishRadius = e->health && e->vulnerable ? 3481 : 0};
+                           .alive = e->health > 0, .corpse = e->action == Dead || e->action == DeadProne,
+                           .yaw = e->yaw, .finishRadius = e->health && e->vulnerable ? 3481 : 0};
 }
 
 static void stalkerDeactivate(unsigned index)

@@ -51,7 +51,7 @@ typedef struct {
     int watchY;
     bool alive, radioSilent;
     int16_t yaw, finishRadius; // Positive only while vulnerable on the ground.
-    bool unaware;
+    bool unaware, corpse;
 } EnemyLocation;
 
 struct EnemySpecies {
@@ -91,6 +91,7 @@ static inline int enemyAngleDelta(int target, int current)
 }
 
 bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to);
+void enemySeparatePlayer(const EnemyPlayer *player, CombatCylinder body);
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz);
 void enemyRecordDefeat(const EnemyEncounter *encounter, unsigned index);
 bool enemyClaimGrab(const EnemyEncounter *encounter, unsigned index);

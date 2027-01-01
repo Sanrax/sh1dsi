@@ -126,7 +126,7 @@ static EnemyLocation location(unsigned index)
     Groaner *g = &a->dog;
     return (EnemyLocation){.position=position(g),.watchY=g->pos.y+g->motion.shape.aimY,
         .alive=g->health>a->damage,.yaw=g->yaw,.finishRadius=(g->flags & DogProne) ? 3481 : 0,
-        .unaware=!a->alerted};
+        .unaware=!a->alerted,.corpse=g->health<0};
 }
 
 // Chara_MovementUpdate1. Apply the extra stun displacement independently of speed.
@@ -180,6 +180,7 @@ static CombatContact tick(const EnemyEncounter *encounter, unsigned index, const
     }
     if (g->motion.anim.status != 2*DogLeap+1) a->bite = (CombatSwing){0};
     move(index,step,dt);
+    if (g->health > 0) enemySeparatePlayer(player,bodyShape(index));
     animate(g,dt);
     if (g->state != before) g->flags &= ~DogStarted;
     if (g->flags & DogDetected) a->alerted = true;

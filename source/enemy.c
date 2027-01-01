@@ -5,6 +5,7 @@
 #include "collision.h"
 #include "enemy_internal.h"
 #include "game_state.h"
+#include "player.h"
 #include "vram_layout.h"
 
 _Static_assert(sizeof(EnemySpawn) == 16, "enemy spawn record");
@@ -29,6 +30,7 @@ static struct {
     unsigned index;
 } grabOwner;
 static unsigned encounterCount, actorCount;
+static int observerX, observerZ;
 uint32_t enemyRandomState;
 
 static EnemySlot *enemySlot(EnemySlotRef ref)
@@ -202,6 +204,8 @@ static void spawnNearby(int x, int z, bool entering)
 
 void enemySpawnOnEntry(int x, int z)
 {
+    observerX = x;
+    observerZ = z;
     spawnNearby(x, z, true);
 }
 
@@ -236,6 +240,16 @@ static unsigned distanceSquared(int x, int z, CameraVector pos)
     int dx = (pos.x >> 6) - (x >> 6), dz = (pos.z >> 6) - (z >> 6);
     if (abs(dx) >= 41*64 || abs(dz) >= 41*64) return 41*41;
     return (dx*dx >> 12) + (dz*dz >> 12);
+}
+
+// Game_NpcUpdate and Camera_Distance2dGet. With a flashlight available,
+// quantize each actor independently. The camera path quantizes the delta.
+static bool visible(CameraVector pos, const CameraPose *camera)
+{
+    if (!camera) return distanceSquared(observerX,observerZ,pos) <= 15*15;
+    int dx = (camera->x-pos.x)>>6, dz = (camera->z-pos.z)>>6;
+    if (abs(dx) >= 16*64 || abs(dz) >= 16*64) return false;
+    return (dx*dx>>12)+(dz*dz>>12) <= 15*15;
 }
 
 static int radioChunk(int position)
@@ -320,6 +334,22 @@ void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *
     }
 }
 
+// Collision_CharaCollisionSetup tests the animated cylinder against
+// Harry's outer 0.3 m cylinder, independent of the smaller weapon target.
+void enemySeparatePlayer(const EnemyPlayer *player, CombatCylinder body)
+{
+    if (!body.radius || enemyGrabbed()) return;
+    int *x = player->x, *z = player->z;
+    int radius = body.radius+1228;
+    int dx = *x-body.x, dz = *z-body.z;
+    if (abs(dx) >= radius || abs(dz) >= radius) return;
+    int distance = enemyDistance(dx,dz);
+    if (!distance || distance >= radius) return;
+    int y = collisionFloor(*x,*z).height;
+    if (y >= body.topY && y-6553 <= body.bottomY)
+        collisionMove(x,z,dx*(radius-distance)/distance,dz*(radius-distance)/distance,y);
+}
+
 static void updateActiveSlots(int x, int z)
 {
     // Game_NpcRoomInitSpawn runs before Game_NpcUpdate releases distant actors.
@@ -329,7 +359,8 @@ static void updateActiveSlots(int x, int z)
         if (!enemySlot(ref)->active) continue;
         const EnemySpecies *species = ref.encounter->species;
         EnemyLocation actor = species->location(ref.index);
-        if (distanceSquared(x, z, actor.position) <= 40*40) continue;
+        int limit = actor.corpse && !lightingInterior() ? 24 : 40;
+        if (distanceSquared(x, z, actor.position) <= limit*limit) continue;
         enemyReleaseGrab(ref.encounter, ref.index);
         if (species->deactivate) species->deactivate(ref.index);
         enemySlot(ref)->active = false;
@@ -359,6 +390,8 @@ CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool s
             result.pushYaw = hit.pushYaw;
         }
     }
+    observerX = *x;
+    observerZ = *z;
     return result;
 }
 
@@ -529,11 +562,13 @@ void enemyDraw(unsigned fog, const Flashlight *lamp)
 {
     if (!actorCount) return;
     RoomOrigin origin = roomOrigin();
+    const CameraPose *camera = lightingAllowsFlashlight() ? NULL : playerView();
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
         if (!enemySlot(ref)->active) continue;
         const EnemySpecies *species = ref.encounter->species;
         EnemyLocation actor = species->location(ref.index);
+        if (!visible(actor.position,camera)) continue;
         unsigned color = lightingActorColor(lamp, (actor.position.x-origin.x)>>4, actor.watchY>>4,
                                             (actor.position.z-origin.z)>>4, actor.yaw);
         species->draw(ref.index, origin, fog, color);

@@ -234,7 +234,7 @@ static void damage(unsigned index, int amount, CombatPoint source, CombatPoint i
 static EnemyLocation location(unsigned index)
 {
     Flyer *f = &flyers[index];
-    return (EnemyLocation){.position=f->p,.watchY=f->p.y,.alive=f->health>0,.yaw=f->yaw};
+    return (EnemyLocation){.position=f->p,.watchY=f->p.y,.alive=f->health>0,.yaw=f->yaw,.corpse=f->action==Dead};
 }
 
 static void soundTick(unsigned index, int x, int z, const CameraPose *view, int dt)
