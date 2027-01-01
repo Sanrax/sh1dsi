@@ -17,5 +17,7 @@ bool sceneModelLoad(SceneModel *model, FILE *file, const char tag[4], unsigned f
 void sceneModelRelease(SceneModel *model);
 void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsigned frame,
                     unsigned next, unsigned hidden, unsigned fog, unsigned color);
+void sceneModelDrawLayer(const SceneModel *model, CameraVector p, int heading, unsigned frame,
+                         unsigned next, unsigned hidden, unsigned fog, unsigned color, const ActorPoseLayer *layer);
 
 #endif

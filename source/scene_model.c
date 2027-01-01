@@ -5,7 +5,7 @@
 #include "scene_model.h"
 #include "room.h"
 
-enum { MaxBones = 18 };
+enum { MaxBones = 23 }; // DOG.ANM uses 22 rotations and a root.
 
 void sceneModelRelease(SceneModel *model)
 {
@@ -45,10 +45,16 @@ bool sceneModelRead(SceneModel *model, FILE *file, const char tag[4], const Acto
 void sceneModelDraw(const SceneModel *model, CameraVector p, int heading, unsigned frame,
                     unsigned next, unsigned hidden, unsigned fog, unsigned color)
 {
-    ActorMatrix matrices[MaxBones];
+    sceneModelDrawLayer(model,p,heading,frame,next,hidden,fog,color,NULL);
+}
+
+void sceneModelDrawLayer(const SceneModel *model, CameraVector p, int heading, unsigned frame,
+                         unsigned next, unsigned hidden, unsigned fog, unsigned color, const ActorPoseLayer *layer)
+{
+    static ActorMatrix matrices[MaxBones];
     static ActorPosition positions[ActorVertexLimit];
     ActorFrame motion = {actorKeyframe(&model->actor,frame>>12), actorKeyframe(&model->actor,next), frame&4095};
-    actorBuildPose(matrices, &model->actor.rig, motion, NULL);
+    actorBuildPose(matrices, &model->actor.rig, motion, layer);
     actorSkinVertices(positions, matrices, model->actor.vertices, model->actor.vertexCount);
     RoomOrigin origin = roomOrigin();
     glPushMatrix();
