@@ -42,6 +42,7 @@
 * [x] Test both encounter switches in each house on the host, compare the post-boss override with USA 1.1 and cold Continue after changing sides in Levin. Verify the Gordon crossing with live enemies separately.
 * [x] Check grouped spawn selection on the host and compare Groaner animation and collision tracks with the pinned code. Verify the 23-bone model on the host.
 * [x] Compare Groaner state changes and detection to the pinned routines in controlled host cases. Recheck the shared weapon changes from New Game through the Cafe fight in melonDS.
+* [x] Enable Groaners through the shared encounter loader. Check two live actors, bite, handgun kill and west mask in melonDS from the earned Levin notebook. Check defeated slots on re-entry on the host.
 * [ ] Verify continuity from New Game with live encounters during the segmented acceptance pass.
 * [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
