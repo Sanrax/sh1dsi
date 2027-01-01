@@ -202,16 +202,17 @@ static void spawnNearby(int x, int z, bool entering)
     }
 }
 
-// Chara_Spawn from sharedFunc_800DD13C. Use the encounter's ordinary
-// live limit and reserve the authored slot until the actor leaves.
+// MAP2_S00 sharedFunc_800DD13C clears field_228C before Chara_Spawn.
+// Reinforcements may share a spawn ID, but each needs a free actor.
+// The additional five-bird cap is above Old Town's four live slots.
 void enemySummon(const EnemyEncounter *encounter, unsigned slot, int x, int z, unsigned step)
 {
-    if (slot >= EnemySpawnLimit || !(pending & (1u<<slot))) return;
+    if (slot >= EnemySpawnLimit) return;
     EnemyEncounter *owner = &encounters[bySlot[slot].species];
     unsigned index = freeActor();
-    if (owner != encounter || index >= liveLimit) return;
+    if (owner != encounter || index >= liveLimit || bySlot[slot].offset >= owner->count) return;
     EnemySpawn spawn = owner->spawns[bySlot[slot].offset];
-    if (spawn.flags != step || spawn.difficulty > gameDifficulty()) return;
+    if (spawn.slot != slot || spawn.scripted || spawn.flags != step || spawn.difficulty > gameDifficulty()) return;
     spawn.x = x;
     spawn.z = z;
     spawn.yaw = 0;

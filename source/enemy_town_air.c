@@ -67,13 +67,12 @@ static void spawn(unsigned index, const EnemySpawn *point)
 {
     Flyer *f = &streetBirds[index];
     *f = (Flyer){0};
-    CombatPoint home = {point->x,point->y,point->z};
-    Floor floor = collisionFloor(home.x,home.z);
+    // Game_NpcRoomInitSpawn and Chara_Spawn both sample the surface
+    // before AirScreamer_Init captures home and computes the first bounds.
+    Floor floor = collisionFloor(point->x,point->z);
+    CombatPoint home = {point->x,floor.height,point->z};
     airInit(&f->bird,&tracks,home,point->yaw,point->slot,point->flags,gameDifficulty(),floor);
-    // Init computes the first bounds before Chara_FloorWarp.
-    f->bird.pos.y = home.y;
     airBuildPose(&f->pose,&f->bird,&airScreamerModel()->actor,&tracks,false);
-    f->bird.pos.y = floor.height;
 }
 
 static CombatCylinder bodyShape(unsigned index) { return streetBirds[index].pose.shape.body; }
