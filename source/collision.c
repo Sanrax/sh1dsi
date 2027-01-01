@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 shdecompilations
 // Local XZ collision. Edges and tangent vectors
 // come from the IPD splits used by the original character query.
 #include <limits.h>
@@ -506,4 +508,74 @@ RunObstacle collisionRunObstacle(CombatPoint feet, int sine, int cosine, int spe
 bool collisionBlocksLine(CombatPoint from, CombatPoint to)
 {
     return collisionWallHit(from, to, NULL);
+}
+
+// Ray_GeomAndCharaTraceGetAlt, Collision_HitAlphaGet and func_8006EEB8.
+// Keep the horizontal ray length and contact positions in Q8 as on the PS1.
+typedef struct {
+    CombatPoint start, delta;
+    int length, dirX, dirZ;
+} RaySegment;
+
+static void traceCylinder(CollisionRay *hit, const RaySegment *s, CombatCylinder body, bool actor)
+{
+    int x = (body.x>>4)-s->start.x, z = (body.z>>4)-s->start.z;
+    int radius = body.radius>>4;
+    if (radius <= 0 || abs(x) > abs(s->delta.x)+radius || abs(z) > abs(s->delta.z)+radius) return;
+    int top = body.topY>>4, bottom = body.bottomY>>4;
+    int y = s->start.y, end = y+s->delta.y;
+    if ((y < top && end < top) || (y > bottom && end > bottom)) return;
+
+    // gte_ldR13R21 negates the packed pair, including the low half's carry.
+    int along = (x*s->dirX + z*s->dirZ)>>12;
+    int side = (x*(-s->dirZ-(s->dirX != 0)) + z*s->dirX)>>12;
+    if (abs(side) >= radius) return;
+    int chordSq = radius*radius-side*side;
+    int beyond = along < 0 ? -along : along > s->length ? along-s->length : 0;
+    if (beyond >= radius || beyond*beyond >= chordSq || (!actor && along < 0)) return;
+    int distance = along-(int)sqrt32(chordSq);
+    int alpha = (distance*4096)/s->length;
+    if (actor) {
+        if (alpha < 0) alpha = 0;
+        distance = (s->length*alpha)>>12;
+    }
+    if (hit->hit && distance*16 >= hit->distance) return;
+    int height = y+((s->delta.y*alpha)>>12);
+    if (height < top || height > bottom) {
+        if (!actor || !s->delta.y) return;
+        height = height < top ? top : bottom;
+        alpha = (height-y)*4096/s->delta.y;
+        if ((unsigned)alpha > 4096) return;
+        int dx = x-((s->delta.x*alpha)>>12), dz = z-((s->delta.z*alpha)>>12);
+        if (abs(dx) >= radius || abs(dz) >= radius || dx*dx+dz*dz >= radius*radius) return;
+    }
+    *hit = (CollisionRay){{16*(s->start.x+((s->delta.x*alpha)>>12)),16*height,
+                           16*(s->start.z+((s->delta.z*alpha)>>12))},distance*16,top*16,true};
+}
+
+CollisionRay collisionTrace(CombatPoint from, CombatPoint to, const CombatCylinder *bodies, unsigned count)
+{
+    RaySegment s = {.start={from.x>>4,from.y>>4,from.z>>4},
+                    .delta={(int16_t)((to.x-from.x)>>4),(int16_t)((to.y-from.y)>>4),
+                            (int16_t)((to.z-from.z)>>4)}};
+    int x = s.delta.x, z = s.delta.z;
+    s.length = sqrt32((unsigned)(x*x)+z*z);
+    CollisionRay result = {to,16*s.length,7680,false}; // Ray_MissSet
+    if (!s.length) return result;
+    s.dirX = x*4096/s.length;
+    s.dirZ = z*4096/s.length;
+    CombatPoint end = {from.x+x*16,from.y+s.delta.y*16,from.z+z*16};
+    if (traceWall(from,end,&result.point,&result.height)) {
+        x = (result.point.x-from.x)>>4;
+        z = (result.point.z-from.z)>>4;
+        result.distance = 16*sqrt32((unsigned)(x*x)+z*z);
+        result.hit = true;
+    }
+    for (unsigned i = 0; i < cylinderCount; i++) {
+        const ObstacleCylinder *c = &cylinders[i];
+        CombatCylinder body = {c->x,c->z,c->hasHeight ? c->height : INT_MIN,INT_MAX,c->radius-Radius};
+        traceCylinder(&result,&s,body,false);
+    }
+    for (unsigned i = 0; i < count; i++) traceCylinder(&result,&s,bodies[i],true);
+    return result;
 }
