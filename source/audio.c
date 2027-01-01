@@ -54,20 +54,28 @@ uint8_t *audioReadBank(FILE *file, AudioTone *tones, unsigned count, unsigned by
     return pcm;
 }
 
-// Let the ARM7 use an idle channel first. Only preempt a strictly lower
-// priority voice, preferring the oldest one within a priority class.
+// Only music keeps a virtual clock when its hardware channel is lost.
+// Under pressure let the quietest backing voice yield. Preserve the last
+// music voice and the ordinary dialogue > effect > radio ordering.
 static int victim(AudioPriority priority)
 {
-    int handle = -1;
-    unsigned oldest = 0;
+    if (priority == AudioMusic) return -1;
+    int quietest = -1, handle = -1;
+    unsigned music = 0, oldest = 0;
     for (unsigned i = 0; i < Channels; i++) {
-        if (!channels[i].handle || channels[i].priority >= priority) continue;
+        if (!channels[i].handle) continue;
+        if (channels[i].priority == AudioMusic) {
+            music++;
+            if (quietest < 0 || channels[i].volume < channels[quietest].volume) quietest = i;
+        }
+        if (channels[i].priority >= priority) continue;
         unsigned age = (generation - (unsigned)channels[i].handle/Channels) & ((1u<<27)-1);
         if (handle > 0 && (channels[i].priority > channels[handle%Channels].priority ||
             (channels[i].priority == channels[handle%Channels].priority && age <= oldest))) continue;
         handle = channels[i].handle;
         oldest = age;
     }
+    if (music > 1) return channels[quietest].handle;
     return handle;
 }
 

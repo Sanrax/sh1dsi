@@ -49,7 +49,7 @@ static struct {
     unsigned gain[9];
     uint32_t last;
     bool started;
-    unsigned fadeRemainder;
+    unsigned fadeRemainder, channelLimit;
 } score;
 
 bool musicInit(FieldAudioOpen open)
@@ -128,19 +128,25 @@ bool musicSelectSong(unsigned song, FieldAudioOpen open)
         return false;
     }
     score.id = song;
+    score.channelLimit = MusicChannels;
     return true;
 }
 
 // Layer zero is the master. A set low bit in the map's flags requests silence.
 void musicTarget(unsigned layers, unsigned speed, unsigned duck)
 {
-    score.layers = (layers & 1) ? 0 : (layers & 255) | 1;
+    unsigned next = (layers & 1) ? 0 : (layers & 255) | 1;
+    if (next != score.layers) score.channelLimit = MusicChannels;
+    score.layers = next;
     score.speed = speed;
     score.duck = duck;
 }
 
 static void keyOn(const Note *note)
 {
+    // After a preemption, probe for another free channel on a new note
+    // instead of restarting the same displaced sound every score tick.
+    if (score.channelLimit < MusicChannels) score.channelLimit++;
     Voice *slot = NULL;
     for (unsigned i = 0; i < MaxVoices; i++) {
         Voice *v = &score.voices[i];
@@ -192,8 +198,8 @@ static void updateVoice(Voice *v, unsigned master, unsigned *playing)
             (*playing)--;
         }
     } else if (!v->handle) {
-        if (*playing >= MusicChannels && v->age < n->length && releaseTail(volume)) (*playing)--;
-        if (*playing >= MusicChannels) {
+        if (*playing >= score.channelLimit && v->age < n->length && releaseTail(volume)) (*playing)--;
+        if (*playing >= score.channelLimit) {
             v->age++;
             return;
         }
@@ -207,6 +213,8 @@ static void updateVoice(Voice *v, unsigned master, unsigned *playing)
         if (handle > 0) {
             v->handle = handle;
             (*playing)++;
+        } else {
+            score.channelLimit = *playing;
         }
     } else if (v->handle && v->volume != volume) audioSetVolume(v->handle, volume);
     v->volume = volume;
@@ -252,13 +260,21 @@ static void tick(bool menu)
     }
     unsigned master = score.gain[0]*(4096-score.gain[8])>>12;
     unsigned playing = 0;
+    bool displaced = false;
     for (unsigned i = 0; i < MaxVoices; i++) {
         Voice *v = &score.voices[i];
         if (audioOwnsChannel(v->handle)) playing++;
-        else v->handle = 0;
+        else if (v->handle) {
+            v->handle = 0;
+            displaced = true;
+        }
     }
+    if (displaced) score.channelLimit = playing;
     for (unsigned i = 0; i < MaxVoices; i++)
         if (score.voices[i].note) updateVoice(&score.voices[i], master, &playing);
+    // A first note blocked by all 16 hardware channels must be able to
+    // start as soon as one frees, even during a sustained chord.
+    if (!score.channelLimit) score.channelLimit = 1;
     if (++score.time == score.header.end) {
         score.time = score.header.start;
         score.nextNote = score.nextBend = 0;
