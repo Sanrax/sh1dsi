@@ -39,14 +39,15 @@
 * [x] Enter the Levin yard, play the eclipse, take both drinks and cold Continue. Check normal re-entry without repeating the scene.
 * [x] Check the yard gate in both directions and reach the Midwich front steps across the night streets from the earned post-eclipse save.
 * [x] Verify both entrance doors, the early exit reminder and entry to the south hall.
-* [x] Test both encounter switches in each house on the host, compare the post-boss override with USA 1.1 and cold Continue after changing sides in Levin. Verify the Gordon crossing with live enemies separately.
+* [x] Test both encounter switches in each house on the host, compare the post-boss override with USA 1.1 and cold Continue after changing sides in Levin. Repeat the Gordon crossing in both directions before and after the church in seeded melonDS tests.
 * [x] Check grouped spawn selection on the host and compare Groaner animation and collision tracks with the pinned code. Verify the 23-bone model on the host.
 * [x] Compare Groaner state changes and detection to the pinned routines in controlled host cases. Recheck the shared weapon changes from New Game through the Cafe fight in melonDS.
 * [x] Enable Groaners through the shared encounter loader. Check two live actors, bite, handgun kill and west mask in melonDS from the earned Levin notebook. Check defeated slots on re-entry on the host.
 * [x] Compare outdoor Air Screamer animation, detection, steering, flight, control transitions and damage reactions with pinned routines on the host. Check street ceiling queries separately.
 * [ ] Verify continuity from New Game with live encounters during the segmented acceptance pass.
 * [x] Enable both species under `EnemySpecies`. Check a mixed attack in melonDS and a daylight crossing with both Bank B models, full Bank D scenery and the previously validated third slot reserved.
-* [ ] Verify a live bird kill and re-entry mask, the Hard summon and Gordon table changes. Check ground blood, aiming and attack timing against PS1.
+* [x] In seeded melonDS tests verify a handgun kill, delayed East mask, distance unload and return through the spawn ring. Check a Hard summon and test repeated summons to capacity on the host.
+* [ ] Check ground blood, aiming and attack timing against PS1.
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
 **Done when:** Harry can traverse from Cafe 5to2 to Midwich Elementary through the original key hunt with live mixed Air Screamer/Groaner encounters, snowfall, fog, layered music, and Pocket Radio static.
@@ -57,11 +58,12 @@ Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.m
 
 * [x] Run a diagnostic street crossing under fog and snow with layered music, both radio voices and three full enemy texture slots. Record heap, geometry, draw intervals and streaming latency separately from the live enemy gate.
 * [x] Measure a live Hard encounter and a successful mixed daylight swap. Record separate earned night checks. The forced music stress run exposed radio preemption and dropped effects.
-* [ ] Bound audio contention and recheck the full budget. Include the live street mix and reuse the Split Head measurements for the following checks.
+* [x] Bound channel contention and repeat the live street checks with forced layers. The paired daylight and earned night runs retained radio and effects. During sustained combat, 28 music voices yielded and two starts waited. Reuse the Split Head measurements for the arena.
   * Peak Main RAM & heap fragmentation (music bank + field audio + weapon + enemies + sector buffer)
   * VRAM/palette margins (Banks B/C/D/E/F) and geometry/vertex counts
   * Audio channel contention and SD sector-swap latency
-  * Frame pacing (median & max render interval in melonDS; list physical DSi/DSpico hardware checks still needed, including DSpico movie playback and live audio mix. The owner confirmed the Power restart).
+  * Median and maximum render intervals in melonDS
+* [ ] Compare real DSi and DSpico timing with USA gameplay. Check physical SD stalls, movie playback and the live audio mix under pressure. The owner confirmed the Power restart.
 
 **Done when:** Budgets are measured, documented concisely in `docs/PORT_STATUS.md`, and any RAM/VRAM/channel spikes are bounded before populating more areas.
 
@@ -83,6 +85,6 @@ Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.m
 * [x] Match the seeded USA arena fire ramp, phase update and early skip distinction in host tests. Verify both light states, the fight and return of control in melonDS. Random sequence and displayed frame parity remain open.
 * [x] Carry the isolated victory through Gordon’s key, the church-bell scene and the restored school’s west exit. Check event, latch and gear state across snapshots.
 * [x] Extend the seeded arena checkpoints from the west exit through Gordon’s house, church, altar items and the Orridge control room. Verify both key uses and road 94 after lowering. Check town flags in three post-boss fixtures and two earned saves from the Cafe and infirmary.
-* [x] Reproduce the church vertex overflow and verify ordered sector strips against decoded geometry, 158 capacity candidates and full dialogue playback. The mixed-species gate remains open.
+* [x] Reproduce the church vertex overflow and verify ordered sector strips against decoded geometry, 158 capacity candidates and full dialogue playback. Recheck with live enemies during acceptance.
 * [ ] **One segmented Act 1 regression pass:** Run checkpointed `.ml8`/`.sav` segments from New Game → Cafe 5to2 → Old Town → Midwich → Split Head → Restored School → Gordon House → Balkan Church → Orridge Bridge.
 * [ ] **Stop gate:** Report Act 1 readiness (completed milestones, measured budgets, and physical hardware checks needed) and wait for approval before expanding past Orridge Bridge into Central Silent Hill and Alchemilla Hospital.
