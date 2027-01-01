@@ -45,7 +45,8 @@
 * [x] Enable Groaners through the shared encounter loader. Check two live actors, bite, handgun kill and west mask in melonDS from the earned Levin notebook. Check defeated slots on re-entry on the host.
 * [x] Compare outdoor Air Screamer animation, detection, steering, flight, control transitions and damage reactions with pinned routines on the host. Check street ceiling queries separately.
 * [ ] Verify continuity from New Game with live encounters during the segmented acceptance pass.
-* [ ] **Groaner & mixed-species street encounters:** Implement **Groaner** (quadruped) under `EnemySpecies` and enable real mixed **Air Screamer + Groaner** spawns across streamed Old Town sectors (validating Bank B 3-slot enemy VRAM alongside full 128 KiB Bank D scenery).
+* [x] Enable both species under `EnemySpecies`. Check a mixed attack in melonDS and a daylight crossing with both Bank B models, full Bank D scenery and the previously validated third slot reserved.
+* [ ] Verify a live bird kill and re-entry mask, the Hard summon and Gordon table changes. Check ground blood, aiming and attack timing against PS1.
 * [x] **Radio outdoor range guard** — The encounter fixture verifies the 32 m cutoff. Squared distances are below 1024 before the 8-bit shift.
 
 **Done when:** Harry can traverse from Cafe 5to2 to Midwich Elementary through the original key hunt with live mixed Air Screamer/Groaner encounters, snowfall, fog, layered music, and Pocket Radio static.
@@ -55,7 +56,8 @@
 Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.md#segmented-checks-and-budgets) for the opening, school, Split Head and bridge checks. Profile the mixed street when both species are present. The piano shortcut and isolated starts leave the connected regression open.
 
 * [x] Run a diagnostic street crossing under fog and snow with layered music, both radio voices and three full enemy texture slots. Record heap, geometry, draw intervals and streaming latency separately from the live enemy gate.
-* [ ] **Measure real worst-case budgets:** Profile streamed Old Town with snow + fog + layered BGM + Pocket Radio + mixed Air Screamer/Groaner encounters (and Split Head arena) for:
+* [x] Measure a live Hard encounter and a successful mixed daylight swap. Record separate earned night checks. The forced music stress run exposed radio preemption and dropped effects.
+* [ ] Bound audio contention and recheck the full budget. Include the live street mix and reuse the Split Head measurements for the following checks.
   * Peak Main RAM & heap fragmentation (music bank + field audio + weapon + enemies + sector buffer)
   * VRAM/palette margins (Banks B/C/D/E/F) and geometry/vertex counts
   * Audio channel contention and SD sector-swap latency
