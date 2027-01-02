@@ -5,7 +5,7 @@
 - New Game follows Cheryl through both gates, the nightmare ambush and the Cafe 5to2 movie. Harry wakes with empty pockets and receives a loaded handgun from Cybil. The knife and map unlock the radio scene and the first Air Screamer fight. Taking the Pocket Radio opens the Cafe door. The first exit marks the Old Town map. From the Cafe notebook Harry can reach the alley and take the Steel Pipe, read the sketchbook and mark Midwich. A second route from the Cafe reaches the doghouse clue and House Key. Harry can unlock the Levin Street house, copy the wall map, collect all three keys and return to save there. Opening the rear door triggers the eclipse. From the yard Harry can cross the night streets into the school lobby and south hall. Air Screamers and Groaners now share the streets. The full route with live encounters still needs verification. Hold L when confirming difficulty to jump to the Midwich piano. That separate route reaches Orridge Bridge. It covers both medallions, the boiler and tower, the Otherworld school puzzles, Split Head, restored Midwich, Gordon's house, Balkan Church and the drawbridge.
 - Version 10 notebooks store maps and marks, item switches and quantities, player and equipment state, story flags, enemy masks, elapsed time, kill totals and Next Fear records. Versions 3–9 are obsolete. Completion is tested with synthetic entries only. Status shows a health scan, equipment, a centered item strip, stock and contextual commands.
 - Gameplay and scripted cameras fill 256 × 192, showing more above and below the original view. In-game movies use a centered crop. The letterboxed title film preserves the opening text. Rooms share the PS1 camera road evaluator. The engine has shared combat, enemy slots, door and puzzle dispatch, moving props and a sector loader.
-- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 99 with 219 files, including four school encounter tables. Update the ROM and regenerate the matching data together.
+- Generate assets locally from the verified USA 1.1 disc. The current package uses manifest version 100 with 221 files, including six school encounter tables. Update the ROM and regenerate the matching data together.
 
 ## Installer
 
@@ -32,7 +32,6 @@ The [installer checklist](Old%20Docs/sh1dsi-installer-spec.md) tracks the deskto
 - The alley takeover brakes Harry, turns him toward Cheryl, starts the run and changes the camera while following the path. Host checks covered all three entrances and the gate cue. The earlier west approach took 329 ticks versus 338 USA VBlanks from different starting positions. The diagonal and west takeovers passed in melonDS. Compare the side turn, gesture, visibility and camera handoff at matched inputs.
 - The first gate uses sound pair 4 and loads the alley at (-96.4, 247). In melonDS the return action showed the reminder. A checkpoint replay reached the second gate on camera road 64. All 2,841 textured and flat faces survived repacking the first alley from eight pages (240 KiB) to seven (208 KiB). The 21 school street sectors still convert identically.
 - The alley now blends toward preset 6 along six disc waypoints. The second gate reaches 50% darkness. Both ambient loops use their own repeat positions. The host fixture verified concurrent playback, cleanup and forward lighting interpolation. In melonDS the sky and walls darkened through the turns to the second gate. Check the audio mix and brightness on hardware.
-
 - In melonDS the closed gate on road 69 kept the lower buttons visible and inactive through all five sampled event ticks. START opened Status afterward. Short inspections and field messages share this behavior.
 - MAP0_S00 inspections and the two match captions wait for input. An early press reveals the line. In melonDS the darkness continued during the first message. After a late confirmation, 90 ticks elapsed until the light transition. USA 1.1 took 90 VBlanks from gesture start to state 9. Both early and delayed confirmation passed. The shared animation slot ends on the last loaded key (21 for the match, 47 for the opening and courtyard). The hand and flame blend still need a hardware comparison.
 
@@ -134,15 +133,17 @@ Visible melonDS 1.1 DSi mode with virtual DLDI. Times give median and maximum su
 - Full church playback with the new commands peaked at 5,879 vertices and 1,615 polygons, with zero overflow samples, 2,547,912 live bytes and 20 timely voice cues. The 4,983-tick dialogue measured 16.72/33.25 ms per submission. The PS1 event took 5,129 VBlanks including startup, with 1,657 three- and six two-VBlank intervals after loading. Skip took 218 VBlanks with the test input. Check the display cadence separately from the event clock.
 - On physical DSi and DSpico, repeat the crossing and arena under load, compare frame intervals to synchronized USA gameplay, check SD latency, movie read-ahead, sound balance and sync, fog, dark scenes, small text and notebook writes after power cycling.
 
-### Indoor Grey Children
+### School encounters
 
 - In `e8789c6` all four school floors use their own USA collision tracks, leg holds and 61 total spawn records. The host matched 46,848 slot decisions across three difficulties and 256 flag combinations, plus 160,000 patrol cases. Chase, grab and attack timing still need comparison. The package, Groaner and mixed field regressions passed.
 - Seeded melonDS checks covered both schools, including a suppressed defeat slot, the cat locker, reception arrows, Classroom Key and silver medallion. The old camera height put the shotgun below the standing hitbox. Targeting the animated box restored lock. Harry killed slot 0 in South Hall and kept full health. The courtyard replay placed both medals and returned alive.
 - South Hall combat measured 16.94/37.25 ms over 616 intervals, with 1,118,768 live heap bytes, 38,912 interior free bytes, 4,641 vertices and 1,247 polygons. The courtyard measured 33.43/51.06 ms. Neither run lost ticks, overflowed geometry or denied or stole voices. School tests used seeded entries. The linked route and physical timing remain open.
+- In `9c5f8d8`, 19 Creeper slots use floor, health, difficulty and phone state. The host matched 102,144 spawn decisions, 200,000 controller cases with stubbed rays and 62,208 collision transitions. The package passed. Visible melonDS runs checked both foot reactions, five simultaneous Creepers, mixed spawns on both floors, the phone flag, a shotgun defeat and a separate suppressed spawn. Verify group calls, attack timing and a real cold load during the campaign.
+- Five Creepers on Hard measured 18.58/34.99 ms. The two mixed rooms measured 33.43/34.88 and 33.43/37.09. Across eight seeded checks, peaks were 1,038,376 live bytes, 38,912 interior free bytes, 3,804 vertices and 1,003 polygons. No lost ticks, geometry overflow or rejected or stolen voices. The longest interval was 49.99 ms after suppressing the defeated slot.
 
 ## Next work
 
-1. Add Creepers and Larval Stalkers from the school overlays and verify mixed encounters.
+1. Add Larval Stalkers in normal Midwich and verify their interaction with Grey Children.
 2. Complete the school encounters, supplies and props. Join the Otherworld courtyard to Split Head.
 3. Recheck the linked campaign from New Game through the lowered bridge.
 
