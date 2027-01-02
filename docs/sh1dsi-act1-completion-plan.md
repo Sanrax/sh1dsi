@@ -71,7 +71,8 @@ Reuse the [engine validation results](Old%20Docs/sh1dsi-engine-validation-plan.m
 
 ## 4. Populate Remaining Midwich & Otherworld School Interiors
 
-* [ ] **School enemies & Creepers:** Add remaining indoor **Grey Child** encounters and validate **Creeper** (small ground enemy) under `EnemySpecies` where authored, completing all non-humanoid enemy archetypes.
+* [x] Load the 61 Grey Child records and per-floor collision tracks. Compare difficulty and event callbacks and patrol logic with USA 1.1. In melonDS check all four overlays, a shotgun kill and both courtyard medallions from isolated starts.
+* [ ] Add Creepers and Larval Stalkers under `EnemySpecies`. Verify mixed encounters, Grey Child pursuit and attack timing, defeated slots on cold load, and live school budgets.
 * [ ] **Pickups & interactive props:** Populate missing supplies, ammo, notes, and interactive props/inspections in the already-converted school interiors (`PORT_STATUS.md` notes geometry, collision, and camera roads already exist) using `pickup.c`, `room_prop.c`, `field_door.c`, and `field_event.c`.
 * [ ] **Map marks & progression:** Verify Midwich/Otherworld paper-map acquisition, door/room marks, and notebook cold loads across the full school route.
 
