@@ -35,6 +35,7 @@ bool playerFreeMove(PlayerMoveInput input);
 bool playerFinishInput(bool available, bool action);
 bool playerLoadMovement(FILE *file);
 void playerMelee(const MeleeStrike *strike);
+bool playerGunInput(bool aim, bool trigger, int turn);
 void playerFireWeapon(const CombatFirearm *firearm);
 bool playerCombatLocked(void);
 bool playerGameOverReady(void);

@@ -6,6 +6,17 @@
 
 enum { EnemySlotLimit = 6, EnemySpawnLimit = 32 };
 
+typedef enum { AimCone, AimRight, AimLeft, AimWeighted = 4, AimNearest } AimMode;
+typedef struct {
+    CombatPoint from;
+    int yaw, current, bearing, count;
+    CombatCylinder bodies[EnemySlotLimit];
+    int height[EnemySlotLimit];
+    bool down[EnemySlotLimit];
+} AimScene;
+int aimSelect(const AimScene *scene, AimMode mode, int limit, int radius);
+int aimCloser(const AimScene *scene, int index);
+
 typedef struct {
     int32_t x, z;
     uint16_t yaw;
@@ -80,7 +91,6 @@ extern const EnemySpecies stalkerSpecies, airScreamerSpecies, townAirSpecies, gr
 extern uint32_t enemyRandomState;
 const EnemySpecies *enemySpeciesForType(uint8_t type, bool grouped);
 unsigned enemyOtherBodies(unsigned self, CombatCylinder bodies[EnemySlotLimit]);
-bool enemyAimedAt(unsigned self, CombatPoint player, int yaw);
 void enemySummon(const EnemyEncounter *encounter, unsigned slot, int x, int z, unsigned step);
 
 static inline int enemyDistance(int dx, int dz)

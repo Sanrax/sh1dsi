@@ -30,6 +30,8 @@ static struct {
     unsigned index;
 } grabOwner;
 static unsigned encounterCount, actorCount;
+static int gunTarget = -1, attackTarget = -1;
+static CombatAim attackAim;
 static int observerX, observerZ;
 uint32_t enemyRandomState;
 
@@ -40,6 +42,7 @@ static EnemySlot *enemySlot(EnemySlotRef ref)
 
 void enemyUnload(void)
 {
+    enemyDropTarget();
     grabOwner.encounter = NULL;
     actorCount = 0;
     pending = 0;
@@ -394,6 +397,8 @@ static void updateActiveSlots(int x, int z)
         enemyReleaseGrab(ref.encounter, ref.index);
         if (species->deactivate) species->deactivate(ref.index);
         enemySlot(ref)->active = false;
+        if ((int)i == gunTarget) enemyDropTarget();
+        if ((int)i == attackTarget) attackTarget = -1;
         unsigned slot = enemySlot(ref)->spawn.slot;
         if (!ref.encounter->spawns[bySlot[slot].offset].scripted) pending |= 1u << slot;
     }
@@ -532,9 +537,75 @@ bool enemyMelee(const MeleeStrike *strike, CombatAim aim, CombatPoint *impact)
     return contact;
 }
 
+void enemyDropTarget(void)
+{
+    gunTarget = attackTarget = -1;
+}
+
+int enemyGunTarget(void) { return gunTarget; }
+
+int enemyGunBearing(int x, int z)
+{
+    if (gunTarget < 0) return -1;
+    EnemySlotRef ref = actors[gunTarget];
+    CombatCylinder body = ref.encounter->species->hitShape(ref.index);
+    if (!body.radius) {
+        enemyDropTarget();
+        return -1;
+    }
+    return combatDirection(body.x-x,body.z-z);
+}
+
+// Player_CombatStateUpdate and Player_UpperBodyUpdate use different
+// searches for ready, trigger, moving lock and the attack itself.
+int enemyGunSearch(GunSearch search, CombatPoint origin, int yaw, int bearing, bool automatic)
+{
+    if (search == GunRaise) enemyDropTarget();
+    AimScene scene = {.from=origin,.yaw=yaw,.current=gunTarget,.bearing=bearing,.count=actorCount};
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (!enemySlot(ref)->active) continue;
+        const EnemySpecies *species = ref.encounter->species;
+        EnemyLocation location = species->location(i);
+        if (!location.alive) continue;
+        scene.bodies[i] = species->hitShape(i);
+        scene.height[i] = location.watchY;
+        scene.down[i] = location.finishRadius > 0;
+    }
+    bool dark = lightingDark();
+    int range = (dark ? 3 : 10)*4096;
+    int radius = dark ? 8601 : 28672;
+    if (search == GunRaise && automatic)
+        gunTarget = aimSelect(&scene,AimWeighted,dark ? 3686 : 12288,radius);
+    else if (search == GunTrigger)
+        gunTarget = aimSelect(&scene,AimNearest,radius,radius);
+    else if (search == GunLeft || search == GunRight)
+        gunTarget = aimSelect(&scene,search == GunRight ? AimRight : AimLeft,dark ? 1365 : 2730,range);
+    else {
+        int selected = aimSelect(&scene,AimCone,search == GunTrack && dark ? 284 : 568,range);
+        if (search == GunAttack) {
+            attackTarget = automatic && selected >= 0 ? aimCloser(&scene,selected) : gunTarget;
+            if (attackTarget >= 0) {
+                CombatCylinder body = scene.bodies[attackTarget];
+                CombatPoint tip = {body.x,scene.height[attackTarget],body.z};
+                attackAim = combatAimAt(origin,tip);
+            }
+            return gunTarget;
+        }
+        gunTarget = search == GunTrack && selected != gunTarget ? -1 : selected;
+    }
+    attackTarget = gunTarget;
+    return gunTarget;
+}
+
 static EnemySlotRef shotTarget(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                                CombatCylinder *cylinder)
 {
+    if (attackTarget >= 0 && firearm->aimRange) {
+        EnemySlotRef ref = actors[attackTarget];
+        *cylinder = ref.encounter->species->hitShape(ref.index);
+        if (cylinder->radius) return ref;
+    }
     EnemySlotRef best = {0};
     int x = actor.x, z = actor.z;
     CombatPoint muzzle = {x, actor.y+firearm->muzzleY, z};
@@ -557,17 +628,6 @@ static EnemySlotRef shotTarget(const CombatFirearm *firearm, CombatPoint actor, 
     return best;
 }
 
-bool enemyAimedAt(unsigned self, CombatPoint player, int yaw)
-{
-    // Player_UpperBodyUpdate rechecks a moving target at 50 degrees in
-    // daylight and 25 degrees within three metres in darkness.
-    bool dark = lightingDark();
-    CombatFirearm aim = {.range=(dark ? 3 : 10)*4096,.aimAngle=dark ? 284 : 569,.muzzleY=-5440};
-    CombatCylinder cylinder;
-    EnemySlotRef ref = shotTarget(&aim,player,yaw,&cylinder);
-    return ref.encounter && ref.index == self;
-}
-
 bool enemyShotTarget(const CombatFirearm *firearm, CombatPoint actor, int yaw, CombatCylinder *target)
 {
     return shotTarget(firearm,actor,yaw,target).encounter != NULL;
@@ -577,12 +637,30 @@ bool enemyShot(const CombatFirearm *firearm, int x, int z, int yaw, CombatPoint 
 {
     if (!actorCount) return false;
     CombatPoint actor = {x, collisionFloor(x, z).height, z};
-    CombatCylinder cylinder;
-    EnemySlotRef best = shotTarget(firearm,actor,yaw,&cylinder);
-    if (!best.encounter) return false;
-    CombatContact hit = combatGunshot(firearm, actor, yaw, &cylinder, collisionBlocksLine, &enemyRandomState, impact);
-    damageEnemy(best,hit,firearm->heavy ? HitHeavyShot : HitBullet,actor);
-    return hit.damage != 0;
+    CombatCylinder bodies[EnemySlotLimit] = {0};
+    CombatContact hits[EnemySlotLimit];
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        if (enemySlot(ref)->active) bodies[i] = ref.encounter->species->hitShape(i);
+    }
+    CombatShot shot;
+    if (firearm->aimRange && attackTarget >= 0 && gunTarget >= 0) {
+        // Combat_AttackUpdate uses the original lock for the distance bonus,
+        // even if func_8005D50C redirected the attack toward a closer body.
+        EnemySlotRef ref = actors[gunTarget];
+        EnemyLocation lock = ref.encounter->species->location(ref.index);
+        int dx = (lock.position.x-x)>>6, dy = (lock.position.y-actor.y)>>6, dz = (lock.position.z-z)>>6;
+        shot = (CombatShot){attackAim,dx*dx+dy*dy+dz*dz,lock.finishRadius > 0};
+    } else {
+        CombatCylinder target;
+        bool found = firearm->aimRange && enemyShotTarget(firearm,actor,yaw,&target);
+        shot = combatShot(firearm,actor,yaw,found ? &target : NULL,collisionBlocksLine);
+    }
+    if (!combatVolley(firearm,shot,bodies,actorCount,hits,collisionBlocksLine,&enemyRandomState,impact))
+        return false;
+    for (unsigned i = 0; i < actorCount; i++)
+        if (hits[i].damage) damageEnemy(actors[i],hits[i],firearm->heavy ? HitHeavyShot : HitBullet,actor);
+    return true;
 }
 
 bool enemyCameraFocus(int x, int z, CameraFocus *focus)

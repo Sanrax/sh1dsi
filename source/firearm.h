@@ -17,6 +17,9 @@ bool firearmActive(void);
 bool firearmBlasterUnlocked(void);
 const CombatFirearm *firearmBeam(void);
 void firearmInterrupt(void);
+GunSearch firearmSearch(bool aim, bool trigger, int turn);
+void firearmLock(GunSearch search, bool found, bool changed);
+bool firearmTurning(int *yaw, int bearing, int dt);
 const CombatFirearm *firearmTick(bool aim, bool trigger);
 WeaponPose firearmPose(void);
 

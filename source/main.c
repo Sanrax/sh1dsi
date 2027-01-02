@@ -394,13 +394,14 @@ int main(void)
                 bool finishing = playerFinishInput(playerFree && weaponCanFinish(aim), trigger);
                 bool combat = finishing || aim || weaponActive();
                 int walk = !!(held & KEY_UP) - !!(held & KEY_DOWN);
+                int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
                 if (!finishing) {
+                    if (playerGunInput(aim, trigger, held & KEY_L ? 0 : lateral)) lateral = 0;
                     WeaponAttack attack = weaponTick(aim, trigger, combat && !playerStopped(), walk);
                     if (attack.shot) playerFireWeapon(attack.shot);
                     if (attack.strike) playerMelee(attack.strike);
                 }
                 if (playerFree) {
-                    int lateral = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT);
                     move.walk = walk;
                     // The original jump checks the physical run button even in reversed mode.
                     move.jump = !combat && move.walk < 0 && (held & KEY_B) && !(held & KEY_L);

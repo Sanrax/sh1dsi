@@ -17,6 +17,7 @@
 #include "locker_camera.h"
 #include "boiler_gate.h"
 #include "weapon.h"
+#include "firearm.h"
 #include "field_random.h"
 #include "options.h"
 #include "fixed_angle.h"
@@ -499,6 +500,9 @@ static bool stopping(void)
 // Digital Player_LowerBodyUpdate with the native collision query.
 static unsigned locomotion(PlayerMoveInput input, int dt)
 {
+    if (firearmActive() && roomCurrent() != SplitHeadArena &&
+        firearmTurning(&yaw, optionsCurrent()->autoAim ? enemyGunBearing(x,z) : -1, dt))
+        input.turn = 0;
     if (weaponSwinging() && optionsCurrent()->autoAim && roomCurrent() != SplitHeadArena) {
         ActorMatrix pose[11];
         const ActorMatrix *hand = rightHand(pose, sinLerp(yaw*8), cosLerp(yaw*8), collisionFloor(x,z).height);
@@ -867,6 +871,33 @@ static void shotFlash(int sine, int cosine, int floor)
     particlesFlash(flash, yaw, item == ItemShotgun);
 }
 
+bool playerGunInput(bool aim, bool trigger, int turn)
+{
+    static int bearing;
+    if (!aim && !firearmActive()) {
+        enemyDropTarget();
+        return false;
+    }
+    if (roomCurrent() == SplitHeadArena || !firearmModel(weaponEquipped())) return false;
+    GunSearch search = firearmSearch(aim,trigger,turn);
+    if (search == GunNone) return false;
+    // Player_WeaponUpdate stores the right foot before entering the ready
+    // stance. Subsequent searches originate at the animated right hand.
+    int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
+    ActorMatrix root = {.r={{cosine,0,sine},{0,4096,0},{-sine,0,cosine}},
+                        .t={x>>4,collisionFloor(x,z).height>>4,z>>4}};
+    ActorMatrix pose[18];
+    int joint = search == GunRaise ? 17 : 10;
+    buildPlayerPose(pose,joint+1,&root);
+    const int *t = pose[joint].t;
+    CombatPoint origin = {16*t[0],16*t[1],16*t[2]};
+    int previous = enemyGunTarget();
+    int target = enemyGunSearch(search,origin,yaw,bearing,optionsCurrent()->autoAim);
+    if (target >= 0) bearing = enemyGunBearing(x,z);
+    firearmLock(search,target >= 0,target != previous);
+    return search == GunLeft || search == GunRight;
+}
+
 void playerFireWeapon(const CombatFirearm *attack)
 {
     int sine = sinLerp(yaw*8), cosine = cosLerp(yaw*8);
@@ -874,7 +905,7 @@ void playerFireWeapon(const CombatFirearm *attack)
     if (!attack->beam) shotFlash(sine, cosine, floor);
     CombatFirearm shot = *attack;
     shot.dark = lightingDark();
-    if (!optionsCurrent()->autoAim) shot.aimRange = 0;
+    if (!optionsCurrent()->autoAim || (roomCurrent() != SplitHeadArena && enemyGunTarget() < 0)) shot.aimRange = 0;
     CombatPoint impact;
     bool hit = roomCurrent() == SplitHeadArena ? splitHeadShot(&shot, x, z, yaw, &impact) :
                                                enemyShot(&shot, x, z, yaw, &impact);

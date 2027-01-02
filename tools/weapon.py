@@ -116,10 +116,10 @@ def firearm_data(disc, body):
     notes = ((0, 48, 64), (0, 49, 64), (0, 50, 64))
     result = {}
     for name, animation, info, attack, bank in models:
-        # Raise, first action, repeat, recovery, reload and lower. The rifle
-        # enters HarryAnim_Unk29 directly instead of HarryAnim_HandgunAim.
+        # Player_UpperBodyUpdate also uses Unk32 to raise with a lock and
+        # Unk29 to change target. The rifle enters Unk29 even without a lock.
         rifle = name == "RIFLE"
-        profile, last = motion_clips(body, info, (1 if rifle else 0, 8, 2, 6, 3, 5))
+        profile, last = motion_clips(body, info, (1 if rifle else 0, 8, 2, 6, 3, 5, 4, 1))
         address = 0x800AD4C8-0x80024B60+24*attack
         distance, minimum, damage, interval, maximum, rays, error, ring = struct.unpack_from(
             "<4H4B", body, address)
@@ -132,7 +132,7 @@ def firearm_data(disc, body):
         # SFX 1299 uses program 0 note 48 at 0.19 volume and has no reload or dry cues.
         sounds = ((0, 48, 24),) if name == "HPRGUN" else notes
         result[name.lower()+".dat"] = weapon_data(disc, name, animation, last, bank, sounds,
-                                                   grip, profile, b"SHF3")
+                                                   grip, profile, b"SHF4")
     return result
 
 

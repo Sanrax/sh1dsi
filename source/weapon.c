@@ -75,7 +75,7 @@ bool weaponPrepare(const char *dir)
     FILE *file = fopen(path, "rb");
     if (!file) return false;
 
-    const char *magic = asset.melee ? "SHW3" : "SHF3";
+    const char *magic = asset.melee ? "SHW3" : "SHF4";
     unsigned sounds = firearmAmmunition(activeGame.equippedWeapon) ? EffectCount : 1;
     if (motorModel()) {
         magic = "SHP2";

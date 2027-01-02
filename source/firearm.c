@@ -6,7 +6,8 @@
 
 enum { Handgun, Shotgun, Rifle, Blaster, FirearmCount };
 enum { Shot, ReloadSound, EmptyClick };
-typedef enum { Lowered, Raising, Aiming, Firing, Recovering, Reloading, Lowering, Repeating } FirearmPhase;
+typedef enum { Lowered, Raising, Aiming, Firing, Recovering, Reloading, Lowering, Repeating,
+               Acquiring, Switching, LockedFire } FirearmPhase;
 typedef struct {
     ItemId weapon, ammo;
     uint8_t *magazine; // NULL for the Hyper Blaster.
@@ -49,15 +50,14 @@ static const FirearmSpec specs[FirearmCount] = {
 };
 
 // Player_WeaponUpdate remaps the same actions to different absolute keyframes.
-// Keep only the six clips and attack record for the currently equipped bank.
-enum { Raise, Fire, Repeat, Recover, Reload, Lower, ClipCount };
+enum { Raise, Fire, Repeat, Recover, Reload, LowerClip, LockRaise, LockSwitch, ClipCount };
 typedef struct {
     WeaponClip clips[ClipCount];
     uint16_t range, damage;
     uint8_t rays, error, ring, blood;
     uint16_t shock, reserved;
 } Profile;
-_Static_assert(sizeof(Profile) == 48, "firearm asset layout");
+_Static_assert(sizeof(Profile) == 60, "firearm asset layout");
 static Profile profile;
 static CombatFirearm attack;
 
@@ -66,7 +66,7 @@ bool firearmLoad(FILE *file, unsigned lastFrame)
     if (fread(&profile, sizeof profile, 1, file) != 1) return false;
     for (unsigned i = 0; i < ClipCount; i++) {
         WeaponClip c = profile.clips[i];
-        int rate = i == Lower || i == Recover ? -c.rate : c.rate;
+        int rate = i == LowerClip || i == Recover ? -c.rate : c.rate;
         if (c.start < 568 || c.start > c.end || c.end > lastFrame || rate <= 0 || rate > 60) return false;
     }
     unsigned divisions = profile.ring & 15;
@@ -86,6 +86,8 @@ bool firearmLoad(FILE *file, unsigned lastFrame)
 
 static unsigned firearmAge, aimTicks;
 static FirearmPhase firearmPhase;
+static bool locked, switched, pendingShot;
+static unsigned turnStep;
 static bool emptyShot;
 static BeamColor beamColor;
 
@@ -154,9 +156,56 @@ void firearmRestore(void)
 
 static void setPhase(FirearmPhase next)
 {
-    if (next != Firing) aimTicks = 0;
+    if (next != Firing && next != LockedFire) aimTicks = 0;
+    if (next == Lowering || next == Lowered) locked = switched = pendingShot = false;
+    if (next == Acquiring || next == Switching) turnStep = 0;
     firearmPhase = next;
     firearmAge = 0;
+}
+
+// HARRY_WEAPON_ANIM_INFOS uses a 100 fps transition before Unk29,
+// Unk30 and Unk32. Control and animation advance on alternate field ticks.
+enum { ControlTicks = 2 };
+
+static unsigned lockDuration(void)
+{
+    WeaponClip c = profile.clips[firearmPhase == Acquiring ? LockRaise : LockSwitch];
+    return ControlTicks + ControlTicks*(((c.end-c.start)*30+c.rate-1)/c.rate);
+}
+
+GunSearch firearmSearch(bool aim, bool trigger, int turn)
+{
+    if (firearmPhase == Lowered && aim) return GunRaise;
+    if (firearmPhase == LockedFire && !firearmAge) return GunAttack;
+    if (firearmPhase != Aiming || !aim) return GunNone;
+    if (trigger) return GunTrigger;
+    if (!locked) return GunNone;
+    if (turn) return turn > 0 ? GunRight : GunLeft;
+    return firearmAge % ControlTicks ? GunNone : GunTrack;
+}
+
+void firearmLock(GunSearch search, bool found, bool changed)
+{
+    locked = found;
+    switched = found && changed;
+    if (switched && (search == GunRight || search == GunLeft)) {
+        pendingShot = false;
+        setPhase(Switching);
+    }
+}
+
+// Player_UpperBodyUpdate, AimStartTargetLock and AimTargetLockSwitch.
+// Preserve the signed shift on a left turn and the original overshoot.
+bool firearmTurning(int *yaw, int bearing, int dt)
+{
+    if (firearmPhase != Acquiring && firearmPhase != Switching) return false;
+    if (bearing < 0 || firearmAge < ControlTicks) return true;
+    int delta = ((bearing-*yaw+2048)&4095)-2048;
+    int speed = (15+3*turnStep++)*dt;
+    if (speed > 4095) speed = 4095;
+    if ((delta > -128 && delta < 128) || firearmAge+ControlTicks >= lockDuration()) *yaw = bearing;
+    else *yaw = (*yaw+((delta < 0 ? -speed : speed)>>4))&4095;
+    return true;
 }
 
 static void continueFire(unsigned index, bool held)
@@ -176,7 +225,8 @@ bool firearmBlasterUnlocked(void) { return beamColor != BeamNone; }
 // The beam starts on key 574 and stays visible between pulses.
 const CombatFirearm *firearmBeam(void)
 {
-    if (!beamColor || firearmPhase == Lowered || firearmPhase == Raising || firearmPhase == Lowering)
+    if (!beamColor || firearmPhase == Lowered || firearmPhase == Raising ||
+        firearmPhase == Acquiring || firearmPhase == Lowering)
         return NULL;
     return &attack;
 }
@@ -195,14 +245,22 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
     bool fired = false;
     bool held = aim && trigger;
     ++firearmAge;
-    if ((firearmPhase == Aiming || firearmPhase == Firing || firearmPhase == Repeating) &&
+    if ((firearmPhase == Aiming || firearmPhase == Firing || firearmPhase == Repeating || firearmPhase == LockedFire) &&
         aimTicks < 120) aimTicks++;
     switch (firearmPhase) {
     case Lowered:
         if (aim) {
             // The original aim-start transition tops up the loaded weapon.
             if (spec->ammo) firearmReload(equipped);
-            setPhase(Raising);
+            setPhase(locked ? Acquiring : Raising);
+        }
+        break;
+    case Acquiring:
+    case Switching:
+        if (firearmAge >= lockDuration()) {
+            if (pendingShot) setPhase(LockedFire);
+            else setPhase(aim ? Aiming : Lowering);
+            pendingShot = false;
         }
         break;
     case Raising:
@@ -213,7 +271,8 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
         else if (trigger && spec->ammo && !*magazine && inventoryAmount(spec->ammo)) setPhase(Reloading);
         else if (trigger) {
             emptyShot = spec->ammo && !*magazine;
-            setPhase(Firing);
+            pendingShot = switched;
+            setPhase(switched ? Switching : locked ? LockedFire : Firing);
         }
         break;
     case Firing:
@@ -227,8 +286,9 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
         if (firearmAge >= (emptyShot ? spec->dryAge : held ? spec->holdAge : spec->releaseAge))
             continueFire(index, held && (!emptyShot || spec->dryRepeatAge));
         break;
+    case LockedFire:
     case Repeating:
-        if (firearmAge == 2) {
+        if (firearmAge == (firearmPhase == LockedFire ? 2*ControlTicks : ControlTicks)) {
             emptyShot = spec->ammo && !*magazine;
             if (!emptyShot) {
                 if (spec->ammo) --*magazine;
@@ -236,7 +296,10 @@ const CombatFirearm *firearmTick(bool aim, bool trigger)
             }
             weaponPlayEffect(emptyShot ? EmptyClick : Shot);
         }
-        if (firearmAge >= (emptyShot ? spec->dryRepeatAge : spec->repeatAge)) continueFire(index, held);
+        if (firearmAge >= (emptyShot ? (spec->dryRepeatAge ? spec->dryRepeatAge : spec->dryAge) : spec->repeatAge)) {
+            if (firearmPhase == LockedFire) setPhase(aim ? Aiming : Lowering);
+            else continueFire(index, held);
+        }
         break;
     case Recovering:
         if (firearmAge >= spec->recoverAge) setPhase(aim ? Aiming : Lowering);
@@ -272,8 +335,14 @@ WeaponPose firearmPose(void)
 {
     if (!firearmActive()) return (WeaponPose){0};
     const FirearmSpec *spec = &specs[firearmIndex(weaponEquipped())];
-    int frame = profile.clips[Raise].end*4096, weight = 4096;
+    int frame = profile.clips[locked ? LockRaise : Raise].end*4096, weight = 4096;
     switch (firearmPhase) {
+    case Acquiring:
+    case Switching:
+        frame = clipFrame(firearmPhase == Acquiring ? LockRaise : LockSwitch,
+                          firearmAge < ControlTicks ? 0 : firearmAge-ControlTicks);
+        if (firearmPhase == Acquiring && firearmAge < ControlTicks) weight = (firearmAge+1)*2048;
+        break;
     case Raising:
         frame = clipFrame(Raise, firearmAge);
         if (firearmAge < 4) weight = (int)(firearmAge+1)*1024;
@@ -284,6 +353,9 @@ WeaponPose firearmPose(void)
     case Repeating:
         frame = clipFrame(Repeat, firearmAge);
         break;
+    case LockedFire:
+        if (firearmAge >= ControlTicks) frame = clipFrame(Repeat, firearmAge-ControlTicks);
+        break;
     case Recovering:
         frame = clipFrame(Recover, firearmAge);
         break;
@@ -291,7 +363,7 @@ WeaponPose firearmPose(void)
         frame = clipFrame(Reload, firearmAge);
         break;
     case Lowering:
-        frame = clipFrame(Lower, firearmAge);
+        frame = clipFrame(LowerClip, firearmAge);
         if (firearmAge > spec->lowerAge-6) weight = (int)(spec->lowerAge-firearmAge)*4096/6;
         break;
     default:

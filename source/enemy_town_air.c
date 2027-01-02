@@ -161,7 +161,7 @@ static CombatContact tick(const EnemyEncounter *encounter, unsigned index, const
         .dark=lightingDark(),.flashlight=lightingAllowsFlashlight() && lightingEnabled()};
     p.speed = playerMotion(&p.heading);
     p.aiming = p.aimTime > 0;
-    p.targeted = p.aiming && enemyAimedAt(index,p.pos,p.yaw);
+    p.targeted = p.aiming && enemyGunTarget() == (int)index;
     collisionCeilingsSelect(&ceilings,x,z);
     Floor floor = collisionFloor(a->pos.x,a->pos.z);
     if (floor.type != 0 && floor.type != 7 && floor.type != 12) a->floorHeight = floor.height;
