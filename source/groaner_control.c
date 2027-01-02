@@ -60,32 +60,7 @@ static bool detect(const Groaner *g, const GroanerTarget *p, const GroanerSight 
     int index = lightingDark() ? 0 : lightingAllowsFlashlight() ? 1 : 2;
     int cone = 4096-2*abs(enemyAngleDelta(bearing,g->yaw));
     if (distance > sight[index].base + mul(sight[index].step,mul(cone,cone))) return false;
-    CombatPoint from = g->pos, to = p->pos;
-    if (index == 1) from.y = to.y = p->pos.y-6553;
-    else {
-        from.y += g->motion.shape.aimY;
-        to.y += 2*g->motion.shape.aimY-4505;
-    }
-    return !collisionBlocksLine(from,to);
-}
-
-// Los_CharaHeadingAngleGet with the full-circle span used by the Groaner.
-// Compare squared distances in Q6, preserving the first choice on ties.
-static int heading(const Groaner *g, const GroanerTarget *p, int distance, int x, int z, bool toward)
-{
-    int best = toward ? INT32_MAX : 0, result = 4096;
-    for (int i = 0; i < 12; i++) {
-        int angle = (i*30+randomBelow(30))*4096/360;
-        CombatPoint to = enemyAhead(g->pos,angle,distance);
-        if (enemyPathBlocked(p->self,p->pos,g->pos,to)) continue;
-        int dx = (x-to.x)>>6, dz = (z-to.z)>>6;
-        int d = dx*dx+dz*dz;
-        if (toward ? d < best : d > best) {
-            best = d;
-            result = enemyAngleDelta(angle,0);
-        }
-    }
-    return result;
+    return enemySightClear(g->pos,p->pos,g->motion.shape.aimY,index == 1);
 }
 
 static void patrol(Groaner *g, const GroanerTarget *p)
@@ -110,7 +85,7 @@ static void patrol(Groaner *g, const GroanerTarget *p)
                    abs(enemyAngleDelta(g->yaw,combatDirection(x,z))) < 512+randomBelow(64)) {
             int tx = g->targetX+randomBelow(4096)-2048;
             int tz = g->targetZ+randomBelow(4096)-2048;
-            g->angle = heading(g,p,3481,tx,tz,true);
+            g->angle = enemyHeading(p->self,p->pos,g->pos,3481,tx,tz,true);
             g->flags |= DogTurning;
         }
         if (g->angle == 4096) g->angle = -g->yaw;
@@ -138,7 +113,7 @@ static void redirect(Groaner *g, const GroanerTarget *p, bool blocked, int ray, 
     int length;
     if (circle) length = 6144-randomBelow(1536);
     else length = blocked ? ray+randomBelow(ray>>2) : 6144+randomBelow(1536);
-    g->angle = heading(g,p,length,g->targetX,g->targetZ,!circle);
+    g->angle = enemyHeading(p->self,p->pos,g->pos,length,g->targetX,g->targetZ,!circle);
     if (g->angle == 4096) g->angle = enemyAvoid(p->self,p->pos,g->pos,g->yaw,3*(circle ? length : ray)/4);
     if (blocked) g->timer = -(1536+randomBelow(1536));
     else g->timer = circle ? 3072+randomBelow(3072) : 1536+randomBelow(4608);

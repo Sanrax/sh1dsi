@@ -5,7 +5,7 @@
 import struct
 
 from arena import damage_frames
-from enemy import town_spawns
+from enemy import enemy_clip, town_spawns
 from scene_model import animated_model
 from vab import convert_tones, tone_rate, tone_row
 
@@ -145,17 +145,10 @@ def tracks(overlay):
     pairs = [(0, 0)]*FRAMES
     for clip in range(1, 24):
         pos = 0x800EEB14-BASE + clip*32
-        blend, status, flags, target, speed, source, dest = struct.unpack_from("<I3Bxi2h", overlay, pos)
-        play, active, mode, link, rate, start, end = struct.unpack_from("<I3Bxi2h", overlay, pos+16)
-        loop = play == 0x80044B38
-        if (blend != 0x80044CA4 or status != 2*clip or flags or target != status+1 or source != -1 or
-                not 0 < speed <= 32*4096 or dest != start or active != target or mode or
-                play not in (0x80044B38, 0x800449F0) or not 0 <= rate <= 60*4096 or
-                not 0 <= start < end < FRAMES or (link != 255 if loop else link not in range(2, 48, 2))):
-            raise ValueError(f"unexpected Groaner animation {clip}")
+        speed, rate, start, end, link, loop = enemy_clip(overlay, pos, clip, 23, FRAMES)
         base, a, _ = shape_pair(clip, start)
         blends = blend_pairs(clip, key_index(base)+a)
-        clips.extend(struct.pack("<ii6H", speed, rate, start, end, 0 if loop else link//2, 0, len(pairs), len(blends)))
+        clips.extend(struct.pack("<ii6H", speed, rate, start, end, link, 0, len(pairs), len(blends)))
         pairs.extend(blends)
         for frame in range(start, end+loop):
             base, a, b = shape_pair(clip, frame)

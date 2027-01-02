@@ -7,6 +7,19 @@ from harry import mesh_geometry
 from vab import convert_tones
 
 
+def enemy_clip(overlay, pos, clip, count, frames, max_blend=32):
+    # USA Anim_BlendLinear followed by Anim_PlayLoop or Anim_PlayOnce.
+    blend, status, flags, target, speed, source, dest = struct.unpack_from("<I3Bxi2h", overlay, pos)
+    play, active, mode, link, rate, start, end = struct.unpack_from("<I3Bxi2h", overlay, pos+16)
+    loop = play == 0x80044B38
+    if (blend != 0x80044CA4 or status != 2*clip or flags or target != status+1 or source != -1 or
+            not 0 < speed <= max_blend*4096 or dest != start or active != target or mode or
+            play not in (0x80044B38, 0x800449F0) or not 0 <= rate <= 60*4096 or
+            not 0 <= start < end < frames or (link != 255 if loop else link not in range(2, 2*count+1, 2))):
+        raise ValueError(f"unexpected enemy animation {clip}")
+    return speed, rate, start, end, 0 if loop else link//2, loop
+
+
 def town_spawns(overlay, species):
     # MAP2_S00 func_800EE5D0 copies 32 s_SpawnInfo records from
     # D_800F1CAC. D_800F1CA8 selects the corresponding save mask.

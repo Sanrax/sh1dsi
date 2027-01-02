@@ -342,16 +342,8 @@ static void patrol(Enemy *e, MapOverlay map, CombatPoint player, int bearing, in
         range = 30720+((30720*cone)>>12);
     }
     bool detected = ((3276*playerNoise())>>12) > (distance>>8);
-    if (!detected && distance <= range) {
-        CombatPoint eye = from, target = player;
-        if (flashlight) eye.y = target.y = player.y+PlayerHitTop;
-        else {
-            int aim = enemyShapeKey(e).aimY;
-            eye.y += aim;
-            target.y += 2*aim-4505;
-        }
-        detected = !collisionBlocksLine(eye,target);
-    }
+    if (!detected && distance <= range)
+        detected = enemySightClear(from,player,enemyShapeKey(e).aimY,flashlight);
 
     e->speed = approach(e->speed,e->cautious ? 1433 : 2867,dt/2);
     int x = e->x-e->targetX, z = e->z-e->targetZ;

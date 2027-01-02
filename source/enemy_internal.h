@@ -117,7 +117,10 @@ static inline int enemyDistanceQ6(int dx, int dz)
 }
 
 CombatPoint enemyAhead(CombatPoint from, int angle, int distance);
+int enemyHeading(unsigned self, CombatPoint player, CombatPoint from, int distance,
+                 int x, int z, bool toward);
 int enemyAvoid(unsigned self, CombatPoint player, CombatPoint from, int yaw, int distance);
+bool enemySightClear(CombatPoint from, CombatPoint player, int aimY, bool flashlight);
 bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to);
 void enemySeparatePlayer(const EnemyPlayer *player, CombatCylinder body);
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz);
