@@ -45,7 +45,7 @@ enum { Idle, TurnLeft, TurnRight, WalkForward, WalkBackward, Kneel, Rise, Pour,
        ArenaDeath, ArenaBiteDeath, HurtFront, HurtBack, HurtRight, HurtLeft,
        ChurchCall, ChurchStep, ChurchListen, RunForward, StepLeft, StepRight, QuickTurn, JumpBackward,
        GrabFront, GrabBack, GrabReleaseFront, GrabReleaseBack, PushBack, PushFront, RestLook, Exhausted,
-       StopRight, StopLeft, Stumble, Kick, Stomp, FallBackward };
+       StopRight, StopLeft, Stumble, Kick, Stomp, FallBackward, FeetBack, FeetFront };
 static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226, 263, 310, 331, 380, 409, 424, 436,
                                       436+ValveFrames, 448+ValveFrames, 456+ValveFrames, 471+ValveFrames, 483+ValveFrames,
                                       540+ValveFrames, 540+ValveFrames, 576+ValveFrames, 591+ValveFrames,
@@ -58,19 +58,23 @@ static const unsigned firstFrame[] = {0, 40, 53, 66, 89, 113, 128, 140, 189, 226
                                       [RestLook] = 865+ValveFrames, [Exhausted] = 938+ValveFrames,
                                       [StopRight] = 963+ValveFrames, [StopLeft] = 973+ValveFrames,
                                       [Stumble] = 983+ValveFrames, [Kick] = 993+ValveFrames, [Stomp] = 1021+ValveFrames,
-                                      [FallBackward] = 1039+ValveFrames};
+                                      [FallBackward] = 1039+ValveFrames,
+                                      // The church replaces both school foot reactions on entry.
+                                      [FeetBack] = 632+ValveFrames, [FeetFront] = 647+ValveFrames};
 static const unsigned frameCount[] = {40, 13, 13, 23, 24, 15, 12, 49, 37, 37, 47, 21, 49, 29, 15, 12,
                                       ValveFrames, 12, 8, 15, 12, 57, 36, 11, 15, 15, 13, 13, 45, 22, 4,
                                       20, 25, 25, 12, 8, 18, 18, 18, 18, [PushBack] = 23, [PushFront] = 29,
                                       [RestLook] = 73, [Exhausted] = 25, [StopRight] = 10, [StopLeft] = 10, [Stumble] = 10,
-                                      [Kick] = 28, [Stomp] = 18, [FallBackward] = 39};
+                                      [Kick] = 28, [Stomp] = 18, [FallBackward] = 39,
+                                      [FeetBack] = 15, [FeetFront] = 15};
 static const unsigned frameRate[] = {10, 15, 15, 22, 23, 15, 15, 15, 18, 18, 9, [DrainKneel] = 15, [DrainRise] = 15,
                                     [ShotgunReach] = 15, [ShotgunRise] = 15, [BoilerDescent] = 20,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 3,
                                     [RunForward] = 30, [StepLeft] = 30, [StepRight] = 30, [QuickTurn] = 28,
                                     [JumpBackward] = 10, [GrabFront] = 18, [GrabBack] = 18, [GrabReleaseFront] = 18, [GrabReleaseBack] = 18,
                                     [RestLook] = 7, [Exhausted] = 0, [StopRight] = 15, [StopLeft] = 15, [Stumble] = 15,
-                                    [Kick] = 20, [Stomp] = 20, [FallBackward] = 20};
+                                    [Kick] = 20, [Stomp] = 20, [FallBackward] = 20,
+                                    [FeetBack] = 18, [FeetFront] = 18};
 static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, [DrainKneel] = 10, [DrainRise] = 10,
                                     [ShotgunReach] = 10, [ShotgunRise] = 10, [BoilerDescent] = 10,
                                     [ArenaDeath] = 10, [ArenaBiteDeath] = 1,
@@ -78,7 +82,8 @@ static const unsigned blendRate[] = {5, 50, 50, 50, 20, 10, 10, 10, 10, 10, 10, 
                                     [RunForward] = 20, [StepLeft] = 50, [StepRight] = 50, [QuickTurn] = 50,
                                     [JumpBackward] = 10, [GrabFront] = 8, [GrabBack] = 8, [GrabReleaseFront] = 8, [GrabReleaseBack] = 8,
                                     [PushBack] = 10, [PushFront] = 10, [RestLook] = 50, [Exhausted] = 5,
-                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5, [FallBackward] = 30};
+                                    [StopRight] = 50, [StopLeft] = 50, [Stumble] = 50, [Kick] = 5, [Stomp] = 5, [FallBackward] = 30,
+                                    [FeetBack] = 10, [FeetFront] = 10};
 static int8_t frames[1078+ValveFrames][156];
 static const unsigned scripted[] = {
     [PlayerKneel] = Kneel, [PlayerRise] = Rise, [PlayerPour] = Pour,
@@ -989,6 +994,12 @@ void playerInstallEnemyDamage(const uint8_t *motion)
     memcpy(frames+firstFrame[GrabFront], motion+damageBytes, enemyDamageBytes()-damageBytes);
 }
 
+bool playerLoadFootReactions(FILE *file)
+{
+    unsigned count = frameCount[FeetBack]+frameCount[FeetFront];
+    return fread(frames+firstFrame[FeetBack],sizeof frames[0],count,file) == count;
+}
+
 bool playerLoadChurchAnimation(FILE *file)
 {
     return fread(frames+firstFrame[ChurchCall], sizeof frames[0], 71, file) == 71;
@@ -1004,7 +1015,8 @@ void playerChurchFrame(unsigned animation, unsigned frame)
 bool playerCombatLocked(void)
 {
     return clip == JumpBackward || (clip >= ArenaDeath && clip <= HurtLeft) ||
-           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp || clip == FallBackward;
+           (clip >= GrabFront && clip <= PushFront) || clip == Kick || clip == Stomp || clip == FallBackward ||
+           clip == FeetBack || clip == FeetFront;
 }
 
 bool playerGameOverReady(void)
@@ -1179,7 +1191,10 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
             weaponInterrupt();
         } else if (contact.stagger && !hurt && !pushed && !enemyGrabbed() && !wasGrabbed) {
             static const unsigned clips[] = {HurtBack,HurtLeft,HurtFront,HurtRight};
-            next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
+            // USA player_control.c, WEAPON_ATTACK(AttackType_Creeper, Tap).
+            // The cutoff is Q12_ANGLE(179.95f), one unit below a half turn.
+            if (contact.feet) next = ((contact.pushYaw-yaw)&4095) < 2047 ? FeetFront : FeetBack;
+            else next = clips[((contact.pushYaw-yaw+512)&4095) >> 10];
             hurtDirection = contact.pushYaw;
             hurtVelocity = 4096;
             speed = 0;

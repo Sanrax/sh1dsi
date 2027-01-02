@@ -588,6 +588,12 @@ static CombatContact attack(Enemy *e, const EnemyEncounter *encounter, unsigned 
     return hit;
 }
 
+static bool stalkerAttacking(unsigned index)
+{
+    EnemyAction action = enemies[index].action;
+    return action == SwipeApproach || (action >= Swipe && action <= Release);
+}
+
 static bool stalkerGrabPending(unsigned index) { return enemies[index].action == GrabStart; }
 static bool stalkerGrabFromBehind(unsigned index) { return enemies[index].action == HoldBack; }
 
@@ -752,5 +758,5 @@ const EnemySpecies stalkerSpecies = {
     .soundTick = stalkerSoundTick, .hitShape = stalkerHitShape, .takeDamage = stalkerTakeDamage,
     .location = stalkerLocation, .aimHeight = stalkerAimHeight, .deactivate = stalkerDeactivate,
     .draw = stalkerDraw, .grabPending = stalkerGrabPending, .grabFromBehind = stalkerGrabFromBehind,
-    .grabFacing = stalkerGrabFacing, .prepareSpawn = schoolGreySpawn
+    .grabFacing = stalkerGrabFacing, .prepareSpawn = schoolGreySpawn, .attacking = stalkerAttacking
 };

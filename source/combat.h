@@ -17,7 +17,7 @@ typedef struct {
 typedef struct { int x, z, topY, bottomY, radius; } CombatCylinder;
 typedef struct {
     int damage, pushYaw;
-    bool stagger, fatal, knockdown;
+    bool stagger, fatal, knockdown, feet;
     CombatPoint impulse;
 } CombatContact;
 

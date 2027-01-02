@@ -89,11 +89,13 @@ struct EnemySpecies {
     bool (*prepareSpawn)(MapOverlay map, EnemySpawn *spawn);
     // World-space target when the collision box and camera focus differ.
     int (*aimHeight)(unsigned index);
+    bool (*attacking)(unsigned index);
 };
 
 bool schoolGreySpawn(MapOverlay map, EnemySpawn *spawn);
+bool schoolCreeperSpawn(MapOverlay map, EnemySpawn *spawn);
 
-extern const EnemySpecies stalkerSpecies, airScreamerSpecies, townAirSpecies, groanerSpecies;
+extern const EnemySpecies creeperSpecies, stalkerSpecies, airScreamerSpecies, townAirSpecies, groanerSpecies;
 extern uint32_t enemyRandomState;
 const EnemySpecies *enemySpeciesForType(uint8_t type, bool grouped);
 unsigned enemyOtherBodies(unsigned self, CombatCylinder bodies[EnemySlotLimit]);
@@ -120,6 +122,7 @@ CombatPoint enemyAhead(CombatPoint from, int angle, int distance);
 int enemyHeading(unsigned self, CombatPoint player, CombatPoint from, int distance,
                  int x, int z, bool toward);
 int enemyAvoid(unsigned self, CombatPoint player, CombatPoint from, int yaw, int distance);
+bool enemyAttackActive(void);
 bool enemySightClear(CombatPoint from, CombatPoint player, int aimY, bool flashlight);
 bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to);
 void enemySeparatePlayer(const EnemyPlayer *player, CombatCylinder body);

@@ -40,6 +40,7 @@ void playerFireWeapon(const CombatFirearm *firearm);
 bool playerCombatLocked(void);
 bool playerGameOverReady(void);
 bool playerLoadHitReactions(FILE *file);
+bool playerLoadFootReactions(FILE *file);
 void playerFallBackward(void);
 bool playerLoadArenaDamage(FILE *file);
 uint8_t *playerReadEnemyDamage(FILE *file);

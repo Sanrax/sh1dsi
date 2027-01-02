@@ -331,6 +331,18 @@ static bool pathHits(CombatPoint from, CombatPoint to, CombatCylinder c)
     return x*x+z*z < c.radius*c.radius;
 }
 
+// charaGroupFlags[3] bit 1 inhibits a new Creeper attack while another
+// slot is attacking. Derive it from live states so unload cannot leak it.
+bool enemyAttackActive(void)
+{
+    for (unsigned i = 0; i < actorCount; i++) {
+        EnemySlotRef ref = actors[i];
+        const EnemySpecies *species = ref.encounter->species;
+        if (enemySlot(ref)->active && species->attacking && species->attacking(i)) return true;
+    }
+    return false;
+}
+
 bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to)
 {
     CombatCylinder harry = {player.x,player.z,player.y-6553,player.y,942};
@@ -423,6 +435,7 @@ CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool s
         result.fatal |= hit.fatal;
         if (hit.stagger) {
             result.stagger = true;
+            result.feet = hit.feet;
             result.pushYaw = hit.pushYaw;
         }
     }

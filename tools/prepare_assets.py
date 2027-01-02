@@ -28,6 +28,7 @@ from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
 from enemy import cafe_enemy, alley_enemies, school_stalkers
 from groaner import groaner
+from creeper import school_creepers
 from air_screamer import town_bird
 from split_head import split_head_data
 from xa import dialogue, map_dialogue, restroom_stall_audio
@@ -483,6 +484,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         equipment = school_room(disc, 35)
         courtyard = school_room(disc, 23)
         stalkers = school_stalkers(disc)
+        creepers = school_creepers(disc, body)
         ambush = alley_enemies(disc)
         infirmary = school_room(disc, 9)
         basement = school_room(disc, 3)
@@ -595,6 +597,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         "equipment.dat": equipment,
         "courtyard.dat": courtyard,
         **stalkers,
+        **creepers,
         "alleyenemies.dat": ambush,
         "infirmary.dat": infirmary,
         "basement.dat": basement,

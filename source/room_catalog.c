@@ -157,6 +157,8 @@ const char *roomEnemyAsset(RoomId room, unsigned slot)
     static const char *const school[] = {"schoolgrey", "uppergrey", "othergrey", "altuppergrey"};
     MapOverlay map = roomOverlay(room);
     if (!slot && map >= MapSchoolGround && map <= MapOtherworldUpper) return school[map-MapSchoolGround];
+    if (slot == 1 && map == MapOtherworldGround) return "creeper";
+    if (slot == 1 && map == MapOtherworldUpper) return "uppercreeper";
     return info->enemyAssets[slot];
 }
 

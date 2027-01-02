@@ -5,7 +5,7 @@
 #include "scene_model.h"
 #include "room.h"
 
-enum { MaxBones = 23 }; // DOG.ANM uses 22 rotations and a root.
+enum { MaxBones = 26 }; // COC.ANM uses 25 rotations and a root.
 
 void sceneModelRelease(SceneModel *model)
 {

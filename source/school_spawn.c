@@ -57,3 +57,27 @@ bool schoolGreySpawn(MapOverlay map, EnemySpawn *spawn)
     }
     return spawn->flags != 0;
 }
+
+// The second group uses save bits 16..31. The original callbacks number
+// its slots from zero and apply the health test on room entry.
+bool schoolCreeperSpawn(MapOverlay map, EnemySpawn *spawn)
+{
+    const GameState *state = &activeGame;
+    int slot = spawn->slot-16;
+    bool easy = state->difficulty == DifficultyEasy;
+    bool hard = state->difficulty == DifficultyHard;
+    if (map == MapOtherworldGround) { // func_800DEC88
+        if (easy && slot == 1) return false;
+        if (hard && slot <= 6 && !(slot&1)) spawn->flags = 13;
+        if (hard && slot == 9) spawn->flags = 3;
+        if (gameEvent(state,PhoneCallCompleted) && slot >= 7 && (slot != 9 || hard)) spawn->flags = 12;
+    } else if (map == MapOtherworldUpper) { // func_800DE624
+        if (easy && (slot == 5 || slot == 6)) return false;
+        if (slot < 5) {
+            int health = state->playerHealth - (easy ? 50 : hard ? 0 : 25)*4096;
+            int threshold = slot == 0 ? 20 : slot <= 2 ? 60 : 80;
+            spawn->flags = health > threshold*4096 ? 3 : 0;
+        }
+    }
+    return spawn->flags != 0;
+}
