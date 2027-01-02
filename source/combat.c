@@ -106,28 +106,37 @@ CombatBeam combatTraceBeam(const CombatFirearm *shot, CombatPoint from, int yaw,
     return (CombatBeam){from,to,shot->beam,contact>=0};
 }
 
-CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
-                            const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
+CombatShot combatShot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+                      const CombatCylinder *target, CombatObstruction blocked)
 {
-    CombatContact contact = {0};
-    int dx = (target->x-actor.x)/16, dz = (target->z-actor.z)/16;
-    int distance = sqrt32(dx*dx+dz*dz)*16;
-    int angle = combatDirection(dx, dz);
-    int aimError = abs(((angle-yaw+2048)&4095)-2048);
-    CombatPoint center = combatCylinderCenter(target);
-    CombatPoint launch = {actor.x, actor.y+firearm->muzzleY, actor.z};
-    bool locked = distance < firearm->aimRange && aimError <= firearm->aimAngle &&
-                  (!blocked || !blocked(launch, center));
-    if (locked) yaw = angle;
+    CombatPoint muzzle = {actor.x,actor.y+firearm->muzzleY,actor.z};
+    int pitch = 1024, square = -1;
+    if (target && firearm->aimRange) {
+        int dx = (target->x-actor.x)/16, dz = (target->z-actor.z)/16;
+        int distance = sqrt32(dx*dx+dz*dz)*16;
+        int angle = combatDirection(dx,dz);
+        CombatPoint center = combatCylinderCenter(target);
+        if (distance < firearm->aimRange && abs(((angle-yaw+2048)&4095)-2048) <= firearm->aimAngle &&
+            (!blocked || !blocked(muzzle,center))) {
+            yaw = angle;
+            pitch = 1024-combatDirection(center.y-muzzle.y,distance-firearm->muzzleAhead);
+            int dy = (target->bottomY-actor.y)/16;
+            int distanceQ8 = sqrt32(dx*dx+dy*dy+dz*dz);
+            square = (distanceQ8*distanceQ8)>>4;
+        }
+    }
+    muzzle.x += (sinLerp(yaw*8)*firearm->muzzleAhead)>>12;
+    muzzle.z += (cosLerp(yaw*8)*firearm->muzzleAhead)>>12;
+    return (CombatShot){{muzzle,yaw,pitch},square,false};
+}
 
-    CombatPoint muzzle = {
-        actor.x+((sinLerp(yaw*8)*firearm->muzzleAhead) >> 12),
-        launch.y,
-        actor.z+((cosLerp(yaw*8)*firearm->muzzleAhead) >> 12)
-    };
-    int pitch = locked ? combatDirection(center.y-muzzle.y,
-                                          distance-firearm->muzzleAhead) : 0;
-
+// Combat_AttackUpdate traces every pellet against all bodies. The lock
+// supplies aim and spread, but a nearer actor can intercept the shot.
+bool combatVolley(const CombatFirearm *firearm, CombatShot shot, const CombatCylinder *bodies,
+                  unsigned count, CombatContact *contacts, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
+{
+    CombatPoint muzzle = shot.aim.origin;
+    for (unsigned i = 0; i < count; i++) contacts[i] = (CombatContact){0};
     int spread = firearm->spread;
     if (firearm->pellets == 1) {
         // The single-ray branch uses the time spent in Harry's current
@@ -138,34 +147,48 @@ CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int
         spread = spread*(135-ticks)/60;
         if (spread > 170) spread = 170;
         if (firearm->dark) spread = (spread+170)/2;
-        else if (locked) {
-            int dy = (target->bottomY-actor.y)/16;
-            int dist = sqrt32(dx*dx+dy*dy+dz*dz)*16;
+        int square = shot.distanceSquared;
+        if (square >= 0 && shot.down) {
+            int scale = square-2048;
+            if (scale < 0) spread = 0;
+            else if (scale < 16*4096) spread = (spread*(scale/16))>>12;
+        }
+        if (!firearm->dark && square >= 0) {
+            int dist = sqrt32((unsigned)square*4096);
             if (dist <= 2*4096) spread = 0;
             else if (dist <= firearm->range/3) spread -= spread/2;
         }
         spread = (spread*randomQ12(random)) >> 12;
     }
-    unsigned damageQ12 = 0;
+    bool hitAny = false;
     for (int pellet = 0; pellet < firearm->pellets; pellet++) {
         int offset = (spread*randomQ12(random)) >> 12;
         int ring = pellet*firearm->ringAdvance+((firearm->ringStep*((int)randomQ12(random)-2048)) >> 12);
-        int heading = yaw+((offset*sinLerp(ring*8)) >> 12);
-        int elevation = pitch+((offset*cosLerp(ring*8)) >> 12);
+        int heading = shot.aim.yaw+((offset*sinLerp(ring*8)) >> 12);
+        int elevation = shot.aim.pitch+((offset*cosLerp(ring*8)) >> 12);
         int sine = sinLerp(heading*8), cosine = cosLerp(heading*8);
-        int horizontal = cosLerp(elevation*8), rise = sinLerp(elevation*8);
-        int along = rayContact(muzzle, target, sine, cosine, horizontal, rise, firearm->range);
-        if (along < 0) continue;
+        int horizontal = sinLerp(elevation*8), rise = cosLerp(elevation*8);
+        int along = firearm->range+1;
+        CombatContact *contact = NULL;
+        for (unsigned i = 0; i < count; i++) {
+            if (!bodies[i].radius) continue;
+            int distance = rayContact(muzzle,&bodies[i],sine,cosine,horizontal,rise,firearm->range);
+            if (distance < 0 || distance >= along) continue;
+            contact = &contacts[i];
+            along = distance;
+        }
+        if (!contact) continue;
         int planar = along*horizontal >> 12;
         CombatPoint hit = {muzzle.x+((planar*sine) >> 12), muzzle.y+((along*rise) >> 12),
                            muzzle.z+((planar*cosine) >> 12)};
         if (blocked && blocked(muzzle, hit)) continue;
-        if (!damageQ12 && impact) *impact = hit;
+        if (!hitAny && impact) *impact = hit;
+        hitAny = true;
         // Combat_HitApply explicitly zeros the shotgun's push vector.
         if (firearm->pellets == 1 && firearm->shock) {
-            contact.impulse.x = firearm->shock*((sine*horizontal)>>12)>>12;
-            contact.impulse.y = firearm->shock*rise>>12;
-            contact.impulse.z = firearm->shock*((cosine*horizontal)>>12)>>12;
+            contact->impulse.x = firearm->shock*((sine*horizontal)>>12)>>12;
+            contact->impulse.y = firearm->shock*rise>>12;
+            contact->impulse.z = firearm->shock*((cosine*horizontal)>>12)>>12;
         }
         // Each hit varies between 87.5 and 112.5 percent of the base damage.
         // Combat_HitApply scales Hyper Blaster damage before normal variation.
@@ -173,10 +196,18 @@ CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int
         if (firearm->beam == BeamYellow) damage *= 3;
         if (firearm->beam == BeamGreen) {
             unsigned base = (damage*4096+50*randomQ12(random))*5;
-            damageQ12 += (uint64_t)base*(18432-randomQ12(random)) >> 14;
-        } else damageQ12 += damage*(18432-randomQ12(random))/4;
+            contact->damage += (uint64_t)base*(18432-randomQ12(random)) >> 14;
+        } else contact->damage += damage*(18432-randomQ12(random))/4;
     }
-    contact.damage = damageQ12;
+    return hitAny;
+}
+
+CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+                            const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact)
+{
+    CombatShot shot = combatShot(firearm,actor,yaw,target,blocked);
+    CombatContact contact;
+    combatVolley(firearm,shot,target,1,&contact,blocked,random,impact);
     return contact;
 }
 

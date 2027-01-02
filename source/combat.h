@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 typedef enum { HitBlunt, HitSlash, HitBullet, HitPipeTap, HitHeavyShot } EnemyImpact;
+typedef enum { GunNone, GunRaise, GunTrigger, GunTrack, GunLeft, GunRight, GunAttack } GunSearch;
 
 typedef struct { int x, y, z; } CombatPoint;
 typedef enum { BeamNone, BeamRed, BeamYellow, BeamGreen } BeamColor;
@@ -64,6 +65,15 @@ CombatContact combatPressure(int x, int z, unsigned *accumulated);
 int combatRemainingHealth(int health, int damage);
 CombatBeam combatTraceBeam(const CombatFirearm *shot, CombatPoint from, int yaw,
                            const CombatCylinder *target);
+typedef struct {
+    CombatAim aim;
+    int distanceSquared; // Q12, negative for a free shot.
+    bool down;
+} CombatShot;
+CombatShot combatShot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
+                      const CombatCylinder *target, CombatObstruction blocked);
+bool combatVolley(const CombatFirearm *firearm, CombatShot shot, const CombatCylinder *bodies,
+                  unsigned count, CombatContact *contacts, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);
 CombatContact combatGunshot(const CombatFirearm *firearm, CombatPoint actor, int yaw,
                             const CombatCylinder *target, CombatObstruction blocked, uint32_t *random, CombatPoint *impact);
 int combatFire(const CombatFirearm *firearm, CombatPoint actor, int yaw,

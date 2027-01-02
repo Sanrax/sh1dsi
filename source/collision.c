@@ -517,8 +517,9 @@ typedef struct {
     int length, dirX, dirZ;
 } RaySegment;
 
-static void traceCylinder(CollisionRay *hit, const RaySegment *s, CombatCylinder body, bool actor)
+static void traceCylinder(CollisionRay *hit, const RaySegment *s, CombatCylinder body, int index)
 {
+    bool actor = index >= 0;
     int x = (body.x>>4)-s->start.x, z = (body.z>>4)-s->start.z;
     int radius = body.radius>>4;
     if (radius <= 0 || abs(x) > abs(s->delta.x)+radius || abs(z) > abs(s->delta.z)+radius) return;
@@ -550,7 +551,7 @@ static void traceCylinder(CollisionRay *hit, const RaySegment *s, CombatCylinder
         if (abs(dx) >= radius || abs(dz) >= radius || dx*dx+dz*dz >= radius*radius) return;
     }
     *hit = (CollisionRay){{16*(s->start.x+((s->delta.x*alpha)>>12)),16*height,
-                           16*(s->start.z+((s->delta.z*alpha)>>12))},distance*16,top*16,true};
+                           16*(s->start.z+((s->delta.z*alpha)>>12))},distance*16,top*16,true,index};
 }
 
 CollisionRay collisionTrace(CombatPoint from, CombatPoint to, const CombatCylinder *bodies, unsigned count)
@@ -560,7 +561,7 @@ CollisionRay collisionTrace(CombatPoint from, CombatPoint to, const CombatCylind
                             (int16_t)((to.z-from.z)>>4)}};
     int x = s.delta.x, z = s.delta.z;
     s.length = sqrt32((unsigned)(x*x)+z*z);
-    CollisionRay result = {to,16*s.length,7680,false}; // Ray_MissSet
+    CollisionRay result = {to,16*s.length,7680,false,-1}; // Ray_MissSet
     if (!s.length) return result;
     s.dirX = x*4096/s.length;
     s.dirZ = z*4096/s.length;
@@ -574,8 +575,8 @@ CollisionRay collisionTrace(CombatPoint from, CombatPoint to, const CombatCylind
     for (unsigned i = 0; i < cylinderCount; i++) {
         const ObstacleCylinder *c = &cylinders[i];
         CombatCylinder body = {c->x,c->z,c->hasHeight ? c->height : INT_MIN,INT_MAX,c->radius-Radius};
-        traceCylinder(&result,&s,body,false);
+        traceCylinder(&result,&s,body,-1);
     }
-    for (unsigned i = 0; i < count; i++) traceCylinder(&result,&s,bodies[i],true);
+    for (unsigned i = 0; i < count; i++) traceCylinder(&result,&s,bodies[i],i);
     return result;
 }
