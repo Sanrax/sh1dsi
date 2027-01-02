@@ -17,12 +17,6 @@ static int mul(int a, int b)
     return (int)(((int64_t)a*b) >> 12);
 }
 
-static int distanceQ6(int dx, int dz)
-{
-    int x = dx >> 6, z = dz >> 6;
-    return 64*sqrt32(x*x+z*z);
-}
-
 static int approach(int value, int goal, int step)
 {
     if (value < goal-step) return value+step;
@@ -75,12 +69,6 @@ static bool detect(const Groaner *g, const GroanerTarget *p, const GroanerSight 
     return !collisionBlocksLine(from,to);
 }
 
-static CombatPoint ahead(const Groaner *g, int angle, int distance)
-{
-    return (CombatPoint){g->pos.x+mul(distance,sinLerp(angle*8)), g->pos.y,
-                         g->pos.z+mul(distance,cosLerp(angle*8))};
-}
-
 // Los_CharaHeadingAngleGet with the full-circle span used by the Groaner.
 // Compare squared distances in Q6, preserving the first choice on ties.
 static int heading(const Groaner *g, const GroanerTarget *p, int distance, int x, int z, bool toward)
@@ -88,7 +76,7 @@ static int heading(const Groaner *g, const GroanerTarget *p, int distance, int x
     int best = toward ? INT32_MAX : 0, result = 4096;
     for (int i = 0; i < 12; i++) {
         int angle = (i*30+randomBelow(30))*4096/360;
-        CombatPoint to = ahead(g,angle,distance);
+        CombatPoint to = enemyAhead(g->pos,angle,distance);
         if (enemyPathBlocked(p->self,p->pos,g->pos,to)) continue;
         int dx = (x-to.x)>>6, dz = (z-to.z)>>6;
         int d = dx*dx+dz*dz;
@@ -98,19 +86,6 @@ static int heading(const Groaner *g, const GroanerTarget *p, int distance, int x
         }
     }
     return result;
-}
-
-// func_8006F99C uses signed 16-bit offsets even on the final large shifts.
-static int avoid(const Groaner *g, const GroanerTarget *p, int distance)
-{
-    int best = -1;
-    for (int i = 0; i < 15; i++) {
-        int r = randomBelow(64);
-        int offset = !i ? r-32 : (int16_t)(((256 << ((i+1)/2))+r)*(i&1 ? 1 : -1));
-        if (best != -1 && abs(best) < abs(offset)) continue;
-        if (!enemyPathBlocked(p->self,p->pos,g->pos,ahead(g,g->yaw+offset,distance))) best = offset;
-    }
-    return best == -1 ? 4096 : enemyAngleDelta(g->yaw+best,0);
 }
 
 static void patrol(Groaner *g, const GroanerTarget *p)
@@ -128,8 +103,8 @@ static void patrol(Groaner *g, const GroanerTarget *p)
         int x = g->pos.x-g->targetX, z = g->pos.z-g->targetZ;
         // WalkForward compares the signed offsets before taking absolute values.
         int d = x > z ? abs(x)+abs(z>>1) : abs(x>>1)+abs(z);
-        if (enemyPathBlocked(p->self,p->pos,g->pos,ahead(g,g->yaw,3481))) {
-            g->angle = avoid(g,p,3481);
+        if (enemyPathBlocked(p->self,p->pos,g->pos,enemyAhead(g->pos,g->yaw,3481))) {
+            g->angle = enemyAvoid(p->self,p->pos,g->pos,g->yaw,3481);
             g->flags |= DogTurning;
         } else if (8192+randomBelow(16384) < d &&
                    abs(enemyAngleDelta(g->yaw,combatDirection(x,z))) < 512+randomBelow(64)) {
@@ -164,7 +139,7 @@ static void redirect(Groaner *g, const GroanerTarget *p, bool blocked, int ray, 
     if (circle) length = 6144-randomBelow(1536);
     else length = blocked ? ray+randomBelow(ray>>2) : 6144+randomBelow(1536);
     g->angle = heading(g,p,length,g->targetX,g->targetZ,!circle);
-    if (g->angle == 4096) g->angle = avoid(g,p,3*(circle ? length : ray)/4);
+    if (g->angle == 4096) g->angle = enemyAvoid(p->self,p->pos,g->pos,g->yaw,3*(circle ? length : ray)/4);
     if (blocked) g->timer = -(1536+randomBelow(1536));
     else g->timer = circle ? 3072+randomBelow(3072) : 1536+randomBelow(4608);
 }
@@ -179,7 +154,7 @@ static void chase(Groaner *g, const GroanerTarget *p, int distance, int bearing)
     if (distance < limit && !wall) g->angle = bearing;
     else {
         int ray = 3686-randomBelow(921);
-        bool blocked = enemyPathBlocked(p->self,p->pos,g->pos,ahead(g,g->yaw,ray));
+        bool blocked = enemyPathBlocked(p->self,p->pos,g->pos,enemyAhead(g->pos,g->yaw,ray));
         if ((!g->timer || (g->timer > 0 && blocked && (wall || distance < ray))) || !randomBelow(32))
             redirect(g,p,blocked,ray,false);
     }
@@ -210,7 +185,7 @@ static void circle(Groaner *g, const GroanerTarget *p, int distance)
         g->flags |= DogStarted;
     }
     int ray = 3686-randomBelow(921);
-    bool blocked = enemyPathBlocked(p->self,p->pos,g->pos,ahead(g,g->yaw,ray));
+    bool blocked = enemyPathBlocked(p->self,p->pos,g->pos,enemyAhead(g->pos,g->yaw,ray));
     if (!g->timer || !randomBelow(32) || (blocked && g->timer >= 0))
         redirect(g,p,blocked,ray,true);
     run(g,dt,true);
@@ -269,7 +244,7 @@ void groanerHurt(Groaner *g, const GroanerTarget *p, int damage, CombatPoint imp
     g->targetZ = p->pos.z;
     g->flags |= DogDetected | DogPushed;
     g->health = combatRemainingHealth(g->health,damage);
-    int d = distanceQ6(impulse.x,impulse.z);
+    int d = enemyDistanceQ6(impulse.x,impulse.z);
     g->heading = impulse.x || impulse.z ? combatDirection(impulse.x,impulse.z) : p->yaw;
     int angle = enemyAngleDelta(g->heading+2048,g->yaw);
     g->spin = d/4 > 1024 ? d/4 : 1024;
@@ -351,7 +326,7 @@ GroanerStep groanerControl(Groaner *g, const GroanerTarget *p, const GroanerSigh
 {
     GroanerStep step = {0};
     int x = p->pos.x-g->pos.x, z = p->pos.z-g->pos.z;
-    int distance = distanceQ6(x,z), bearing = combatDirection(x,z), dt = p->dt;
+    int distance = enemyDistanceQ6(x,z), bearing = combatDirection(x,z), dt = p->dt;
     if (detect(g,p,sight,distance,bearing)) {
         g->flags |= DogDetected;
         if (g->flags & DogAlert) {

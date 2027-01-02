@@ -65,7 +65,7 @@ static const RoomDescription roomDescriptions[] = {
     [EquipmentRoom] = {"equipment", MapSchoolUpper},
     [Infirmary] = {"infirmary", MapSchoolGround, &restoredSchool,
         .snow = {0,0,1370,0,6,10}},
-    [Courtyard] = {"courtyard", MapSchoolGround, .enemyAssets = {"courtyardenemies"}, .audio = FxMedals, .features = RoomFeatureTower},
+    [Courtyard] = {"courtyard", MapSchoolGround, .audio = FxMedals, .features = RoomFeatureTower},
     [ClockTower] = {"clockroom", MapSchoolGround, .paperPage = PaperUnavailable},
     [FarClockTower] = {"fartower", MapSchoolGround, .paperPage = PaperUnavailable},
     [OtherworldCourtyard] = {"otherworld", MapOtherworldGround,
@@ -151,7 +151,13 @@ const char *roomAssetName(RoomId room)
 const char *roomEnemyAsset(RoomId room, unsigned slot)
 {
     const RoomDescription *info = roomDescription(room);
-    return info && slot < EnemyTextureSlots ? info->enemyAssets[slot] : NULL;
+    if (!info || slot >= EnemyTextureSlots) return NULL;
+    // The original spawn table spans the entire floor. Resolve restored
+    // variants before selecting an encounter, just as for camera roads.
+    static const char *const school[] = {"schoolgrey", "uppergrey", "othergrey", "altuppergrey"};
+    MapOverlay map = roomOverlay(room);
+    if (!slot && map >= MapSchoolGround && map <= MapOtherworldUpper) return school[map-MapSchoolGround];
+    return info->enemyAssets[slot];
 }
 
 // GameBoot_InGameInit starts with five slots. MAP2_S00 Map_WorldObjectsInit

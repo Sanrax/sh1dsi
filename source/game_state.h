@@ -41,7 +41,7 @@ enum { LockerFlags = CatLockerOpened | LockerBodyFell | LibraryReserveUnlocked }
 // IDs from the USA 1.1 savegame.
 enum { KatanaRoomUnlocked = 57, ChannelingStoneUnlocked = 58, ChainsawFueled = 61,
        GasolineUnlocked = 62, RockDrillFueled = 183 };
-enum { PhoneCallCompleted = 98, WestHallUnlatched = 1181,
+enum { PhoneCallCompleted = 98, ReceptionArrows = 1151, WestHallUnlatched = 1181,
        CardSlotInspected = 1206, PictureCardDoorOpened = 1207 };
 // MAP1_S05 and MAP1_S06. MAP2_S00 also reads the death and victory bits.
 enum { ArenaFireActive = 129, ArenaIntroSeen = 130, SplitHeadDefeated = 131,

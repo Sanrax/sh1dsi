@@ -26,7 +26,7 @@ from old_town import balkan_church, bridge_control, dog_yard, gordon_house, gord
 from dahlia import dahlia_data, dahlia_voices
 from drawbridge import drawbridge_data
 from weapon import firearm_data, melee_data
-from enemy import cafe_enemy, alley_enemies, courtyard_enemies
+from enemy import cafe_enemy, alley_enemies, school_stalkers
 from groaner import groaner
 from air_screamer import town_bird
 from split_head import split_head_data
@@ -482,7 +482,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         laboratory = school_room(disc, 34)
         equipment = school_room(disc, 35)
         courtyard = school_room(disc, 23)
-        courtyard_encounter = courtyard_enemies(disc)
+        stalkers = school_stalkers(disc)
         ambush = alley_enemies(disc)
         infirmary = school_room(disc, 9)
         basement = school_room(disc, 3)
@@ -594,7 +594,7 @@ def prepare(cue, output_dir=OUTPUT, progress=None):
         "laboratory.dat": laboratory,
         "equipment.dat": equipment,
         "courtyard.dat": courtyard,
-        "courtyardenemies.dat": courtyard_encounter,
+        **stalkers,
         "alleyenemies.dat": ambush,
         "infirmary.dat": infirmary,
         "basement.dat": basement,

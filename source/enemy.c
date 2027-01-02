@@ -133,7 +133,8 @@ bool enemyLoad(FILE *const files[], unsigned count, MapOverlay map, unsigned gro
         }
         encounterCount++;
         for (unsigned j = 0; j < encounter->count; j++) {
-            const EnemySpawn *spawn = &encounter->spawns[j];
+            EnemySpawn *spawn = &encounter->spawns[j];
+            if (encounter->species->prepareSpawn && !encounter->species->prepareSpawn(map,spawn)) continue;
             bySlot[spawn->slot].species = i;
             bySlot[spawn->slot].offset = j;
             if (spawn->scripted) {
@@ -569,7 +570,8 @@ int enemyGunSearch(GunSearch search, CombatPoint origin, int yaw, int bearing, b
         EnemyLocation location = species->location(i);
         if (!location.alive) continue;
         scene.bodies[i] = species->hitShape(i);
-        scene.height[i] = location.watchY;
+        // func_8005CD38 and func_8005D50C target position.vy + box.offsetY.
+        scene.height[i] = species->aimHeight ? species->aimHeight(i) : location.watchY;
         scene.down[i] = location.finishRadius > 0;
     }
     bool dark = lightingDark();

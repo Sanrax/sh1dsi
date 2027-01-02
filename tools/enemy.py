@@ -33,25 +33,57 @@ def town_spawns(overlay, species):
     return result
 
 
-def spawn_records(overlay, slots, easy_disabled):
-    # s_MapOverlayHdr starts four bytes after the overlay load address.
-    groups = struct.unpack_from("<2b", overlay, 0x24c)
-    result = bytearray()
-    for slot in slots:
-        x, actor, yaw, flags, minimum, z = struct.unpack_from("<ibBBBi", overlay, 0x250+12*slot)
-        actor = actor if actor > 0 else groups[slot//16]
-        minimum = ((minimum & 15)^8)-8
-        if actor != 8 or not flags or minimum not in (-1, 0, 1):
-            raise ValueError("unexpected Grey Child spawn")
-        # Map_WorldObjectsInit disables selected spawns on Easy.
-        if slot in easy_disabled:
-            minimum = max(minimum, 0)
-        result.extend(struct.pack("<iiHBBb3x", x, z, yaw*16, slot, flags, minimum))
+def school_stalkers(disc):
+    # USA s_MapOverlayHdr.charaSpawnInfos. Retain the zero-step records
+    # which Map_WorldObjectsInit and npcSpawnEvent can activate on entry.
+    result = {}
+    for scene, name in enumerate(("schoolgrey", "uppergrey", "othergrey", "altuppergrey")):
+        overlay = disc.read(f"VIN/MAP1_S{scene:02d}.BIN")
+        groups = struct.unpack_from("<2b", overlay, 0x24c)
+        if groups != (8, 6 if scene < 2 else 11):
+            raise ValueError(f"unexpected school enemy groups in MAP1_S{scene:02d}")
+        spawn = bytearray()
+        for slot in range(16):
+            x, actor, yaw, flags, minimum, z = struct.unpack_from("<ibBBBi", overlay, 0x250+12*slot)
+            if scene == 3 and slot == 0:
+                # Explicit Chara_LockerDeadBody overrides the group. The
+                # locker event owns the prop and the following IDs stay put.
+                if actor != 25 or flags != 3:
+                    raise ValueError("unexpected MAP1_S03 locker actor")
+                continue
+            if scene == 0 and slot >= 14:
+                if any((x, actor, yaw, flags, minimum, z)):
+                    raise ValueError("unexpected extra MAP1_S00 Grey Child")
+                continue
+            if (actor not in (0, 8) or flags not in (0, 3, 7, 11) or minimum != 15 or
+                    not (x or z) or max(abs(x), abs(z)) >= 1024*4096):
+                raise ValueError(f"invalid MAP1_S{scene:02d} Grey Child slot {slot}")
+            spawn.extend(struct.pack("<iiHBBb3x", x, z, yaw*16, slot, flags, -1))
+        # Validate Harry's death and four consecutive leg-grab clips.
+        # Otherworld maps insert two extra damage reactions before the holds.
+        infos, states = (v-0x800C9578 for v in struct.unpack_from("<II", overlay, 0x38))
+        clips = {}
+        for i in range(13):
+            _, active, state, _, end = struct.unpack_from("<BB3h", overlay, states+8*i)
+            if state in (202, 235, 236, 245, 246):
+                start, last = struct.unpack_from("<2H", overlay, infos+16*(active-76)+12)
+                if end != last:
+                    raise ValueError("invalid school reaction endpoint")
+                clips[state] = start, last
+        grab = 801 if scene < 2 else 831
+        holds = {state: (grab+18*i, grab+18*i+17) for i, state in enumerate((235, 236, 245, 246))}
+        if clips != {202: (689, 724), **holds}:
+            raise ValueError("incompatible school reaction clips")
+        result[name+".dat"] = stalker_encounter(disc, 3+scene, spawn, overlay,
+                                                 f"HB_M1S{scene:02d}", f"MEP1{scene:02d}", 689, grab)
     return result
 
 
-def stalker_collision(overlay, frame_count):
-    # MAP1_S00 s_CharaKeyframe tables in sym.map1_s00.txt.
+def stalker_collision(overlay, frame_count, map_id):
+    # sharedData_800DDBA8_0_s00 in configs/USA/maps/sym.map*.txt.
+    # The tables keep the same relative layout but upper floors have
+    # different authored offsets, heights and radii for the same model.
+    base = {0: 0x800DDBA8, 3: 0x800DB648, 4: 0x800DB358, 5: 0x800DF76C, 6: 0x800DF9AC}[map_id]
     # Stalker_CollisionUpdate uses these stretches of the CLD2 timeline.
     tracks = (
         (50, 69, 0x800DC020, True),        # Swipe.
@@ -74,7 +106,7 @@ def stalker_collision(overlay, frame_count):
     indices = bytearray([255])*frame_count
     for first, last, address, animated in tracks:
         count = last-first+1
-        start = address-0x800c9578
+        start = base-0x800C9578 + (address-0x800DB648)
         key = len(keys)//20
         length = 20*(count if animated else 1)
         track = overlay[start:start+length]
@@ -82,13 +114,13 @@ def stalker_collision(overlay, frame_count):
             raise ValueError("incomplete Grey Child collision keys")
         keys.extend(track)
         indices[first:last+1] = bytes(range(key, key+count)) if animated else bytes([key])*count
+    if len(keys) != 201*20:
+        raise ValueError("unexpected Grey Child collision count")
+    for top, bottom, hit, aim, radius, contact, *offsets in struct.iter_unpack("<10h", keys):
+        if (top > min(bottom, hit) or not 0 < radius <= 4096 or not 0 <= contact <= 4096 or
+                max(map(abs, (top, bottom, hit, aim, *offsets))) > 8192):
+            raise ValueError("invalid Grey Child collision key")
     return keys, indices
-
-
-def courtyard_enemies(disc):
-    overlay = disc.read("VIN/MAP1_S00.BIN")
-    return stalker_encounter(disc, 3, spawn_records(overlay, (2, 3), (3,)), overlay,
-                             "HB_M1S00", "MEP100", 689, 801)
 
 
 def alley_enemies(disc):
@@ -119,9 +151,7 @@ def stalker_encounter(disc, map_id, spawn, overlay, animation, bank, death_start
     # g_Vab_InfoTable maps Stalker effects 1363–1366 to program 3, notes 49–52.
     samples = bytearray()
     tones = convert_tones(disc.read(f"SND/{bank}.VAB"), [(3, note, 127) for note in range(49, 53)], samples)
-    keys, indices = stalker_collision(disc.read("VIN/MAP1_S00.BIN"), frames)
-    if any(keys[i:i+20] not in overlay for i in range(0, len(keys), 20)):
-        raise ValueError("incompatible Grey Child collision track")
+    keys, indices = stalker_collision(overlay, frames, map_id)
     data = bytearray(struct.pack("<4sHHIHBBIHH", b"SHEF", len(vertices), len(groups),
                                  sum(len(g)//4 for g in groups.values()), len(spawn)//16, map_id, 8,
                                  len(samples), len(keys)//20, 0))

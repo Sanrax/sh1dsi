@@ -49,7 +49,7 @@ typedef struct {
     MapOverlay map;
     unsigned count;
     EnemySlot slots[EnemySlotLimit];
-    const EnemySpawn *spawns; // count records in the shared overlay pool.
+    EnemySpawn *spawns; // count records in the shared overlay pool.
 } EnemyEncounter;
 
 typedef struct {
@@ -85,7 +85,13 @@ struct EnemySpecies {
     bool (*grabPending)(unsigned index);
     bool (*grabFromBehind)(unsigned index);
     int (*grabFacing)(unsigned index, int playerYaw);
+    // Apply the overlay's spawn event once, before the first range scan.
+    bool (*prepareSpawn)(MapOverlay map, EnemySpawn *spawn);
+    // World-space target when the collision box and camera focus differ.
+    int (*aimHeight)(unsigned index);
 };
+
+bool schoolGreySpawn(MapOverlay map, EnemySpawn *spawn);
 
 extern const EnemySpecies stalkerSpecies, airScreamerSpecies, townAirSpecies, groanerSpecies;
 extern uint32_t enemyRandomState;
@@ -104,6 +110,14 @@ static inline int enemyAngleDelta(int target, int current)
     return ((target-current+2048)&4095)-2048;
 }
 
+static inline int enemyDistanceQ6(int dx, int dz)
+{
+    int x = dx >> 6, z = dz >> 6;
+    return 64*sqrt32(x*x+z*z);
+}
+
+CombatPoint enemyAhead(CombatPoint from, int angle, int distance);
+int enemyAvoid(unsigned self, CombatPoint player, CombatPoint from, int yaw, int distance);
 bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to);
 void enemySeparatePlayer(const EnemyPlayer *player, CombatCylinder body);
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz);

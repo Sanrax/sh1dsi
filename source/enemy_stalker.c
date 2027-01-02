@@ -11,6 +11,7 @@
 #include "collision.h"
 #include "enemy_internal.h"
 #include "game_state.h"
+#include "field_random.h"
 #include "player.h"
 #include "vram_layout.h"
 
@@ -39,7 +40,8 @@ typedef struct {
     int frame, from, blend, alert, lost, heading, drain, escape;
     EnemyAction action;
     uint8_t swipeOffset;
-    bool vulnerable;
+    int targetX, targetZ;
+    bool vulnerable, cautious, active, turning, avoiding;
     CombatSwing swing;
 } Enemy;
 typedef struct { unsigned first, last, rate, blend; bool loop; } Clip;
@@ -73,8 +75,7 @@ static uint32_t voiceRandom;
 
 static unsigned roll(void)
 {
-    enemyRandomState = enemyRandomState*1664525u+1013904223u;
-    return enemyRandomState >> 17;
+    return fieldRandomNext(&enemyRandomState) >> 17;
 }
 
 static int approach(int value, int target, int step)
@@ -120,7 +121,11 @@ static bool stalkerLoad(FILE *file, const EnemyEncounterHeader *header, const En
         return false;
     for (unsigned i = 0; i < encounter->count; i++) {
         unsigned flags = encounter->spawns[i].flags;
-        if (flags != 3 && flags != StalkerAmbush && flags != 11) return false;
+        if (encounter->map == Map0S00) {
+            if (flags != StalkerAmbush) return false;
+        } else if (encounter->map < MapSchoolGround || encounter->map > MapOtherworldUpper ||
+                   encounter->spawns[i].slot >= 16 || encounter->spawns[i].scripted ||
+                   (flags != 0 && flags != 3 && flags != 7 && flags != 11)) return false;
     }
     ActorAsset loaded = {0};
     bool valid = actorReadAsset(file, &loaded, &format, header->vertices, header->batches, header->corners);
@@ -315,30 +320,94 @@ static void turn(Enemy *e, int heading, int change, int iterations)
         e->yaw = approach(e->yaw, e->yaw+enemyAngleDelta(heading, e->yaw), change)&4095;
 }
 
-static void navigate(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading, int distance,
+// Stalker_Control_4, func_8006FD90 and func_80070360. Step 7 can hear
+// Harry, but stays on its shorter patrol until close contact or damage.
+static void patrol(Enemy *e, MapOverlay map, CombatPoint player, int bearing, int dt, bool ambush)
+{
+    unsigned self = e-enemies;
+    CombatPoint from = {e->x,e->y,e->z};
+    int distance = enemyDistanceQ6(player.x-e->x,player.z-e->z);
+    bool normal = map == MapSchoolGround || map == MapSchoolUpper;
+    bool dark = lightingDark(), flashlight = !dark && lightingAllowsFlashlight();
+    int cone = 4096-2*abs(enemyAngleDelta(bearing,e->yaw));
+    int threshold, range;
+    if (dark) {
+        threshold = normal ? 4096 : 4915;
+        range = 1638+((1638*((cone*cone)>>12))>>12);
+    } else if (flashlight) {
+        threshold = normal ? 18432 : 24576;
+        range = normal ? 49152 : 65536;
+    } else {
+        threshold = 22528;
+        range = 30720+((30720*cone)>>12);
+    }
+    bool detected = ((3276*playerNoise())>>12) > (distance>>8);
+    if (!detected && distance <= range) {
+        CombatPoint eye = from, target = player;
+        if (flashlight) eye.y = target.y = player.y+PlayerHitTop;
+        else {
+            int aim = enemyShapeKey(e).aimY;
+            eye.y += aim;
+            target.y += 2*aim-4505;
+        }
+        detected = !collisionBlocksLine(eye,target);
+    }
+
+    e->speed = approach(e->speed,e->cautious ? 1433 : 2867,dt/2);
+    int x = e->x-e->targetX, z = e->z-e->targetZ;
+    int extent = abs(x) > abs(z) ? abs(x) : abs(z);
+    if (!e->turning && !e->avoiding &&
+        (!(roll()&511) || extent > 16384 || (!(roll()&127) && (int)(roll()&4095) < extent/4))) {
+        int radius = e->cautious ? 2048 : 16384;
+        int dx = (int)(roll()&(2*radius-1))-radius-x;
+        int dz = (int)(roll()&(2*radius-1))-radius-z;
+        e->heading = combatDirection(dx,dz);
+        e->turning = true;
+    }
+    if (!e->avoiding && enemyPathBlocked(self,player,from,enemyAhead(from,e->yaw,4096))) {
+        e->heading = enemyAvoid(self,player,from,e->yaw,14336);
+        if (e->heading == 4096) e->heading = e->yaw+2048;
+        e->avoiding = true;
+    }
+    int delta = enemyAngleDelta(e->heading,e->yaw);
+    if (abs(delta) > dt/16+1) e->yaw = (e->yaw+(delta > 0 ? dt/8 : -(dt/8)))&4095;
+    else e->turning = e->avoiding = false;
+
+    if (e->cautious) {
+        if (!(roll()&1023)) e->turning = false;
+        if (!(roll()&1023)) e->avoiding = false;
+        CombatPoint feet = {player.x,e->y-409,player.z};
+        if (distance < 8192 && distance < threshold && !collisionBlocksLine(from,feet)) {
+            e->alert = 20480;
+            e->cautious = false;
+            e->active = true;
+        }
+    }
+    EnemyVoice *voice = &enemyVoices[self];
+    if (e->active && (voice->heard || detected)) {
+        if (detected) {
+            e->targetX = player.x;
+            e->targetZ = player.z;
+            notice(e,true,dt);
+        }
+        if ((!(roll()&15) && e->alert > 4096 && ambush) ||
+            (!(roll()&15) && e->alert > 10240) || (!(roll()&31) && distance > threshold/2)) {
+            e->action = Pursuit;
+            e->lost = 0;
+            e->turning = e->avoiding = false;
+        } else e->alert += dt;
+    }
+    if (!detected && voice->heard) {
+        notice(e,false,dt);
+        if (!(roll()&4095)) voice->heard = false;
+    }
+}
+
+static void pursue(Enemy *e, const EnemySpawn *s, int dx, int dz, int heading, int distance,
                      bool visible, int dt, bool canAttack, bool grabInProgress)
 {
     int angle = abs(enemyAngleDelta(heading, e->yaw));
     bool aggressive = s->flags == StalkerAmbush;
-    if (aggressive && visible) e->action = Pursuit;
-    if (e->action == Patrol) {
-        e->speed = approach(e->speed, 2867, dt/2);
-        if (visible) {
-            e->lost = 0;
-            bool pursue = (!(roll()&15) && e->alert > 10240) || (!(roll()&31) && distance > 11264);
-            if (pursue) e->action = Pursuit;
-            else e->alert += dt;
-        }
-        if (!(roll()&511) || abs(e->x-s->x) > 16384 || abs(e->z-s->z) > 16384)
-            e->heading = combatDirection(s->x-e->x+(int)(roll()&32767)-16384,
-                                         s->z-e->z+(int)(roll()&32767)-16384);
-        CombatPoint from = {e->x, e->y, e->z};
-        CombatPoint ahead = {e->x+sinLerp(e->yaw*8), e->y, e->z+cosLerp(e->yaw*8)};
-        if (collisionBlocksLine(from, ahead))
-            e->heading = (e->yaw+2048)&4095;
-        turn(e, e->heading, dt/8, 1);
-        return;
-    }
     if (!visible) e->lost += dt;
     else e->lost = 0;
     if (e->lost > 4915) {
@@ -539,8 +608,10 @@ static int stalkerGrabFacing(unsigned index, int playerYaw)
 static void stalkerSpawn(unsigned index, const EnemySpawn *s)
 {
     int health = (gameDifficulty() == DifficultyHard ? 600 : 350)*4096;
-    enemies[index] = (Enemy){.x=s->x, .z=s->z, .yaw=s->yaw, .heading=s->yaw,
-                            .y=collisionFloor(s->x,s->z).height, .alert=10240, .frame=477*4096,
+    enemies[index] = (Enemy){.x=s->x, .z=s->z, .yaw=s->yaw, .targetX=s->x, .targetZ=s->z,
+                            .active=s->flags != 7, .cautious=s->flags == 7,
+                            .alert=s->flags == 7 ? 0 : s->flags == StalkerAmbush ? 4096 : 10240,
+                            .y=collisionFloor(s->x,s->z).height, .frame=477*4096,
                             .action=s->flags == StalkerAmbush ? Pursuit : Patrol,
                             .health=health, .healthLimit=health};
 }
@@ -564,16 +635,20 @@ static CombatContact stalkerTick(const EnemyEncounter *encounter, unsigned index
     if (e->action <= Pursuit) {
         int playerY = collisionFloor(*x,*z).height;
         const EnemySpawn *spawn = &encounter->slots[index].spawn;
-        // Trace sight at Harry's top extent.
-        int sightY = playerY+PlayerHitTop;
-        bool visible = distance < 15*4096 &&
-                       !collisionBlocksLine((CombatPoint){e->x,sightY,e->z}, (CombatPoint){*x,sightY,*z});
-        int range = 30720 + 15*(2048-abs(enemyAngleDelta(heading, e->yaw)));
-        bool noticed = visible && (spawn->flags == StalkerAmbush || distance <= range || distance < 4096);
-        notice(e, noticed, dt);
-        bool canAttack = player->targetable && abs(playerY-e->y) <= 1228;
-        navigate(e, spawn, dx, dz, heading, distance, noticed, dt,
-                 canAttack && visible, grabInProgress);
+        if (e->action == Patrol) {
+            patrol(e,encounter->map,(CombatPoint){*x,playerY,*z},heading,dt,spawn->flags == StalkerAmbush);
+        } else {
+            // Trace sight at Harry's top extent.
+            int sightY = playerY+PlayerHitTop;
+            bool visible = distance < 15*4096 &&
+                           !collisionBlocksLine((CombatPoint){e->x,sightY,e->z}, (CombatPoint){*x,sightY,*z});
+            int range = 30720 + 15*(2048-abs(enemyAngleDelta(heading, e->yaw)));
+            bool noticed = visible && (spawn->flags == StalkerAmbush || distance <= range || distance < 4096);
+            notice(e, noticed, dt);
+            bool canAttack = player->targetable && abs(playerY-e->y) <= 1228;
+            pursue(e, spawn, dx, dz, heading, distance, noticed, dt,
+                     canAttack && visible, grabInProgress);
+        }
         advance(e, dt);
     } else {
         hit = attack(e, encounter, index, *x, *z, player->yaw, distance, heading,
@@ -612,6 +687,8 @@ static void stalkerTakeDamage(unsigned index, int damage, CombatPoint source, Co
     (void)impulse;
     Enemy *e = &enemies[index];
     if (!e->health) return;
+    e->active = true;
+    enemyVoices[index].heard = true;
     queueVoice(e, PainVoice);
     e->health = combatRemainingHealth(e->health, damage);
     e->healthLimit = combatRemainingHealth(e->healthLimit, damage/4);
@@ -637,6 +714,12 @@ static void stalkerTakeDamage(unsigned index, int damage, CombatPoint source, Co
         else start(e, rear ? RearRecoil : Recoil);
     }
     if (e->health < downThreshold()) e->vulnerable = true;
+}
+
+static int stalkerAimHeight(unsigned index)
+{
+    const Enemy *e = &enemies[index];
+    return e->y+enemyShapeKey(e).aimY;
 }
 
 static EnemyLocation stalkerLocation(unsigned index)
@@ -675,7 +758,7 @@ const EnemySpecies stalkerSpecies = {
     .type = StalkerType, .load = stalkerLoad, .unload = stalkerUnload, .spawn = stalkerSpawn,
     .tick = stalkerTick, .bodyShape = stalkerBodyShape,
     .soundTick = stalkerSoundTick, .hitShape = stalkerHitShape, .takeDamage = stalkerTakeDamage,
-    .location = stalkerLocation, .deactivate = stalkerDeactivate,
+    .location = stalkerLocation, .aimHeight = stalkerAimHeight, .deactivate = stalkerDeactivate,
     .draw = stalkerDraw, .grabPending = stalkerGrabPending, .grabFromBehind = stalkerGrabFromBehind,
-    .grabFacing = stalkerGrabFacing
+    .grabFacing = stalkerGrabFacing, .prepareSpawn = schoolGreySpawn
 };
