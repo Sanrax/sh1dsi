@@ -69,6 +69,7 @@ typedef struct {
 struct EnemySpecies {
     uint8_t type;
     bool flying;
+    bool yields; // CharaCollisionState_2, below Harry and ordinary NPCs.
     bool (*load)(FILE *file, const EnemyEncounterHeader *header, const EnemyEncounter *encounter, unsigned textureSlot);
     void (*unload)(void);
     void (*spawn)(unsigned index, const EnemySpawn *spawn);
@@ -125,6 +126,7 @@ int enemyAvoid(unsigned self, CombatPoint player, CombatPoint from, int yaw, int
 bool enemyAttackActive(void);
 bool enemySightClear(CombatPoint from, CombatPoint player, int aimY, bool flashlight);
 bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, CombatPoint to);
+void enemyYieldToPlayer(CombatCylinder *body, CombatPoint player);
 void enemySeparatePlayer(const EnemyPlayer *player, CombatCylinder body);
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz);
 void enemyRecordDefeat(const EnemyEncounter *encounter, unsigned index);

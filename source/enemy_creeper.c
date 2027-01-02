@@ -212,7 +212,7 @@ static void signalGroup(const EnemyEncounter *encounter, unsigned index, bool ca
     }
 }
 
-static void move(unsigned index, CreeperStep step, int dt)
+static void move(unsigned index, CreeperStep step, int dt, CombatPoint player)
 {
     Creeper *c = &actors[index].bug;
     int distance = (int64_t)dt*c->speed>>12;
@@ -220,6 +220,7 @@ static void move(unsigned index, CreeperStep step, int dt)
     CombatCylinder body = shapes(c).body;
     int x = body.x, z = body.z;
     enemyMoveBody(&creeperSpecies,index,&body,offset.x,offset.z);
+    if (c->health >= 0) enemyYieldToPlayer(&body,player);
     c->pos.x += body.x-x;
     c->pos.z += body.z-z;
     c->pos.y += (int64_t)dt*c->fall>>12;
@@ -274,10 +275,7 @@ static CombatContact tick(const EnemyEncounter *encounter, unsigned index, const
         bloodStart(&a->blood,2*BugRecoil+(c->anim.status != 2*BugDead+1),c->pos,c->yaw);
     }
     if (a->blood.count) particlesPoolTick(&a->blood,dt);
-    if (!(c->flags & BugSettled)) {
-        move(index,step,dt);
-        if (c->health > 0) enemySeparatePlayer(player,bodyShape(index));
-    }
+    if (!(c->flags & BugSettled)) move(index,step,dt,target.player);
     animate(c,dt);
     return hit;
 }
@@ -307,7 +305,7 @@ static void draw(unsigned index, RoomOrigin origin, unsigned fog, unsigned color
 }
 
 const EnemySpecies creeperSpecies = {
-    .type=11,.load=load,.unload=unload,.spawn=spawn,.tick=tick,.bodyShape=bodyShape,.hitShape=hitShape,
+    .type=11,.yields=true,.load=load,.unload=unload,.spawn=spawn,.tick=tick,.bodyShape=bodyShape,.hitShape=hitShape,
     .takeDamage=damage,.location=location,.draw=draw,.soundTick=soundTick,.attacking=attacking,
     .prepareSpawn=schoolCreeperSpawn
 };

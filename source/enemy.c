@@ -29,7 +29,7 @@ static struct {
     const EnemyEncounter *encounter;
     unsigned index;
 } grabOwner;
-static unsigned encounterCount, actorCount;
+static unsigned encounterCount, actorCount, yielding;
 static int gunTarget = -1, attackTarget = -1;
 static CombatAim attackAim;
 static int observerX, observerZ;
@@ -44,7 +44,7 @@ void enemyUnload(void)
 {
     enemyDropTarget();
     grabOwner.encounter = NULL;
-    actorCount = 0;
+    actorCount = yielding = 0;
     pending = 0;
     while (encounterCount) encounters[--encounterCount].species->unload();
 }
@@ -105,6 +105,8 @@ static unsigned freeActor(void)
 static void assignActor(unsigned index, EnemyEncounter *encounter, const EnemySpawn *spawn)
 {
     if (index == actorCount) actorCount++;
+    if (encounter->species->yields) yielding |= 1u<<index;
+    else yielding &= ~(1u<<index);
     actors[index] = (EnemySlotRef){encounter, index};
     encounter->slots[index] = (EnemySlot){.spawn = *spawn};
     swings[index] = (CombatSwing){0};
@@ -355,29 +357,90 @@ bool enemyPathBlocked(unsigned self, CombatPoint player, CombatPoint from, Comba
     return collisionBlocksLine(from,to);
 }
 
-// Use the animated body cylinder for separation. Damage uses a distinct shape.
-// Apply corrections through the same wall and prop constraints as regular motion.
+// USA Collision_MoveOffsetDampen. Lower-priority cylinders slow an
+// approaching mover by at most 40% each. Sideways and retreating steps keep
+// their speed. Ignore the first 0.06 m of contact in the mover's Q8 query.
+static void dampen(CombatCylinder body, int *dx, int *dz)
+{
+    if (!yielding || (!*dx && !*dz)) return;
+    int alpha = 4096;
+    for (unsigned mask = yielding; mask; mask &= mask-1) {
+        EnemySlotRef ref = actors[__builtin_ctz(mask)];
+        const EnemySpecies *species = ref.encounter->species;
+        if (!enemySlot(ref)->active) continue;
+        CombatCylinder other = species->bodyShape(ref.index);
+        if (!other.radius || body.topY-81 > other.bottomY || body.bottomY-81 < other.topY) continue;
+        int x = other.x-body.x, z = other.z-body.z;
+        int range = body.radius+other.radius+409;
+        if (abs(x) > range || abs(z) > range || (int)sqrt32(x*x+z*z) > range) continue;
+        int angle = combatDirection(x,z)-combatDirection(*dx,*dz);
+        int loss = (cosLerp(angle*8)*3)>>1;
+        if (loss > 0) alpha -= loss < 1638 ? loss : 1638;
+    }
+    if (alpha == 4096) return;
+    if (alpha < 1638) alpha = 1638;
+    *dx = (*dx*alpha)>>12;
+    *dz = (*dz*alpha)>>12;
+}
+
+static CombatCylinder playerBody(CombatPoint player)
+{
+    return (CombatCylinder){player.x,player.z,player.y-6553,player.y,1228};
+}
+
+void enemyMovePlayer(int *x, int *z, int dx, int dz, int floor)
+{
+    dampen(playerBody((CombatPoint){*x,floor,*z}),&dx,&dz);
+    collisionMove(x,z,dx,dz,floor);
+}
+
+// func_8006A4A8 tests the moving character against the other character's
+// current position. Apply corrections to the mover through wall constraints.
+static void separate(CombatCylinder *body, CombatCylinder obstacle, bool priority, bool flying)
+{
+    if (!obstacle.radius || body->topY > obstacle.bottomY || body->bottomY < obstacle.topY) return;
+    int radius = body->radius+obstacle.radius;
+    if (priority) radius = ((body->radius>>4)+(obstacle.radius>>4)-15)*16;
+    int x = body->x-obstacle.x, z = body->z-obstacle.z;
+    if (abs(x) >= radius || abs(z) >= radius) return;
+    int distance = sqrt32(x*x+z*z);
+    if (distance >= radius) return;
+    int depth = radius-distance;
+    int pushX = distance ? x*depth/distance : radius;
+    int pushZ = distance ? z*depth/distance : 0;
+    (flying ? collisionMoveFlying : collisionMoveActor)(&body->x,&body->z,pushX,pushZ,body->bottomY,body->radius);
+}
+
+void enemyYieldToPlayer(CombatCylinder *body, CombatPoint player)
+{
+    separate(body,playerBody(player),false,false);
+}
+
 void enemyMoveBody(const EnemySpecies *species, unsigned index, CombatCylinder *body, int dx, int dz)
 {
-    void (*move)(int *, int *, int, int, int, int) = species->flying ? collisionMoveFlying : collisionMoveActor;
-    move(&body->x, &body->z, dx, dz, body->bottomY, body->radius);
+    if (body->radius && !species->yields) dampen(*body,&dx,&dz);
+    (species->flying ? collisionMoveFlying : collisionMoveActor)(&body->x,&body->z,dx,dz,body->bottomY,body->radius);
     if (!body->radius) return;
     for (unsigned i = 0; i < actorCount; i++) {
         EnemySlotRef ref = actors[i];
         const EnemySpecies *other = ref.encounter->species;
         if (!enemySlot(ref)->active || (other == species && ref.index == index)) continue;
-        CombatCylinder obstacle = other->bodyShape(ref.index);
-        if (!obstacle.radius || body->topY > obstacle.bottomY || body->bottomY < obstacle.topY) continue;
-        int radius = body->radius + obstacle.radius;
-        int x = body->x-obstacle.x, z = body->z-obstacle.z;
-        if (abs(x) >= radius || abs(z) >= radius) continue;
-        unsigned distance = sqrt32((unsigned)x*x + (unsigned)z*z);
-        if (distance >= (unsigned)radius) continue;
-        int depth = radius-(int)distance;
-        int pushX = distance ? x*depth/(int)distance : radius;
-        int pushZ = distance ? z*depth/(int)distance : 0;
-        move(&body->x, &body->z, pushX, pushZ, body->bottomY, body->radius);
+        separate(body,other->bodyShape(ref.index),other->yields && !species->yields,species->flying);
     }
+}
+
+static void resolvePlayerStep(int *x, int *z)
+{
+    if (!yielding) return;
+    CombatCylinder body = playerBody((CombatPoint){*x,collisionFloor(*x,*z).height,*z});
+    for (unsigned mask = yielding; mask; mask &= mask-1) {
+        EnemySlotRef ref = actors[__builtin_ctz(mask)];
+        const EnemySpecies *species = ref.encounter->species;
+        if (!enemySlot(ref)->active) continue;
+        separate(&body,species->bodyShape(ref.index),true,false);
+    }
+    *x = body.x;
+    *z = body.z;
 }
 
 // Collision_CharaCollisionSetup tests the animated cylinder against
@@ -423,6 +486,7 @@ CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool s
     CombatContact result = {0};
     updateActiveSlots(*x, *z);
     bool grabInProgress = enemyGrabbed();
+    if (!grabInProgress) resolvePlayerStep(x,z);
     for (unsigned i = 0; i < actorCount && !grabInProgress; i++)
         grabInProgress = grabPending(actors[i]);
     for (unsigned i = 0; i < actorCount; i++) {

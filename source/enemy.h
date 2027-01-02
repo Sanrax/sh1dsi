@@ -12,6 +12,7 @@ void enemyUnload(void);
 // Hand an actor back to simulation at the end of a scripted track.
 bool enemyReleaseSlot(unsigned slot, CameraVector position, int yaw);
 void enemyDraw(unsigned fog, const Flashlight *lamp);
+void enemyMovePlayer(int *x, int *z, int dx, int dz, int floor);
 CombatContact enemyTick(int *x, int *z, int yaw, int dt, bool targetable, bool struggle);
 void enemySoundTick(int playerX, int playerZ, const CameraPose *view, int dt);
 bool enemyGrabbed(void);

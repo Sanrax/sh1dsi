@@ -488,7 +488,7 @@ static void stepPlayer(int heading, int dt)
         vz = (((vz*alpha) >> 12)*alpha) >> 12;
     }
     int distance = (playerVectorLength(vx,vz)*dt) >> 12;
-    collisionMove(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
+    enemyMovePlayer(&x, &z, (sx*distance) >> 12, (sz*distance) >> 12, floor.height);
 }
 
 static RunObstacle runObstacleAhead(bool *close)
@@ -1142,7 +1142,7 @@ static bool tickPlayer(PlayerMoveInput input, PlayerAction action, bool scripted
     } else if (hurt && hurtVelocity) {
         int step = (hurtVelocity*dt) >> 12;
         int direction = hurtDirection*8;
-        collisionMove(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
+        enemyMovePlayer(&x,&z,(sinLerp(direction)*step)>>12,(cosLerp(direction)*step)>>12,0);
         if (clip == FallBackward) hurtVelocity = hurtVelocity > 3*dt ? hurtVelocity-3*dt : 0;
         else hurtVelocity = hurtVelocity*3/4;
     } else if (!hurt && !wasGrabbed && health > 0) {
